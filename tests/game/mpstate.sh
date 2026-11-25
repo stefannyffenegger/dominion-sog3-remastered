@@ -3,15 +3,20 @@
 # each side, compared tick by tick. PAIRING: oo (original on both), op (original hosts, ours
 # joins), po (ours hosts, original joins), pp (ours on both). MP_ACTIONS names a script from
 # tests/game/actions/ to play during the match, MP_MAP_ROW picks a map from the lobby's list
-# (0 2_2Prong, the default, 1 2_Backwoods, ...). See docs/TESTING.md for the scenarios.
+# (0 2_2Prong, the default, 1 2_Backwoods, ...), MP_TRACE=1 writes OUTDIR/PAIRING_reached.txt. See docs/TESTING.md for the scenarios.
 cd "$(dirname "$(readlink -f "$0")")/../.."
 R=$PWD; O=$1; C=$2; T=${3:-60}; mkdir -p "$O"
 export DOMINION_HOME=$R/work/dh2 DOMINION_HOME2=$R/work/dh3
 unset MP_HOST_ORIGINAL MP_JOIN_ORIGINAL
 [ "${C:0:1}" = o ] && export MP_HOST_ORIGINAL=all
 [ "${C:1:1}" = o ] && export MP_JOIN_ORIGINAL=all
+[ -n "${MP_HOST_KEEP:-}" ] && export MP_HOST_ORIGINAL=$MP_HOST_KEEP  # functions the host keeps original (bisecting)
 [ -n "${MP_JOIN_KEEP:-}" ] && export MP_JOIN_ORIGINAL=$MP_JOIN_KEEP  # functions the joiner keeps original (bisecting)
-rm -f "$O/${C}_h.log" "$O/${C}_j.log"
+rm -f "$O/${C}_h.log" "$O/${C}_j.log" "$O/${C}_reached.txt"
+if [ -n "${MP_TRACE:-}" ]; then # list the functions not yet rewritten that either side runs
+    python3 tools/iso/coverage.py list work/tmp/iso/trace_mp.txt
+    export DOMINION_ISO_TRACE="Z:${R//\//\\}\\work\\tmp\\iso\\trace_mp.txt" WINEDEBUG=+debugstr
+fi
 export MP_HOST_LOG="Z:${R//\//\\}\\${O//\//\\}\\${C}_h.log" MP_JOIN_LOG="Z:${R//\//\\}\\${O//\//\\}\\${C}_j.log"
 for attempt in 1 2; do # the menus sometimes miss a click before the lobby: start over once
     MP_STARTED_LOG=$O/${C}_h.log tools/mp_test.sh start | grep -v "match starting"
@@ -24,6 +29,10 @@ for ((t = 30; t <= T; t += 30)); do
     DISPLAY=:99 timeout 10 magick import -window root "$O/${C}_h$t.png"; DISPLAY=:98 timeout 10 magick import -window root "$O/${C}_j$t.png"
 done
 tools/mp_test.sh stop >/dev/null 2>&1; sleep 2
+if [ -n "${MP_TRACE:-}" ]; then
+    cat work/dh2/xvfb_game.log work/dh3/xvfb_game.log | grep -aoE "first call [0-9a-f]+ [A-Za-z_0-9]+" | awk '{print $3, $4}' | sort -u > "$O/${C}_reached.txt"
+    echo "$C reached: $(wc -l < "$O/${C}_reached.txt")"
+fi
 echo "$C faults: $(grep -ac 'page fault' work/dh2/xvfb_game.log) $(grep -ac 'page fault' work/dh3/xvfb_game.log)"
 python3 - "$O/${C}_h.log" "$O/${C}_j.log" <<'P'
 import sys; sys.path.insert(0,'tools/iso'); from statecmp import rd, first_diff

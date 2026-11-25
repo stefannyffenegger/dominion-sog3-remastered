@@ -205,5 +205,6 @@
 #include "aiorder.h"
 #include "airule.h"
 #include "mapsync.h"
+#include "netticks.h"
 
 #endif
