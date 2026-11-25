@@ -206,5 +206,6 @@
 #include "airule.h"
 #include "mapsync.h"
 #include "netticks.h"
+#include "sellmarked.h"
 
 #endif

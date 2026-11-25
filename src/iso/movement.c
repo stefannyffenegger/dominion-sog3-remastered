@@ -12,7 +12,7 @@
 #include "movement.h"
 
 #define net_message ORIG(void(__cdecl *)(uint32_t, const char *, int), 0x1003ba11)
-#define net_status_check ORIG(void(__cdecl *)(void), 0x1003a24e)
+#define sell_marked ORIG(void(__cdecl *)(void), 0x1003a24e) /* sellmarked.c, called through the original address for the trace */
 #define ai_tick ORIG(void(__cdecl *)(void), 0x100cc1be)
 #define unit_scan_targets ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x100da072)
 #define turret_step ORIG(void(__cdecl *)(uint32_t), 0x1008c643)
@@ -194,7 +194,7 @@ void __stdcall IsoMovementLoop(uint8_t *iso)
         uint32_t t1 = timeGetTime();
         I(uint32_t, 0xbee2) = (I(uint32_t, 0xbee2) + (t1 - t0)) >> 1;
         if (I(int32_t, 0xd94a) && I(uint32_t, 0x17dd) % 5 == 0)
-            net_status_check();
+            sell_marked();
         if (I(uint32_t *, 0xcd9e))
             for (uint32_t at = *I(uint32_t *, 0xcd9e); at && at <= I(uint32_t, 0x17dd); at = *I(uint32_t *, 0xcd9e))
                 timer_fire(0);
