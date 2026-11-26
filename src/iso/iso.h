@@ -213,5 +213,10 @@
 #include "netkill.h"
 #include "netunitmsg.h"
 #include "netbatch.h"
+#include "netpathin.h"
+#include "netunitin.h"
+#include "netorderin.h"
+#include "netbatchin.h"
+#include "netsellin.h"
 
 #endif
