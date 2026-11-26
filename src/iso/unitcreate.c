@@ -33,7 +33,7 @@
 #define well_info_update ORIG(void(__cdecl *)(uint8_t *, uint8_t *), 0x100a67c0)
 #define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
 #define player_unit_built ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100b1dcb)
-#define unit_upgrade_show ORIG(void(__cdecl *)(uint32_t), 0x1003ca26)
+#define net_announce_unit ORIG(void(__cdecl *)(uint32_t), 0x1003ca26) /* netunit.c, through the original address for the trace */
 #define plant_damaged ORIG(void(__cdecl *)(uint32_t), 0x100eb80a)
 #define net_send_damage ORIG(void(__cdecl *)(uint32_t, int), 0x10034aef)
 
@@ -183,7 +183,7 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
         if (I(int32_t, 0x17f5) == 4)
             build_level_update(P(uint32_t, U(id), 0x10), (uint8_t)player, (uint8_t)level, 1);
         if ((int32_t)level > 1)
-            unit_upgrade_show(id);
+            net_announce_unit(id);
     }
     if (P(int32_t, U(id), 0x10) >= 0x40) {
         power_mark_all(1);

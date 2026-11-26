@@ -207,5 +207,7 @@
 #include "mapsync.h"
 #include "netticks.h"
 #include "sellmarked.h"
+#include "netstart.h"
+#include "netunit.h"
 
 #endif
