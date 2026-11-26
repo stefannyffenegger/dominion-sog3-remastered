@@ -208,8 +208,9 @@
 #include "netticks.h"
 #include "sellmarked.h"
 #include "netstart.h"
-#include "netunit.h"
+#include "netupgrade.h"
 #include "netpath.h"
 #include "netkill.h"
+#include "netunitmsg.h"
 
 #endif

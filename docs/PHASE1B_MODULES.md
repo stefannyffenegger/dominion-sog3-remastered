@@ -571,7 +571,7 @@ The game logic: Ion Storm's "Isometric Engine PlugIn", an engine plugin (`RtLibI
 * **Debug text:** the original's calls to the switched-off debug print are left out.
 * Checked: the structures scenario (place, upgrade, repair, sell) in all four pairings, with no faults. Every pairing gives the same figures as the all-original match: the unit set differs on 3 ticks, type, owner and health never differ, the largest position gap is 71 and the gap at the end is 2. The build chain with ours on either side gives the all-original pattern (three 9-tick windows and one tick) and agrees at the end.
 
-### Part 227: starting a network match, announcing a new unit (`netstart.c`, `netunit.c`, 7 functions, 0x1003c277-0x1003cb82)
+### Part 227: starting a network match, a unit's upgrade (`netstart.c`, `netupgrade.c`, 7 functions, 0x1003c277-0x1003cb82)
 * **`net_send_start_positions`, `net_receive_start_positions` (0x1003c277, 0x1003c2fc):** the host sends every player's start position (53 bytes, message 0xc37). Each player stores them and hands them to `IsoPlaceEggStartsRemote`.
 * **`net_send_ready`, `net_receive_ready` (0x1003c3ef, 0x1003c4a6):** a player tells the host it is ready (0xc5a). The host, or a game with one player, counts itself directly. Once all players are counted, the host sends the start (0xc5d) with the network delay and starts.
 * **`net_started` (0x1003c5e6):** on a player, the start arrived: it unpauses and sets its game clock back by its round trip. Across the clock's wrap the original counts as if from 0xffffffff, and so does ours.
@@ -579,9 +579,9 @@ The game logic: Ion Storm's "Isometric Engine PlugIn", an engine plugin (`RtLibI
   * The screen fades and the engine gets its start message.
   * The area around this player's start is revealed and the view moves there.
   * With fewer than two players the game ends.
-* **`net_send_new_unit` (0x1003ca26):** a new unit, sent to everyone (0xc38, 15 bytes). A structure first goes to 0x100ed918, and outside a network game that is all. Single-player games reach it too; there a mobile unit's message goes to a session that does not exist. `unitcreate.c` called it `unit_upgrade_show`; renamed.
+* **`net_send_upgrade` (0x1003ca26):** a unit's upgrade, sent to everyone (0xc38, 15 bytes). It is called by the upgrade code and when a unit is made above level 1. A structure first goes to 0x100ed918, and outside a network game that is all. Single-player games reach it too; there a mobile unit's message goes to a session that does not exist. (First committed as `net_send_new_unit` in `netunit.c`; renamed after part 228 showed that 0x100332af is the new unit message.)
 * **Debug text:** the original's calls to the switched-off debug print are left out. The network module calls that only fed them (the player count, the buffer size) are kept, as they have no effect.
-* Checked: the build chain in po, op and pp. Each gives the all-original pattern (three 9-tick windows and one tick), agrees at the end and has no faults. The single-player unit state log reached 1,000 and 847. A first run split at 656, the known busy-machine split; the all-original runs show it too. Runs with the new unit announcement (970) or part 226's selling (980) kept original were in the usual range.
+* Checked: the build chain in po, op and pp. Each gives the all-original pattern (three 9-tick windows and one tick), agrees at the end and has no faults. The single-player unit state log reached 1,000 and 847. A first run split at 656, the known busy-machine split; the all-original runs show it too. Runs with the upgrade message (970) or part 226's selling (980) kept original were in the usual range.
 
 ### Part 228: a unit killed over the network, a unit's path to the other players (`netkill.c`, `netpath.c`, 4 functions, 0x100313e0-0x1003150d, 0x1003254c-0x10032e6f)
 * **`net_kill_unit` (0x100313e0):** a unit dies on a network message. A wall piece (classes 0x88-0x9c) is wrecked. Any other unit gets the dying order and action 0x1a.
@@ -593,6 +593,17 @@ The game logic: Ion Storm's "Isometric Engine PlugIn", an engine plugin (`RtLibI
   * Single player: the unit state log is equal to the original runs up to ticks 980-990.
   * The Recon scenario with ours on either side, and the fight with ours on either side: no faults, the same unit set at the end, and figures within those of an all-original match made at the same time and of this morning's runs before the part. An all-original Recon match also reached a largest gap of 20 and ended 5 pixels apart.
   * The destroy scenario with ours hosting: the beacon destroyed and both sides agreeing at the end.
+
+### Part 229: a new unit, a unit's facing and order to the other players (`netunitmsg.c`, 3 functions, 0x100331ab-0x100333ad, 0x10033842-0x10033980)
+* **`net_send_new_unit` (0x100332af):** in a network game a unit is not made at once: this sends it (0xc22, 28 bytes), and every player makes it when the message comes back.
+* **`net_send_face` (0x100331ab):** a local unit turned (0xc34, 12 bytes). It does not check for a network game, so single player sends it too, to no session.
+* **`net_send_order` (0x10033842):** an order of a local unit's (0xc2c, 20 bytes).
+* **Renamed:** 0x1003ca26 from part 227 is the upgrade message, now `net_send_upgrade` in `netupgrade.c`.
+* **Debug text:** the original's calls to the switched-off debug print are left out.
+* Checked:
+  * Single player: equal to the original runs up to ticks 980-990.
+  * The build chain with ours on either side: the all-original pattern, agreeing at the end.
+  * The fight with ours on either side, and structures with ours hosting: no faults, figures within the all-original ranges.
 
 ### Open items (as of part 223)
 * **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.
