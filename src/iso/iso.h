@@ -209,5 +209,7 @@
 #include "sellmarked.h"
 #include "netstart.h"
 #include "netunit.h"
+#include "netpath.h"
+#include "netkill.h"
 
 #endif
