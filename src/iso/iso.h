@@ -212,5 +212,6 @@
 #include "netpath.h"
 #include "netkill.h"
 #include "netunitmsg.h"
+#include "netbatch.h"
 
 #endif
