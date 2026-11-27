@@ -7,7 +7,11 @@
 #include "aitasks.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define task_finish ORIG(void(__cdecl *)(int32_t), 0x1004c1bf)
+#define task_release ORIG(void(__cdecl *)(int32_t, int32_t), 0x1005d663)
+#define task_type_name ORIG(const char *(__cdecl *)(int32_t, char *), 0x1009de5b)
+#define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
+#define squad_next ORIG(int32_t(__cdecl *)(int32_t), 0x100c038c)
+#define own_target_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100721e9)
 #define ai_timing_log ORIG(void(__cdecl *)(int, const char *, uint32_t), 0x1009626b)
 #define ai_player_review ORIG(void(__cdecl *)(int32_t), 0x100c2d66)
 #define ai_player_plan ORIG(void(__cdecl *)(int32_t), 0x100c2f86)
@@ -19,6 +23,8 @@
 #define TASKS G(uint8_t *, 0x1018b600)
 #define AI G(uint8_t *, 0x1018b604)
 #define TASK(i, off) P(int32_t, TASKS, (i) * 0x74 + (off))
+#define SQUAD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
+#define TARGET(i, off) P(int32_t, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
 #define PLAYER(p, type, off) P(type, AI, (p) * 0x143 + (off))
 
 /* 0x1004baf0 */
@@ -85,6 +91,57 @@ int32_t __cdecl task_link(int32_t player, int32_t t)
         ai_list_set_last(player, list, t);
     }
     return t;
+}
+
+/* 0x1004c1bf: a task is done: out of its player's list (`list`, +0x34), onto the free list,
+ * and every squad (lists 2-5), target (list 0) and player slot (+0x13b-+0x147) that names it
+ * lets go. Tasks of types other than 3-6 are released through 0x1005d663 too. Returns the
+ * last task of its list */
+int32_t __cdecl task_finish(int32_t t)
+{
+    int32_t player = TASK(t, 8), list = TASK(t, 0x34);
+    int32_t prev = task_prev(t), next = task_next(t), free = task_free_head();
+    char name[0x40];
+    debug_print(0x10, (const char *)ORIG_PTR(0x1013a51c), t, player, task_type_name(TASK(t, 0x30), name),
+                TASK(t, 0x30));
+    if (ai_list_first(player, list) != t) {
+        task_set_next(prev, next);
+        if (next != -1)
+            task_set_prev(next, prev);
+        else
+            ai_list_set_last(player, list, prev);
+    } else {
+        ai_list_set_first(player, list, next);
+        if (next != -1)
+            task_set_prev(next, prev);
+        else
+            ai_list_set_last(player, list, -1);
+    }
+    if (free != -1) {
+        task_set_next(t, free);
+        task_set_prev(free, -1);
+        task_set_prev(t, -1);
+    } else {
+        task_set_next(t, -1);
+        task_set_prev(t, -1);
+    }
+    TASK(t, 0) = 0;
+    task_set_free_head(t);
+    PLAYER(player, int16_t, 0x70)--;
+    for (int32_t l = 2; l <= 5; l++)
+        for (int32_t s = ai_list_first(player, l); s != -1; s = squad_next(s))
+            if (SQUAD(s, 0x1c) == t)
+                SQUAD(s, 0x1c) = -1;
+    for (int32_t g = ai_list_first(player, 0); g != -1; g = own_target_next(player, g))
+        if (TARGET(g, 0x18) == t)
+            TARGET(g, 0x18) = -1;
+    for (int off = 0x13b; off <= 0x147; off += 4)
+        if (PLAYER(player, int32_t, off) == t)
+            PLAYER(player, int32_t, off) = -1;
+    if (TASK(t, 0x30) < 3 || TASK(t, 0x30) > 6)
+        task_release(player, t);
+    task_set_prev(t, -1);
+    return ai_list_last(player, list);
 }
 
 /* 0x1004bbfc: a new task of the player: type, list, steps until its handler runs */

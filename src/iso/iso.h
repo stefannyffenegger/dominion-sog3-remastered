@@ -229,5 +229,6 @@
 #include "netsetup.h"
 #include "mappath.h"
 #include "rendezvous.h"
+#include "squadpick.h"
 
 #endif

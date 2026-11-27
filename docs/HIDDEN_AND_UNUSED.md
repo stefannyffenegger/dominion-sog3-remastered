@@ -184,6 +184,7 @@ These are kept in our rewrites for now (marked `original:` in the source) and ar
 * **code.** The sine table differs from a correctly rounded one in 93 of 901 entries (computed with low precision). Unit movement uses it as it is.
 * **code.** Multiplayer: lowering the maximum number of players drops the wrong player (a 0-based index where a slot number is expected); the event that signals network messages has a fixed name, so two games on one Windows PC share it.
 * **code.** Multiplayer: queued messages were meant to wait for the tick they are for only in one range of message types (3000-3999), but the range test is always true, so every queued message waits.
+* **code.** The computer player's search for a target near a unit falls back to the best enemy unit in the area, but returns that unit's id where its callers expect a target number, so they look at an unrelated target record.
 * **code.** The original IMA sound functions and the sprite run-length expander are hand-written assembly that doesn't keep a register (EBX) that compiled code relies on.
 * More per module: `PHASE1B_MODULES.md` (fonts, cutscenes, sound, multiplayer, engine).
 
