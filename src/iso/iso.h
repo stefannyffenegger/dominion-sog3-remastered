@@ -234,5 +234,6 @@
 #include "playerset.h"
 #include "structcmd.h"
 #include "buildresults.h"
+#include "aitask2.h"
 
 #endif

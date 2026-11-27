@@ -852,6 +852,21 @@ The game logic: Ion Storm's "Isometric Engine PlugIn", an engine plugin (`RtLibI
 
 * Checked, parts 267-268 in one round: the two-player matches as for part 258 (no faults, the usual differences) and the exact base test on Darken 12 (all runs split at 843-853, original and ours alike). The single-player unit state log came out at 847, 970 and 980-989, all known forks.
 
+### Part 269: the AI's attack and implant virus tasks (`aitask2.c`, 4 functions, 0x100638c3-0x10066837)
+* **`task_new_attack` (0x100638c3):** an attack task (type 8) against a threat squad and its target, aimed at one unit kind or the highest threat. Not when a task is already attacking that squad.
+* **`task_attack` (0x10063a72):** the attack task.
+  * It forms its group, which goes after the threat squad's target and starts the attack once it has arrived and is ready.
+  * When the threat is gone, it picks another squad to attack, or retreats to the home squad.
+  * It ends when its group dies, when the retreating group is back at its rendezvous, or after 300 engaged steps.
+  * When the threat dies while the task starts, the task is finished and then still reports itself as starting in the AI's timing log. Kept.
+* **`task_new_virus` (0x1006671b):** an implant virus task (type 0x13) against a unit kind, one per kind.
+* **`task_virus` (0x10066837):** the implant virus task.
+  * It takes a free engineer into its group, or asks for one to be built.
+  * It fills the group up to four units from the home squad, then sends it at a squad with units of the kind, and has the engineer infect that squad's target.
+  * When the engineer or the target is lost, the group goes home and the task ends.
+
+* Checked: the two-player matches as for part 258 (no faults, the usual differences) and the exact base test on Darken 12 (all runs split at 843-862, original and ours alike). The single-player unit state log came out at 952-955, 857 and 980-990, all known forks.
+
 ### Open items (as of part 223)
 * **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.
 * **Next step:** every game function the tests reach is now ours, except 0x10060cfd (runs before the hooks) and 0x1006f7d3 (too short to hook). The 1,099 game functions left were never reached by a test, so porting them needs new test scenarios first. Earlier list note: from 0x100f4599 (list the live ones with `work/tmp/iso/live.txt`). Left original, not reached: 0x1008d1b1 ("Host migrated"), `IsoGetPause`, 0x1008de6e-0x1008f31e, 0x10091400, 0x1009167e, 0x100921f5-0x10092ade, 0x10092dfc-0x100933da, `IsoFreeColorLookUpTables`, the AI record file functions (0x1009c6bb-0x1009c755, 0x1009c84d), 0x1009d1ff, 0x100a2b0a, `IsoColonySpaceAvail`, 0x100a4161, `IsoSetMenMat`, `IsoInitBuildStart`, `IsoCancelBuild`, `IsoGetTabset`, `IsoInitIntfFXTable`, `IsoSetTechLevel`, `IsoBuildingOnTabset`, `IsoDisplayRefineryInfo`, 0x100a6e30, 0x100a6e59, 0x100b0837 (transport creation), 0x100b2715, 0x100b2953, 0x100b31e0 (reached only without a map), 0x100c8773 and 0x100c883f (the path finder's range check and its search for a free cell near a blocked goal), 0x100caf39 and 0x100cb194 (a vehicle backing out of a blocked cell), 0x100ce61d (a patrol meeting an enemy wall post), 0x100cf7cf (whether an enemy wall lies ahead), 0x100b380a, `IsoFindObject`, `IsoGetPlayerId`, `IsoGetScrollRate`, and everything between 0x1007eb13 and 0x1008c755. Parts go on in address order. Run the state checks when the machine is idle, with an all-original run alongside. Watch for a split at tick 949 (seen twice, parts 139 and 141, both the first run after an install, and a third time at part 230, again the first run after an install, where the two reruns reached 980-990; the two runs were identical to the end, about 1 run in 15 then; not reproduced in 14 targeted runs; never in 7 all-original runs): if it comes back more often, bisect it with `DOMINION_ISO_ORIGINAL`.
