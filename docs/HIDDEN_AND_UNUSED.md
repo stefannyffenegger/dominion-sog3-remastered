@@ -23,7 +23,13 @@ Only some codes are switched on in the shipped game:
 
 What a few of them do, from the code: `MAXTECH` sets every player's tech level to 13; `TILT` gives 9,999 men and 99,999 materials; `SOLAR` and `ZIPPER` toggle game-wide switches; `CAMERON` is logged as "GOD MODE"; code 0xe (probably `GENERATE AI FOOTPRINTS`, which is disabled) runs `ISO.R32` 0x1004fbc4, a 3 KB developer routine that writes the AI's structure-building data to a file `AISTRUCT.BLD` (0xa200 bytes) and reads it back. The others are not traced yet.
 
-Multiplayer has an anti-cheat: a player caught using a code is removed from the game ("Booting player %s : CHEATING DETECTED!").
+Multiplayer has an anti-cheat, but it does not look for the codes themselves (`ISO.R32` 0x1003eb70-0x1003f29c, ported at part 241).
+* **What it compares:** each player other than the host sends checksums of five game tables (the blocks at iso+0x197c, 0x1990, 0x18ec, 0x1968 and 0x18e4), and the host compares them with its own.
+* **When a player's tables differ:**
+  * when it reports ready: a message box "Player %s tables wrong" on the host, and the player is dropped (skipped in games started from a multiplayer lobby, `DPIsMPlayer`);
+  * during the game: everyone gets "Booting player %s : CHEATING DETECTED!" and the player is dropped.
+* With fewer than two other players left, the game ends.
+* Whether a cheat code changes one of these tables is not known.
 
 ## Debug features left in
 * **code.** `Rtlib32.dll` is a debug build: debug assertions of the C runtime are still in, and many functions write `DebugStr` messages ("setres: 640 x 480", "CREATE FLIP CHAIN", ...). Under Wine they appear with `WINEDEBUG=+debugstr`.

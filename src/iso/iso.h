@@ -218,5 +218,10 @@
 #include "netorderin.h"
 #include "netbatchin.h"
 #include "netsellin.h"
+#include "netstatein.h"
+#include "netboard.h"
+#include "netready.h"
+#include "netcargo.h"
+#include "netleave.h"
 
 #endif

@@ -655,6 +655,57 @@ The game logic: Ion Storm's "Isometric Engine PlugIn", an engine plugin (`RtLibI
   * The chain, structures and the fight with ours on either side, the Recon and boarding with ours joining, and destroy both ways. No faults, and every figure within the all-original ranges. The chain showed its usual three 9-tick windows plus one tick, with the end agreeing. Boarding ended with the same gaps as the run made before part 231 (largest 202, 146 at the end).
   * Single player 980-990 twice. An earlier run of this build split from all four original runs at tick 857 (log kept as `work/cmp/state_p857.log`). The log holds only one checksum per tick, so the unit can't be named. None of these functions runs in single player, so it is taken as frame-timing variation like the split at 847.
 
+### Part 238: a unit's state arriving, a unit letting go (`netstatein.c`, 3 functions, 0x1003d10b-0x1003dc38)
+* **`net_receive_unit_state` (0x1003d10b):** the message of `net_send_unit_state`.
+  * A unit that is not a structure takes the health and updates its health bar.
+  * A structure (kinds 0x40-0x9f) is left alone while selling, being destroyed or in state 0x1a. Otherwise:
+    * it switches on or off with bit 0 (classes 0x88-0x9f through 0x100ee5e3, the others through 0x100ee418);
+    * switching off restarts its animation;
+    * a powered class 0x88-0x9f structure wakes its partner (0x100ee92a and 0x100ee870);
+    * at full health its damage flag clears, and a Power Plant (class 0x80) recounts its grid;
+    * its damage look (order 1, 2 or 3) follows the health.
+* **`net_send_release` (0x1003da6d):** a unit lets go (0xc3f, 6 bytes: now plus the network delay, the id).
+* **`net_receive_release` (0x1003dadd):** the unit and the unit it held (+0x17d, if that one points back through +0x9a) drop the link. The unit clears its target and +0x18b, and goes to state and action 0xf.
+
+### Part 239: boarding through the host (`netboard.c`, 3 functions, 0x1003e0eb-0x1003e7ab)
+* **`net_send_board` (0x1003e0eb):** a local unit boards or enters another (12 bytes: time, unit, target, two arguments, the unit's flag bit 12, and the host's answer).
+  * A player other than the host marks the target taken (+0x112 bit 0) and asks the host (0xc44). The host handles its own request at once.
+  * The unit can't ask again while +0x10e bit 5 is set.
+  * The original leaves the answer byte unset; ours sends 0.
+* **`net_receive_board_request` (0x1003e398):** on the host, the unit gets action 0x43 and the target, and 0x100b9c83 does the boarding. The answer goes to everyone (0xc45), with the time put off by the network delay and whether it worked.
+* **`net_receive_board` (0x1003e5b6):** that answer on the other players. If it worked, the unit boards there too (the last argument is always 1 here, where the host passes the request's). If not, the unit may ask again. Either way the target is free again.
+
+### Parts 240-241: ready players and the anti-cheat (`netready.c`, 3 functions, 0x1003eb70-0x1003f29c)
+* **`net_receive_player_ready` (0x1003eb70):** a player reports ready, with checksums of five game tables.
+  * Every player counts it (+0x1b17). The host also marks the player (flag 0x40), and once all are ready sets the start locations.
+  * Outside a lobby game (`DPIsMPlayer`), a player whose checksums differ from the host's (iso+0xd8f0..0xd900) is dropped, with a message box "Player %s tables wrong".
+* **`net_send_table_sums` (0x1003eed5):** a player other than the host sends the checksums during the game (0xc68, 24 bytes). They are computed with the network module's ordinal 48 over the tables at iso+0x197c, 0x1990, 0x18ec, 0x1968 and 0x18e4.
+* **`net_receive_table_sums` (0x1003f07d):** the host boots a player whose checksums differ ("Booting player %s : CHEATING DETECTED!" to everyone), drops it (0x10041c26), and ends the game with fewer than two other players left. See HIDDEN_AND_UNUSED.md, Cheat codes.
+
+### Parts 242-244: transports, cargo, attack and fire orders (`netcargo.c`, 8 functions, 0x100401fa-0x10041277)
+* **`net_send_transport` / `net_receive_transport` (0x100401fa, 0x1004030d):** a transport's move (0xc54, 29 bytes): three values and a mode from its transport record (+0x39d), the place, and whether it is moving (record +0xc4 is 9 or 10). A moving one first takes the values and mode (0x1008a0c1), then goes (0x1008981d).
+* **`net_send_cargo` / `net_receive_cargo` (0x10040706, 0x10040791):** cargo events between two units (0xc57, 9 bytes), five kinds:
+  * 0: the unit picks up the other, first dropping what it carried;
+  * 1: the other boards;
+  * 2: the other gets action 0x3b;
+  * 3: the other goes to 0x10071f48;
+  * 4: the other is dropped.
+* **`net_send_attack` / `net_receive_attack` (0x10040c27, 0x10040caa):** a unit's attack target (0xc5b, 10 bytes; the original leaves byte 8 unset, ours sends 0).
+  * Flag bits pick mode 0xc or 0xb (+0x197) and set +0x3e bit 23.
+  * Without bit 4, +0x181 becomes the sum of the two unit ids, which looks like a slip but is kept.
+* **`net_send_fire` / `net_receive_fire` (0x10040ec1, 0x10041015):** a unit fires (0xc5c, 14 bytes). The unit's place and facing are sent but never read. The receiver sets the target, mode 0x18, the time, the reload from the type (+0x28) and one of three +0x10e bits.
+
+### Part 245: a player leaving (`netleave.c`, 2 functions, 0x10041406-0x10041cca)
+* **`net_player_left` (0x10041406):** a player leaves (or is dropped). The first time, it is counted out and its network flags marked gone.
+  * With fewer than two players left, the others' units die (0x20) and the game ends.
+  * When the leaver held the pause, the next player still in takes it.
+  * **Host change:** if the leaver was the host, the first player still in becomes host. On that machine iso+0x148 is set, the clock is noted and every player gets flag 2.
+  * The host announces the leaver's defeat (0x100350a3), and a leaver's open chat window closes.
+* **Original bug:** with no player still in, the new host's index is a stack variable that is never set. Ours uses -1, so +0x15c becomes 0.
+* **`net_player_dropped` (0x10041c26):** the above, then the player is removed from the session: by the host, or on the others when the leaver was the host.
+
+* Checked, parts 238-245 together (two rounds): chain, structures, fight, recon, destroy and board matches with ours hosting an original and the reverse, with no faults and within the usual differences. The destroy po health differences ran 30-69 against an earlier 28-36. Single-player unit state log: 948-990.
+
 ### Open items (as of part 223)
 * **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.
 * **Next step:** every game function the tests reach is now ours, except 0x10060cfd (runs before the hooks) and 0x1006f7d3 (too short to hook). The 1,099 game functions left were never reached by a test, so porting them needs new test scenarios first. Earlier list note: from 0x100f4599 (list the live ones with `work/tmp/iso/live.txt`). Left original, not reached: 0x1008d1b1 ("Host migrated"), `IsoGetPause`, 0x1008de6e-0x1008f31e, 0x10091400, 0x1009167e, 0x100921f5-0x10092ade, 0x10092dfc-0x100933da, `IsoFreeColorLookUpTables`, the AI record file functions (0x1009c6bb-0x1009c755, 0x1009c84d), 0x1009d1ff, 0x100a2b0a, `IsoColonySpaceAvail`, 0x100a4161, `IsoSetMenMat`, `IsoInitBuildStart`, `IsoCancelBuild`, `IsoGetTabset`, `IsoInitIntfFXTable`, `IsoSetTechLevel`, `IsoBuildingOnTabset`, `IsoDisplayRefineryInfo`, 0x100a6e30, 0x100a6e59, 0x100b0837 (transport creation), 0x100b2715, 0x100b2953, 0x100b31e0 (reached only without a map), 0x100c8773 and 0x100c883f (the path finder's range check and its search for a free cell near a blocked goal), 0x100caf39 and 0x100cb194 (a vehicle backing out of a blocked cell), 0x100ce61d (a patrol meeting an enemy wall post), 0x100cf7cf (whether an enemy wall lies ahead), 0x100b380a, `IsoFindObject`, `IsoGetPlayerId`, `IsoGetScrollRate`, and everything between 0x1007eb13 and 0x1008c755. Parts go on in address order. Run the state checks when the machine is idle, with an all-original run alongside. Watch for a split at tick 949 (seen twice, parts 139 and 141, both the first run after an install, and a third time at part 230, again the first run after an install, where the two reruns reached 980-990; the two runs were identical to the end, about 1 run in 15 then; not reproduced in 14 targeted runs; never in 7 all-original runs): if it comes back more often, bisect it with `DOMINION_ISO_ORIGINAL`.
