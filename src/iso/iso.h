@@ -227,5 +227,7 @@
 #include "netrequest.h"
 #include "netreceive.h"
 #include "netsetup.h"
+#include "mappath.h"
+#include "rendezvous.h"
 
 #endif

@@ -760,6 +760,24 @@ The game logic: Ion Storm's "Isometric Engine PlugIn", an engine plugin (`RtLibI
 * **`IsoSetNetworkTimer` (0x10047f2d):** a timer different from the current one starts now with its value.
 * The functions between them come in later parts.
 
+### Part 259: a map file's path, the match clock (`mappath.c`, 0x100480f7-0x10048230)
+* **`map_path` (0x100480f7):** dominion.ini's `MapsDir` followed by the map's name, with "\\" made "\".
+  * Unless asked for as it is, the last three characters become the scenario's extension: SDL when scenarios are read as text, otherwise SDC.
+  * A path starting with "." loses the dot and goes after the current directory.
+* **`match_clock` (0x10048230):** the paused clock while the game is paused, otherwise the game clock.
+* After these, nothing is reached until 0x1004a5d1, in the terrain analysis range (`terrain.c`).
+
+### Part 260: who holds a sector, a safe place to meet (`rendezvous.c`, 7 functions, 0x1004a5d1-0x1004ba60)
+* **`sector_balance`, `sector_held` (0x1004a5d1, 0x1004a6f2):** the strength of a player's units in a sector, by unit type, less that of the other players' units it can see there. A player holds the sector when the balance is not negative.
+* **`sector_flag` (0x1004a72e):** the player's bit in the sector's flags.
+* **`kt_nearest_held` (0x1004a772):** the nearest key terrain the unit's owner holds, skipping type 2.
+  * The unit's own sector is taken at once, unless the caller asks for another.
+  * The distance runs from the unit's +0x52/+0x54 to the sector's row and column. Only distances from 1 to 10,000 count.
+* **`sector_with_room` (0x1004b802):** the sector if its count is below a limit, otherwise the first of its eight neighbours that is.
+* **`pick_rendezvous` (0x1004b905):** where a unit's group meets. It tries a sector with room at the nearest held key terrain or at the unit's own sector, and the caller chooses which goes first. The time it takes goes to the AI's timing log.
+* **`sector_distance` (0x1004ba60):** the straight-line distance from a point to a sector, rounded down.
+* Checked, parts 259-260 in one round: the two-player matches as for part 258 (no faults, the usual differences), single-player unit state log 952-990 three times, and the exact base test on Darken 12. One of our base runs split from the originals at tick 735, which is the known rare fork (736 seen in original runs); the other split at 843-844, as the original runs do among themselves.
+
 ### Open items (as of part 223)
 * **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.
 * **Next step:** every game function the tests reach is now ours, except 0x10060cfd (runs before the hooks) and 0x1006f7d3 (too short to hook). The 1,099 game functions left were never reached by a test, so porting them needs new test scenarios first. Earlier list note: from 0x100f4599 (list the live ones with `work/tmp/iso/live.txt`). Left original, not reached: 0x1008d1b1 ("Host migrated"), `IsoGetPause`, 0x1008de6e-0x1008f31e, 0x10091400, 0x1009167e, 0x100921f5-0x10092ade, 0x10092dfc-0x100933da, `IsoFreeColorLookUpTables`, the AI record file functions (0x1009c6bb-0x1009c755, 0x1009c84d), 0x1009d1ff, 0x100a2b0a, `IsoColonySpaceAvail`, 0x100a4161, `IsoSetMenMat`, `IsoInitBuildStart`, `IsoCancelBuild`, `IsoGetTabset`, `IsoInitIntfFXTable`, `IsoSetTechLevel`, `IsoBuildingOnTabset`, `IsoDisplayRefineryInfo`, 0x100a6e30, 0x100a6e59, 0x100b0837 (transport creation), 0x100b2715, 0x100b2953, 0x100b31e0 (reached only without a map), 0x100c8773 and 0x100c883f (the path finder's range check and its search for a free cell near a blocked goal), 0x100caf39 and 0x100cb194 (a vehicle backing out of a blocked cell), 0x100ce61d (a patrol meeting an enemy wall post), 0x100cf7cf (whether an enemy wall lies ahead), 0x100b380a, `IsoFindObject`, `IsoGetPlayerId`, `IsoGetScrollRate`, and everything between 0x1007eb13 and 0x1008c755. Parts go on in address order. Run the state checks when the machine is idle, with an all-original run alongside. Watch for a split at tick 949 (seen twice, parts 139 and 141, both the first run after an install, and a third time at part 230, again the first run after an install, where the two reruns reached 980-990; the two runs were identical to the end, about 1 run in 15 then; not reproduced in 14 targeted runs; never in 7 all-original runs): if it comes back more often, bisect it with `DOMINION_ISO_ORIGINAL`.
