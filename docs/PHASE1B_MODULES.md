@@ -793,6 +793,47 @@ The game logic: Ion Storm's "Isometric Engine PlugIn", an engine plugin (`RtLibI
   * When no unit is found it falls back to `sector_enemy_near`, which returns a unit id where the callers expect a target index. Kept.
 * Checked, parts 261-262 in one round: the two-player matches as for part 258 (no faults, the usual differences), and the exact base test on Darken 12 (ours split from the originals at 843 and 863-868, the originals among themselves at 863-866). The single-player unit state log came out at 867, 949 and 951. Three reruns gave 950, 970 and 980-990, the same as an all-original run made beside them (980-990), so these are the known early forks.
 
+### Part 263: a match's start positions (`startpos.c`, 0x1005428f-0x1005462c)
+* **`IsoHostSetStartLocations` (0x1005428f):** the host deals out start positions.
+  * The start tiles are the object table's entries of kinds 0x6f-0x77.
+  * Every player in the match gets one of the first ones at random (seeded from the time), with a random facing.
+  * The number of starting units comes from the session, limited to 1-10.
+  * The message goes to the other players and is applied here too.
+  * It fails when this is not the host or there are fewer start tiles than players. The message's memory is then not freed. Kept.
+  * The original keeps at most eight start tiles; a map with more would overrun its list. Ours keeps them all, which changes nothing for maps with eight or fewer.
+* **`IsoPlaceEggStartsRemote` (0x1005462c):** each player's base object (kind 0x78 plus its side) goes to its start position.
+  * Its starting units go on free cells in rings around it, with types from a table plus the side, all facing the slot's way.
+  * Then this player tells the host it is ready.
+
+### Part 264: a match won or lost, a player's name, alliances (`playerset.c`, 3 functions, 0x100562e2-0x10057b3b)
+* **`game_over` (0x100562e2):** this player won or lost.
+  * Outside a network game, 0x1007f73e runs with the result (1 won, 0 lost) passed as its player number. Kept.
+  * In a network game of more than one player, a loss that takes this player out shows the map and removes the player (0x10053a65).
+  * When the game has its window, the network window closes if it is open, and a kind 3 message with the result goes to the window.
+* **`IsoSetPlayerName` (0x100566f5):** a player's name from a string resource. A name that is not empty puts the player in the match and raises the player count to include it.
+* **`IsoSetAlliance` (0x10057b3b):** two players become allies or stop being allies, both ways. This works only when alliances are on and both players are in the match.
+  * When a new ally's fog is to be shared, it is uncovered for this player. The check just before it, that the second player now counts the first as an ally, is always true.
+
+### Part 265: selling, repairing and upgrading a structure (`structcmd.c`, 4 functions, 0x1005ae71-0x1005b314)
+* **`struct_sell` (0x1005ae71):** sells one of the player's structures. Nothing happens while a sale is under way, or for something that is not a structure or has no health. A virused structure only shows "Virused structures cannot be sold" and its announcement.
+* **`struct_set_repair` (0x1005af3f):** sets a structure's repairing and automatic repair flags. In a network game, a local unit's new state is sent.
+* **`struct_repair` (0x1005b007):** the repair command.
+  * With the automatic repair setting on, a click toggles automatic repair and announces it. Repairing starts when automatic repair is now on and the structure is damaged and powered.
+  * Otherwise walls start their own repair, and other structures toggle repairing.
+  * Afterwards a damaged structure that is repairing starts its repair, and an undamaged one stops. A damaged structure that is not repairing restarts its animation.
+  * When the button bar sends the command, some announcements are left out.
+* **`struct_upgrade` (0x1005b314):** upgrades a level 1 structure that is not being sold or upgraded, when its type has an upgrade the player may build.
+* Two callers pass a second argument to the sell and upgrade commands; neither function reads it.
+
+### Part 266: the build results text, the ally test, a progress bar (`buildresults.c`, 3 functions, 0x1005b4ad-0x1005bee8)
+* **`IsoGetUnitStringAndBuildResults` (0x1005b4ad):** writes into a script string the names of what a building type leads to for a player.
+  * It goes through the 0x28 build list entries and skips empty ones, most classes 0x50-0x87 (100 and 0x60 stay), class 0x40, and every wall after the first.
+  * An entry counts when the player's side may have its type and its last prerequisite is the given type.
+  * Required results come first ("A-B"), then alternatives ("(C)-(D)"), the last prerequisite marked by 1000 added. Returns 1 when anything was written.
+* **`IsoIsAllied` (0x1005bdfe):** 1 when this player has an ally other than itself.
+* **`IsoFillProgressBar` (0x1005bee8):** fills a picture frame from the left with colour 0xdd for part of its width, and clears the rest.
+* Checked, parts 263-266 in one round: the two-player matches as for part 258 (no faults, the usual differences) and the exact base test on Darken 12 (all runs split at 847-865, original and ours alike). The single-player unit state log came out at 951, 947 and 980-990. Four further runs with parts 263-268 gave 970-1001 each; four with the AI parts of 261-262 and 267-268 kept original gave 970-990 and one 847. The ~950 runs all take the old path seen since before part 126 (one is identical to that log), so they are not from these parts.
+
 ### Open items (as of part 223)
 * **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.
 * **Next step:** every game function the tests reach is now ours, except 0x10060cfd (runs before the hooks) and 0x1006f7d3 (too short to hook). The 1,099 game functions left were never reached by a test, so porting them needs new test scenarios first. Earlier list note: from 0x100f4599 (list the live ones with `work/tmp/iso/live.txt`). Left original, not reached: 0x1008d1b1 ("Host migrated"), `IsoGetPause`, 0x1008de6e-0x1008f31e, 0x10091400, 0x1009167e, 0x100921f5-0x10092ade, 0x10092dfc-0x100933da, `IsoFreeColorLookUpTables`, the AI record file functions (0x1009c6bb-0x1009c755, 0x1009c84d), 0x1009d1ff, 0x100a2b0a, `IsoColonySpaceAvail`, 0x100a4161, `IsoSetMenMat`, `IsoInitBuildStart`, `IsoCancelBuild`, `IsoGetTabset`, `IsoInitIntfFXTable`, `IsoSetTechLevel`, `IsoBuildingOnTabset`, `IsoDisplayRefineryInfo`, 0x100a6e30, 0x100a6e59, 0x100b0837 (transport creation), 0x100b2715, 0x100b2953, 0x100b31e0 (reached only without a map), 0x100c8773 and 0x100c883f (the path finder's range check and its search for a free cell near a blocked goal), 0x100caf39 and 0x100cb194 (a vehicle backing out of a blocked cell), 0x100ce61d (a patrol meeting an enemy wall post), 0x100cf7cf (whether an enemy wall lies ahead), 0x100b380a, `IsoFindObject`, `IsoGetPlayerId`, `IsoGetScrollRate`, and everything between 0x1007eb13 and 0x1008c755. Parts go on in address order. Run the state checks when the machine is idle, with an all-original run alongside. Watch for a split at tick 949 (seen twice, parts 139 and 141, both the first run after an install, and a third time at part 230, again the first run after an install, where the two reruns reached 980-990; the two runs were identical to the end, about 1 run in 15 then; not reproduced in 14 targeted runs; never in 7 all-original runs): if it comes back more often, bisect it with `DOMINION_ISO_ORIGINAL`.

@@ -230,5 +230,9 @@
 #include "mappath.h"
 #include "rendezvous.h"
 #include "squadpick.h"
+#include "startpos.h"
+#include "playerset.h"
+#include "structcmd.h"
+#include "buildresults.h"
 
 #endif

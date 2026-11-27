@@ -1,0 +1,11 @@
+/* Game logic: a match won or lost, a player's name, alliances (playerset.c) */
+#ifndef DOMINION_ISO_PLAYERSET_H
+#define DOMINION_ISO_PLAYERSET_H
+
+#include <stdint.h>
+
+int __cdecl game_over(uint32_t won, uint8_t out);
+int __cdecl IsoSetPlayerName(void *iso, int32_t player, uint32_t id);
+int __cdecl IsoSetAlliance(void *iso, uint32_t a, uint32_t b, int32_t allied, int32_t share);
+
+#endif
