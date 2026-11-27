@@ -867,6 +867,46 @@ The game logic: Ion Storm's "Isometric Engine PlugIn", an engine plugin (`RtLibI
 
 * Checked: the two-player matches as for part 258 (no faults, the usual differences) and the exact base test on Darken 12 (all runs split at 843-862, original and ours alike). The single-player unit state log came out at 952-955, 857 and 980-990, all known forks.
 
+### Part 270: a unit blowing itself up, its effect sprites (`weapons.c`, 4 more functions, 0x1006b343-0x1006d672)
+* **`unit_blast` (0x1006b343):** a unit blowing itself up. Its target is hit first, then every other unit in its own sector that is near enough (twice the blast range of its effect row). The distance is measured to the corner of each unit's screen box, and only the unit's own sector is searched, not its neighbours.
+* **`unit_weapon_effect` (0x1006c6f6):** one of a structure's effects (smoke, fire) in its effect slot. An empty slot gets a new effect sprite at a random point on the unit's picture; after 50 misses it gives up.
+* **`unit_damage_effects` (0x1006cff3):** replaces all of a unit's effect sprites with new ones of its effect row, half its height down (turret kinds 0x28-0x2f by their offset table).
+* **`unit_effects_follow` (0x1006d672):** keeps the effect sprites on a moving unit, spread back along its motion.
+
+### Part 271: AI script conditions (`aiconds.c`, 10 more functions, 0x1006fd16-0x10070289)
+* Each compares a number with a value by the script's operator (`ai_compare`).
+* **`ai_condition_unseen` (0x1006fd16):** the percentage of the map a player has not seen.
+* **`ai_condition_clock` (0x1006fd69):** the game clock.
+* **`ai_condition_materials` (0x1006fe85):** a player's materials.
+* **The AI player's strength, as `player_targets_add` keeps it:**
+  * `ai_condition_units` (0x1006fedf): its units of types below 0x14 and 0x18-0x3f;
+  * `ai_condition_units_value` (0x1006ff20): the value of those of types 0x18-0x3f;
+  * `ai_condition_others` (0x1006ff61): its other units, without transports;
+  * `ai_condition_all` (0x10070024): both counts together;
+  * `ai_condition_kind` (0x10070090): its units of one target kind, or with kind 0x22 its transports (0x1006ffa2, left original: not reached on its own).
+* **The home squad:** `ai_condition_home_units` (0x1007020d) counts its units, `ai_condition_home_kind` (0x10070289) those of one kind; 0 without a home squad.
+* Most of these take the player to look at as their second argument and do not read the first.
+
+### Part 272: a flag bit, the wells on the radar, the units aboard a vehicle (`trig.c`, `vehcargo.c`, 4 functions, 0x10070899-0x10071354)
+* **`flags_set_bit3` (0x10070899):** sets bit 3 of a flag word.
+* **`radar_redraw_wells` (0x1007117a):** redraws the radar dots of the wells in state 2, so their colours follow a change of alliances.
+* **A vehicle's two chains:** the units aboard (+0xf6/+0xf8) and the units on their way in (+0xfa/+0xfc). A unit's +0xf4 is its vehicle; the vehicle's +0xf3 is the space taken.
+* **`cargo_add` (0x10071200):** puts a unit at the end of the units aboard.
+* **`cargo_remove` (0x10071354):** takes a unit out of them, clears its target and both of its chain links.
+* Several of these functions pass unit ids whose upper 16 bits the original left as they were on its stack; ours pass 0, as in earlier parts.
+
+### Part 273: units getting into and out of a vehicle (`vehcargo.c`, 8 more functions, 0x100715b7-0x100720d1)
+* **`cargo_queue_add` (0x100715b7):** a unit joins the units on their way in, when their space (summed in a byte) is below the vehicle's capacity.
+* **`cargo_queue_remove` (0x10071766):** a unit leaves them. When it was the last one, the vehicle stops waiting (order 0x48 for kinds 'F' and 'G', then action 0x1e).
+  * The test for the last one compares the space of all the units on their way in, summed in a short, with that unit's own space.
+* **`cargo_queue_call` (0x10071aa7):** sends command 0x3000 to the units on their way in that are free to come.
+* **`cargo_queue_go` (0x10071bc0):** the units on their way in head for the vehicle. In network games only the machine running the vehicle starts them, each 5 ticks after the one before.
+* **`cargo_walk_to` (0x10071d66):** sends a unit to a spot just above the vehicle.
+* **`cargo_board` (0x10071e81):** a unit gets aboard. **`cargo_unload` (0x10071f48):** a unit gets off and steps out next to the vehicle after the network delay; in network games the vehicle's machine tells the others.
+* **`cargo_all_action` (0x100720d1):** gives every unit aboard action 0x34.
+
+* Checked, parts 270-273 in one round: the two-player matches as for part 258 (no faults, the usual differences; the boarding test runs the cargo code) and the exact base test on Darken 12 (all runs split at 687-736, original and ours alike: the originals split early in this round too). The single-player unit state log took the known path at tick 847 three times; one run also differed at tick 718 for that one tick only and was equal again from tick 719.
+
 ### Open items (as of part 223)
 * **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.
 * **Next step:** every game function the tests reach is now ours, except 0x10060cfd (runs before the hooks) and 0x1006f7d3 (too short to hook). The 1,099 game functions left were never reached by a test, so porting them needs new test scenarios first. Earlier list note: from 0x100f4599 (list the live ones with `work/tmp/iso/live.txt`). Left original, not reached: 0x1008d1b1 ("Host migrated"), `IsoGetPause`, 0x1008de6e-0x1008f31e, 0x10091400, 0x1009167e, 0x100921f5-0x10092ade, 0x10092dfc-0x100933da, `IsoFreeColorLookUpTables`, the AI record file functions (0x1009c6bb-0x1009c755, 0x1009c84d), 0x1009d1ff, 0x100a2b0a, `IsoColonySpaceAvail`, 0x100a4161, `IsoSetMenMat`, `IsoInitBuildStart`, `IsoCancelBuild`, `IsoGetTabset`, `IsoInitIntfFXTable`, `IsoSetTechLevel`, `IsoBuildingOnTabset`, `IsoDisplayRefineryInfo`, 0x100a6e30, 0x100a6e59, 0x100b0837 (transport creation), 0x100b2715, 0x100b2953, 0x100b31e0 (reached only without a map), 0x100c8773 and 0x100c883f (the path finder's range check and its search for a free cell near a blocked goal), 0x100caf39 and 0x100cb194 (a vehicle backing out of a blocked cell), 0x100ce61d (a patrol meeting an enemy wall post), 0x100cf7cf (whether an enemy wall lies ahead), 0x100b380a, `IsoFindObject`, `IsoGetPlayerId`, `IsoGetScrollRate`, and everything between 0x1007eb13 and 0x1008c755. Parts go on in address order. Run the state checks when the machine is idle, with an all-original run alongside. Watch for a split at tick 949 (seen twice, parts 139 and 141, both the first run after an install, and a third time at part 230, again the first run after an install, where the two reruns reached 980-990; the two runs were identical to the end, about 1 run in 15 then; not reproduced in 14 targeted runs; never in 7 all-original runs): if it comes back more often, bisect it with `DOMINION_ISO_ORIGINAL`.

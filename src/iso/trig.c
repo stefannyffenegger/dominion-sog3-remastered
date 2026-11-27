@@ -1,4 +1,4 @@
-/* The game logic, 0x1006fd69-0x10070c3b: angles in tenths of a degree (0-3599): the
+/* The game logic, 0x10070380-0x10070c3b: angles in tenths of a degree (0-3599): the
  * direction from a vector, sine and cosine from a quarter-wave table, a few bit fields, and
  * loading the player colour map. */
 #include "iso_core.h"
@@ -70,6 +70,9 @@ int32_t __stdcall iso_sin(uint8_t *iso, int32_t a)
     int32_t v = SINE[k];
     return upper ? -v : v;
 }
+
+/* 0x10070899: sets bit 3 */
+void __cdecl flags_set_bit3(uint32_t *f) { *f |= 8; }
 
 /* 0x100708b6: clears bit 3 */
 void __cdecl flags_clear_bit3(uint32_t *f) { *f &= 0xfffffff7; }

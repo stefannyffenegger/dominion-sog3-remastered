@@ -9,6 +9,10 @@ int32_t __cdecl unit_random_point(uint32_t firer, uint32_t target, int16_t *x, i
 int32_t __cdecl weapon_hit_instant(uint32_t id, uint32_t unit, int32_t x, int32_t y, uint32_t target,
                                    int32_t weapon);
 void __cdecl effect_area_hit(uint32_t id, int skip_target, void(__cdecl *fn)(uint32_t));
+void __cdecl unit_blast(uint32_t id);
+int32_t __cdecl unit_weapon_effect(uint32_t id, int32_t which, int16_t add);
+int32_t __cdecl unit_damage_effects(uint32_t id);
+int32_t __cdecl unit_effects_follow(uint32_t id);
 int32_t __cdecl unit_can_attack(uint32_t attacker, uint32_t target, int no_structures, int allies);
 int32_t __cdecl selection_can_attack(uint32_t target, int no_structures, int allies);
 uint32_t __stdcall IsoInitWeaponTable(uint8_t *iso, uint32_t res, uint32_t count);

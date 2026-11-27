@@ -1,6 +1,8 @@
-/* The game logic, 0x1006f4d0-0x1006fd69: helpers of the AI scripts' conditions: comparing
- * with an operator, cached condition values, and whether a squad's units are under attack. */
+/* The game logic, 0x1006f4d0-0x10070380: helpers of the AI scripts' conditions: comparing
+ * with an operator, cached condition values, whether a squad's units are under attack, and
+ * the conditions on a player's counts, the difficulty and the clock. */
 #include "iso_core.h"
+#include "playerinfo.h"
 #include "aiconds.h"
 
 #define SQUADS G(uint8_t *, 0x1018b608)
@@ -12,6 +14,8 @@
 #define squad_of_kind ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x10092060)
 #define unit_under_attack ORIG(uint32_t(__cdecl *)(uint32_t), 0x1009e5d8)
 #define difficulty ORIG(uint32_t(__cdecl *)(void), 0x100a04f4)
+#define ai_condition_transports ORIG(int32_t(__cdecl *)(int32_t, int32_t, uint32_t, int32_t), 0x1006ffa2)
+#define AI_PLAYER(p, type, off) P(type, G(uint8_t *, 0x1018b604), (p) * 0x143 + (off))
 
 /* 0x1006f4d0: a OP b, for OP 0 <, 1 <=, 2 >, 3 >=, 4 ==, 5 != (others: false) */
 int32_t __cdecl ai_compare(int32_t a, int32_t b, uint32_t op)
@@ -94,4 +98,81 @@ int32_t __cdecl ai_condition_difficulty(int32_t player, uint32_t op, int32_t val
 {
     (void)player;
     return ai_compare((int32_t)difficulty(), value, op);
+}
+
+/* 0x1006fd16: the condition "the part of the map `player` has not seen (percent) OP value";
+ * the first argument is not read */
+int32_t __cdecl ai_condition_unseen(int32_t self, int32_t player, uint32_t op, int32_t value)
+{
+    (void)self;
+    return ai_compare((int32_t)player_unseen(player), value, op);
+}
+
+/* 0x1006fd69: the condition "the game clock (iso+0x17dd) OP value" */
+int32_t __cdecl ai_condition_clock(int32_t player, uint32_t op, int32_t value)
+{
+    (void)player;
+    return ai_compare(I(int32_t, 0x17dd), value, op);
+}
+
+/* 0x1006fe85: the condition "`player`'s materials (+0x1b9b) OP value"; the first argument
+ * is not read */
+int32_t __cdecl ai_condition_materials(int32_t self, int32_t player, uint32_t op, int32_t value)
+{
+    (void)self;
+    return ai_compare(player_count_1b9b(player), value, op);
+}
+
+/* The conditions on an AI player's strength (kept by player_targets_add): "count OP value".
+ * The first argument is not read */
+
+/* 0x1006fedf: its units of types below 0x14 and 0x18-0x3f (+0xa0) */
+int32_t __cdecl ai_condition_units(int32_t self, int32_t player, uint32_t op, int32_t value)
+{
+    (void)self;
+    return ai_compare(AI_PLAYER(player, uint16_t, 0xa0), value, op);
+}
+
+/* 0x1006ff20: the value of its units of types 0x18-0x3f (+0xa8) */
+int32_t __cdecl ai_condition_units_value(int32_t self, int32_t player, uint32_t op, int32_t value)
+{
+    (void)self;
+    return ai_compare(AI_PLAYER(player, uint16_t, 0xa8), value, op);
+}
+
+/* 0x1006ff61: its other units, not transports (+0xa2) */
+int32_t __cdecl ai_condition_others(int32_t self, int32_t player, uint32_t op, int32_t value)
+{
+    (void)self;
+    return ai_compare(AI_PLAYER(player, uint16_t, 0xa2), value, op);
+}
+
+/* 0x10070024: both counts together (+0xa0 and +0xa2) */
+int32_t __cdecl ai_condition_all(int32_t self, int32_t player, uint32_t op, int32_t value)
+{
+    (void)self;
+    return ai_compare(AI_PLAYER(player, uint16_t, 0xa0) + AI_PLAYER(player, uint16_t, 0xa2), value, op);
+}
+
+/* 0x10070090: its units of target kind `kind` (+0xac); kind 0x22 means the transports
+ * (+0xa4, through 0x1006ffa2) */
+int32_t __cdecl ai_condition_kind(int32_t self, int32_t player, int32_t kind, uint32_t op, int32_t value)
+{
+    if (kind == 0x22)
+        return ai_condition_transports(self, player, op, value);
+    return ai_compare(AI_PLAYER(player, uint16_t, 0xac + kind * 2), value, op);
+}
+
+/* 0x1007020d: the units in the player's home squad (+0x135; squad +0x34), 0 without one */
+int32_t __cdecl ai_condition_home_units(int32_t player, uint32_t op, int32_t value)
+{
+    int32_t s = AI_PLAYER(player, int16_t, 0x135);
+    return ai_compare(s == -1 ? 0 : P(uint16_t, SQUADS, s * 0x130 + 0x34), value, op);
+}
+
+/* 0x10070289: the home squad's units of target kind `kind` (squad +0x38) */
+int32_t __cdecl ai_condition_home_kind(int32_t player, int32_t kind, uint32_t op, int32_t value)
+{
+    int32_t s = AI_PLAYER(player, int16_t, 0x135);
+    return ai_compare(s == -1 ? 0 : P(uint16_t, SQUADS, s * 0x130 + 0x38 + kind * 2), value, op);
 }

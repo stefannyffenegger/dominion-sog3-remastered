@@ -4,6 +4,7 @@
 #include "healthbar.h"
 #include "sound.h"
 #include "threatmap.h"
+#include "debugtime.h"
 #include "weapons.h"
 
 #define ISO_EFFECTS 0xd6db
@@ -188,6 +189,47 @@ void __cdecl effect_area_hit(uint32_t id, int skip_target, void(__cdecl *fn)(uin
             }
             uid = next;
         }
+    }
+}
+
+/* 0x1006b343: a unit blowing itself up. Its target (+0x17d) is hit first (spread 1); then
+ * every other unit in its sector whose screen box corner is nearer than twice the unit
+ * type's blast range (table 0x1990 +0x40, by +0xe6; distance |dx|+|dy| from +0x52/+0x54)
+ * is hit, with that distance as the spread. Only the unit's own sector is searched. As in
+ * effect_area_hit, the upper bits of the unit ids passed on are 0 */
+void __cdecl unit_blast(uint32_t id)
+{
+    uint8_t *u = unit_ptr(id);
+    if (!u)
+        return;
+    uint16_t target = P(uint16_t, u, 0x17d);
+    uint8_t *t = unit_ptr(target);
+    if (t && P(unit_hit_fn, UNIT_HIT_HANDLERS, P(int32_t, t, 0xc) * 0x44))
+        P(unit_hit_fn, UNIT_HIT_HANDLERS, P(int32_t, t, 0xc) * 0x44)(target, (int)id, 0, 1);
+    int32_t cx = (I(int32_t, 0xd6f1) >> 1) + P(int16_t, u, 0x52);
+    int32_t cy = P(int16_t, u, 0x54) + (I(int32_t, 0xd6f5) >> 1);
+    int32_t sector = ((cy >> 8) << (I(uint8_t, 0xc2f5) & 0x1f)) + (cx >> 8);
+    if (sector < 0 || I(int32_t, 0xc2f1) <= sector)
+        return;
+    uint8_t *range_table = I(uint8_t *, 0x1990);
+    int32_t range = P(int32_t, P(uint8_t *, range_table, 0), 0x40 + P(int32_t, range_table, 0x2c) * P(int16_t, u, 0xe6) * 4);
+    uint32_t uid = P(uint16_t, I(uint8_t *, 0xc2eb), sector * 0x1e + 2);
+    while (uid) {
+        uint8_t *v = unit_ptr(uid);
+        if (!v)
+            break;
+        uint16_t next = P(uint16_t, v, 0x393);
+        if (uid != (id & 0xffff)) {
+            int32_t bx, by, bw, bh;
+            unit_screen_box(uid, &bx, &by, &bw, &bh);
+            if (uid != target) {
+                int32_t dx = bx - P(int16_t, u, 0x52), dy = by - P(int16_t, u, 0x54);
+                int32_t dist = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+                if (dist < range * 2 && P(unit_hit_fn, UNIT_HIT_HANDLERS, P(int32_t, v, 0xc) * 0x44))
+                    P(unit_hit_fn, UNIT_HIT_HANDLERS, P(int32_t, v, 0xc) * 0x44)(uid, (int)id, 0, dist);
+            }
+        }
+        uid = next;
     }
 }
 
@@ -418,6 +460,136 @@ static int slot_alive(uint32_t unit, int16_t slot)
     return P(int32_t, P(uint8_t *, fx, 6 + slot * 0xe), 0x28) && P(uint16_t, fx, slot * 0xe) == (uint16_t)unit;
 }
 
+/* 0x1006c6f6: plays effect `which` (0-3) of a unit's weapon row (+0x1bd plus `add`, table
+ * 0x1990: +0x14 the first cel, +0x18 the frames) in its slot +0x1b5. An empty slot gets an
+ * effect sprite at a random point on the unit's sprite (up to 50 tries, the sprite made
+ * pickable for them; none found: 0), one level above the unit. The animation then runs once
+ * at speed 0x60. 1, or 0 without a unit or for `which` 4 and up */
+int32_t __cdecl unit_weapon_effect(uint32_t id, int32_t which, int16_t add)
+{
+    uint8_t *u = unit_ptr(id);
+    if (!u || which >= 4)
+        return 0;
+    int16_t weapon = (int16_t)(P(int16_t, u, 0x1bd) + add);
+    int32_t x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54);
+    int32_t w = P(int32_t, u, 0xce) - P(int32_t, u, 0xc6), h = P(int32_t, u, 0xd2) - P(int32_t, u, 0xca);
+    w = w < 0 ? -w : w;
+    h = h < 0 ? -h : h;
+    int32_t left = P(int32_t, u, 0xc6), top = P(int32_t, u, 0xca);
+    iso_debug_print();
+    uint8_t *row = weapon_row(weapon);
+    int16_t *slotp = &P(int16_t, u, 0x1b5 + which * 2);
+    int32_t slot;
+    void *sp;
+    if (*slotp < 0) {
+        int picked = 0, tries;
+        for (tries = 0; !picked && tries < 0x32; tries++) {
+            int32_t sign = crt_rand() % 2 == 0 ? 1 : -1;
+            x = crt_rand() % (w / 2) * sign + left + w / 2;
+            sign = crt_rand() % 2 == 0 ? 1 : -1;
+            y = crt_rand() % (h / 2) * sign + top + h / 2;
+            uint32_t *pickable = &P(uint32_t, P(uint8_t *, P(uint8_t *, u, 4), 0x34), 0x44);
+            uint32_t was = *pickable;
+            *pickable = 1;
+            picked = SpriteIsPicked(I(void *, ISO_HSL), P(void *, u, 4), x - I(int32_t, 0xcd82), y - I(int32_t, 0xcd86));
+            *pickable = was;
+        }
+        if (tries == 0x32) {
+            iso_debug_print();
+            return 0;
+        }
+        slot = (int32_t)effect_slot_take(1, 0);
+        *slotp = (int16_t)slot;
+        if (slot >= 0 && slot < I(uint16_t, ISO_FX_SPRITES_N)) {
+            sp = P(void *, I(uint8_t *, ISO_FX_SPRITES), 6 + slot * 0xe);
+            SpriteSetLevel(I(void *, ISO_HSL), sp, P(int16_t, u, 0x66) + 5);
+            iso_debug_print();
+            SpriteSetPosition(I(void *, ISO_HSL), sp, x, y, 0);
+            SpriteSetProcessMsgs(I(void *, ISO_HSL), sp, 1);
+        }
+    } else {
+        slot = *slotp;
+    }
+    if (slot >= 0 && slot < I(uint16_t, ISO_FX_SPRITES_N)) {
+        sp = P(void *, I(uint8_t *, ISO_FX_SPRITES), 6 + slot * 0xe);
+        SpriteEmptyQueue(I(void *, ISO_HSL), sp);
+        SpriteReplaceCellRange(I(void *, ISO_HSL), I(void *, 0x1822), sp, P(uint32_t, row, 0x14), 0,
+                               P(uint32_t, row, 0x18));
+        SpriteSetPosition(I(void *, ISO_HSL), sp, x, y, 0);
+        if (I(int32_t, 0x13c))
+            IsoSetBlitProc(g_iso, sp, 0x1f9);
+        SpriteSendMessage(I(void *, ISO_HSL), sp, 1, (uint32_t *)ORIG_PTR(0x10157334));
+        MSG_PLAY[1] = 0;
+        MSG_PLAY[2] = P(uint32_t, row, 0x18) - 1;
+        MSG_PLAY[3] = 0x60;
+        SpritePostMessage(I(void *, ISO_HSL), sp, 4, MSG_PLAY);
+        SpritePostMessage(I(void *, ISO_HSL), sp, 4, (uint32_t *)ORIG_PTR(0x10157338));
+    }
+    return 1;
+}
+
+/* 0x1006cff3: shows a unit's damage effects (row +0x1bd of table 0x1990; none for rows 0 and
+ * 0x46): for each of the row's effects (+8) a new effect sprite replaces the one in slot
+ * +0x1b5, one level above the unit, playing frames +0x14 + k * +0x18 once at the row
+ * number's speed. Placed half the unit's height (+0xba) down; for row 0x40 only kinds
+ * 0x40-0x9f are moved down, and kinds 0x28-0x2f by their sprite's offset plus a table 0x1964
+ * entry (by kind and +0x145). 0 without a unit or effects */
+int32_t __cdecl unit_damage_effects(uint32_t id)
+{
+    uint8_t *u = unit_ptr(id);
+    if (!u)
+        return 0;
+    int16_t kind = P(int16_t, u, 0x1bd);
+    if (kind == 0 || kind == 0x46)
+        return 0;
+    uint8_t *row = weapon_row(kind);
+    for (int32_t k = 0; k < P(int32_t, row, 8); k++) {
+        int32_t slot = (int32_t)effect_slot_take(1, 0);
+        if (slot < 0 || slot >= I(uint16_t, ISO_FX_SPRITES_N))
+            continue;
+        uint8_t *fx = I(uint8_t *, ISO_FX_SPRITES);
+        int16_t *slotp = &P(int16_t, u, 0x1b5 + k * 2);
+        if (*slotp >= 0) {
+            SpriteHide(I(void *, ISO_HSL), P(void *, fx, 6 + *slotp * 0xe), 1);
+            SpriteEmptyQueue(I(void *, ISO_HSL), P(void *, fx, 6 + *slotp * 0xe));
+        }
+        *slotp = (int16_t)slot;
+        void *sp = P(void *, fx, 6 + slot * 0xe);
+        SpriteSetLevel(I(void *, ISO_HSL), sp, P(int16_t, u, 0x66) + 5);
+        int32_t x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54);
+        int32_t type = P(int32_t, u, 0xc);
+        if (kind == 0x40) {
+            if (type >= 0x28 && type <= 0x2f) {
+                uint8_t *t = I(uint8_t *, 0x1964);
+                int32_t *off = (int32_t *)(P(uint8_t *, t, 0) + P(int32_t, t, 0x2c) * (type - 0x28) * 8 +
+                                           P(uint16_t, u, 0x145) * 8);
+                uint8_t *cel = P(uint8_t *, P(uint8_t *, P(uint8_t *, u, 4), 0x24), 0x38);
+                if (off[0] == 0 && off[1] == 0) {
+                    y += P(int32_t, cel, 0x18);
+                } else {
+                    x += P(int32_t, cel, 0x14) + off[0];
+                    y += P(int32_t, cel, 0x18) + off[1];
+                }
+            } else if (type > 0x3f && type < 0xa0) {
+                y += P(uint16_t, u, 0xba) >> 1;
+            }
+        } else {
+            y += P(uint16_t, u, 0xba) >> 1;
+        }
+        SpriteSetProcessMsgs(I(void *, ISO_HSL), sp, 1);
+        SpriteReplaceCellRange(I(void *, ISO_HSL), I(void *, 0x1822), sp,
+                               P(int32_t, row, 0x18) * k + P(int32_t, row, 0x14), 0, P(uint32_t, row, 0x18));
+        SpriteSetPosition(I(void *, ISO_HSL), sp, x, y, 0);
+        SpriteSendMessage(I(void *, ISO_HSL), sp, 1, (uint32_t *)ORIG_PTR(0x10157334));
+        MSG_PLAY[1] = 0;
+        MSG_PLAY[2] = P(uint32_t, row, 0x18) - 1;
+        MSG_PLAY[3] = (uint32_t)(int32_t)kind;
+        SpritePostMessage(I(void *, ISO_HSL), sp, 4, MSG_PLAY);
+        SpritePostMessage(I(void *, ISO_HSL), sp, 4, (uint32_t *)ORIG_PTR(0x10157338));
+    }
+    return 1;
+}
+
 /* 0x1006cc29: a free one of the unit's two attachment slots (+0x1bf) for an explosion: an
  * empty one, or one whose effect has ended (cleared). 0 if both are taken or no unit */
 int32_t __cdecl unit_attach_slot(uint16_t unit, int32_t *slot)
@@ -474,6 +646,45 @@ int32_t __cdecl unit_effects_clear(uint16_t unit)
     }
     P(int16_t, u, 0x1b3) = -1;
     unit_set_report_kind(unit);
+    return 1;
+}
+
+/* 0x1006d672: keeps a unit's effects (slots +0x1b5) on it: each one is put one level above
+ * the unit and at its position, spread back along its motion (+0x13d/+0x141, divided by the
+ * row's effect count, times 3, per effect); kinds 0x28-0x2f as in unit_damage_effects. 1, or
+ * 0 without a unit; nothing for row 0x46 */
+int32_t __cdecl unit_effects_follow(uint32_t id)
+{
+    uint8_t *u = unit_ptr(id);
+    if (!u)
+        return 0;
+    if (P(int16_t, u, 0x1bd) == 0x46)
+        return 1;
+    uint8_t *row = weapon_row(P(int16_t, u, 0x1bd));
+    int32_t n = P(int32_t, row, 8);
+    int32_t sx = P(int32_t, u, 0x13d) / n * 3, sy = P(int32_t, u, 0x141) / n * 3;
+    for (int32_t k = 0; k < P(int32_t, row, 8); k++) {
+        int16_t slot = P(int16_t, u, 0x1b5 + k * 2);
+        if (slot < 0)
+            continue;
+        int32_t x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54);
+        int32_t type = P(int32_t, u, 0xc);
+        if (type >= 0x28 && type <= 0x2f) {
+            uint8_t *t = I(uint8_t *, 0x1964);
+            int32_t *off = (int32_t *)(P(uint8_t *, t, 0) + P(int32_t, t, 0x2c) * (type - 0x28) * 8 +
+                                       P(uint16_t, u, 0x145) * 8);
+            uint8_t *cel = P(uint8_t *, P(uint8_t *, P(uint8_t *, u, 4), 0x24), 0x38);
+            if (off[0] == 0 && off[1] == 0) {
+                y += P(int32_t, cel, 0x18);
+            } else {
+                x += P(int32_t, cel, 0x14) + off[0];
+                y += P(int32_t, cel, 0x18) + off[1];
+            }
+        }
+        void *sp = P(void *, I(uint8_t *, ISO_FX_SPRITES), 6 + slot * 0xe);
+        SpriteSetLevel(I(void *, ISO_HSL), sp, P(int16_t, u, 0x66) + 5);
+        SpriteSetPosition(I(void *, ISO_HSL), sp, x - k * sx, y - k * sy, 0);
+    }
     return 1;
 }
 

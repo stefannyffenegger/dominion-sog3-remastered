@@ -10,5 +10,15 @@ void __cdecl ai_condition_update(int32_t player, uint8_t *c);
 int32_t __cdecl ai_condition_true(void);
 int32_t __cdecl ai_squad_attacked(int32_t player, int32_t kind);
 int32_t __cdecl ai_condition_difficulty(int32_t player, uint32_t op, int32_t value);
+int32_t __cdecl ai_condition_unseen(int32_t self, int32_t player, uint32_t op, int32_t value);
+int32_t __cdecl ai_condition_clock(int32_t player, uint32_t op, int32_t value);
+int32_t __cdecl ai_condition_materials(int32_t self, int32_t player, uint32_t op, int32_t value);
+int32_t __cdecl ai_condition_units(int32_t self, int32_t player, uint32_t op, int32_t value);
+int32_t __cdecl ai_condition_units_value(int32_t self, int32_t player, uint32_t op, int32_t value);
+int32_t __cdecl ai_condition_others(int32_t self, int32_t player, uint32_t op, int32_t value);
+int32_t __cdecl ai_condition_all(int32_t self, int32_t player, uint32_t op, int32_t value);
+int32_t __cdecl ai_condition_kind(int32_t self, int32_t player, int32_t kind, uint32_t op, int32_t value);
+int32_t __cdecl ai_condition_home_units(int32_t player, uint32_t op, int32_t value);
+int32_t __cdecl ai_condition_home_kind(int32_t player, int32_t kind, uint32_t op, int32_t value);
 
 #endif

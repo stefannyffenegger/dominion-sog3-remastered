@@ -235,5 +235,6 @@
 #include "structcmd.h"
 #include "buildresults.h"
 #include "aitask2.h"
+#include "vehcargo.h"
 
 #endif
