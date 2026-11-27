@@ -223,5 +223,9 @@
 #include "netready.h"
 #include "netcargo.h"
 #include "netleave.h"
+#include "netping.h"
+#include "netrequest.h"
+#include "netreceive.h"
+#include "netsetup.h"
 
 #endif

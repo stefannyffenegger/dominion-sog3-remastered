@@ -706,6 +706,60 @@ The game logic: Ion Storm's "Isometric Engine PlugIn", an engine plugin (`RtLibI
 
 * Checked, parts 238-245 together (two rounds): chain, structures, fight, recon, destroy and board matches with ours hosting an original and the reverse, with no faults and within the usual differences. The destroy po health differences ran 30-69 against an earlier 28-36. Single-player unit state log: 948-990.
 
+### Parts 246-248: round trips to the host, men and materials, a target cleared (`netping.c`, 6 functions, 0x10041fe4-0x10042b05)
+* **`net_send_ping` / `net_receive_ping` (0x10041fe4, 0x100420ab):** a player other than the host pings it (0xc63, 9 bytes): the time, its id, and its longest trip since the last ping, which starts over.
+  * The host keeps the largest of those (iso+0xd887) and sends the message back.
+  * Back at the sender, only the last ping counts: the trip goes to the host's +0x2fc0 slot and into the longest.
+  * The original first clears the slot when the host has network flag 3, then writes it anyway; ours only writes it.
+* **`net_send_resources` / `net_receive_resources` (0x1004275c, 0x10042863):** a player other than the host sends its men and materials (0xc65, 12 bytes); the host stores them in that player's record.
+* **`net_send_clear_target` / `net_receive_clear_target` (0x100429be, 0x10042a26):** a unit's target cleared (0xc67, 10 bytes; the original leaves the last four unset, ours sends 0). The receiver also clears +0xc2 and +0x18b.
+* **Left original, not reached:** 0x10041cca, 0x100422eb (a player's defeat or win to the host, 0xc64), 0x10042425 (its announcement), 0x10042902 and 0x1004296a (0xc66).
+
+### Parts 249-251: the interface's build and sell requests (`netrequest.c`, 5 functions, 0x10042c54-0x1004320f)
+* **`IsoSendWXPInfoChange` (0x10042c54):** the host sends one string of its table at iso+0x18f0 (0x104 bytes each) to a player (0xbb9). The original also tests the string's address for 0, which is never true once the table exists; ours keeps the test.
+* **`IsoRequestAddUnit` (0x10042d4f):** build a unit. A player other than the host asks the host (0xc21, the 28-byte build request; the original leaves the id unset, ours sends 0); otherwise it is built here through `net_receive_build_request`, as a request from player+1. It also writes "Request add unit from …" to the debugger, kept.
+* **`net_sale_pending` (0x10042ef3):** a unit waits for the host to sell it (+0x3e bit 29) for 3 seconds; then the wait ends.
+* **`IsoSendSellUnitRequest` (0x10043010):** sell a unit, deselected first, for now plus the network delay.
+  * Outside a network game, it is sold right away.
+  * A player other than the host asks the host (0xc3a) and starts the wait.
+  * The host handles it as a request from its own id, not id+1; the receiver never reads the sender.
+* **`mark_for_sale` (0x1004315b):** marks a structure (+0x3e bit 31) for `sell_marked`, which sells them one at a time.
+* **Left original, not reached:** the small exports from 0x10042b05 to 0x10042c0d, and `IsoRequestAll` (0x10042e7e).
+
+### Parts 252-253: the session's messages to their handlers (`netreceive.c`, 2 functions, 0x1004320f-0x100443d3)
+* **`IsoReceiveSysMsg` (0x1004320f):** system message 5 (a player gone) or 0x31 (this player gone). Unless that player has already left (network flag 8), it gets flag 5 and iso+0xd949 is set.
+* **`IsoReceiveMsg` (0x10043435):** the game's 75 message types, each to its handler with the message from the session's transfer buffer (DPGetTransferBuf, 0x10112080). Ours looks them up in a table, read from the original's two jump tables.
+  * Most handlers take (iso, sender, message). 0xc2a, 0xc2c and 0xc2d take (sender, message). 0xbbc and 0xbbd get the message's first dword, and 0xc4d and 0xce4 get no message.
+  * Sending all units to a player: 0xc23 (only on the host) starts it, and 0xc25 sends the next unit after the id in the message's first byte (only that byte is read). The end goes out with 0xc28. 0xc27 asks a stub that returns 0, so it does nothing.
+  * The ping (0xc63) is not among them.
+
+### Parts 255-257: the message queue and the network thread (`netreceive.c`, 3 functions, 0x100443d3-0x1004527f and 0x10045ab0)
+* **`net_queue_receive` (0x10044f23):** a message from the session, already read into the queue at its write position. Some types are handled at once:
+  * ticks (0xc30), pings (0xc63), 0xc60, 0xc32, 0xc33 and 0xc62;
+  * a system message, or 7 (this player gone), goes to `IsoReceiveSysMsg`;
+  * other types up to 3000 are dropped; 2 also sets iso+0xd904.
+* The rest stay queued: the entry gets the sender and its length, and the position wraps to 0 near the end of the 128 KB queue. 0xc5d first calls `net_started`. An empty locked section in front of it is kept.
+* **`net_deliver` (0x100443d3):** a queued message to its handler, through the same table as `IsoReceiveMsg` (0xc5a and 0xc5d still read the session's transfer buffer). A message for a later tick waits.
+  * **Original slip:** the test meant for types 3000-3999 is always true, so every type waits for its tick. Kept.
+* **`IsoNetworkLoop` (0x10045ab0):** the network thread. It waits on its three events and reads each waiting message (up to 0x200 bytes) into the queue for `net_queue_receive`. It ends through the original's `_endthreadex` when iso+0xd803 is set.
+
+### Part 258: starting the network side of a match (`netsetup.c`, 0x100452d7)
+* **`IsoInitNetProcess` (0x100452d7):** sets up the network side of a match:
+  * the host and the session's game data;
+  * clocks, and from dominion.ini `ResourceUpdate` (default 1666) and `PauseNetForTaskSwitch`;
+  * every player's network flags reset, with timeout 45; this player gets 60 unless it hosts;
+  * the 128 KB queue, the events and the five locks;
+  * the network thread, started through the original's `_beginthreadex` at the original `IsoNetworkLoop` address, so it runs ours.
+* A player other than the host then sends its first turn.
+* Checked, parts 246-258 (two rounds, the second after the dispatcher was split): chain, structures, fight, recon, destroy and board matches with ours hosting an original and the reverse, with no faults and within the usual differences (destroy po health 22-58). Single-player unit state log: the first run after installing split at 866 and then 857 in the two rounds; the runs after it reached 952-1001. Tick 857 is the same split as the part 237 run, a known fork point, and these functions do not run in single player.
+
+### Part 254: small exports for setting up a network game (`netsetup.c`, 5 functions, 0x1004527f-0x10047f9f)
+* **`IsoInitChat` (0x1004616f):** the five chat windows from a resource table. Each window has two resources, and the first one's sprite goes to level 0x6018. Their text (iso+0xa22) is cleared, and a font resource and a value are kept.
+* **`IsoSetNetDelay`, `IsoSetHostOptions` (0x1004527f, 0x100463f5):** store the network delay (iso+0xd867) and three host options (+0xd9ca, +0xd9ce, +0xd9d6).
+* **`IsoSendReadyToStart` (0x1004643c):** this player is ready. A player other than the host counts itself and tells the host (0xc48, with the five table checksums), then counts itself again, so twice; kept. The host starts the game when every player in the session is ready.
+* **`IsoSetNetworkTimer` (0x10047f2d):** a timer different from the current one starts now with its value.
+* The functions between them come in later parts.
+
 ### Open items (as of part 223)
 * **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.
 * **Next step:** every game function the tests reach is now ours, except 0x10060cfd (runs before the hooks) and 0x1006f7d3 (too short to hook). The 1,099 game functions left were never reached by a test, so porting them needs new test scenarios first. Earlier list note: from 0x100f4599 (list the live ones with `work/tmp/iso/live.txt`). Left original, not reached: 0x1008d1b1 ("Host migrated"), `IsoGetPause`, 0x1008de6e-0x1008f31e, 0x10091400, 0x1009167e, 0x100921f5-0x10092ade, 0x10092dfc-0x100933da, `IsoFreeColorLookUpTables`, the AI record file functions (0x1009c6bb-0x1009c755, 0x1009c84d), 0x1009d1ff, 0x100a2b0a, `IsoColonySpaceAvail`, 0x100a4161, `IsoSetMenMat`, `IsoInitBuildStart`, `IsoCancelBuild`, `IsoGetTabset`, `IsoInitIntfFXTable`, `IsoSetTechLevel`, `IsoBuildingOnTabset`, `IsoDisplayRefineryInfo`, 0x100a6e30, 0x100a6e59, 0x100b0837 (transport creation), 0x100b2715, 0x100b2953, 0x100b31e0 (reached only without a map), 0x100c8773 and 0x100c883f (the path finder's range check and its search for a free cell near a blocked goal), 0x100caf39 and 0x100cb194 (a vehicle backing out of a blocked cell), 0x100ce61d (a patrol meeting an enemy wall post), 0x100cf7cf (whether an enemy wall lies ahead), 0x100b380a, `IsoFindObject`, `IsoGetPlayerId`, `IsoGetScrollRate`, and everything between 0x1007eb13 and 0x1008c755. Parts go on in address order. Run the state checks when the machine is idle, with an all-original run alongside. Watch for a split at tick 949 (seen twice, parts 139 and 141, both the first run after an install, and a third time at part 230, again the first run after an install, where the two reruns reached 980-990; the two runs were identical to the end, about 1 run in 15 then; not reproduced in 14 targeted runs; never in 7 all-original runs): if it comes back more often, bisect it with `DOMINION_ISO_ORIGINAL`.
