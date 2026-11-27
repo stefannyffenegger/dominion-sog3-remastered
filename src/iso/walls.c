@@ -1,4 +1,4 @@
-/* The game logic, 0x100787e3-0x10079568: wall segments between two of a player's wall posts:
+/* The game logic, 0x100787e3-0x10079568: a wall post next to a cell, wall segments between two of a player's wall posts:
  * a record (0x86 bytes, at 0xe123, 0xe11f of them) with the two posts, the direction and
  * up to 20 cells with their wall pieces. */
 #include "iso_core.h"
@@ -7,6 +7,8 @@
 #include "intfwave.h"
 #include "lineofsight.h"
 #include "power.h"
+#include "recon.h"
+#include "unitrel.h"
 #include "walls.h"
 
 #define STEP ((const int8_t *)ORIG_PTR(0x1013b468))
@@ -16,8 +18,6 @@
 #define posts_too_close ORIG(int(__cdecl *)(uint8_t *, uint8_t *), 0x100d1e0f)
 #define units_between ORIG(int32_t(__cdecl *)(uint8_t *, uint8_t *, int32_t *), 0x100d2083)
 #define route_neighbour ORIG(uint32_t(__cdecl *)(int16_t, int16_t), 0x10077b2b)
-#define route_split ORIG(void(__cdecl *)(uint32_t, uint32_t, int), 0x10079c6c)
-#define segment_find ORIG(uint32_t(__cdecl *)(int16_t, int16_t), 0x10079568)
 
 static uint8_t *unit_ptr(int32_t id) { return I(uint8_t **, ISO_UNITS)[id]; }
 
@@ -26,6 +26,88 @@ int32_t __cdecl unit_is_post(int16_t unit)
 {
     uint8_t *u = unit_ptr(unit);
     return u && P(int32_t, u, 0xc) >= 0x40 && P(int32_t, u, 0xc) <= 0x4f;
+}
+
+#define CELL(x, y) I(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
+#define CELL_ID(c) ((c) >> 16 & 0xfff)
+
+/* is the unit in a cell a wall post whose route record faces back along `d`? */
+static int post_facing(uint32_t c, int32_t d)
+{
+    return CELL_ID(c) && unit_is_post((int16_t)CELL_ID(c)) && unit_route_kind1((int16_t)CELL_ID(c), (int16_t)((d - 4) & 7)) == 1;
+}
+
+/* 0x1007883c: the wall post a wall cell (x, y) belongs to, and in `dir` (a short) the
+ * direction towards it; -1 (0xffff) and -1 if none. A marked cell (bit 15) first looks at its
+ * eight neighbours: an unmarked wall cell (bit 14) is moved to, a post facing back is taken.
+ * Then the neighbours of the cell reached are searched the same way, noting the directions
+ * of unmarked wall cells, and along each of those up to 19 cells for any post. Only the low 16
+ * bits of the result count; the original's upper bits are left over, ours are 0 */
+uint32_t __cdecl wall_post_near(int32_t x, uint32_t y, int16_t *dir)
+{
+    int16_t found = -1, n = 0, ways[8];
+    *dir = -1;
+    line_visit(x, (int32_t)y);
+    if (CELL(x, y) >> 15 & 1) {
+        /* when nothing is found the original walks the neighbours once more, only calling
+         * the empty line_visit */
+        for (int16_t d = 0; d < 8; d++) {
+            int32_t nx = STEP[(y & 1) * 2 + d * 4] + x;
+            uint32_t ny = (uint32_t)(STEP[(y & 1) * 2 + d * 4 + 1] + (int32_t)y);
+            if (map_cell_valid(nx, (int32_t)ny) != 1)
+                continue;
+            line_visit(nx, (int32_t)ny);
+            uint32_t c = CELL(nx, ny);
+            if ((c >> 14 & 1) && !(c >> 15 & 1)) {
+                x = nx;
+                y = ny;
+                break;
+            }
+            if (post_facing(c, d)) {
+                found = (int16_t)CELL_ID(c);
+                *dir = d;
+                break;
+            }
+        }
+    }
+    if (found < 0) {
+        for (int16_t d = 0; d < 8; d++) {
+            int32_t nx = STEP[(y & 1) * 2 + d * 4] + x;
+            uint32_t ny = (uint32_t)(STEP[(y & 1) * 2 + d * 4 + 1] + (int32_t)y);
+            if (map_cell_valid(nx, (int32_t)ny) != 1)
+                continue;
+            line_visit(nx, (int32_t)ny);
+            uint32_t c = CELL(nx, ny);
+            if ((c >> 14 & 1) && !(c >> 15 & 1))
+                ways[n++] = d;
+            if (post_facing(c, d)) {
+                found = (int16_t)CELL_ID(c);
+                *dir = d;
+                break;
+            }
+        }
+    }
+    if (found < 0) {
+        for (int16_t k = 0; k < n; k++) {
+            int16_t d = ways[k];
+            int32_t nx = x + STEP[d * 4 + (y & 1) * 2];
+            uint32_t ny = y + (uint32_t)(int32_t)STEP[d * 4 + (y & 1) * 2 + 1];
+            for (int32_t steps = 1; steps <= 0x13 && map_cell_valid(nx, (int32_t)ny) == 1; steps++) {
+                line_visit(nx, (int32_t)ny);
+                uint32_t c = CELL(nx, ny);
+                if (CELL_ID(c) && unit_is_post((int16_t)CELL_ID(c))) {
+                    found = (int16_t)CELL_ID(c);
+                    *dir = d;
+                    break;
+                }
+                nx += STEP[d * 4 + (ny & 1) * 2];
+                ny += (uint32_t)(int32_t)STEP[d * 4 + (ny & 1) * 2 + 1];
+            }
+            if (found > 0)
+                break;
+        }
+    }
+    return (uint16_t)found;
 }
 
 /* 0x10079430: a free segment record (in use 0, no posts), or a new one: the table grows by
@@ -236,6 +318,150 @@ int16_t __cdecl wall_piece_at(int32_t x, uint32_t y, uint16_t dir, uint32_t owne
 #define MSG_ANIM ((uint32_t *)ORIG_PTR(0x101572c0))
 #define MSG_LOOP ((uint32_t *)ORIG_PTR(0x10157338))
 
+/* 0x10079568: the segment record joining posts `a` and `b` (either way round), or -1
+ * (0xffff). Only the low 16 bits count; the original's upper bits are left over, ours are 0 */
+uint32_t __cdecl segment_find(int16_t a, int16_t b)
+{
+    for (int16_t k = 0; k < SEG_N; k++) {
+        uint8_t *r = SEGS + k * 0x86;
+        if ((P(int16_t, r, 4) == a && P(int16_t, r, 6) == b) || (P(int16_t, r, 4) == b && P(int16_t, r, 6) == a))
+            return (uint16_t)k;
+    }
+    return 0xffff;
+}
+
+/* 0x1007a029: a cell loses its wall bits (0, 1, 14 and 15) */
+void __cdecl wall_cell_clear(int32_t x, int32_t y)
+{
+    line_visit(x, y);
+    CELL(x, (uint32_t)y) &= ~(uint32_t)0xc003;
+}
+
+/* 0x10079ffd: frees wall piece `k` (+10 bit 0) */
+void __cdecl wall_piece_free(int16_t k) { P(uint32_t, I(uint8_t *, 0x1b13), 10 + k * 0xe) &= 0xfffffffe; }
+
+/* 0x10079f0a: removes the wall piece of a segment's cell entry (+0 the piece, +2/+4 the
+ * cell): the cell is cleared (in an even direction also the cells beside it), the sprite
+ * hidden and stopped, the piece freed */
+void __cdecl wall_piece_remove(int16_t *e, uint16_t dir)
+{
+    wall_cell_clear(e[1], e[2]);
+    if (!(dir & 1))
+        cells_unmark_beside(e[1], (uint32_t)(int32_t)e[2], (int16_t)dir);
+    void *sp = P(void *, I(uint8_t *, 0x1b13), 6 + e[0] * 0xe);
+    SpriteEmptyQueue(I(void *, ISO_HSL), sp);
+    SpriteHide(I(void *, ISO_HSL), sp, 1);
+    SpriteSetProcessMsgs(I(void *, ISO_HSL), sp, 0);
+    wall_piece_free(e[0]);
+}
+
+/* 0x1007a090: marks again the cells around a post's walls: for each direction with a route
+ * record of kind 1, in an even direction the cells one direction either way, in an odd one
+ * the cell in that direction */
+void __cdecl post_mark_sides(int16_t post)
+{
+    for (int16_t d = 0; d < 8; d++) {
+        if (unit_route_kind1(post, d) != 1)
+            continue;
+        uint8_t *u = unit_ptr(post);
+        int x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54), a, b;
+        IsoVTilePos(g_iso, &x, &y, &a, &b);
+        uint32_t py = (uint32_t)y;
+        if (!(d & 1)) {
+            uint16_t t = (uint16_t)(d + 1) & 7;
+            wall_side_cell_set(STEP[(py & 1) * 2 + (int16_t)t * 4] + x, (int32_t)(STEP[(py & 1) * 2 + (int16_t)t * 4 + 1] + py));
+            t = (uint16_t)(d - 1) & 7;
+            wall_side_cell_set(STEP[(py & 1) * 2 + (int16_t)t * 4] + x, (int32_t)(STEP[(py & 1) * 2 + (int16_t)t * 4 + 1] + py));
+        } else {
+            wall_cell_set(STEP[(py & 1) * 2 + d * 4] + x, (int32_t)(STEP[(py & 1) * 2 + d * 4 + 1] + py));
+        }
+    }
+}
+
+/* 0x10079c6c: takes down the wall between posts `a` and `b`: a standing segment (kind 1)
+ * loses its pieces. With `remove` 1 the record is freed and both posts forget the route;
+ * otherwise it becomes kind 2. Then the cells around both posts are marked again */
+void __cdecl route_split(uint32_t a, uint32_t b, int32_t remove)
+{
+    int16_t seg = (int16_t)segment_find((int16_t)a, (int16_t)b);
+    if (seg < 0)
+        return;
+    unit_direction(a, b);
+    uint8_t *r = SEGS + seg * 0x86;
+    if (P(int32_t, r, 0) == 1) {
+        uint16_t dir = P(uint16_t, r, 8);
+        int32_t n = P(int32_t, r, 10);
+        for (int32_t k = 0; k < n; k++)
+            wall_piece_remove((int16_t *)(SEGS + seg * 0x86 + k * 6 + 0xe), dir);
+        P(int32_t, SEGS + seg * 0x86, 10) = 0;
+    }
+    if (remove == 1) {
+        r = SEGS + seg * 0x86;
+        P(int32_t, r, 0) = 0;
+        P(int16_t, r, 4) = 0;
+        P(int16_t, r, 6) = 0;
+        uint8_t *ua = unit_ptr((int16_t)a), *ub = unit_ptr((int16_t)b);
+        int16_t d = unit_direction(a, b);
+        P(int16_t, ua, 0x372 + d * 2) = -1;
+        P(int16_t, ub, 0x372 + (int16_t)((uint16_t)(d - 4) & 7) * 2) = -1;
+    } else {
+        P(int32_t, SEGS + seg * 0x86, 0) = 2;
+    }
+    post_mark_sides((int16_t)a);
+    post_mark_sides((int16_t)b);
+}
+
+/* 0x1007a5f1: a wall post is going: its power is taken off, and in each of the four axes
+ * the walls on both sides come down. Where it had walls on both sides of an axis, the two
+ * posts at their far ends are joined directly when they belong to the same player and both
+ * have walls on (+0x42) and are not flagged +0x3e bit 12. When walls came down on one side
+ * only and the post's player is not allied to the local player, the map is scouted again.
+ * The two ends are passed as 32-bit reads of a short array, as in the original: the upper
+ * half is the next entry, and for the last axis the low half of the count after the array */
+void __cdecl post_removed(uint32_t post)
+{
+    uint16_t ends[10];
+    memset(ends, 0, sizeof ends);
+    power_structure_removed(post);
+    int32_t lone = 0;
+    for (int16_t d = 0; d < 4; d++) {
+        uint16_t back = (uint16_t)(d - 4) & 7;
+        uint32_t na = route_neighbour((int16_t)post, d);
+        int32_t a = (int16_t)na;
+        if (a > 0 && a < 2000) {
+            route_split(post, (uint32_t)a, 1);
+            lone++;
+        }
+        uint32_t nb = route_neighbour((int16_t)post, (int16_t)back);
+        int32_t b = (int16_t)nb;
+        if (b > 0 && b < 2000) {
+            route_split(post, (uint32_t)b, 1);
+            lone++;
+        }
+        if (a > 0 && b > 0) {
+            ends[d] = (uint16_t)na;
+            ends[(int16_t)back] = (uint16_t)nb;
+            lone -= 2;
+        }
+    }
+    ends[8] = (uint16_t)lone;
+    for (int16_t d = 0; d < 4; d++) {
+        uint16_t back = (uint16_t)(d - 4) & 7;
+        if ((int16_t)ends[d] > 0 && (int16_t)ends[(int16_t)back] > 0) {
+            uint8_t *ua = unit_ptr((int16_t)ends[d]), *ub = unit_ptr((int16_t)ends[(int16_t)back]);
+            if (P(uint8_t, ub, 0x14) == P(uint8_t, ua, 0x14) && P(int16_t, ua, 0x42) && !(P(uint32_t, ua, 0x3e) >> 12 & 1) &&
+                P(int16_t, ub, 0x42) && !(P(uint32_t, ub, 0x3e) >> 12 & 1)) {
+                uint32_t a32, b32;
+                memcpy(&a32, &ends[d], 4);
+                memcpy(&b32, &ends[(int16_t)back], 4);
+                wall_segment_build(a32, b32);
+            }
+        }
+    }
+    if (lone > 0 && !players_allied(P(uint8_t, unit_ptr((int32_t)(post & 0xffff)), 0x14), (uint16_t)I(uint32_t, 0x1b65)))
+        recon_rescout();
+}
+
 /* 0x1007aa2b: like walls_connect, for posts being built: not when a wall already runs that
  * way (route kind 1); when they are too close, a post standing between them splits the old
  * segment instead (and nothing is connected). 1 if connected */
@@ -262,6 +488,186 @@ int32_t __cdecl walls_connect_new(uint32_t a, uint32_t b)
     }
     if (wall_segment_build(a, b) >= 0)
         wall_crush_between(ua, ub);
+    return 1;
+}
+
+/* 0x1007abf1: when the route record from `a` towards `b` is not of kind 2, the wall between
+ * them is taken down (the record kept as kind 2). 1 if it was */
+int32_t __cdecl wall_drop_unless_down(uint32_t a, uint32_t b)
+{
+    int16_t d = unit_direction(a, b);
+    int32_t r = unit_route_kind2((int16_t)a, d);
+    if (r != 1)
+        route_split(a, b, 0);
+    return r != 1;
+}
+
+#define beacon_arrow_show ORIG(void(__cdecl *)(int32_t, int32_t, int16_t, int32_t), 0x1007b7b2)
+
+/* 0x1007b759: whether a unit is of types 0x44-0x4f (posts that are not walls) */
+int32_t __cdecl unit_is_tower(int16_t unit)
+{
+    uint8_t *u = unit_ptr(unit);
+    return u && P(int32_t, u, 0xc) >= 0x44 && P(int32_t, u, 0xc) <= 0x4f;
+}
+
+/* 0x1007ba1b: stops beacon direction sprite `dir` (the second set of eight with `second`)
+ * with message 0x10157324 */
+void __cdecl beacon_arrow_stop(int16_t dir, int32_t second)
+{
+    if (second == 1)
+        dir += 8;
+    SpriteEmptyQueue(I(void *, ISO_HSL), I(void *, 0x32 + dir * 0xe));
+    SpriteSendMessage(I(void *, ISO_HSL), I(void *, 0x32 + dir * 0xe), 1, (uint32_t *)ORIG_PTR(0x10157324));
+}
+
+/* 0x1007ba95: the unit in one of the cells beside (x, y), 1 and 3 directions either way from
+ * `dir` (in that order), or -1 (0xffff). Only the low 16 bits count */
+uint32_t __cdecl unit_beside(int32_t x, uint32_t y, int16_t dir)
+{
+    static const int16_t turn[4] = {1, 3, -3, -1};
+    for (int k = 0; k < 4; k++) {
+        uint16_t d = (uint16_t)(dir + turn[k]) & 7;
+        int32_t nx = STEP[(y & 1) * 2 + (int16_t)d * 4] + x;
+        uint32_t ny = (uint32_t)(STEP[(y & 1) * 2 + (int16_t)d * 4 + 1] + (int32_t)y);
+        if (map_cell_valid(nx, (int32_t)ny) == 1 && CELL_ID(CELL(nx, ny)))
+            return CELL_ID(CELL(nx, ny));
+    }
+    return 0xffff;
+}
+
+/* step one cell in direction d (both coordinates from the old row's parity) */
+static void step_dir(int32_t *x, uint32_t *y, int16_t d)
+{
+    int32_t dx = STEP[d * 4 + (*y & 1) * 2], dy = STEP[d * 4 + (*y & 1) * 2 + 1];
+    *x += dx;
+    *y += (uint32_t)dy;
+}
+
+/* the cell (x, y) if it is on the map (visited), else 0 with *ok 0 */
+static uint32_t cell_at(int32_t x, uint32_t y, int *ok)
+{
+    *ok = map_cell_valid(x, (int32_t)y) == 1;
+    if (!*ok)
+        return 0;
+    line_visit(x, (int32_t)y);
+    return CELL(x, y);
+}
+
+/* the post at the far end of the line from a post being placed in direction d, or 0 */
+static uint16_t beacon_target(int32_t x0, uint32_t y0, int16_t d)
+{
+    int32_t x = STEP[(y0 & 1) * 2 + d * 4] + x0;
+    uint32_t y = (uint32_t)(STEP[(y0 & 1) * 2 + d * 4 + 1] + (int32_t)y0);
+    int16_t steps = 0;
+    int ok;
+    uint32_t c;
+    if (!(d & 1)) {
+        int16_t tower = 0;
+        for (;; steps++) {
+            if (steps > 0x13 || map_cell_valid(x, (int32_t)y) != 1)
+                return 0;
+            line_visit(x, (int32_t)y);
+            c = CELL(x, y);
+            if (c >> 14 & 1)
+                return 0;
+            uint16_t id = (uint16_t)CELL_ID(c);
+            if (id && unit_is_post((int16_t)id) && steps > 0) {
+                if (unit_is_wall((int16_t)id) == 1) {
+                    if (!line_squeezed(x0, y0, x, y, d))
+                        return id;
+                } else {
+                    uint8_t *u = unit_ptr(id);
+                    int ux = P(int16_t, u, 0x52), uy = P(int16_t, u, 0x54), a, b;
+                    int32_t cell = IsoVTilePos(g_iso, &ux, &uy, &a, &b);
+                    if (I(int32_t, ISO_MAP_W) * (int32_t)y + x == cell) {
+                        if (tower < 1 || id == tower)
+                            return id;
+                        return 0;
+                    }
+                }
+            }
+            if (c & 1)
+                return 0;
+            int16_t by = (int16_t)unit_beside(x, y, d);
+            if (by >= 0) {
+                if ((tower != 0 && tower != by) || unit_is_tower(by) != 1)
+                    return 0;
+                tower = by;
+            }
+            step_dir(&x, &y, d);
+        }
+    }
+    for (;; steps++) {
+        if (steps > 0x13 || map_cell_valid(x, (int32_t)y) != 1)
+            return 0;
+        line_visit(x, (int32_t)y);
+        c = CELL(x, y);
+        if (c >> 15 & 1) {
+            /* a raised cell: the cell after it may hold a wall post, or a tower filling it
+             * and the next one */
+            step_dir(&x, &y, d);
+            c = cell_at(x, y, &ok);
+            if (ok && CELL_ID(c) && unit_is_post((int16_t)CELL_ID(c))) {
+                uint16_t id = (uint16_t)CELL_ID(c);
+                if (unit_is_wall((int16_t)id) == 1)
+                    return id;
+                step_dir(&x, &y, d);
+                c = cell_at(x, y, &ok);
+                if (ok && CELL_ID(c) && CELL_ID(c) == (uint32_t)(int32_t)(int16_t)id)
+                    return (uint16_t)CELL_ID(c);
+            }
+            continue;
+        }
+        if (c >> 14 & 1)
+            return 0;
+        if (CELL_ID(c) && unit_is_post((int16_t)CELL_ID(c))) {
+            uint16_t id = (uint16_t)CELL_ID(c);
+            if (unit_is_wall((int16_t)id) == 1) {
+                if (steps > 0)
+                    return id;
+            } else {
+                int32_t tx = x;
+                uint32_t ty = y;
+                step_dir(&tx, &ty, d);
+                uint32_t c2 = cell_at(tx, ty, &ok);
+                if (ok && CELL_ID(c2) && CELL_ID(c2) == (uint32_t)(int32_t)(int16_t)id)
+                    return (uint16_t)CELL_ID(c2);
+                x = tx; /* the walk goes on from the cell after the tower */
+                y = ty;
+                if (ok)
+                    c = c2;
+            }
+        }
+        if (c & 1)
+            return 0;
+        step_dir(&x, &y, d);
+    }
+}
+
+/* 0x1007af92: the beacon directions for a post `player` is placing at (x, y): in each of
+ * the eight directions the line is followed up to 20 cells (see beacon_target). Where it
+ * ends at a post of `player`, both ends show their arrow (0x1007b7b2); otherwise, for the
+ * local player, the arrows of that direction stop. 1 */
+int32_t __cdecl beacon_directions(int32_t x, uint32_t y, uint16_t player)
+{
+    int tx = x, ty = (int)y, sx, sy;
+    IsoVTilePos(g_iso, &tx, &ty, &sx, &sy);
+    for (int16_t d = 0; d < 8; d++) {
+        int16_t c = (int16_t)beacon_target(tx, (uint32_t)ty, d);
+        if (c < 1 || c > 1999) {
+            if (I(int32_t, 0x1b65) == (int16_t)player) {
+                beacon_arrow_stop(d, 0);
+                beacon_arrow_stop((int16_t)((uint16_t)(d - 4) & 7), 1);
+            }
+        } else {
+            uint8_t *u = unit_ptr(c);
+            if (u && P(uint8_t, u, 0x14) == player) {
+                beacon_arrow_show(sx, sy, d, 0);
+                beacon_arrow_show(P(int16_t, u, 0x52), P(int16_t, u, 0x54), (int16_t)((uint16_t)(d - 4) & 7), 1);
+            }
+        }
+    }
     return 1;
 }
 

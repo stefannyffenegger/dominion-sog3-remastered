@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 int32_t __cdecl unit_is_post(int16_t unit);
+uint32_t __cdecl wall_post_near(int32_t x, uint32_t y, int16_t *dir);
 int16_t __cdecl wall_segment_alloc(void);
 int16_t __cdecl wall_segment_build(uint32_t a, uint32_t b);
 void __cdecl wall_crush_between(uint8_t *a, uint8_t *b);
@@ -27,5 +28,17 @@ void __cdecl post_connect_all(uint32_t post, int check);
 void __cdecl post_update_walls(uint32_t post);
 void __cdecl post_new(uint32_t post);
 void __cdecl post_find_walls(uint32_t post);
+uint32_t __cdecl segment_find(int16_t a, int16_t b);
+void __cdecl wall_cell_clear(int32_t x, int32_t y);
+void __cdecl wall_piece_free(int16_t k);
+void __cdecl wall_piece_remove(int16_t *e, uint16_t dir);
+void __cdecl post_mark_sides(int16_t post);
+void __cdecl route_split(uint32_t a, uint32_t b, int32_t remove);
+void __cdecl post_removed(uint32_t post);
+int32_t __cdecl wall_drop_unless_down(uint32_t a, uint32_t b);
+int32_t __cdecl unit_is_tower(int16_t unit);
+void __cdecl beacon_arrow_stop(int16_t dir, int32_t second);
+uint32_t __cdecl unit_beside(int32_t x, uint32_t y, int16_t dir);
+int32_t __cdecl beacon_directions(int32_t x, uint32_t y, uint16_t player);
 
 #endif

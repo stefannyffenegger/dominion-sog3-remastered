@@ -1,8 +1,10 @@
-/* The game logic, 0x100772d9-0x10078453: whether a straight line between two units is clear
- * (for shooting), walking the map cells in one of the eight directions, and a few checks. */
+/* The game logic, 0x10076f60-0x10078453: the units on a straight line, whether a straight
+ * line between two units is clear (for shooting), walking the map cells in one of the eight
+ * directions, the wall pieces' sprite table, and a few checks. */
 #include "iso_core.h"
 #include "display.h"
 #include "lineofsight.h"
+
 
 #define STEP ((const int8_t *)ORIG_PTR(0x1013b468)) /* per direction: dx, dy on even rows, then odd */
 #define CELL(x, y) I(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
@@ -24,10 +26,96 @@ int32_t __cdecl unit_is_wall(int16_t unit)
     return u && P(int32_t, u, 0xc) >= 0x40 && P(int32_t, u, 0xc) <= 0x43;
 }
 
+/* 0x10076f60: the units of `a`'s player on the straight line from unit `a` towards unit
+ * `b` (in one of the eight directions, from unit_direction), up to 20 into `ids`: the map
+ * cells are walked until `b`'s cell, `b` itself, or 20 steps. On a diagonal the first cell
+ * is skipped unless `a` is a wall. The count (low 16 bits; ours has upper bits 0) */
+uint32_t __cdecl units_on_line(uint32_t a, uint32_t b, int32_t *ids)
+{
+    int32_t n = 0;
+    int16_t dir = unit_direction(a, b);
+    uint8_t *ua = unit_ptr((int32_t)(a & 0xffff)), *ub = unit_ptr((int32_t)(b & 0xffff));
+    int x = P(int16_t, ua, 0x52), y = P(int16_t, ua, 0x54), sx, sy;
+    IsoVTilePos(g_iso, &x, &y, &sx, &sy);
+    int tx = P(int16_t, ub, 0x52), ty = P(int16_t, ub, 0x54);
+    IsoVTilePos(g_iso, &tx, &ty, &sx, &sy);
+    int32_t steps = 0;
+    if ((dir & 1) && !unit_is_wall((int16_t)a)) {
+        x += STEP[dir * 4 + ((uint32_t)y & 1) * 2];
+        y += STEP[dir * 4 + ((uint32_t)y & 1) * 2 + 1];
+        steps++;
+    }
+    for (;;) {
+        x += STEP[dir * 4 + ((uint32_t)y & 1) * 2];
+        y += STEP[dir * 4 + ((uint32_t)y & 1) * 2 + 1];
+        line_visit(x, y);
+        uint32_t id = CELL(x, (uint32_t)y) >> 16 & 0xfff;
+        if (id == (b & 0xffff))
+            break;
+        if (id && n < 0x14) {
+            uint8_t *u = unit_ptr((int32_t)id);
+            if (u && P(uint8_t, ua, 0x14) == P(uint8_t, u, 0x14))
+                ids[n++] = (int32_t)id;
+        }
+        steps++;
+        if (steps > 0x13 || (tx == x && ty == y))
+            break;
+    }
+    return (uint16_t)n;
+}
+
+/* 0x1007735c: grows the wall pieces' sprite table (iso+0x1b13, 0xe bytes each) to its new
+ * count (iso+0xe11b) and loads a sprite (resource iso+0xd6c7) for each entry from `from` on;
+ * entry `from` gets +10 bit 0. When the memory runs out the count goes back by 50 (and 1 is
+ * returned all the same); 0 when a sprite fails to load */
+int32_t __cdecl pieces_grow(int32_t from)
+{
+    I(void *, 0x1b13) = winrealloc(I(void *, 0x1b13), (SIZE_T)(I(int32_t, 0xe11b) * 0xe), 1);
+    if (!I(void *, 0x1b13)) {
+        I(int32_t, 0xe11b) -= 0x32;
+        return 1;
+    }
+    uint32_t res = I(uint32_t, 0xd6c7);
+    for (int16_t k = (int16_t)from; k < I(int32_t, 0xe11b); k++) {
+        uint8_t *e = I(uint8_t *, 0x1b13) + k * 0xe;
+        P(uint32_t, e, 2) = RtCopy(I(void *, ISO_APP), res);
+        RtLoad(I(void *, ISO_APP), P(uint32_t, e, 2));
+        P(void *, e, 6) = ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, e, 2)))[1];
+        if (!P(void *, e, 6) || RtGetResType(I(void *, ISO_APP), P(uint32_t, e, 2)) != 0x14)
+            return 0;
+        SpriteSetProcessMsgs(I(void *, ISO_HSL), P(void *, e, 6), 0);
+        I(uint32_t, 0x1858) = P(uint32_t, e, 2);
+    }
+    P(uint32_t, I(uint8_t *, 0x1b13), 10 + from * 0xe) |= 1;
+    return 1;
+}
+
 /* 0x10077784: whether a cell is on the map */
 int32_t __cdecl map_cell_valid(int32_t x, int32_t y)
 {
     return x >= 0 && x < I(int32_t, ISO_MAP_W) && y >= 0 && y < I(int32_t, ISO_MAP_H);
+}
+
+/* 0x100777dc: a cell marked with bit 15 loses its bits 0, 1, 14 and 15 */
+void __cdecl cell_unmark(int32_t x, int32_t y)
+{
+    line_visit(x, y);
+    uint32_t *c = &CELL(x, (uint32_t)y);
+    if (*c >> 15 & 1)
+        *c &= ~(uint32_t)0xc003;
+}
+
+/* 0x100775c1: unmarks the four cells beside (x, y) that are 1 and 3 directions either way
+ * from `dir` */
+void __cdecl cells_unmark_beside(int32_t x, uint32_t y, int16_t dir)
+{
+    static const int16_t turn[4] = {1, 3, -3, -1};
+    for (int k = 0; k < 4; k++) {
+        uint16_t d = (uint16_t)(dir + turn[k]) & 7;
+        int32_t dx = STEP[(y & 1) * 2 + (int16_t)d * 4], dy = STEP[(y & 1) * 2 + (int16_t)d * 4 + 1];
+        if (map_cell_valid(dx + x, (int32_t)(dy + y)) == 1)
+            cell_unmark(dx + x, (int32_t)(dy + y));
+    }
 }
 
 static int32_t route_kind(int16_t unit, int16_t dir, int32_t kind)
@@ -40,6 +128,24 @@ static int32_t route_kind(int16_t unit, int16_t dir, int32_t kind)
  * kind 1 or 2 */
 int32_t __cdecl unit_route_kind1(int16_t unit, int16_t dir) { return route_kind(unit, dir, 1); }
 int32_t __cdecl unit_route_kind2(int16_t unit, int16_t dir) { return route_kind(unit, dir, 2); }
+
+/* 0x10077b2b: the post at the other end of a unit's route record for a direction (+0x372;
+ * the record's +4 and +6 are its two posts), or 0xffff. Only the low 16 bits count; the
+ * original's upper bits are left over, ours are 0 */
+uint32_t __cdecl route_neighbour(int16_t unit, int16_t dir)
+{
+    int32_t r = P(int16_t, unit_ptr(unit), 0x372 + dir * 2);
+    if (r >= 0 && r < I(int32_t, 0xe11f)) {
+        uint8_t *rec = I(uint8_t *, 0xe123) + r * 0x86;
+        if (P(int32_t, rec, 0)) {
+            if (P(int16_t, rec, 4) == unit)
+                return P(uint16_t, rec, 6);
+            if (P(int16_t, rec, 6) == unit)
+                return P(uint16_t, rec, 4);
+        }
+    }
+    return 0xffff;
+}
 
 static uint32_t step_cell(int32_t x, uint32_t y, int16_t dir)
 {

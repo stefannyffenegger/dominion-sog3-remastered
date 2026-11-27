@@ -907,6 +907,33 @@ The game logic: Ion Storm's "Isometric Engine PlugIn", an engine plugin (`RtLibI
 
 * Checked, parts 270-273 in one round: the two-player matches as for part 258 (no faults, the usual differences; the boarding test runs the cargo code) and the exact base test on Darken 12 (all runs split at 687-736, original and ours alike: the originals split early in this round too). The single-player unit state log took the known path at tick 847 three times; one run also differed at tick 718 for that one tick only and was equal again from tick 719.
 
+### Part 274: following a unit, the units on a line, wall cells (`orders2.c`, `lineofsight.c`, 6 functions, 0x10075f93-0x10077b2b)
+* **`unit_follow` (0x10075f93):** one unit follows another (action 0x1f). The ids index the unit table without masking.
+* **`units_on_line` (0x10076f60):** the units of a unit's player on the straight line towards another unit, up to 20 and 20 cells. On a diagonal the first cell is skipped unless the unit is a wall.
+* **`pieces_grow` (0x1007735c):** grows the wall pieces' sprite table and loads the new sprites. When the memory runs out, the count goes back by 50 and the function still reports success.
+* **`cell_unmark` (0x100777dc), `cells_unmark_beside` (0x100775c1):** clear the wall bits of raised cells beside a wall.
+* **`route_neighbour` (0x10077b2b):** the post at the other end of a post's wall in one direction.
+* Several of these return 16-bit values whose upper bits the original left over; ours are 0, and every caller reads only the low half.
+
+### Part 275: the post a wall cell belongs to, taking walls down (`walls.c`, 7 more functions, 0x1007883c-0x1007a090)
+* **`wall_post_near` (0x1007883c):** the wall post a wall cell belongs to, and the direction to it.
+  * A raised cell first looks at its neighbours, then the search goes on from there.
+  * Last, each direction with a wall cell is followed up to 19 cells.
+* **`segment_find` (0x10079568):** the wall record joining two posts.
+* **`route_split` (0x10079c6c):** takes the wall between two posts down. Its pieces are removed, and the record is either freed or kept as a fallen wall (kind 2). Then the cells around both posts are marked again (`post_mark_sides`, 0x1007a090).
+* **`wall_piece_remove` (0x10079f0a), `wall_piece_free` (0x10079ffd), `wall_cell_clear` (0x1007a029):** the helpers for removing one wall piece.
+
+### Part 276: a post removed, beacon directions (`walls.c`, 6 more functions, 0x1007a5f1-0x1007ba95)
+* **`post_removed` (0x1007a5f1):** a post is going. Its power is taken off and its walls come down. Where it joined two walls along one axis, the posts at their far ends are joined directly, when they belong to one player and both have walls on. When walls came down on one side only and the post's player is not allied to the local player, the map is scouted again.
+  * The two far posts are passed on as 32-bit reads of a 16-bit array, so the upper half holds the next entry. For the last axis this reaches past the array into the count. Kept: our version passes the same values.
+* **`wall_drop_unless_down` (0x1007abf1):** takes a wall down (keeping its record) unless it is already down.
+* **`beacon_directions` (0x1007af92):** while a post is being placed, the arrows towards the posts it would join.
+  * In each direction the line is followed up to 20 cells, past raised cells and through towers; a straight wall must not be squeezed.
+  * Both ends show their arrow (0x1007b7b2, left original: not reached on its own). Otherwise, for the local player, that direction's arrows stop.
+* **`unit_is_tower` (0x1007b759), `beacon_arrow_stop` (0x1007ba1b), `unit_beside` (0x1007ba95):** its helpers.
+
+Checked (parts 274-276): single player stays equal up to the known fork at 847; the 2-player matches and the base test stay within the earlier baselines.
+
 ### Open items (as of part 223)
 * **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.
 * **Next step:** every game function the tests reach is now ours, except 0x10060cfd (runs before the hooks) and 0x1006f7d3 (too short to hook). The 1,099 game functions left were never reached by a test, so porting them needs new test scenarios first. Earlier list note: from 0x100f4599 (list the live ones with `work/tmp/iso/live.txt`). Left original, not reached: 0x1008d1b1 ("Host migrated"), `IsoGetPause`, 0x1008de6e-0x1008f31e, 0x10091400, 0x1009167e, 0x100921f5-0x10092ade, 0x10092dfc-0x100933da, `IsoFreeColorLookUpTables`, the AI record file functions (0x1009c6bb-0x1009c755, 0x1009c84d), 0x1009d1ff, 0x100a2b0a, `IsoColonySpaceAvail`, 0x100a4161, `IsoSetMenMat`, `IsoInitBuildStart`, `IsoCancelBuild`, `IsoGetTabset`, `IsoInitIntfFXTable`, `IsoSetTechLevel`, `IsoBuildingOnTabset`, `IsoDisplayRefineryInfo`, 0x100a6e30, 0x100a6e59, 0x100b0837 (transport creation), 0x100b2715, 0x100b2953, 0x100b31e0 (reached only without a map), 0x100c8773 and 0x100c883f (the path finder's range check and its search for a free cell near a blocked goal), 0x100caf39 and 0x100cb194 (a vehicle backing out of a blocked cell), 0x100ce61d (a patrol meeting an enemy wall post), 0x100cf7cf (whether an enemy wall lies ahead), 0x100b380a, `IsoFindObject`, `IsoGetPlayerId`, `IsoGetScrollRate`, and everything between 0x1007eb13 and 0x1008c755. Parts go on in address order. Run the state checks when the machine is idle, with an all-original run alongside. Watch for a split at tick 949 (seen twice, parts 139 and 141, both the first run after an install, and a third time at part 230, again the first run after an install, where the two reruns reached 980-990; the two runs were identical to the end, about 1 run in 15 then; not reproduced in 14 targeted runs; never in 7 all-original runs): if it comes back more often, bisect it with `DOMINION_ISO_ORIGINAL`.
