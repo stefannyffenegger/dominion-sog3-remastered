@@ -3,6 +3,7 @@
  * units of types with one), its sprites, objects and memory freed, and the counts, the AI
  * and the scores told. */
 #include "iso_core.h"
+#include "aircraft.h"
 #include "debugtime.h"
 #include "power.h"
 #include "view.h"
@@ -28,7 +29,6 @@
 #define unit_stop_targeting ORIG(void(__cdecl *)(uint32_t, int), 0x100dcabd)
 #define IsoDeleteObject ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t), 0x100adbde)
 #define IsoUpdateFootprint ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t), 0x100ef91a)
-#define transport_release ORIG(void(__cdecl *)(uint32_t, int, int), 0x1008c129)
 #define unit_forget_1 ORIG(void(__cdecl *)(uint32_t), 0x100e9c85)
 #define unit_forget_2 ORIG(void(__cdecl *)(uint32_t), 0x100e9e85)
 #define unit_forget_3 ORIG(void(__cdecl *)(uint32_t, int, int, int), 0x100d559a)
@@ -213,7 +213,7 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
         G(kind_fn1, 0x101545e0 + P(int32_t, u, 0xc) * 0x44)(id);
     if ((P(int32_t, u, 0xc) >= 0x60 && P(int32_t, u, 0xc) <= 0x63) || (P(int32_t, u, 0xc) >= 0x30 && P(int32_t, u, 0xc) <= 0x37)) {
         if (P(int32_t, u, 0xc) >= 0x30 && P(int32_t, u, 0xc) <= 0x37 && P(uint16_t, u, 0x108))
-            transport_release(P(uint16_t, u, 0x1cb), 7, 0);
+            pad_door(P(uint16_t, u, 0x1cb), 7, 0);
         if (P(uint16_t, u, 0x108) && U(P(uint16_t, u, 0x108))) {
             uint8_t *o = U(P(uint16_t, u, 0x108));
             P(uint16_t, u, 0x108) = 0;

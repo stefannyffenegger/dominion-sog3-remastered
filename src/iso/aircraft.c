@@ -1,4 +1,4 @@
-/* The game logic, 0x1008a28b-0x1008bf12: an aircraft unit once per tick (its action, then its
+/* The game logic, 0x1008a28b-0x1008c4d9: an aircraft unit once per tick (its action, then its
  * flight record moving it), its AI state (dropping off and picking up cargo), its two
  * sprites (the aircraft at its altitude and its shadow on the ground) and the hover pads
  * (unit types 0x60-0x63) it lands on. */
@@ -15,6 +15,7 @@
 #include "netsellin.h"
 #include "weapons.h"
 #include "vehcargo.h"
+#include "buildinfo.h"
 #include "flight.h"
 #include "aircraft.h"
 
@@ -422,4 +423,100 @@ uint16_t __cdecl pad_find(uint32_t player, int32_t *x, int32_t *y, int32_t allie
         return alt;
     }
     return 0;
+}
+
+/* 0x1008bfd3: the state of the pad the aircraft is paired with (+0x108 both ways), by the
+ * pad's action: 0 (1) open, 1 (2, 3) moving, 2 (0) idle, 3 gone, unpaired or being destroyed
+ * (0x14, 0x16, 0x20, 0x21, 0x4c, 0x4f), 0xff otherwise */
+int32_t __cdecl pad_state(uint32_t unit)
+{
+    uint8_t *u = UNIT(unit);
+    uint8_t *p = UNITS[P(uint16_t, u, 0x108)];
+    if (!u || !p || P(uint16_t, p, 0x108) != (unit & 0xffff))
+        return 3;
+    switch (P(uint8_t, p, 0x147)) {
+    case 0:
+        return 2;
+    case 1:
+        return 0;
+    case 2:
+    case 3:
+        return 1;
+    case 0x14:
+    case 0x16:
+    case 0x20:
+    case 0x21:
+    case 0x4c:
+    case 0x4f:
+        return 3;
+    default:
+        return 0xff;
+    }
+}
+
+/* 0x1008c129: asks the pad (`pad`, or with 0 the aircraft's own while its state is 0) to open
+ * (6: door state 4, unless open at 8) or close (7: 5, unless shut at 9); the door state, the
+ * pad's state when that is not 0, or 0xfe for another request */
+uint32_t __cdecl pad_door(uint32_t unit, int32_t request, uint32_t pad)
+{
+    uint8_t *p;
+    if (!(pad & 0xffff)) {
+        p = UNITS[P(uint16_t, UNIT(unit), 0x108)];
+        int32_t s = pad_state(unit);
+        if (s)
+            return (uint32_t)s;
+    } else {
+        p = UNIT(pad);
+    }
+    if (request == 6) {
+        if (P(uint8_t, p, 0x107) != 8)
+            P(uint8_t, p, 0x107) = 4;
+    } else if (request == 7) {
+        if (P(uint8_t, p, 0x107) != 9)
+            P(uint8_t, p, 0x107) = 5;
+    } else {
+        return 0xfe;
+    }
+    return P(uint8_t, p, 0x107);
+}
+
+/* 0x1008c25f: pairs the aircraft with the pad; its home point becomes the pad's position,
+ * raised by the pad type's height (+200, kept as a float at +0xec); with `update` the pad
+ * owner's build buttons are refreshed */
+void __cdecl pad_link(uint32_t unit, uint32_t pad, int32_t update)
+{
+    uint8_t *u = UNIT(unit);
+    uint8_t *r = REC(u);
+    uint8_t *p = UNIT(pad);
+    P(uint16_t, u, 0x108) = (uint16_t)pad;
+    P(uint16_t, p, 0x108) = (uint16_t)unit;
+    P(float, r, 0xec) = (float)P(int32_t, P(uint8_t *, p, 0x32), 200);
+    P(int32_t, r, 0xf0) = P(int16_t, p, U_X);
+    P(int32_t, r, 0xf4) = P(int16_t, p, U_Y) - ftol(P(float, r, 0xec));
+    if (update && I(int32_t, 0x154))
+        IsoUpdateIntfOptionsC(g_iso, P(uint8_t, p, U_PLAYER));
+}
+
+/* 0x1008c3b1: a pad's door moves one step (+0x106, 0-14) while opening (4, then open: 8) or
+ * closing (5, then shut: 9); the sprite cells to add (step + 5), 0 for a unit not a pad */
+int32_t __cdecl pad_door_step(uint32_t id)
+{
+    uint8_t *p = UNIT(id);
+    if (!is_pad(p))
+        return 0;
+    switch (P(uint8_t, p, 0x107)) {
+    case 4:
+        if (P(int8_t, p, 0x106) < 14)
+            P(int8_t, p, 0x106)++;
+        else
+            P(uint8_t, p, 0x107) = 8;
+        break;
+    case 5:
+        if (P(int8_t, p, 0x106) > 0)
+            P(int8_t, p, 0x106)--;
+        else
+            P(uint8_t, p, 0x107) = 9;
+        break;
+    }
+    return P(int8_t, p, 0x106) + 5;
 }

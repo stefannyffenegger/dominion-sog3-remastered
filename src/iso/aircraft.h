@@ -12,5 +12,9 @@ int32_t __cdecl aircraft_cargo_close(uint32_t id);
 void __cdecl aircraft_sprite_update(uint32_t id);
 int __stdcall IsoHoverPadAvailable(uint8_t *iso);
 uint16_t __cdecl pad_find(uint32_t player, int32_t *x, int32_t *y, int32_t allied);
+int32_t __cdecl pad_state(uint32_t unit);
+uint32_t __cdecl pad_door(uint32_t unit, int32_t request, uint32_t pad);
+void __cdecl pad_link(uint32_t unit, uint32_t pad, int32_t update);
+int32_t __cdecl pad_door_step(uint32_t id);
 
 #endif

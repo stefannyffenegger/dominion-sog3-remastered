@@ -4,12 +4,12 @@
  * with the least time left before it is dropped). Each player answers with the same message,
  * and the host measures the round trip. */
 #include "iso_core.h"
+#include "mainloop.h"
 #include "netticks.h"
 
 #define NET_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
 #define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
 #define net_clock ORIG(uint32_t(__cdecl *)(void), 0x10048230)
-#define game_clock ORIG(uint32_t(__cdecl *)(void), 0x1008cdf0)
 #define paused_clock ORIG(uint32_t(__cdecl *)(void), 0x1008ce4e)
 #define net_player_dropped ORIG(void(__cdecl *)(uint32_t), 0x10041c26)
 

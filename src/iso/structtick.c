@@ -1,6 +1,7 @@
 /* The game logic, 0x100ebb44-0x100ed14a: one tick of a structure: being built, running,
  * upgrading, being sold or destroyed, and repairing. */
 #include "iso_core.h"
+#include "aircraft.h"
 #include "buildinfo.h"
 #include "combat.h"
 #include "intfwave.h"
@@ -39,7 +40,6 @@
 #define delete_object ORIG(void(__stdcall *)(uint8_t *, int32_t), 0x100adbde)
 #define unit_after_tick ORIG(void(__cdecl *)(uint32_t), 0x100f308b)
 #define fn_100f3c43 ORIG(void(__cdecl *)(uint8_t *, int32_t), 0x100f3c43)
-#define fn_1008c3b1 ORIG(uint32_t(__cdecl *)(uint32_t), 0x1008c3b1)
 #define fn_100ee01c ORIG(void(__cdecl *)(uint32_t), 0x100ee01c)
 #define fn_100b1ce0 ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t, int32_t), 0x100b1ce0)
 #define show_stage ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100ed2ba)
@@ -90,7 +90,7 @@ static void pose_running(uint32_t id, uint8_t *u, uint32_t old_frame)
 {
     FRAME(u) = (uint16_t)P(uint32_t, INFO(u), 0x90);
     if (TYPE(u) >= 0x60 && TYPE(u) <= 0x63) {
-        uint32_t extra = fn_1008c3b1(id);
+        uint32_t extra = (uint32_t)pad_door_step(id);
         FRAME(u) = (uint16_t)(extra + FRAME(u));
         if (FRAME(u) != old_frame && P(uint8_t, u, 0x2d) != 4)
             P(uint8_t, u, 0x2d) = 2;

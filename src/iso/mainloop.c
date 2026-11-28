@@ -18,6 +18,18 @@
 #define CS_TICK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017c788))
 #define RUNNING G(int32_t, 0x1017baf8)
 #define MSG ((uint32_t *)ORIG_PTR(0x101572c0))
+
+/* 0x1008cdf0: the game clock (in 5 ms steps), read under the tick lock when the clock runs
+ * on its own thread (+0xd813) */
+uint32_t __cdecl game_clock(void)
+{
+    if (I(int32_t, 0xd813))
+        EnterCriticalSection(CS_TICK);
+    uint32_t t = I(uint32_t, 0xd877);
+    if (I(int32_t, 0xd813))
+        LeaveCriticalSection(CS_TICK);
+    return t;
+}
 #define TIMEOUT(p) I(int16_t, (p) * ISO_PLAYER_SIZE + 0x2fc5)
 #define NETFLAGS(p) I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7)
 #define net_lag_out ORIG(void(__cdecl *)(void), 0x1003150d)

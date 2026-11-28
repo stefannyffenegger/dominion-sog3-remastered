@@ -19,8 +19,6 @@
 #include "flight.h"
 #include "aircraft.h"
 
-#define home_assign ORIG(void(__cdecl *)(uint16_t, uint16_t, int), 0x1008c25f)
-#define vec_rotate ORIG(void(__cdecl *)(float *, float), 0x1008cb50)
 #define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
 #define UNIT(id) (I(uint8_t **, ISO_UNITS)[(id) & 0xffff])
@@ -101,7 +99,7 @@ void __cdecl flight_reset(uint32_t unit)
     int32_t a, b;
     uint16_t pad = pad_find(P(uint8_t, u, 0x14), &a, &b, 0);
     if (pad)
-        home_assign((uint16_t)unit, pad, 0);
+        pad_link((uint16_t)unit, pad, 0);
     N(r, 0x110) = TENTH;
     N(r, 0x114) = TENTH;
     N(r, 0x118) = 0;
@@ -269,7 +267,6 @@ void __cdecl flight_aim(uint32_t unit)
 #define flight_set_110 ORIG(void(__cdecl *)(uint8_t *, uint32_t, uint32_t), 0x10087157)
 #define flight_net_move ORIG(void(__cdecl *)(uint32_t, int32_t *), 0x100895c2)
 #define flight_circle_pad ORIG(void(__cdecl *)(uint32_t), 0x10087a44)
-#define home_state ORIG(int32_t(__cdecl *)(uint32_t), 0x1008bfd3)
 #define flight_seek_target ORIG(void(__cdecl *)(uint32_t), 0x10088051)
 #define home_point ORIG(int32_t(__cdecl *)(uint32_t, int32_t *), 0x1008bf12)
 #define flight_turn_space ORIG(long double(__cdecl *)(uint32_t, const int32_t *), 0x10089efb)
@@ -277,7 +274,6 @@ void __cdecl flight_aim(uint32_t unit)
 #define flight_turn_home ORIG(void(__cdecl *)(uint32_t), 0x10089291)
 #define flight_release ORIG(void(__cdecl *)(uint32_t), 0x1008a1e1)
 #define cargo_count ORIG(int32_t(__cdecl *)(uint8_t *), 0x100884ed)
-#define home_set ORIG(void(__cdecl *)(uint32_t, int, int), 0x1008c129)
 
 static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 
@@ -345,7 +341,7 @@ void __cdecl flight_tick(uint32_t unit)
         flight_update_cell(u);
         return;
     }
-    if (N(r, 0xc4) == 4 && home_state(unit) == 3) {
+    if (N(r, 0xc4) == 4 && pad_state(unit) == 3) {
         int32_t a, b;
         uint16_t pad = pad_find(P(uint8_t, u, 0x14), &a, &b, 1);
         if (!pad) {
@@ -356,7 +352,7 @@ void __cdecl flight_tick(uint32_t unit)
             }
             return;
         }
-        home_assign((uint16_t)unit, pad, 1);
+        pad_link((uint16_t)unit, pad, 1);
         flight_head_home(unit);
     }
     float floor = N(r, 0xc0) == 2 || N(r, 0xc0) == 3 ? 10.0f : 2.0f;
@@ -474,14 +470,14 @@ void __cdecl flight_approach(uint32_t unit)
         flight_set_b8(r, 1);
         break;
     case 7: {
-        uint32_t s = (uint32_t)home_state(unit);
+        uint32_t s = (uint32_t)pad_state(unit);
         if (s == 0) {
             flight_head_home(unit);
         } else if (s == 3) {
             int32_t a, b;
             uint16_t pad = pad_find(P(uint8_t, u, 0x14), &a, &b, 1);
             if (pad) {
-                home_assign((uint16_t)unit, pad, 1);
+                pad_link((uint16_t)unit, pad, 1);
                 flight_head_home(unit);
             } else {
                 fly_on(u);
@@ -508,9 +504,9 @@ int32_t __cdecl flight_facing_target(uint32_t unit, float angle)
 void __cdecl flight_pick_pad(uint32_t unit)
 {
     uint8_t *u = UNIT(unit);
-    switch ((uint32_t)home_state(unit)) {
+    switch ((uint32_t)pad_state(unit)) {
     case 0:
-        home_set(unit, 6, 0);
+        pad_door(unit, 6, 0);
         break;
     case 1:
     case 2:
@@ -520,7 +516,7 @@ void __cdecl flight_pick_pad(uint32_t unit)
         int32_t a, b;
         uint16_t pad = pad_find(P(uint8_t, u, 0x14), &a, &b, 1);
         if (pad && pad < 2000) {
-            home_assign((uint16_t)unit, (uint16_t)pad, 1);
+            pad_link((uint16_t)unit, (uint16_t)pad, 1);
             flight_take_off(unit);
         } else {
             fly_on(u);
@@ -864,12 +860,12 @@ int32_t __cdecl flight_set_target(uint32_t unit, int32_t *pt, int32_t how, int32
         if (home_point(unit, home) == 1) {
             N(r, 0xf0) = home[0];
             N(r, 0xf4) = home[1] - ftol(F(r, 0xec));
-            home_set(unit, 7, 0);
+            pad_door(unit, 7, 0);
         } else {
             int32_t a, b;
             uint16_t pad = pad_find(P(uint8_t, u, 0x14), &a, &b, 1);
             if (pad) {
-                home_assign((uint16_t)unit, pad, 1);
+                pad_link((uint16_t)unit, pad, 1);
                 flight_head_home(unit);
             } else {
                 fly_on(u);

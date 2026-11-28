@@ -17,6 +17,7 @@ long double __cdecl aim_floor2(float v);
 long double __cdecl aim_fabs(float v);
 long double __cdecl vec_dot(const float *a, const float *b);
 long double __cdecl vec_cross(const float *a, const float *b);
+void __cdecl vec_rotate(float *v, float a);
 int32_t __cdecl aim_round(float v);
 long double __cdecl vec_angle(const float *a, const float *b);
 int32_t __cdecl aim_nearest_target(int32_t x, int32_t y);

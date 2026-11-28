@@ -4,6 +4,7 @@
 #include "iso_core.h"
 #include "vecscore.h"
 #include "prefs.h"
+#include "aircraft.h"
 #include "aim.h"
 
 #define crt_acos ORIG(long double(__cdecl *)(double), 0x100f749a)
@@ -12,8 +13,6 @@
 #define crt_ceil ORIG(long double(__cdecl *)(double), 0x100f7510)
 #define crt_floor ORIG(long double(__cdecl *)(double), 0x100f7680)
 #define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
-#define turret_set_target ORIG(void(__cdecl *)(uint32_t, int, uint32_t), 0x1008c129)
-#define turret_aim_at ORIG(void(__cdecl *)(uint32_t, uint32_t, int), 0x1008c25f)
 #define turret_set_a ORIG(void(__cdecl *)(void *, int), 0x100864f7)
 #define turret_set_b ORIG(void(__cdecl *)(void *, int), 0x10086513)
 #define turret_set_c ORIG(void(__cdecl *)(void *, int), 0x1008652f)
@@ -43,6 +42,19 @@ long double __cdecl vec_dot(const float *a, const float *b)
 long double __cdecl vec_cross(const float *a, const float *b)
 {
     return (long double)b[1] * a[0] - (long double)a[1] * b[0];
+}
+
+/* 0x1008cb50: turns the vector v by angle a (in degrees, times 0x10113134), each product
+ * rounded to a float as the original stores it */
+void __cdecl vec_rotate(float *v, float a)
+{
+    float t = (float)((long double)a * G(float, 0x10113134));
+    float part = (float)-(aim_sin2(t) * v[1]);
+    float x = (float)(aim_cos2(t) * v[0] + part);
+    part = (float)(aim_cos2(t) * v[1]);
+    float y = (float)(aim_sin2(t) * v[0] + part);
+    v[0] = x;
+    v[1] = y;
 }
 
 /* 0x1008cc80: rounds to the nearest int (halves up) */
@@ -105,8 +117,8 @@ void __cdecl aim_turrets(void)
         if (!u || P(int32_t, u, 0xc) < 0x30 || P(int32_t, u, 0xc) > 0x37)
             continue;
         uint32_t t = (uint16_t)aim_nearest_target(P(int16_t, u, 0x52), P(int16_t, u, 0x54));
-        turret_set_target((uint32_t)id, 6, t);
-        turret_aim_at((uint32_t)id, t, 1);
+        pad_door((uint32_t)id, 6, t);
+        pad_link((uint32_t)id, t, 1);
         void *tur = P(void *, u, 0x39d);
         turret_set_a(tur, 0);
         turret_set_b(tur, 0);
