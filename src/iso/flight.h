@@ -21,5 +21,13 @@ void __cdecl flight_set_ac(uint8_t *r, int32_t v);
 void __cdecl flight_set_e0(uint8_t *r, int32_t v);
 long double __cdecl flight_turn_limit(const uint8_t *r);
 void __cdecl flight_aim(uint32_t unit);
+void __cdecl flight_tick(uint32_t unit);
+void __cdecl flight_copy_108(uint8_t *r, const float *v);
+void __cdecl flight_bank_left(uint8_t *r, float a);
+void __cdecl flight_bank_right(uint8_t *r, float a);
+void __cdecl flight_update_heading(uint32_t unit);
+void __cdecl flight_approach(uint32_t unit);
+int32_t __cdecl flight_facing_target(uint32_t unit, float angle);
+void __cdecl flight_pick_pad(uint32_t unit);
 
 #endif

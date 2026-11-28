@@ -1,4 +1,4 @@
-/* The game logic, 0x10085e60-0x10086c07: an aircraft's flight record (0x124 bytes at unit
+/* The game logic, 0x10085e60-0x10087a44: an aircraft's flight record (0x124 bytes at unit
  * +0x39d). Floats: +0x18/+0x1c the position, +0x20 the altitude, +0x2c/+0x30 the point it
  * heads for, +0x34 the heading angle, +0x38/+0x3c the direction, +0x40 the facing vector,
  * +0x48 the angle to the target, +0x4c the vector to the target, +0xcc-+0xd8 speeds and
@@ -10,6 +10,8 @@
 #include "vecscore.h"
 #include "aim.h"
 #include "debugtime.h"
+#include "combat.h"
+#include "unitorder.h"
 #include "flight.h"
 
 #define home_find ORIG(uint32_t(__cdecl *)(uint32_t, int32_t *, int32_t *, int), 0x1008bd1f)
@@ -252,4 +254,269 @@ void __cdecl flight_aim(uint32_t unit)
     float from[2] = { F(r, 0x18), F(r, 0x1c) };
     float to[2] = { F(r, 0x2c), F(r, 0x30) };
     vec_direction(from, to, &F(r, 0x4c));
+}
+
+#define flight_set_118 ORIG(void(__cdecl *)(uint8_t *, int32_t), 0x1008717f)
+#define flight_set_110 ORIG(void(__cdecl *)(uint8_t *, uint32_t, uint32_t), 0x10087157)
+#define flight_net_move ORIG(void(__cdecl *)(uint32_t, int32_t *), 0x100895c2)
+#define flight_net_target ORIG(void(__cdecl *)(uint32_t, int32_t *, int32_t, int), 0x1008981d)
+#define flight_turn_step ORIG(void(__cdecl *)(uint8_t *), 0x1008893b)
+#define flight_climb_step ORIG(void(__cdecl *)(uint32_t), 0x10088542)
+#define flight_weapons_step ORIG(void(__cdecl *)(uint32_t), 0x10087c9e)
+#define flight_ground_step ORIG(void(__cdecl *)(uint32_t), 0x10088ebf)
+#define flight_sprite_step ORIG(void(__cdecl *)(uint8_t *), 0x10088843)
+#define flight_land ORIG(void(__cdecl *)(uint32_t), 0x1008865b)
+#define flight_circle_pad ORIG(void(__cdecl *)(uint32_t), 0x10087a44)
+#define home_state ORIG(int32_t(__cdecl *)(uint32_t), 0x1008bfd3)
+#define home_set ORIG(void(__cdecl *)(uint32_t, int, int), 0x1008c129)
+
+static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
+
+/* the x87 "not equal" test, which a NaN fails */
+static int differs(float a, float b) { return a < b || a > b; }
+
+/* due: a tick set at `o` has come (0 < it <= the game tick) */
+static int due(const uint8_t *r, int o)
+{
+    return N(r, o) > 0 && N(r, o) <= I(int32_t, 0x17dd);
+}
+
+/* the point it heads for moves on by 0x10113164 along its direction, and the state becomes
+ * 6; unit +0x108 is cleared */
+static void fly_on(uint8_t *u)
+{
+    uint8_t *r = REC(u);
+    F(r, 0x2c) = (float)((long double)F(r, 0x38) * G(float, 0x10113164) + F(r, 0x2c));
+    F(r, 0x30) = (float)((long double)F(r, 0x3c) * G(float, 0x10113164) + F(r, 0x30));
+    flight_set_state(r, 6);
+    P(int16_t, u, 0x108) = 0;
+}
+
+/* 0x10086c07: an aircraft's tick. In network games due moves and targets (+0x110 and
+ * +0xfc, by tick +0x118 and +0xf8) are applied first. Flying (+0xc = 1), it steers, climbs,
+ * fires and moves on by its speed; otherwise it sinks towards the ground (2, or 10 for
+ * +0xc0 = 2 or 3) turning slowly, and lands, or with no pad is destroyed. */
+void __cdecl flight_tick(uint32_t unit)
+{
+    uint8_t *u = UNIT(unit);
+    uint8_t *r = REC(u);
+    if (!r)
+        return;
+    if (I(int32_t, 0x175) != 0) {
+        if (P(uint8_t, u, 0x196) == 0x18) {
+            if (due(r, 0x118) && differs(F(r, 0x110), G(float, 0x101130f4)) &&
+                differs(F(r, 0x114), G(float, 0x101130f4))) {
+                flight_set_118(r, 0);
+                flight_copy_108(r, &F(r, 0x110));
+                int32_t pt[2] = { ftol(F(r, 0x108)), ftol(F(r, 0x10c)) };
+                flight_net_move(unit, pt);
+                flight_set_110(r, TENTH, TENTH);
+            }
+        } else if (due(r, 0xf8) && differs(F(r, 0xfc), G(float, 0x101130f4)) &&
+                   differs(F(r, 0x100), G(float, 0x101130f4))) {
+            flight_set_f8(r, 0);
+            int32_t pt[2] = { ftol(F(r, 0xfc)), ftol(F(r, 0x100)) };
+            flight_net_target(unit, pt, N(r, 0x104), 0);
+            N(r, 0xfc) = TENTH;
+            N(r, 0x100) = TENTH;
+        }
+    }
+    if (N(r, 0x0c) == 1) {
+        flight_aim(unit);
+        flight_turn_step(r);
+        flight_climb_step(unit);
+        flight_approach(unit);
+        flight_weapons_step(unit);
+        flight_ground_step(unit);
+        if (N(r, 0x0c) == 1) {
+            F(r, 0x18) = (float)(((long double)F(r, 0xdc) + F(r, 0xcc)) * F(r, 0x38) + F(r, 0x18));
+            F(r, 0x1c) = (float)(((long double)F(r, 0xdc) + F(r, 0xcc)) * F(r, 0x3c) + F(r, 0x1c));
+        }
+        flight_update_heading(unit);
+        flight_sprite_step(u);
+        return;
+    }
+    if (N(r, 0xc4) == 4 && home_state(unit) == 3) {
+        int32_t a, b;
+        uint16_t pad = (uint16_t)home_find(P(uint8_t, u, 0x14), &a, &b, 1);
+        if (!pad) {
+            unit_kill(unit & 0xffff, 0x20, 1, 0);
+            if (!((P(uint32_t, u, 0x3e) >> 30) & 1)) {
+                score_unit_killed(P(uint32_t, u, 0x10), P(uint8_t, u, 0x14), P(uint8_t, u, 0x14));
+                P(uint32_t, u, 0x3e) |= 0x40000000;
+            }
+            return;
+        }
+        home_assign((uint16_t)unit, pad, 1);
+        flight_head_home(unit);
+    }
+    float floor = N(r, 0xc0) == 2 || N(r, 0xc0) == 3 ? 10.0f : 2.0f;
+    if (F(r, 0x20) > floor) {
+        F(r, 0x20) = (float)((long double)F(r, 0x20) - (long double)F(r, 0xd8) * 0.25f);
+        if (!(F(r, 0x20) >= floor))
+            F(r, 0x20) = floor;
+        if (N(r, 0xbc) == 1)
+            flight_bank_left(r, 3.75f);
+        else
+            flight_bank_right(r, 3.75f);
+        flight_update_heading(unit);
+    } else if (N(r, 0xc4) == 4) {
+        flight_set_state(r, 9);
+        P(uint8_t, u, 0x2d) = 2;
+        unit_order(unit, 0, 1, 0);
+    } else if (N(r, 0xc4) == 5) {
+        flight_set_state(r, 10);
+        P(uint8_t, u, 0x2d) = 2;
+        unit_order(unit, 0, 1, 0);
+    } else if (N(r, 0xc4) == 0xb && due(r, 0xf8)) {
+        flight_land(unit);
+    }
+}
+
+/* 0x1008712a */
+void __cdecl flight_copy_108(uint8_t *r, const float *v)
+{
+    N(r, 0x108) = ((const int32_t *)v)[0];
+    N(r, 0x10c) = ((const int32_t *)v)[1];
+}
+
+/* 0x1008719b, 0x100871c9: the facing vector (+0x40) turns by `a` one way or the other */
+void __cdecl flight_bank_left(uint8_t *r, float a)
+{
+    vec_rotate(&F(r, 0x40), (float)((long double)G(float, 0x10113108) - a));
+}
+void __cdecl flight_bank_right(uint8_t *r, float a) { vec_rotate(&F(r, 0x40), a); }
+
+/* 0x100871ec: the heading angle (+0x34) from the facing vector, and the sprite frame of the
+ * +0x14 frames (+0x10) for it */
+void __cdecl flight_update_heading(uint32_t unit)
+{
+    uint8_t *r = REC(UNIT(unit));
+    F(r, 0x34) = (float)vec_angle(&G(float, 0x10149078), &F(r, 0x40));
+    N(r, 0x10) = aim_round((float)((long double)N(r, 0x14) * F(r, 0x34) / G(float, 0x10113108)));
+    if (N(r, 0x14) <= N(r, 0x10))
+        N(r, 0x10) = 0;
+}
+
+/* the distance from the position to (x, y), less `off` */
+static long double dist_less(const uint8_t *r, float x, float y, float off)
+{
+    long double dy = (long double)F(r, 0x1c) - y;
+    long double dx = (long double)F(r, 0x18) - x;
+    return crt_sqrt((double)(dy * dy + dx * dx)) - off;
+}
+
+/* 0x10087287: closing in. State 0 (making for +0x108): close enough once within speed^2 /
+ * acceleration (+0xb8 = 1). States 4 and 5 (making for the point +0x2c): too close to turn
+ * in means flying on past it (states 2 and 3); close enough means arriving, and in state 4
+ * choosing a pad. State 6 arrives at once; state 7 looks again for a pad. */
+void __cdecl flight_approach(uint32_t unit)
+{
+    uint8_t *u = UNIT(unit);
+    uint8_t *r = REC(u);
+    if (N(r, 0xb8) == 1) {
+        if (N(r, 0xc4) == 4)
+            flight_pick_pad(unit);
+        return;
+    }
+    float off = 0.0f;
+    if (N(r, 0xc4) == 0)
+        off = 128.0f;
+    /* the original also works out the time to sink to the ground here and never uses it */
+    switch (N(r, 0xc4)) {
+    case 0:
+        if (flight_facing_target(unit, 30.0f) == 1) {
+            long double q = (long double)F(r, 0xcc) / F(r, 0xd0);
+            float stop = (float)(q * F(r, 0xcc));
+            if (!(dist_less(r, F(r, 0x108), F(r, 0x10c), off) > stop))
+                flight_set_b8(r, 1);
+        }
+        break;
+    case 4:
+    case 5:
+        if (flight_facing_target(unit, 30.0f) == 1) {
+            long double q = (long double)F(r, 0xcc) / F(r, 0xd0);
+            float qf = (float)q;
+            float stop = (float)((long double)F(r, 0xcc) * qf - q * F(r, 0xd0) * qf * G(float, 0x10113110));
+            float d = (float)dist_less(r, F(r, 0x2c), F(r, 0x30), off);
+            if ((long double)stop * G(float, 0x1011315c) > d) {
+                long double t = (long double)G(float, 0x10113108) / flight_turn_limit(r);
+                t = t * F(r, 0xcc) / G(float, 0x1011310c) * G(float, 0x10113160);
+                float tf = (float)t;
+                F(r, 0x2c) = (float)(t * F(r, 0x38) + F(r, 0x2c));
+                F(r, 0x30) = (float)((long double)F(r, 0x3c) * tf + F(r, 0x30));
+                if (N(r, 0xc4) == 4)
+                    flight_set_state(r, 2);
+                else if (N(r, 0xc4) == 5)
+                    flight_set_state(r, 3);
+                int32_t turn = N(r, 0xb4);
+                flight_pick_turn(unit);
+                if (turn != 0 && N(r, 0xb4) != turn)
+                    flight_set_b0(r, 1);
+                N(r, 0xc8) = N(r, 0x34);
+            } else if (!(d > stop)) {
+                flight_set_b8(r, 1);
+                if (N(r, 0xc4) == 4)
+                    flight_pick_pad(unit);
+            }
+        }
+        break;
+    case 6:
+        flight_set_b8(r, 1);
+        break;
+    case 7: {
+        uint32_t s = (uint32_t)home_state(unit);
+        if (s == 0) {
+            flight_head_home(unit);
+        } else if (s == 3) {
+            int32_t a, b;
+            uint16_t pad = (uint16_t)home_find(P(uint8_t, u, 0x14), &a, &b, 1);
+            if (pad) {
+                home_assign((uint16_t)unit, pad, 1);
+                flight_head_home(unit);
+            } else {
+                fly_on(u);
+            }
+        }
+        break;
+    }
+    }
+}
+
+/* 0x1008782a: 1 when the target vector (+0x4c) lies within `angle` * 0x10113110 of the
+ * direction, ahead or behind */
+int32_t __cdecl flight_facing_target(uint32_t unit, float angle)
+{
+    uint8_t *r = REC(UNIT(unit));
+    float lim = (float)((long double)angle * G(float, 0x10113110));
+    long double v = vec_angle(&F(r, 0x38), &F(r, 0x4c));
+    float a = (float)v;
+    return !(v >= lim) || !((long double)G(float, 0x10113108) - lim >= a) ? 1 : 0;
+}
+
+/* 0x100878b9: arrived, choosing where to come down: home state 0 sets it (6), 1 and 2 circle
+ * the pad (0x10087a44), 3 takes a free pad (an id below 2000) or flies on */
+void __cdecl flight_pick_pad(uint32_t unit)
+{
+    uint8_t *u = UNIT(unit);
+    switch ((uint32_t)home_state(unit)) {
+    case 0:
+        home_set(unit, 6, 0);
+        break;
+    case 1:
+    case 2:
+        flight_circle_pad(unit);
+        break;
+    case 3: {
+        int32_t a, b;
+        uint32_t pad = home_find(P(uint8_t, u, 0x14), &a, &b, 1);
+        if ((pad & 0xffff) && (pad & 0xffff) < 2000) {
+            home_assign((uint16_t)unit, (uint16_t)pad, 1);
+            flight_land(unit);
+        } else {
+            fly_on(u);
+        }
+        break;
+    }
+    }
 }
