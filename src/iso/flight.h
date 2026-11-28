@@ -6,7 +6,7 @@
 
 uint8_t *__cdecl flight_alloc(uint32_t unit);
 void __cdecl flight_reset(uint32_t unit);
-void __cdecl flight_set_speed_from_type(uint32_t unit);
+void __cdecl flight_frame_from_type(uint32_t unit);
 void __cdecl flight_head_home(uint32_t unit);
 void __cdecl flight_set_b0(uint8_t *r, int32_t v);
 void __cdecl flight_set_turn(uint8_t *r, int32_t v);
@@ -39,5 +39,13 @@ int32_t __cdecl map_point_inside(int32_t x, int32_t y);
 void __cdecl flight_steer(uint8_t *r);
 void __cdecl flight_turn_left(uint8_t *r, float a);
 void __cdecl flight_turn_right(uint8_t *r, float a);
+void __cdecl flight_turn_phase(uint8_t *r);
+void __cdecl flight_arrive(uint32_t unit);
+int32_t __cdecl flight_set_target(uint32_t unit, int32_t *pt, int32_t how, int32_t when);
+int32_t __cdecl flight_carries(uint32_t unit);
+void __cdecl flight_set_24(uint8_t *r, float x, float y);
+void __cdecl flight_set_2c(uint8_t *r, float x, float y);
+int32_t __cdecl flight_order(uint32_t unit, int32_t *pt, int32_t how, int32_t when);
+void __cdecl flight_set_frame(uint32_t unit, int32_t frame);
 
 #endif

@@ -1,4 +1,4 @@
-/* The game logic, 0x10085e60-0x10088b34: an aircraft's flight record (0x124 bytes at unit
+/* The game logic, 0x10085e60-0x1008a16c: an aircraft's flight record (0x124 bytes at unit
  * +0x39d). Floats: +0x18/+0x1c the position, +0x20 the altitude, +0x2c/+0x30 the point it
  * heads for, +0x34 the heading angle, +0x38/+0x3c the direction, +0x40 the facing vector,
  * +0x48 the angle to the target, +0x4c the vector to the target, +0xcc-+0xd8 speeds and
@@ -15,11 +15,11 @@
 #include "shade.h"
 #include "spot.h"
 #include "prefs.h"
+#include "vehcargo.h"
 #include "flight.h"
 
 #define home_find ORIG(uint32_t(__cdecl *)(uint32_t, int32_t *, int32_t *, int), 0x1008bd1f)
 #define home_assign ORIG(void(__cdecl *)(uint16_t, uint16_t, int), 0x1008c25f)
-#define flight_set_speed ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1008a0c1)
 #define vec_rotate ORIG(void(__cdecl *)(float *, float), 0x1008cb50)
 #define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
@@ -28,6 +28,12 @@
 #define F(r, o) P(float, r, o)
 #define N(r, o) P(int32_t, r, o)
 #define TENTH 0x3dcccccd
+
+static float fbits(uint32_t b)
+{
+    union { uint32_t u; float f; } v = { b };
+    return v.f;
+}
 
 /* 0x10085e60: allocates and resets a unit's flight record */
 uint8_t *__cdecl flight_alloc(uint32_t unit)
@@ -101,15 +107,15 @@ void __cdecl flight_reset(uint32_t unit)
     N(r, 0x118) = 0;
     N(r, 0x11c) = TENTH;
     N(r, 0x120) = TENTH;
-    flight_set_speed_from_type(unit);
+    flight_frame_from_type(unit);
 }
 
 /* 0x10086265 */
-void __cdecl flight_set_speed_from_type(uint32_t unit)
+void __cdecl flight_frame_from_type(uint32_t unit)
 {
     uint8_t *u = UNIT(unit);
     if (u)
-        flight_set_speed(unit, P(uint8_t, u, 0x79) * 6);
+        flight_set_frame(unit, P(uint8_t, u, 0x79) * 6);
 }
 
 /* 0x100862c7: unless at rest, the aircraft turns for its home point (+0xf0/+0xf4). If the
@@ -262,12 +268,15 @@ void __cdecl flight_aim(uint32_t unit)
 #define flight_set_118 ORIG(void(__cdecl *)(uint8_t *, int32_t), 0x1008717f)
 #define flight_set_110 ORIG(void(__cdecl *)(uint8_t *, uint32_t, uint32_t), 0x10087157)
 #define flight_net_move ORIG(void(__cdecl *)(uint32_t, int32_t *), 0x100895c2)
-#define flight_net_target ORIG(void(__cdecl *)(uint32_t, int32_t *, int32_t, int), 0x1008981d)
-#define flight_ground_step ORIG(void(__cdecl *)(uint32_t), 0x10088ebf)
 #define flight_circle_pad ORIG(void(__cdecl *)(uint32_t), 0x10087a44)
 #define home_state ORIG(int32_t(__cdecl *)(uint32_t), 0x1008bfd3)
 #define flight_seek_target ORIG(void(__cdecl *)(uint32_t), 0x10088051)
-#define steer_damp ORIG(void(__cdecl *)(uint8_t *), 0x10088b34)
+#define home_point ORIG(int32_t(__cdecl *)(uint32_t, int32_t *), 0x1008bf12)
+#define flight_turn_space ORIG(long double(__cdecl *)(uint32_t, const int32_t *), 0x10089efb)
+#define flight_unload ORIG(void(__cdecl *)(uint32_t, int), 0x100893b6)
+#define flight_turn_home ORIG(void(__cdecl *)(uint32_t), 0x10089291)
+#define flight_release ORIG(void(__cdecl *)(uint32_t), 0x1008a1e1)
+#define cargo_count ORIG(int32_t(__cdecl *)(uint8_t *), 0x100884ed)
 #define home_set ORIG(void(__cdecl *)(uint32_t, int, int), 0x1008c129)
 
 static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
@@ -316,7 +325,7 @@ void __cdecl flight_tick(uint32_t unit)
                    differs(F(r, 0x100), G(float, 0x101130f4))) {
             flight_set_f8(r, 0);
             int32_t pt[2] = { ftol(F(r, 0xfc)), ftol(F(r, 0x100)) };
-            flight_net_target(unit, pt, N(r, 0x104), 0);
+            flight_set_target(unit, pt, N(r, 0x104), 0);
             N(r, 0xfc) = TENTH;
             N(r, 0x100) = TENTH;
         }
@@ -327,7 +336,7 @@ void __cdecl flight_tick(uint32_t unit)
         flight_speed_step(unit);
         flight_approach(unit);
         flight_altitude_step(unit);
-        flight_ground_step(unit);
+        flight_arrive(unit);
         if (N(r, 0x0c) == 1) {
             F(r, 0x18) = (float)(((long double)F(r, 0xdc) + F(r, 0xcc)) * F(r, 0x38) + F(r, 0x18));
             F(r, 0x1c) = (float)(((long double)F(r, 0xdc) + F(r, 0xcc)) * F(r, 0x3c) + F(r, 0x1c));
@@ -560,7 +569,7 @@ void __cdecl flight_altitude_step(uint32_t unit)
             int32_t dir = direction_between((int16_t)px, (int16_t)py, P(int16_t, u, 0x52), P(int16_t, u, 0x54));
             formation_spot(unit, 3, 1, G(uint32_t, 0x10157350 + dir * 4), &px, &py, &cell, 1, 0);
             int32_t pt[2] = { px, py };
-            flight_net_target(unit, pt, 2, 0);
+            flight_set_target(unit, pt, 2, 0);
             flight_set_108(r, (float)pt[0], (float)pt[1]);
         }
     }
@@ -598,7 +607,7 @@ void __cdecl flight_take_off(uint32_t unit)
 {
     uint8_t *r = REC(UNIT(unit));
     flight_set_f8(r, 0);
-    flight_set_speed(unit, N(r, 0x10));
+    flight_set_frame(unit, N(r, 0x10));
     int32_t pt[2] = { N(r, 0xf0), N(r, 0xf4) };
     F(r, 0x2c) = (float)pt[0];
     F(r, 0x30) = (float)pt[1];
@@ -677,7 +686,7 @@ void __cdecl flight_steer(uint8_t *r)
     } else {
         flight_turn_right(r, lim);
     }
-    steer_damp(r);
+    flight_turn_phase(r);
 }
 
 /* 0x10088ab7, 0x10088afb: the direction turns by `a` one way or the other, and the facing
@@ -690,6 +699,279 @@ void __cdecl flight_turn_left(uint8_t *r, float a)
 }
 void __cdecl flight_turn_right(uint8_t *r, float a)
 {
+    vec_rotate(&F(r, 0x38), a);
+    N(r, 0x40) = N(r, 0x38);
+    N(r, 0x44) = N(r, 0x3c);
+}
+
+/* 0x10088b34: the phase of a turn (+0xac 0-3, thresholds from the table at 0x10149080):
+ * by the angle still to turn (to the target angle +0x48) and the angle turned since the
+ * last change (+0xc8), both folded to 0-180; each change notes the heading in +0xc8 */
+void __cdecl flight_turn_phase(uint8_t *r)
+{
+    float left, done;
+    if (N(r, 0xb4) == 1) {
+        left = (float)aim_fabs((float)((long double)F(r, 0x34) - F(r, 0x48)));
+        done = (float)aim_fabs((float)((long double)F(r, 0x34) - F(r, 0xc8)));
+    } else {
+        left = (float)aim_fabs((float)((long double)F(r, 0x48) - F(r, 0x34)));
+        done = (float)aim_fabs((float)((long double)F(r, 0xc8) - F(r, 0x34)));
+    }
+    if (left > G(float, 0x1011312c))
+        left = (float)((long double)G(float, 0x10113108) - left);
+    if (done > G(float, 0x1011312c))
+        done = (float)((long double)G(float, 0x10113108) - done);
+    int32_t ph = N(r, 0xac);
+    float t = G(float, 0x10149080 + ph * 4), t2 = G(float, 0x10149084 + ph * 4);
+    switch (ph) {
+    case 0:
+        if (!(t > done)) {
+            flight_set_ac(r, 1);
+            N(r, 0xc8) = N(r, 0x34);
+        }
+        break;
+    case 1:
+        if (N(r, 0xb0) == 0) {
+            if (!(t > done) && !(t >= left)) {
+                flight_set_ac(r, 2);
+                N(r, 0xc8) = N(r, 0x34);
+            }
+        } else if (N(r, 0xb0) == 1 && !(t > done)) {
+            flight_set_ac(r, 0);
+            flight_set_b0(r, 0);
+            N(r, 0xc8) = N(r, 0x34);
+        }
+        break;
+    case 2:
+        if (N(r, 0xb0) == 0) {
+            if (t2 >= left) {
+                flight_set_ac(r, 3);
+                N(r, 0xc8) = N(r, 0x34);
+            }
+        } else if (N(r, 0xb0) == 1 && !(t2 > done)) {
+            flight_set_ac(r, 3);
+            N(r, 0xc8) = N(r, 0x34);
+        }
+        break;
+    case 3:
+        if (N(r, 0xb0) == 1 && !(t > done)) {
+            flight_set_ac(r, 0);
+            flight_set_b0(r, 0);
+            N(r, 0xc8) = N(r, 0x34);
+        }
+        break;
+    }
+}
+
+/* 0x10088ebf: arriving. State 6 (flying off) is destroyed once low (0x10113168) or off
+ * the map. Otherwise, within a tick's travel of the point it heads for it lands on it and
+ * goes on by state; short of it, below 0x1011316c while slowing down, it circles. */
+void __cdecl flight_arrive(uint32_t unit)
+{
+    uint8_t *u = UNIT(unit);
+    uint8_t *r = REC(u);
+    if (N(r, 0xc4) == 6) {
+        if (F(r, 0x20) > G(float, 0x10113168) && map_point_inside(ftol(F(r, 0x18)), ftol(F(r, 0x1c))) != 0)
+            return;
+        unit_kill(unit & 0xffff, 0x20, 1, 0);
+        if (!((P(uint32_t, u, 0x3e) >> 30) & 1)) {
+            score_unit_killed(P(uint32_t, u, 0x10), P(uint8_t, u, 0x14), P(uint8_t, u, 0x14));
+            P(uint32_t, u, 0x3e) |= 0x40000000;
+        }
+        return;
+    }
+    long double dx = (long double)F(r, 0x18) - F(r, 0x2c);
+    long double dy = (long double)F(r, 0x1c) - F(r, 0x30);
+    float d = (float)crt_sqrt((double)(dx * dx + dy * dy));
+    if (!((long double)F(r, 0xdc) + F(r, 0xcc) >= d)) {
+        if (!(d >= G(float, 0x1011316c)) && N(r, 0xb8) == 1) {
+            if (N(r, 0xbc) == 1)
+                flight_bank_left(r, 3.75f);
+            else
+                flight_bank_right(r, 3.75f);
+        }
+        return;
+    }
+    N(r, 0x18) = N(r, 0x2c);
+    N(r, 0x1c) = N(r, 0x30);
+    uint8_t *target = UNIT(P(uint16_t, u, 0x17d));
+    switch (N(r, 0xc4)) {
+    case 0:
+        if (P(uint16_t, u, 0x17d) == 0)
+            flight_release(unit);
+        break;
+    case 1:
+        iso_debug_print();
+        if (target && cargo_count(u) > 0)
+            flight_unload(unit, 1);
+        else
+            flight_head_home(unit);
+        break;
+    case 2:
+        flight_head_home(unit);
+        break;
+    case 3: {
+        int32_t pt[2] = { ftol(F(r, 0x24)), ftol(F(r, 0x28)) };
+        flight_set_target(unit, pt, N(r, 0xc0), 0);
+        break;
+    }
+    case 4:
+    case 5:
+        N(r, 0x0c) = 0;
+        flight_set_108(r, fbits(TENTH), fbits(TENTH));
+        break;
+    case 8:
+        F(r, 0x2c) = (float)N(r, 0xf0);
+        F(r, 0x30) = (float)N(r, 0xf4);
+        flight_set_state(r, 7);
+        flight_set_b8(r, 0);
+        flight_turn_home(unit);
+        break;
+    }
+}
+
+/* 0x1008981d: sends the aircraft to `pt` (unless already within 32 of the point it heads
+ * for, or a target is pending). Before tick `when` it is kept pending (+0xfc, +0xf8).
+ * Otherwise it flies (+0xc = 1) with +0xc0 = `how`: from rest it first takes its heading
+ * from its frame and, in state 4, its home (or a pad). A carrier (type +0xe0) makes for the
+ * middle of the cell (state 5, +0xc0 2; `pt` is changed). If the point is inside its
+ * turning circle it flies on past it by 1.5 radii, or in network games with `how` 1 widens
+ * its turn (0x10089efb). 1 when sent. */
+int32_t __cdecl flight_set_target(uint32_t unit, int32_t *pt, int32_t how, int32_t when)
+{
+    uint8_t *u = UNIT(unit);
+    uint8_t *r = REC(u);
+    if (!r || N(r, 0xf8) != 0)
+        return 0;
+    int32_t ax = pt[0] - ftol(F(r, 0x2c));
+    if ((ax < 0 ? -ax : ax) < 0x20) {
+        int32_t ay = pt[1] - ftol(F(r, 0x30));
+        if ((ay < 0 ? -ay : ay) < 0x20)
+            return 0;
+    }
+    if (I(int32_t, 0x17dd) < when) {
+        flight_set_f8(r, when);
+        F(r, 0xfc) = (float)pt[0];
+        F(r, 0x100) = (float)pt[1];
+        N(r, 0x104) = how;
+        return 1;
+    }
+    flight_set_f8(r, 0);
+    if (N(r, 0x0c) == 0)
+        flight_set_frame(unit, N(r, 0x10));
+    if (N(r, 0x0c) == 0 && N(r, 0xc4) == 4) {
+        int32_t home[2];
+        if (home_point(unit, home) == 1) {
+            N(r, 0xf0) = home[0];
+            N(r, 0xf4) = home[1] - ftol(F(r, 0xec));
+            home_set(unit, 7, 0);
+        } else {
+            int32_t a, b;
+            uint16_t pad = (uint16_t)home_find(P(uint8_t, u, 0x14), &a, &b, 1);
+            if (pad) {
+                home_assign((uint16_t)unit, pad, 1);
+                flight_head_home(unit);
+            } else {
+                fly_on(u);
+            }
+        }
+    }
+    F(r, 0x2c) = (float)pt[0];
+    F(r, 0x30) = (float)pt[1];
+    N(r, 0x0c) = 1;
+    N(r, 0xdc) = 0;
+    N(r, 0x54) = 0;
+    N(r, 0x58) = 0;
+    N(r, 0x38) = N(r, 0x40);
+    N(r, 0x3c) = N(r, 0x44);
+    flight_set_b8(r, 0);
+    flight_set_c0(r, how);
+    flight_set_bank(r, 0);
+    flight_set_e0(r, 0);
+    if (N(r, 0xc0) == 0)
+        flight_set_state(r, 2);
+    if (flight_carries(unit) == 1) {
+        int x = pt[0], y = pt[1], sx, sy;
+        IsoVTilePos(g_iso, &x, &y, &sx, &sy);
+        pt[0] = sx + 0x20;
+        pt[1] = sy + 0x10;
+        flight_set_2c(r, (float)pt[0], (float)pt[1]);
+        flight_set_24(r, (float)pt[0], (float)pt[1]);
+        flight_copy_108(r, &F(r, 0x2c));
+        flight_set_c0(r, 2);
+        flight_set_state(r, 5);
+    } else if (P(uint16_t, u, 0x17d) == 0 && how != 1) {
+        flight_set_108(r, fbits(TENTH), fbits(TENTH));
+    }
+    float radius;
+    if (flight_circle_check(unit, pt, &radius) == 1) {
+        if (I(int32_t, 0x175) == 0 || N(r, 0xc0) != 1) {
+            flight_set_turn(r, 0);
+            F(r, 0x2c) = (float)((long double)1.5f * radius * F(r, 0x38) + F(r, 0x2c));
+            F(r, 0x30) = (float)((long double)1.5f * radius * F(r, 0x3c) + F(r, 0x30));
+            if (N(r, 0xc0) == 0 || N(r, 0xc0) == 2 || N(r, 0xc0) == 3)
+                flight_set_state(r, 3);
+            else if (N(r, 0xc0) == 1)
+                flight_set_state(r, 1);
+            flight_pick_turn(unit);
+            return 1;
+        }
+        float e0 = (float)flight_turn_space(unit, pt);
+        F(r, 0xe0) = e0;
+        iso_debug_print();
+    }
+    int32_t turn = N(r, 0xb4);
+    flight_pick_turn(unit);
+    if (turn != 0 && N(r, 0xb4) != turn)
+        flight_set_b0(r, 1);
+    N(r, 0xc8) = N(r, 0x34);
+    return 1;
+}
+
+/* 0x10089e61: 1 when the unit's type carries others (+0xe0) */
+int32_t __cdecl flight_carries(uint32_t unit)
+{
+    uint8_t *u = UNIT(unit);
+    return u && P(int32_t, P(uint8_t *, u, 0x32), 0xe0) >= 1;
+}
+
+/* 0x10089eb7, 0x10089ed9 */
+void __cdecl flight_set_24(uint8_t *r, float x, float y)
+{
+    F(r, 0x24) = x;
+    F(r, 0x28) = y;
+}
+void __cdecl flight_set_2c(uint8_t *r, float x, float y)
+{
+    F(r, 0x2c) = x;
+    F(r, 0x30) = y;
+}
+
+/* 0x1008a000: an order to fly to `pt`; a carrier first calls its queued passengers, and
+ * not at all when none comes */
+int32_t __cdecl flight_order(uint32_t unit, int32_t *pt, int32_t how, int32_t when)
+{
+    uint8_t *r = REC(UNIT(unit));
+    if (!r)
+        return 0;
+    if (flight_carries(unit) == 1 && cargo_queue_call(unit) == 0)
+        return 0;
+    flight_set_24(r, (float)pt[0], (float)pt[1]);
+    return flight_set_target(unit, pt, how, when);
+}
+
+/* 0x1008a0c1: the sprite frame (+0x10) and the heading from it: the angle frame *
+ * 0x10113174, the direction (1, 0) turned by it, the facing the same */
+void __cdecl flight_set_frame(uint32_t unit, int32_t frame)
+{
+    uint8_t *r = REC(UNIT(unit));
+    if (!r)
+        return;
+    N(r, 0x10) = frame;
+    float a = (float)((long double)frame * G(float, 0x10113174));
+    F(r, 0x34) = a;
+    N(r, 0x38) = G(int32_t, 0x10149078);
+    N(r, 0x3c) = G(int32_t, 0x1014907c);
     vec_rotate(&F(r, 0x38), a);
     N(r, 0x40) = N(r, 0x38);
     N(r, 0x44) = N(r, 0x3c);

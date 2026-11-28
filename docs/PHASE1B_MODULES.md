@@ -936,7 +936,7 @@ Checked (parts 274-276): single player stays equal up to the known fork at 847; 
 
 ### Part 277: an aircraft's flight record (`flight.c`, 17 functions, 0x10085e60-0x10086b93)
 The record (0x124 bytes) hangs off unit +0x39d. It holds the position, altitude (+0x20, subtracted from y when drawn), the point the aircraft heads for, its direction and facing as float vectors, speeds and turn rates from the unit type (divided by 0x101130fc), the turn and bank choice and the flight state (+0xc4, 4 and 9 at rest).
-* **`flight_alloc` (0x10085e60), `flight_reset` (0x10085f0a):** a new record and its starting values. The unit takes a free home pad (0x1008bd1f, 0x1008c25f, left original), and its speed is set from its type (`flight_set_speed_from_type`, 0x10086265).
+* **`flight_alloc` (0x10085e60), `flight_reset` (0x10085f0a):** a new record and its starting values. The unit takes a free home pad (0x1008bd1f, 0x1008c25f, left original), and its heading is set from its sprite frame, unit +0x79 times 6 (`flight_frame_from_type`, 0x10086265).
 * **`flight_head_home` (0x100862c7):** unless at rest, the aircraft turns for its home point. When that point lies within its turning circle on either side (`flight_circle_check`, 0x10086628), it first flies on past it by 1.25 turning radii.
 * **`flight_pick_turn` (0x100868b9):** which way to turn for the point it heads for. In network games, a unit with +0x196 = 0x18 leans 120 degrees to one side, by the parity of its id plus +0x17d. Straight ahead or straight behind (the x87 "equal" test, which a NaN also passes), or a turn beyond the allowance, means no turn.
 * **Small ones:** the target vector (`flight_aim`, 0x10086b93), the turn allowance (0x10086b71), the bank side by parity (0x1008659f), and eight setters.
@@ -966,12 +966,34 @@ Checked (part 278): single player stays equal up to the known forks (952-1000); 
   * State 5, every 5th tick: when the point at +0x108 is on a blocked cell, it is moved to a free spot beside it (`formation_spot`, from the direction to the unit), sent on (0x1008981d) and stored.
   * The cell index is not checked for -1 (off the map), as in the original.
 * **`flight_speed_step` (0x10088542):** the speed change +0xdc. It is 0 at full speed. Slowing down, it grows by the acceleration in state 0; in states 4 and 5 it drops by it, and past the speed it is held at -(speed - acceleration).
-* **`flight_take_off` (0x1008865b):** from rest it flies (+0xc = 1) for home. Its speed is set from +0x10, and it turns as in `flight_head_home`.
+* **`flight_take_off` (0x1008865b):** from rest it flies (+0xc = 1) for home. Its heading is set again from its frame (+0x10), and it turns as in `flight_head_home`.
 * **`flight_steer` (0x1008893b):** straight ahead or behind (or NaN), no turn. Within the turn allowance, the direction (and at full speed the facing) snaps to the target vector. Otherwise it turns by the allowance rounded to float (`flight_turn_left` / `_right`, 0x10088ab7 / 0x10088afb). The damping after a turn (0x10088b34) stays original for now.
 * **`flight_update_cell` (0x10088843), `map_point_inside` (0x100888c7):** the unit's map cell (+0x56) under its flight position, or 0 off the map.
 * **Setters:** 0x10088029, 0x10088827.
 
 Checked (part 279): single player stays equal up to the known forks (952-1002); the 2-player matches and the base test stay within the earlier baselines (the base originals split at 738 among themselves this time).
+
+### Part 280: the turn phase, arriving, sending an aircraft (`flight.c`, 8 more functions, 0x10088b34-0x1008a0c1)
+* **`flight_turn_phase` (0x10088b34):** the phase of a turn (+0xac, 0-3), with thresholds from the table at 0x10149080. Two angles decide it: the angle still to turn and the angle turned since the last change (+0xc8), both folded to 0-180. Each change notes the heading.
+* **`flight_arrive` (0x10088ebf):** state 6 (flying off) is destroyed once low (below 0x10113168) or off the map, and counted as a loss once. Otherwise, within a tick's travel of its point it lands on it and goes on by state:
+  * 0: released without a target (0x1008a1e1).
+  * 1: unloads (0x100893b6) or heads home.
+  * 2: heads home.
+  * 3: sent on to +0x24.
+  * 4/5: stops flying.
+  * 8: turns for home in state 7 (0x10089291).
+  * Short of its point, below 0x1011316c and slowing down, it circles.
+* **`flight_set_target` (0x1008981d):** sends the aircraft to a point, unless it is within 32 of where it already heads or a target is pending.
+  * Before the given tick, it is stored as pending.
+  * Otherwise it flies. From rest, it first takes its heading from its frame and, in state 4, its home point (0x1008bf12, less type +0xec) or a pad.
+  * A carrier makes for the middle of the map cell (state 5) and changes the caller's point to it.
+  * A point inside the turning circle means flying on past it by 1.5 radii. In network games with how = 1 it widens its turn instead (0x10089efb, left original).
+* **`flight_order` (0x1008a000):** an order to fly somewhere. A carrier first calls its queued passengers, and when none comes the order is dropped.
+* **`flight_set_frame` (0x1008a0c1):** the sprite frame and the heading from it: the angle is the frame times 0x10113174, and the direction (1, 0) is turned by it.
+* **Small ones:** whether the type carries others (0x10089e61), and two setters.
+* Renamed: 0x10086265 (part 277) sets the frame, not the speed. It is now `flight_frame_from_type`.
+Checked (part 280): single player stays equal up to the known forks (952-990); the 2-player matches and the base test stay within the earlier baselines (the base originals split at 755 among themselves this time).
+
 
 ### Open items (as of part 223)
 * **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.
