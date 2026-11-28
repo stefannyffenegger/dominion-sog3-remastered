@@ -1,4 +1,4 @@
-/* The game logic, 0x10085e60-0x10087a44: an aircraft's flight record (0x124 bytes at unit
+/* The game logic, 0x10085e60-0x10088b34: an aircraft's flight record (0x124 bytes at unit
  * +0x39d). Floats: +0x18/+0x1c the position, +0x20 the altitude, +0x2c/+0x30 the point it
  * heads for, +0x34 the heading angle, +0x38/+0x3c the direction, +0x40 the facing vector,
  * +0x48 the angle to the target, +0x4c the vector to the target, +0xcc-+0xd8 speeds and
@@ -12,6 +12,9 @@
 #include "debugtime.h"
 #include "combat.h"
 #include "unitorder.h"
+#include "shade.h"
+#include "spot.h"
+#include "prefs.h"
 #include "flight.h"
 
 #define home_find ORIG(uint32_t(__cdecl *)(uint32_t, int32_t *, int32_t *, int), 0x1008bd1f)
@@ -260,14 +263,11 @@ void __cdecl flight_aim(uint32_t unit)
 #define flight_set_110 ORIG(void(__cdecl *)(uint8_t *, uint32_t, uint32_t), 0x10087157)
 #define flight_net_move ORIG(void(__cdecl *)(uint32_t, int32_t *), 0x100895c2)
 #define flight_net_target ORIG(void(__cdecl *)(uint32_t, int32_t *, int32_t, int), 0x1008981d)
-#define flight_turn_step ORIG(void(__cdecl *)(uint8_t *), 0x1008893b)
-#define flight_climb_step ORIG(void(__cdecl *)(uint32_t), 0x10088542)
-#define flight_weapons_step ORIG(void(__cdecl *)(uint32_t), 0x10087c9e)
 #define flight_ground_step ORIG(void(__cdecl *)(uint32_t), 0x10088ebf)
-#define flight_sprite_step ORIG(void(__cdecl *)(uint8_t *), 0x10088843)
-#define flight_land ORIG(void(__cdecl *)(uint32_t), 0x1008865b)
 #define flight_circle_pad ORIG(void(__cdecl *)(uint32_t), 0x10087a44)
 #define home_state ORIG(int32_t(__cdecl *)(uint32_t), 0x1008bfd3)
+#define flight_seek_target ORIG(void(__cdecl *)(uint32_t), 0x10088051)
+#define steer_damp ORIG(void(__cdecl *)(uint8_t *), 0x10088b34)
 #define home_set ORIG(void(__cdecl *)(uint32_t, int, int), 0x1008c129)
 
 static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
@@ -323,17 +323,17 @@ void __cdecl flight_tick(uint32_t unit)
     }
     if (N(r, 0x0c) == 1) {
         flight_aim(unit);
-        flight_turn_step(r);
-        flight_climb_step(unit);
+        flight_steer(r);
+        flight_speed_step(unit);
         flight_approach(unit);
-        flight_weapons_step(unit);
+        flight_altitude_step(unit);
         flight_ground_step(unit);
         if (N(r, 0x0c) == 1) {
             F(r, 0x18) = (float)(((long double)F(r, 0xdc) + F(r, 0xcc)) * F(r, 0x38) + F(r, 0x18));
             F(r, 0x1c) = (float)(((long double)F(r, 0xdc) + F(r, 0xcc)) * F(r, 0x3c) + F(r, 0x1c));
         }
         flight_update_heading(unit);
-        flight_sprite_step(u);
+        flight_update_cell(u);
         return;
     }
     if (N(r, 0xc4) == 4 && home_state(unit) == 3) {
@@ -369,7 +369,7 @@ void __cdecl flight_tick(uint32_t unit)
         P(uint8_t, u, 0x2d) = 2;
         unit_order(unit, 0, 1, 0);
     } else if (N(r, 0xc4) == 0xb && due(r, 0xf8)) {
-        flight_land(unit);
+        flight_take_off(unit);
     }
 }
 
@@ -512,11 +512,185 @@ void __cdecl flight_pick_pad(uint32_t unit)
         uint32_t pad = home_find(P(uint8_t, u, 0x14), &a, &b, 1);
         if ((pad & 0xffff) && (pad & 0xffff) < 2000) {
             home_assign((uint16_t)unit, (uint16_t)pad, 1);
-            flight_land(unit);
+            flight_take_off(unit);
         } else {
             fly_on(u);
         }
         break;
     }
     }
+}
+
+/* 0x10087c9e: the altitude. Speeding up (+0xb8 = 0) it climbs by its rate up to +0xe8;
+ * slowing down (1) it sinks (by 0.75 of the rate, or all of it in state 0) while it stays
+ * above 2 (state 0: +0xe4, state 5: 10). In state 0 it looks for its target (0x10088051);
+ * in state 5, every 5th tick, a point +0x108 on a blocked cell is moved to a free spot
+ * beside it. */
+void __cdecl flight_altitude_step(uint32_t unit)
+{
+    uint8_t *u = UNIT(unit);
+    uint8_t *r = REC(u);
+    if (N(r, 0xb8) == 0) {
+        F(r, 0x20) = (float)((long double)F(r, 0xd8) + F(r, 0x20));
+        if (!(F(r, 0xe8) >= F(r, 0x20)))
+            F(r, 0x20) = F(r, 0xe8);
+        if (N(r, 0xc4) == 0)
+            flight_seek_target(unit);
+        return;
+    }
+    if (N(r, 0xb8) != 1)
+        return;
+    float rate = 0.75f, floor = 2.0f;
+    if (N(r, 0xc4) == 0) {
+        rate = 1.0f;
+        floor = F(r, 0xe4);
+    } else if (N(r, 0xc4) == 5) {
+        floor = 10.0f;
+    }
+    long double alt = (long double)F(r, 0x20) - (long double)F(r, 0xd8) * rate;
+    if (alt >= floor)
+        F(r, 0x20) = (float)alt;
+    if (N(r, 0xc4) == 0) {
+        flight_seek_target(unit);
+    } else if (N(r, 0xc4) == 5 && I(uint32_t, 0x17dd) % 5 == 0) {
+        int x = ftol(F(r, 0x108)), y = ftol(F(r, 0x10c)), tx, ty;
+        int32_t c = IsoVTilePos(g_iso, &x, &y, &tx, &ty);
+        if (*(uint8_t *)&I(uint32_t *, 0x1934)[c] & 1) {
+            int32_t px = ftol(F(r, 0x108)), py = ftol(F(r, 0x10c)), cell;
+            int32_t dir = direction_between((int16_t)px, (int16_t)py, P(int16_t, u, 0x52), P(int16_t, u, 0x54));
+            formation_spot(unit, 3, 1, G(uint32_t, 0x10157350 + dir * 4), &px, &py, &cell, 1, 0);
+            int32_t pt[2] = { px, py };
+            flight_net_target(unit, pt, 2, 0);
+            flight_set_108(r, (float)pt[0], (float)pt[1]);
+        }
+    }
+}
+
+/* 0x10088029 */
+void __cdecl flight_set_108(uint8_t *r, float x, float y)
+{
+    F(r, 0x108) = x;
+    F(r, 0x10c) = y;
+}
+
+/* 0x10088542: the speed change (+0xdc): none at full speed (+0xb8 = 0); slowing down, it
+ * grows by the acceleration in state 0, or in states 4 and 5 drops by it, held to the
+ * speed less the acceleration below 0 */
+void __cdecl flight_speed_step(uint32_t unit)
+{
+    uint8_t *r = REC(UNIT(unit));
+    if (N(r, 0xb8) == 0) {
+        N(r, 0xdc) = 0;
+    } else if (N(r, 0xb8) == 1) {
+        if (N(r, 0xc4) == 0) {
+            F(r, 0xdc) = (float)((long double)F(r, 0xd0) + F(r, 0xdc));
+        } else if (N(r, 0xc4) == 4 || N(r, 0xc4) == 5) {
+            F(r, 0xdc) = (float)((long double)F(r, 0xdc) - F(r, 0xd0));
+            if (fabs_x87_wrap(F(r, 0xdc)) > F(r, 0xcc))
+                F(r, 0xdc) = (float)-((long double)F(r, 0xcc) - F(r, 0xd0));
+        }
+    }
+}
+
+/* 0x1008865b: taking off for home: flying (+0xc = 1) from rest, it turns for its home
+ * point as in `flight_head_home` */
+void __cdecl flight_take_off(uint32_t unit)
+{
+    uint8_t *r = REC(UNIT(unit));
+    flight_set_f8(r, 0);
+    flight_set_speed(unit, N(r, 0x10));
+    int32_t pt[2] = { N(r, 0xf0), N(r, 0xf4) };
+    F(r, 0x2c) = (float)pt[0];
+    F(r, 0x30) = (float)pt[1];
+    N(r, 0x0c) = 1;
+    N(r, 0xdc) = 0;
+    N(r, 0x54) = 0;
+    N(r, 0x58) = 0;
+    flight_set_b8(r, 0);
+    flight_set_c0(r, 0);
+    flight_set_state(r, 4);
+    flight_set_bank(r, 0);
+    float radius;
+    if (flight_circle_check(unit, pt, &radius) == 1) {
+        flight_set_turn(r, 0);
+        F(r, 0x2c) = (float)((long double)radius * 1.25f * F(r, 0x38) + F(r, 0x2c));
+        F(r, 0x30) = (float)((long double)radius * 1.25f * F(r, 0x3c) + F(r, 0x30));
+        flight_set_state(r, 2);
+        flight_pick_turn(unit);
+    } else {
+        int32_t turn = N(r, 0xb4);
+        flight_pick_turn(unit);
+        if (turn != 0 && N(r, 0xb4) != turn)
+            flight_set_b0(r, 1);
+        N(r, 0xc8) = N(r, 0x34);
+        flight_pick_bank(unit);
+    }
+}
+
+/* 0x10088827 */
+void __cdecl flight_set_c0(uint8_t *r, int32_t v) { N(r, 0xc0) = v; }
+
+/* 0x10088843: the unit's map cell (+0x56) under its flight position, or 0 off the view */
+void __cdecl flight_update_cell(uint8_t *u)
+{
+    uint8_t *r = REC(u);
+    int x = ftol(F(r, 0x18)), y = ftol(F(r, 0x1c)), tx, ty;
+    if (map_point_inside(x, y) == 1)
+        P(int32_t, u, 0x56) = IsoVTilePos(g_iso, &x, &y, &tx, &ty);
+    else
+        P(int32_t, u, 0x56) = 0;
+}
+
+/* 0x100888c7: 1 when (x, y) plus the view offset (0xd709, 0xd71e) lies inside the map
+ * (0xd6f1 by 0xd6f5), its edge excluded */
+int32_t __cdecl map_point_inside(int32_t x, int32_t y)
+{
+    int32_t a = x + I(int32_t, 0xd709), b = y + I(int32_t, 0xd71e);
+    return a >= 1 && a < I(int32_t, 0xd6f1) && b >= 1 && b < I(int32_t, 0xd6f5);
+}
+
+/* 0x1008893b: steering. Straight ahead or behind (or NaN): no turn (+0xac 2 becomes 3).
+ * Within the turn allowance of either: the direction (and, at full speed, the facing)
+ * snaps to the target vector. Otherwise it turns by the allowance, rounded to float. */
+void __cdecl flight_steer(uint8_t *r)
+{
+    float lim = (float)flight_turn_limit(r);
+    long double v = vec_angle(&F(r, 0x38), &F(r, 0x4c));
+    float a = (float)v;
+    if (!(v < G(float, 0x101130f0) || v > G(float, 0x101130f0)) ||
+        !(a < G(float, 0x10113108) || a > G(float, 0x10113108))) {
+        flight_set_ac(r, N(r, 0xac) == 2 ? 3 : 0);
+        flight_set_b0(r, 0);
+        flight_set_turn(r, 0);
+        flight_set_e0(r, 0);
+        return;
+    }
+    if (flight_turn_limit(r) > a || !((long double)G(float, 0x10113108) - flight_turn_limit(r) >= a)) {
+        N(r, 0x38) = N(r, 0x4c);
+        N(r, 0x3c) = N(r, 0x50);
+        if (N(r, 0xb8) == 0) {
+            N(r, 0x40) = N(r, 0x4c);
+            N(r, 0x44) = N(r, 0x50);
+        }
+    } else if (N(r, 0xb4) == 1) {
+        flight_turn_left(r, lim);
+    } else {
+        flight_turn_right(r, lim);
+    }
+    steer_damp(r);
+}
+
+/* 0x10088ab7, 0x10088afb: the direction turns by `a` one way or the other, and the facing
+ * follows */
+void __cdecl flight_turn_left(uint8_t *r, float a)
+{
+    vec_rotate(&F(r, 0x38), (float)((long double)G(float, 0x10113108) - a));
+    N(r, 0x40) = N(r, 0x38);
+    N(r, 0x44) = N(r, 0x3c);
+}
+void __cdecl flight_turn_right(uint8_t *r, float a)
+{
+    vec_rotate(&F(r, 0x38), a);
+    N(r, 0x40) = N(r, 0x38);
+    N(r, 0x44) = N(r, 0x3c);
 }
