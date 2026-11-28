@@ -1,0 +1,25 @@
+/* Game logic: an aircraft's flight record (flight.c) */
+#ifndef DOMINION_ISO_FLIGHT_H
+#define DOMINION_ISO_FLIGHT_H
+
+#include <stdint.h>
+
+uint8_t *__cdecl flight_alloc(uint32_t unit);
+void __cdecl flight_reset(uint32_t unit);
+void __cdecl flight_set_speed_from_type(uint32_t unit);
+void __cdecl flight_head_home(uint32_t unit);
+void __cdecl flight_set_b0(uint8_t *r, int32_t v);
+void __cdecl flight_set_turn(uint8_t *r, int32_t v);
+void __cdecl flight_set_b8(uint8_t *r, int32_t v);
+void __cdecl flight_set_bank(uint8_t *r, int32_t v);
+void __cdecl flight_set_state(uint8_t *r, int32_t v);
+void __cdecl flight_set_f8(uint8_t *r, int32_t v);
+void __cdecl flight_pick_bank(uint32_t unit);
+int32_t __cdecl flight_circle_check(uint32_t unit, const int32_t *pt, float *radius);
+void __cdecl flight_pick_turn(uint32_t unit);
+void __cdecl flight_set_ac(uint8_t *r, int32_t v);
+void __cdecl flight_set_e0(uint8_t *r, int32_t v);
+long double __cdecl flight_turn_limit(const uint8_t *r);
+void __cdecl flight_aim(uint32_t unit);
+
+#endif

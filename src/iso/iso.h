@@ -236,5 +236,6 @@
 #include "buildresults.h"
 #include "aitask2.h"
 #include "vehcargo.h"
+#include "flight.h"
 
 #endif
