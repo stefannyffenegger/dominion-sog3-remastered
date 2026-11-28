@@ -8,6 +8,7 @@
 #include "intfwave.h"
 #include "status.h"
 #include "debugtime.h"
+#include "aircraft.h"
 #include "buildinfo.h"
 
 #define bf_draw_text_shadow                                                                        \
@@ -116,7 +117,6 @@ int32_t __cdecl building_produce_men(uint32_t unit)
 }
 
 #define intf_button_off ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100a3ef9)
-#define player_find_1008bd1f ORIG(uint32_t(__cdecl *)(uint32_t, int32_t *, int32_t *, int), 0x1008bd1f)
 #define player_message ORIG(void(__cdecl *)(uint32_t, const char *, int), 0x1003ba11)
 #define TABLE_ROW(off, k) (P(int32_t *, I(uint8_t *, off), 0) + P(int32_t, I(uint8_t *, off), 0x2c) * (k))
 
@@ -166,7 +166,7 @@ int32_t __stdcall IsoUpdateIntfOptionsC(uint8_t *iso, uint32_t player)
         }
         if (on && kind * 4 >= 0x30 && kind * 4 <= 0x37) {
             int32_t a, c;
-            if (!(player_find_1008bd1f(player, &a, &c, 0) & 0xffff)) {
+            if (!pad_find(player, &a, &c, 0)) {
                 iso_debug_print();
                 on = 0;
             }

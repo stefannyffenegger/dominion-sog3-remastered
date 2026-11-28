@@ -17,8 +17,8 @@
 #include "prefs.h"
 #include "vehcargo.h"
 #include "flight.h"
+#include "aircraft.h"
 
-#define home_find ORIG(uint32_t(__cdecl *)(uint32_t, int32_t *, int32_t *, int), 0x1008bd1f)
 #define home_assign ORIG(void(__cdecl *)(uint16_t, uint16_t, int), 0x1008c25f)
 #define vec_rotate ORIG(void(__cdecl *)(float *, float), 0x1008cb50)
 #define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
@@ -99,7 +99,7 @@ void __cdecl flight_reset(uint32_t unit)
     N(r, 0x100) = TENTH;
     N(r, 0x104) = 0;
     int32_t a, b;
-    uint16_t pad = (uint16_t)home_find(P(uint8_t, u, 0x14), &a, &b, 0);
+    uint16_t pad = pad_find(P(uint8_t, u, 0x14), &a, &b, 0);
     if (pad)
         home_assign((uint16_t)unit, pad, 0);
     N(r, 0x110) = TENTH;
@@ -347,7 +347,7 @@ void __cdecl flight_tick(uint32_t unit)
     }
     if (N(r, 0xc4) == 4 && home_state(unit) == 3) {
         int32_t a, b;
-        uint16_t pad = (uint16_t)home_find(P(uint8_t, u, 0x14), &a, &b, 1);
+        uint16_t pad = pad_find(P(uint8_t, u, 0x14), &a, &b, 1);
         if (!pad) {
             unit_kill(unit & 0xffff, 0x20, 1, 0);
             if (!((P(uint32_t, u, 0x3e) >> 30) & 1)) {
@@ -479,7 +479,7 @@ void __cdecl flight_approach(uint32_t unit)
             flight_head_home(unit);
         } else if (s == 3) {
             int32_t a, b;
-            uint16_t pad = (uint16_t)home_find(P(uint8_t, u, 0x14), &a, &b, 1);
+            uint16_t pad = pad_find(P(uint8_t, u, 0x14), &a, &b, 1);
             if (pad) {
                 home_assign((uint16_t)unit, pad, 1);
                 flight_head_home(unit);
@@ -518,8 +518,8 @@ void __cdecl flight_pick_pad(uint32_t unit)
         break;
     case 3: {
         int32_t a, b;
-        uint32_t pad = home_find(P(uint8_t, u, 0x14), &a, &b, 1);
-        if ((pad & 0xffff) && (pad & 0xffff) < 2000) {
+        uint16_t pad = pad_find(P(uint8_t, u, 0x14), &a, &b, 1);
+        if (pad && pad < 2000) {
             home_assign((uint16_t)unit, (uint16_t)pad, 1);
             flight_take_off(unit);
         } else {
@@ -867,7 +867,7 @@ int32_t __cdecl flight_set_target(uint32_t unit, int32_t *pt, int32_t how, int32
             home_set(unit, 7, 0);
         } else {
             int32_t a, b;
-            uint16_t pad = (uint16_t)home_find(P(uint8_t, u, 0x14), &a, &b, 1);
+            uint16_t pad = pad_find(P(uint8_t, u, 0x14), &a, &b, 1);
             if (pad) {
                 home_assign((uint16_t)unit, pad, 1);
                 flight_head_home(unit);

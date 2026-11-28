@@ -995,6 +995,22 @@ Checked (part 279): single player stays equal up to the known forks (952-1002); 
 Checked (part 280): single player stays equal up to the known forks (952-990); the 2-player matches and the base test stay within the earlier baselines (the base originals split at 755 among themselves this time).
 
 
+### Part 281: an aircraft unit's tick, AI state and sprites, hover pads (`aircraft.c`, 8 functions, 0x1008a28b-0x1008bd1f)
+* **`aircraft_tick` (0x1008a28b):** an aircraft's tick.
+  * A unit marked for removal, or with action 'L', is deleted.
+  * Otherwise the action asked for starts. Take-off (0x26) runs six frames from the table at 0x10149066 before `flight_take_off`.
+  * Then the flight record moves the unit, and the sprite cell, map position, facing, sector and type handler follow.
+  * On a standing pad (state 9) it is repaired by one point every 24 ticks, and the new health is sent in network games.
+* **`aircraft_frame` (0x1008a937):** the sprite cell: five per frame, plus 1-2 for banking with the turn or 3-4 against it, by the turn phase.
+* **`aircraft_ai` (0x1008aaf6):** the AI states.
+  * 0xb, 0x18 and 0x1e stay with the unit at +0x17d while it can be attacked; otherwise the aircraft is let go.
+  * 0x38-0x3b pick up and drop off cargo; an unknown state is reported through DebugStr.
+* **`aircraft_cargo_centre` / `aircraft_cargo_close` (0x1008b390, 0x1008b61a):** the middle of the units waiting to board, and whether it is nearer than 0x1011317c.
+* **`aircraft_sprite_update` (0x1008b6de):** the aircraft sprite is drawn its altitude higher (depth y + altitude + 10055). The shadow stays on the ground (y + 10050) and carries the selection marker. Cells listed in table 0x10149090 are mirrored.
+* **`IsoHoverPadAvailable` (0x1008bc09) and `pad_find` (0x1008bd1f):** the local player's free hover pads (types 0x60-0x63), and a free pad of a player or, if asked, of an ally. `pad_find` replaces the ORIG calls in `flight.c` and `buildinfo.c`. The export's debug print (switched off) is left out.
+
+Checked (part 281): single player stays equal up to the known forks (952-990); the 2-player matches and the base test stay within the earlier baselines.
+
 ### Open items (as of part 223)
 * **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.
 * **Next step:** every game function the tests reach is now ours, except 0x10060cfd (runs before the hooks) and 0x1006f7d3 (too short to hook). The 1,099 game functions left were never reached by a test, so porting them needs new test scenarios first. Earlier list note: from 0x100f4599 (list the live ones with `work/tmp/iso/live.txt`). Left original, not reached: 0x1008d1b1 ("Host migrated"), `IsoGetPause`, 0x1008de6e-0x1008f31e, 0x10091400, 0x1009167e, 0x100921f5-0x10092ade, 0x10092dfc-0x100933da, `IsoFreeColorLookUpTables`, the AI record file functions (0x1009c6bb-0x1009c755, 0x1009c84d), 0x1009d1ff, 0x100a2b0a, `IsoColonySpaceAvail`, 0x100a4161, `IsoSetMenMat`, `IsoInitBuildStart`, `IsoCancelBuild`, `IsoGetTabset`, `IsoInitIntfFXTable`, `IsoSetTechLevel`, `IsoBuildingOnTabset`, `IsoDisplayRefineryInfo`, 0x100a6e30, 0x100a6e59, 0x100b0837 (transport creation), 0x100b2715, 0x100b2953, 0x100b31e0 (reached only without a map), 0x100c8773 and 0x100c883f (the path finder's range check and its search for a free cell near a blocked goal), 0x100caf39 and 0x100cb194 (a vehicle backing out of a blocked cell), 0x100ce61d (a patrol meeting an enemy wall post), 0x100cf7cf (whether an enemy wall lies ahead), 0x100b380a, `IsoFindObject`, `IsoGetPlayerId`, `IsoGetScrollRate`, and everything between 0x1007eb13 and 0x1008c755. Parts go on in address order. Run the state checks when the machine is idle, with an all-original run alongside. Watch for a split at tick 949 (seen twice, parts 139 and 141, both the first run after an install, and a third time at part 230, again the first run after an install, where the two reruns reached 980-990; the two runs were identical to the end, about 1 run in 15 then; not reproduced in 14 targeted runs; never in 7 all-original runs): if it comes back more often, bisect it with `DOMINION_ISO_ORIGINAL`.

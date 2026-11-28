@@ -237,5 +237,6 @@
 #include "aitask2.h"
 #include "vehcargo.h"
 #include "flight.h"
+#include "aircraft.h"
 
 #endif
