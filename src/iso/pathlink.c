@@ -1,5 +1,5 @@
 /* The game logic: the linked lists of path nodes (18 bytes each at iso+0x1984, the next node
- * at +0xe), 0x100d4450, 0x100d4947 and 0x100d4bfa. */
+ * at +0xe), 0x100d4450, 0x100d45f7, 0x100d4947 and 0x100d4bfa. */
 #include "iso_core.h"
 #include "pathlink.h"
 
@@ -14,6 +14,26 @@ void __cdecl vector_link(int32_t k, int32_t next, int32_t unused)
 {
     (void)unused;
     NEXT(k) = (int16_t)next;
+}
+
+/* 0x100d45f7: puts node `k` at the end of unit `id`'s path (+0x113 its first node). 0
+ * without the unit */
+int32_t __cdecl path_add_last(uint32_t id, int32_t k)
+{
+    uint8_t *u = UNIT(id);
+    if (!u)
+        return 0;
+    if (P(int16_t, u, 0x113) > 0) {
+        int32_t last = P(int16_t, u, 0x113);
+        while (NEXT(last) > 0)
+            last = NEXT(last);
+        vector_link(k, NEXT(last), 1);
+        vector_link(last, k, 1);
+    } else {
+        vector_link(k, P(int16_t, u, 0x113), 1);
+        P(int16_t, u, 0x113) = (int16_t)k;
+    }
+    return 1;
 }
 
 /* 0x100d4947: frees unit `id`'s path after node `after` (from its start, +0x113, when 0 or

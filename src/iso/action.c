@@ -3,6 +3,9 @@
  * entering and leaving vehicles and buildings, turning, attacking); then the unit takes
  * one step of it. */
 #include "iso_core.h"
+#include "netsmall.h"
+#include "plantexit.h"
+#include "boarded.h"
 #include "intfwave.h"
 #include "sound.h"
 #include "sector.h"
@@ -17,12 +20,9 @@
 #define cell_claim ORIG(int(__cdecl *)(uint32_t, int), 0x100be4d2)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
 #define unit_board ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10071e81)
-#define unit_boarded ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bd8e8)
 #define unit_enter_building ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x100bca4c)
-#define building_entered ORIG(void(__cdecl *)(uint8_t, int16_t), 0x10041277)
 #define unit_remove_from_map unit_kill
 #define score_unit_lost ORIG(void(__cdecl *)(uint32_t, uint8_t, uint8_t), 0x1007e870)
-#define unit_leave_vehicle ORIG(void(__cdecl *)(uint32_t), 0x100bdab0)
 #define unit_next_waypoint ORIG(int(__cdecl *)(uint32_t, int, int, int), 0x100b5897)
 #define action_set ORIG(void(__cdecl *)(uint32_t, uint8_t), 0x1009cc60)
 #define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
@@ -38,8 +38,6 @@
 #define path_move                                                                            \
     ORIG(int(__cdecl *)(int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int32_t *, int32_t *), \
          0x100e64f3)
-#define unit_attack ORIG(int(__cdecl *)(uint32_t), 0x100e7b9b)
-#define unit_guard ORIG(int(__cdecl *)(uint32_t), 0x100e80fa)
 #define unit_fire_at ORIG(void(__cdecl *)(uint8_t *), 0x100dbdae)
 #define unit_dying ORIG(void(__cdecl *)(uint32_t), 0x100e83f5)
 
@@ -164,7 +162,7 @@ void __cdecl unit_action_tick(uint32_t id)
                     P(uint32_t, u, U_FLAGS2) &= 0xffffffdf;
                 } else if (!I(int, 0x175) || I(int, 0x148)) {
                     if (unit_enter_building(id, hi16 | carrier)) {
-                        building_entered(P(uint8_t, u, U_PLAYER), (int16_t)carrier);
+                        net_send_c5e(P(uint8_t, u, U_PLAYER), (int16_t)carrier);
                         unit_remove_from_map(id & 0xffff, 0x20, 1, 1);
                         uint8_t *v = iso_unit((int)(id & 0xffff));
                         if (!(P(uint32_t, v, U_FLAGS) >> 0x1e & 1)) {
@@ -180,7 +178,7 @@ void __cdecl unit_action_tick(uint32_t id)
         }
         if (P(uint32_t, u, U_FLAGS2) >> 6 & 1) {
             if (P(uint16_t, u, U_CARRIER) && iso_unit(P(uint16_t, u, U_CARRIER)))
-                unit_leave_vehicle(id);
+                unit_got_out(id);
             P(uint32_t, u, U_FLAGS2) &= 0xffffffbf;
         }
         if (P(int16_t, u, 0x113) < 1 && P(int16_t, u, 0x119) > 0 && !P(uint8_t, u, 0x2a))
@@ -326,12 +324,12 @@ void __cdecl unit_action_tick(uint32_t id)
                     if (P(int16_t, u, 0x113) > 0 && !P(uint8_t, u, U_NEXT) && P(uint8_t, u, U_STATE) != 8)
                         turn_to_path(u, id);
                 } else if (!P(int32_t, u, 0x1a7)) {
-                    unit_guard(id);
+                    unit_exit_plant(id);
                 } else {
                     P(int32_t, u, 0x1a7)--;
                 }
             } else if (!P(int32_t, u, 0x1a7)) {
-                unit_attack(id);
+                unit_leave_plant(id);
             } else {
                 P(int32_t, u, 0x1a7)--;
             }

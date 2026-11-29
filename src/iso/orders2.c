@@ -3,6 +3,7 @@
  * (+0x3a). */
 #include "iso_core.h"
 #include "orders2.h"
+#include "unitsettarget.h"
 
 #define IsoSnapTilePos ORIG(int32_t(__stdcall *)(uint8_t *, int *, uint32_t *, int *, uint32_t *), 0x100aeebb)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
@@ -11,7 +12,6 @@
 #define path_release ORIG(int(__cdecl *)(uint32_t, int32_t, int, int), 0x100d559a)
 #define unit_add_waypoint ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t, int, int32_t, int, int, int, int, int), 0x100b4ba4)
 #define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
-#define unit_built ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1005c899)
 
 static uint8_t *unit_ptr(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id]; }
 
@@ -119,7 +119,7 @@ int32_t __cdecl unit_buildup_step(uint32_t unit)
             }
         } else {
             P(int32_t, u, 0x84) = 1;
-            unit_built(unit & 0xffff, 0xffffffff);
+            targets_forget(unit & 0xffff, 0xffffffff);
         }
         break;
     }
@@ -177,4 +177,20 @@ int32_t __cdecl structure_anim_step(uint32_t unit)
     if (I(uint8_t, 0x17dd) & 2)
         P(int32_t, u, 0x3a) = G(int32_t, 0x10146ac8 + P(int32_t, u, 0x3a) * 4);
     return r;
+}
+
+/* 0x1005c899: no unit (of `player`, or any with -1) keeps unit `id` as its target any more,
+ * and none is marked as aimed at by it (+0x18b). Not reached by a test. */
+void __cdecl targets_forget(uint32_t id, uint32_t player)
+{
+    for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
+        uint32_t k = I(uint32_t *, 0xd67a)[i];
+        uint8_t *u = I(uint8_t **, ISO_UNITS)[k & 0xffff];
+        if (!u)
+            continue;
+        if (P(uint16_t, u, 0x17d) == id && (P(uint8_t, u, 0x14) == player || player == 0xffffffff))
+            unit_set_target((uint16_t)k, 0);
+        if (P(uint16_t, u, 0x18b) == id)
+            P(uint16_t, u, 0x18b) = 0;
+    }
 }

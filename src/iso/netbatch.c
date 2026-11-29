@@ -1,5 +1,6 @@
-/* The game logic, 0x10034aef-0x100350a3: in a network game the host collects units' health
- * changes and kills, up to ten of each, and sends them together. The buffers are the
+/* The game logic, 0x10034aef-0x100352fd: in a network game the host collects units' health
+ * changes and kills, up to ten of each, and sends them together; a player's defeat, and
+ * two wall posts linked. The buffers are the
  * original's own (0x1017bb80, 0x1017bc78): the tick, the count, then 4 bytes per unit. */
 #include "iso_core.h"
 #include "netbatch.h"
@@ -68,4 +69,47 @@ uint32_t __cdecl net_batch_kill(uint32_t id, uint8_t a, uint8_t b, uint8_t mode)
     KILL_BUF[7 + KILL_COUNT * 4] = b;
     KILL_COUNT++;
     return 1;
+}
+
+#define CS_QUEUE ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bb68))
+
+/* 0x100350a3: in a network game the host tells everyone that `player` lost (0xc4a: the
+ * tick, `how`, the player), also putting the message in its own queue (+0x1ac7 at +0x1aed,
+ * 0x14 bytes, from the local player; the queue starts again when fewer than 0x200 bytes
+ * are left of 0x20000), or with `drop` takes the player out of the session. 0 when it is
+ * not the host. Not reached by a test. */
+uint32_t __cdecl net_send_defeat(uint32_t player, uint8_t how, int32_t drop)
+{
+    if (!I(int32_t, 0x175) || !I(int32_t, 0x148))
+        return 0;
+    if (drop)
+        return ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x10112056)(I(uint32_t, 0x1816), player + 1);
+    if (I(int32_t, 0xd813))
+        EnterCriticalSection(CS_QUEUE);
+    uint8_t *q = I(uint8_t *, 0x1ac7) + I(uint32_t, 0x1aed);
+    P(uint32_t, q, 6) = 0xc4a;
+    P(uint32_t, q, 10) = I(uint32_t, 0x17dd);
+    P(uint32_t, q, 0xf) = player;
+    q[0xe] = how;
+    q[0x13] = 0;
+    P(uint32_t, q, 0) = I(uint32_t, 0x1b65) + 1;
+    P(int16_t, q, 4) = 0x14;
+    I(uint32_t, 0x1aed) += (uint32_t)(int32_t)P(int16_t, q, 4);
+    if (I(uint32_t, 0x1aed) + 0x200 > 0x20000)
+        I(uint32_t, 0x1aed) = 0;
+    if (I(int32_t, 0xd813))
+        LeaveCriticalSection(CS_QUEUE);
+    return dp_send(I(uint32_t, 0x1816), 0, 1, 0xc4a, q + 10, 10);
+}
+
+/* 0x1003527c: everyone hears that wall posts `a` and `b` are linked (0xc35: the tick,
+ * both ids, `how`). Not reached by a test. */
+uint32_t __cdecl net_send_wall(uint16_t a, uint16_t b, uint32_t how)
+{
+    uint8_t m[0xc];
+    P(uint32_t, m, 0) = I(uint32_t, 0x17dd);
+    P(uint16_t, m, 4) = a;
+    P(uint16_t, m, 6) = b;
+    P(uint32_t, m, 8) = how;
+    return dp_send(I(uint32_t, 0x1816), 0, 1, 0xc35, m, sizeof m);
 }

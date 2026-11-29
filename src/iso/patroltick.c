@@ -1,6 +1,7 @@
 /* The game logic, 0x100cc1be-0x100cc55c: the patrolling units' tick (every 3rd game tick;
  * the units' list is iso+0xd67a, iso+0x1b43 long). */
 #include "iso_core.h"
+#include "patrolend.h"
 #include "patroltick.h"
 
 #define F(u) P(uint32_t, u, 0x10e)
@@ -14,8 +15,6 @@
 #define patrol_blocked ORIG(int(__cdecl *)(uint8_t *), 0x100ce277)
 #define soldier_patrol_check ORIG(int(__cdecl *)(uint8_t *), 0x100d0e81)
 #define vehicle_patrol_check ORIG(int(__cdecl *)(uint8_t *), 0x100cc55c)
-#define patrol_redo ORIG(void(__cdecl *)(uint8_t *), 0x100cc9ca)
-#define patrols_cross ORIG(int(__cdecl *)(uint8_t *, uint8_t *), 0x100ccb6d)
 
 /* a unit on patrol (+0x1cd bit 0) that is not entering or leaving anything (+0x10e bits
  * 4, 6) */
@@ -31,9 +30,9 @@ static int hovercraft(uint8_t *u)
 
 /* 0x100cc1be: each tick the sector debug view and 0x100d1afa; every 3rd tick the patrols:
  * soldiers (+0x28 == 1) whose patrol is blocked (0x100ce277, unless +0x1cd bit 9) or who
- * need it (0x100d0e81) plan again (0x100cc9ca), likewise vehicles (+0x28 == 3, not
+ * need it (0x100d0e81) plan again (patrol_redo), likewise vehicles (+0x28 == 3, not
  * hovercraft) with 0x100cc55c; a vehicle whose patrol is fine checks the vehicles after it
- * in the list for crossing patrols (0x100ccb6d) */
+ * in the list for crossing patrols (`patrols_cross`) */
 void __cdecl units_patrol_tick(void)
 {
     path_sectors_draw();

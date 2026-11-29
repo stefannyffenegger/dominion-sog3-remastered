@@ -1,21 +1,20 @@
 /* The game logic, 0x1003d10b-0x1003dc38: in a network game, a unit's state arriving
  * (net_send_unit_state), and a unit letting go of what it held (0xc3f). */
 #include "iso_core.h"
+#include "repairicon.h"
+#include "structrepair.h"
+#include "playerinfo.h"
 #include "netflags.h"
 #include "netstatein.h"
 
 #define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define fn_100ee418 ORIG(void(__cdecl *)(uint32_t), 0x100ee418)
 #define fn_100ee5e3 ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100ee5e3)
-#define fn_100ee92a ORIG(uint16_t(__cdecl *)(uint32_t), 0x100ee92a)
 #define fn_100ee870 ORIG(int32_t(__cdecl *)(uint32_t), 0x100ee870)
-#define unit_anim_start ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x100f365b)
 #define power_unit_counts ORIG(int(__cdecl *)(uint8_t *), 0x10003b00)
 #define power_grid_sum ORIG(void(__cdecl *)(uint32_t), 0x10002bc1)
 #define health_bar ORIG(void(__cdecl *)(uint32_t, int32_t), 0x1004ebe6)
 #define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
 #define health_hurt ORIG(int(__cdecl *)(uint8_t *, int), 0x100a24d0)
-#define health_badly_hurt ORIG(int(__cdecl *)(uint8_t *, int), 0x100a2550)
 #define structure_show ORIG(int32_t(__cdecl *)(uint32_t, int32_t), 0x100ed2ba)
 #define unit_effects_clear ORIG(int32_t(__cdecl *)(uint32_t), 0x1006d516)
 #define unit_set_target ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
@@ -27,7 +26,7 @@
  * health). A non-structure takes the health, its health bar and selection state (2).
  * A structure (kinds 0x40-0x9f) not in a busy state (orders 0x14, 0x16, 'L', 'O', state
  * 0x1a) also switches on or off with bit 0 (classes 0x88-0x9f through 0x100ee5e3, the
- * others 0x100ee418; switching off restarts its animation), and its damage look (order 1-3)
+ * others repair_setup; switching off restarts its animation), and its damage look (order 1-3)
  * follows the health. 0 for a unit gone, dead or busy */
 uint32_t __cdecl net_receive_unit_state(uint8_t *iso, int32_t from, const uint8_t *m)
 {
@@ -56,15 +55,15 @@ uint32_t __cdecl net_receive_unit_state(uint8_t *iso, int32_t from, const uint8_
         if (cls >= 0x88 && cls <= 0x9f)
             fn_100ee5e3(id, 1);
         else
-            fn_100ee418(id);
+            repair_setup(id);
     }
     if (!on && (P(uint8_t, u, U_FLAGS) & 1))
-        unit_anim_start(id, P(uint32_t, u, U_FLAGS) >> 1 & 1, 0, 1);
+        repair_icon_set(id, P(uint32_t, u, U_FLAGS) >> 1 & 1, 0, 1);
     P(uint32_t, u, U_FLAGS) = (P(uint32_t, u, U_FLAGS) & ~1u) | (on & 1);
     P(uint32_t, u, U_FLAGS) = (P(uint32_t, u, U_FLAGS) & ~2u) | (uint32_t)(P(uint8_t, m, 7) & 1) << 1;
     cls = P(int32_t, u, U_CLASS);
     if (cls >= 0x88 && cls <= 0x9f && !(P(uint8_t, u, U_FLAGS) & 1) && power_unit_counts(u)) {
-        uint16_t k = fn_100ee92a(id);
+        uint16_t k = bridge_first(id);
         if (fn_100ee870(k))
             fn_100ee5e3(k, 1);
     }
@@ -74,14 +73,14 @@ uint32_t __cdecl net_receive_unit_state(uint8_t *iso, int32_t from, const uint8_
         P(uint32_t, u, U_FLAGS) &= ~4u;
         if (P(int32_t, u, U_CLASS) == 0x80)
             power_grid_sum(P(uint8_t, u, U_PLAYER));
-        unit_anim_start(id, P(uint32_t, u, U_FLAGS) >> 1 & 1, 0, 1);
+        repair_icon_set(id, P(uint32_t, u, U_FLAGS) >> 1 & 1, 0, 1);
     }
     if ((int16_t)health_hurt(u, 0) < P(int16_t, u, 0xd6)) {
         if (P(uint8_t, u, 0x148) != 1)
             structure_show(id, 0);
         unit_effects_clear(id);
         P(uint8_t, u, 0x148) = 1;
-    } else if ((int16_t)health_badly_hurt(u, 0) < P(int16_t, u, 0xd6)) {
+    } else if ((int16_t)unit_health_share_98(u, 0) < P(int16_t, u, 0xd6)) {
         P(uint8_t, u, 0x148) = 2;
     } else {
         P(uint8_t, u, 0x148) = 3;

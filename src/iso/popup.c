@@ -2,6 +2,8 @@
  * (which items it has and which are ticked), the mouse over a unit, and telling a click
  * from a drag. */
 #include "iso_core.h"
+#include "unitselectable.h"
+#include "buildtick.h"
 #include "power.h"
 #include "screen.h"
 #include "mouse.h"
@@ -12,8 +14,6 @@
 
 /* not rewritten yet (names ours, provisional) */
 #define unit_locked ORIG(int(__cdecl *)(uint32_t), 0x10042ef3)
-#define unit_can_order ORIG(uint32_t(__cdecl *)(uint16_t), 0x100f4301)
-#define can_repair ORIG(int(__cdecl *)(char, uint8_t), 0x100a60bb)
 #define IsoUnitCanEnter ORIG(int(__stdcall *)(uint8_t *, uint32_t), 0x100f0c6c)
 #define IsoShowPopupMenu \
     ORIG(void(__stdcall *)(uint8_t *, uint64_t, uint64_t, uint64_t, int, int, uint32_t), 0x100d2e41)
@@ -73,7 +73,7 @@ void __cdecl menu_for_unit(uint16_t id, uint64_t *items, uint64_t *ticked)
             !can_repair((char)P(int32_t, u, U_CLASS), (uint8_t)player))
             BOTH_OFF(0x40000);
     }
-    if (type >= 0x40 && type <= 0x9f && unit_can_order(id) && power_unit_counts(u))
+    if (type >= 0x40 && type <= 0x9f && unit_repairing(id) && power_unit_counts(u))
         BOTH_ON(0x20000);
     if (P(int32_t, u, U_CLASS) == 0x50)
         BOTH_OFF(0x20ull << 48);

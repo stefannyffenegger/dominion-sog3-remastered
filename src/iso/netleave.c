@@ -1,6 +1,7 @@
 /* The game logic, 0x10041406-0x10041cca: in a network game, a player leaving (its id plus
  * 1), on every machine. When the host leaves, the first player still in becomes host. */
 #include "iso_core.h"
+#include "netbatch.h"
 #include "netleave.h"
 
 #define dp_num_players ORIG(uint32_t(__cdecl *)(uint32_t), 0x1011206e)
@@ -10,7 +11,6 @@
 #define run_msg ORIG(int(__cdecl *)(uint32_t, void *), 0x100f48ec) /* RtRunMsg */
 #define unit_kill ORIG(void(__cdecl *)(uint32_t, int, int, int), 0x1000f5e5)
 #define fn_100562e2 ORIG(void(__cdecl *)(int, uint32_t), 0x100562e2)
-#define net_send_defeat ORIG(void(__cdecl *)(uint32_t, int, int), 0x100350a3)
 #define player_left ORIG(uint32_t(__cdecl *)(int32_t), 0x10041406)
 #define NF(p) I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7)
 #define TIMEOUT(p) I(int16_t, (p) * ISO_PLAYER_SIZE + 0x2fc5)

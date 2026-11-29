@@ -5,5 +5,6 @@
 #include <stdint.h>
 
 int32_t __cdecl patrol_active(uint8_t *u);
+void __cdecl patrol_legs_plan(uint8_t *u);
 
 #endif

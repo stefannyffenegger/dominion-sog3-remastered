@@ -1,6 +1,8 @@
-/* The game logic, 0x100dafc3-0x100db772: a unit going for its target: stopping, turning and
+/* The game logic, 0x100dafc3-0x100db98e: a unit going for its target: stopping, turning and
  * opening fire when in range, moving closer when not. */
 #include "iso_core.h"
+#include "unitscan.h"
+#include "unitaim.h"
 #include "patrol.h"
 #include "sector.h"
 #include "spot.h"
@@ -10,6 +12,7 @@
 #include "unitmove.h"
 #include "unitorder.h"
 #include "unitrange.h"
+#include "unitstand.h"
 #include "waypoints.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
@@ -22,7 +25,6 @@
 #define ACT(a) unit_set_action(id, (a), 1, 0)
 
 #define fn_100c6bd6 ORIG(int32_t(__cdecl *)(uint32_t, int32_t), 0x100c6bd6)
-#define fn_100d9ead ORIG(int32_t(__cdecl *)(uint32_t, int32_t *, int32_t), 0x100d9ead)
 #define fn_100dcabd ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
 #define fn_100dd9d1                                                                          \
     ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, int32_t *, int32_t *, int32_t, int32_t), 0x100dd9d1)
@@ -46,7 +48,7 @@ static void turn_and_aim(uint32_t id, uint8_t *u)
     P(int16_t, u, 0x70) = P(int16_t, u, 0x52);
     P(int16_t, u, 0x72) = P(int16_t, u, 0x54);
     if (P(int32_t, INFO(u), 0xb4)) {
-        if (!fn_100d9ead(id, &dir, 0))
+        if (!unit_aim_target(id, &dir, 0))
             unit_face(id, dir, 0, 0);
         else if (P(int32_t, u, 0xc) >= 0x2c && P(int32_t, u, 0xc) <= 0x2f) {
             if (fn_100c6bd6(id, 2) == 1)
@@ -143,5 +145,42 @@ int32_t __cdecl unit_attack_move(uint32_t id, uint32_t tid)
     }
     if (!(B195(u) & 1) && !(F(u) >> 14 & 1))
         turn_and_aim(id, u);
+    return 1;
+}
+
+
+/* 0x100db772: unit `id` engages target `tid` (the attack actions): in range, a unit that is
+ * not holding fire (+0x195 bit 0) turns towards it (with slack 1 for types 0x44-0x47 against
+ * kinds 0x30-0x37, when the type turns in steps, +0xb4) and opens fire (action 0x14) once it
+ * faces it; out of range it ends the attack and looks for another target in its group
+ * (+0x1a1). 0 when it cannot: a structure (kinds 0x40-0x9f) without its attack pose
+ * (+0x147, +0x148), a carried unit (+0x10e bit 15), or another player's unit in a network
+ * game */
+int32_t __cdecl unit_engage(uint32_t id, uint32_t tid)
+{
+    int32_t dir = 0;
+    uint8_t *u = UNIT(id & 0xffff);
+    if (NET && !unit_is_local(id))
+        return 0;
+    if (P(int32_t, u, 0xc) >= 0x40 && P(int32_t, u, 0xc) <= 0x9f && (!P(uint8_t, u, 0x147) || !P(uint8_t, u, 0x148)))
+        return 0;
+    if (F(u) >> 15 & 1)
+        return 0;
+    if (!unit_in_range(id, tid)) {
+        unit_end_attack(id, 1);
+        /* the original passes +0x1a1 with the record pointer's upper half above it */
+        unit_scan_group(id, ((uint32_t)(uintptr_t)u & 0xffff0000) | P(uint16_t, u, 0x1a1), 9, 0);
+        return 1;
+    }
+    if (B195(u) & 1)
+        return 1;
+    uint8_t *t = UNIT(P(uint16_t, u, 0x17d));
+    int32_t slack = P(int32_t, u, 0xc) >= 0x44 && P(int32_t, u, 0xc) <= 0x47 && P(int32_t, t, 0xc) >= 0x30 &&
+                    P(int32_t, t, 0xc) <= 0x37;
+    int32_t faces = P(int32_t, INFO(u), 0xb4) ? unit_aim_target(id, &dir, slack) : unit_faces_target(id, &dir);
+    if (!faces)
+        unit_face(id, (uint32_t)dir, 0, 0);
+    else
+        ACT(0x14);
     return 1;
 }

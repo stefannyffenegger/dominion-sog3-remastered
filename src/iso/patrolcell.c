@@ -1,13 +1,13 @@
 /* The game logic, 0x100cf5a1-0x100cfb0d: a patrolling vehicle's held cell against enemy
  * wall posts, and a vehicle stopping its patrol. */
 #include "iso_core.h"
+#include "unitrel.h"
 #include "patrolcell.h"
 
 #define S(u) P(uint16_t, u, 0x1cd)
 #define OCC (I(uint32_t *, 0x1934))
 #define STEP(d, row, k) (*((const int8_t *)ORIG_PTR(0x1013b468) + (d) * 4 + ((row) & 1) * 2 + (k)))
 #define object_at ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t *), 0x1007883c)
-#define is_post ORIG(int(__cdecl *)(int16_t), 0x100d26a4)
 #define players_allied ORIG(int(__cdecl *)(uint16_t, uint16_t), 0x100d25a3)
 #define route_neighbour ORIG(uint32_t(__cdecl *)(int16_t, int16_t), 0x10077b2b)
 #define wall_post_ahead ORIG(int(__cdecl *)(uint8_t *, uint8_t *, uint8_t *, int16_t), 0x100cf7cf)
@@ -31,7 +31,7 @@ void __cdecl patrol_cell_taken(uint8_t *u, uint32_t *p)
     int x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54), a, b, extra;
     IsoVTilePos(g_iso, &x, &y, &a, &b);
     int16_t obj = (int16_t)object_at(x, y, &extra);
-    if (obj > 0 && obj < 0x7d0 && is_post(obj)) {
+    if (obj > 0 && obj < 0x7d0 && id_is_post(obj)) {
         uint8_t *o = I(uint8_t **, ISO_UNITS)[obj];
         if (o && !players_allied(P(uint8_t, u, 0x14), P(uint8_t, o, 0x14))) {
             int16_t dir = (int16_t)(((int16_t)extra - 4) & 7);

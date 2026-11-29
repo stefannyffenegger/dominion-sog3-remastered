@@ -2,6 +2,8 @@
  * A vehicle on patrol holds a map cell (+0x368, marked with its id in bits 16-27 and bit 3)
  * and remembers where it stood the last time (+0x36c/+0x36e). */
 #include "iso_core.h"
+#include "unitrel.h"
+#include "patrolactive.h"
 #include "patrolveh.h"
 
 #define OCC (I(uint32_t *, 0x1934))
@@ -16,9 +18,7 @@
 #define patrol_cell_taken ORIG(void(__cdecl *)(uint8_t *, uint32_t *), 0x100cf5a1)
 #define patrol_stop ORIG(void(__cdecl *)(uint8_t *), 0x100cf9df)
 #define unit_free_links ORIG(void(__cdecl *)(uint32_t), 0x100dd5db)
-#define fn_100d27d8 ORIG(int(__cdecl *)(uint32_t), 0x100d27d8)
 #define vehicle_back_out ORIG(void(__cdecl *)(uint8_t *), 0x100caf40)
-#define fn_100cf1d3 ORIG(void(__cdecl *)(uint8_t *), 0x100cf1d3)
 #define unit_set_hold ORIG(void(__cdecl *)(uint8_t *, uint32_t), 0x100ce71f)
 #define cell_of ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100ce756)
 #define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
@@ -88,7 +88,7 @@ void __cdecl vehicles_patrol_update(void)
                     if (crt_abs(P(int16_t, u, 0x52) - P(int16_t, u, 0x70)) <= 2 &&
                         crt_abs(P(int16_t, u, 0x54) - P(int16_t, u, 0x72)) <= 2) {
                         uint32_t *p = &OCC[P(int32_t, u, 0x368)];
-                        if (OBJ(p) && (int32_t)OBJ(p) != id && !fn_100d27d8(OBJ(p)) && !(*p >> 12 & 1) &&
+                        if (OBJ(p) && (int32_t)OBJ(p) != id && !id_is_bridge(OBJ(p)) && !(*p >> 12 & 1) &&
                             !(*p >> 13 & 1)) {
                             vehicle_back_out(u);
                         } else {
@@ -100,7 +100,7 @@ void __cdecl vehicles_patrol_update(void)
                 }
                 if (!(S(u) >> 4 & 1)) {
                     if (S(u) >> 3 & 1)
-                        fn_100cf1d3(u);
+                        patrol_legs_plan(u);
                     if (P(int32_t, u, 0x368)) {
                         uint32_t *p = &OCC[P(int32_t, u, 0x368)];
                         if ((int32_t)OBJ(p) == id) {

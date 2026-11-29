@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 
+int32_t __stdcall unit_by_place(uint8_t *iso, int32_t x, int32_t y);
 int __cdecl sdl_exec(uint32_t i);
 
 #endif

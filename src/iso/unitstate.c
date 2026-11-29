@@ -1,6 +1,12 @@
 /* The game logic, 0x100d62a0-0x100d7b3d: one step of a unit's action state machine
  * (+0x196 the state being run, +0x197 the next one). */
 #include "iso_core.h"
+#include "pickat.h"
+#include "netsmall.h"
+#include "unitattack.h"
+#include "unitaim.h"
+#include "boardact.h"
+#include "unitboard.h"
 #include "combat.h"
 #include "groups.h"
 #include "netflags.h"
@@ -34,26 +40,18 @@
 #define net_40c27 ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x10040c27)
 #define net_40706 ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x10040706)
 #define net_40ec1 ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, int32_t), 0x10040ec1)
-#define net_3fe66 ORIG(void(__cdecl *)(uint32_t), 0x1003fe66)
 #define net_3e0eb ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t), 0x1003e0eb)
-#define fn_100b9c83 ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t, int32_t), 0x100b9c83)
-#define fn_1005c64d ORIG(uint16_t(__cdecl *)(int32_t, int32_t, uint32_t, int32_t), 0x1005c64d)
 #define fn_1006b343 ORIG(void(__cdecl *)(uint32_t), 0x1006b343)
 #define fn_10071766 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10071766)
 #define fn_10071d66 ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x10071d66)
 #define fn_10071f48 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10071f48)
-#define fn_100a10e5 ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t, int32_t), 0x100a10e5)
 #define fn_100bb729 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bb729)
 #define fn_100bbaa3 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bbaa3)
-#define fn_100bc3cd ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bc3cd)
-#define fn_100bc7df ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bc7df)
 #define fn_100d979f ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, int32_t, int32_t), 0x100d979f)
 #define fn_100d9855 ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x100d9855)
-#define fn_100d99ca ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, int32_t), 0x100d99ca)
 #define fn_100d9c57 ORIG(int32_t(__cdecl *)(uint32_t, int32_t *), 0x100d9c57)
 #define fn_100d9cb5 ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t *), 0x100d9cb5)
 #define fn_100dafc3 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dafc3)
-#define fn_100db772 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100db772)
 #define fn_100db98e ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100db98e)
 #define fn_100dbdae ORIG(void(__cdecl *)(uint8_t *), 0x100dbdae)
 #define fn_100dc1e7 ORIG(int32_t(__cdecl *)(uint32_t), 0x100dc1e7)
@@ -89,7 +87,7 @@ static void state_board(uint32_t id, uint8_t *u, uint8_t *target)
                 if (NET)
                     net_3e0eb(id, w, 0, 1);
                 else
-                    fn_100b9c83(id, w, 0, 0, 1);
+                    board_start(id, w, 0, 0, 1);
             }
         } else {
             if (NET)
@@ -115,7 +113,7 @@ static void state_aim(uint32_t id, uint8_t *u, uint8_t *target, uint32_t tid)
 {
     if (P(uint32_t, u, 0x3e) >> 23 & 1) {
         if (NET) {
-            net_3fe66(id);
+            net_send_c4e(id);
         } else {
             fn_1006b343(id);
             unit_kill(id & 0xffff, 0x20, 1, 0);
@@ -227,7 +225,7 @@ void unit_guard_step(uint32_t id, uint8_t *u)
         uint8_t *o = UNIT(P(uint16_t, u, 0x1ab));
         if (o) {
             S193(o) |= 2;
-            if (!fn_100d99ca(id, HW(u, 0x1ab), 1) && !(B195(u) & 2)) {
+            if (!unit_within(id, HW(u, 0x1ab), 1) && !(B195(u) & 2)) {
                 int32_t x = P(int16_t, o, 0x52), y = P(int16_t, o, 0x54), cell = 0, dir = 0;
                 if (!(S193(u) >> 6 & 1)) {
                     int moving = P(uint8_t, o, 0x196) == 0x17 || P(uint8_t, o, 0x196) == 0xf;
@@ -300,7 +298,7 @@ void __cdecl unit_ai_state(uint32_t id)
         int32_t ready = fn_100dc1e7(id);
         if (target && can && ready) {
             if (S193(u) >> 5 & 1)
-                fn_100db772(id, tid);
+                unit_engage(id, tid);
             else
                 fn_100dafc3(id, tid);
         } else {
@@ -320,13 +318,13 @@ void __cdecl unit_ai_state(uint32_t id)
         }
         break;
     case 0xd:
-        fn_100a10e5(id, 0, 0, 1);
+        unit_send_to_meeting(id, 0, 0, 1);
         ACT(0xf);
         break;
     case 0x10:
         if (finished(u)) {
             S193(u) &= 0xff7f;
-            uint16_t w = fn_1005c64d(P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(uint8_t, u, 0x14), 1);
+            uint16_t w = refinery_at(P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(uint8_t, u, 0x14), 1);
             if (w) {
                 P(uint16_t, u, 0x17d) = w;
                 if (!P(uint16_t, UNIT(w), 0x9a)) {
@@ -384,11 +382,11 @@ void __cdecl unit_ai_state(uint32_t id)
         break;
     case 0x41:
         if (target && P(int32_t, P(uint8_t *, u, 0x32), 0x78))
-            fn_100bc3cd(id, tid);
+            board_approach(id, tid);
         break;
     case 0x42:
         if (target && P(int32_t, P(uint8_t *, u, 0x32), 0x78) && (!NET || unit_is_local(id)))
-            fn_100bc7df(id, tid);
+            board_arrive(id, tid);
         break;
     case 0x43:
         if (target && P(int32_t, P(uint8_t *, u, 0x32), 0x78) && (!NET || unit_is_local(id))) {
@@ -399,7 +397,7 @@ void __cdecl unit_ai_state(uint32_t id)
             else if (NET)
                 net_3e0eb(id, tid, 1, 0);
             else
-                fn_100b9c83(id, tid, 1, 0, 0);
+                board_start(id, tid, 1, 0, 0);
         }
         break;
     case 0xe:

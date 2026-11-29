@@ -2,6 +2,8 @@
  * player's structures (types 0x40 on). The structure's flags at +0x3e: bit 0 repairing,
  * bit 1 automatic repair, bit 2 damaged, bit 8 upgrading, bit 12 virused. */
 #include "iso_core.h"
+#include "repairicon.h"
+#include "buildtick.h"
 #include "structcmd.h"
 #include "netrequest.h"
 #include "status.h"
@@ -16,8 +18,6 @@
 #define wall_repair ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100ee5e3)
 #define repair_start ORIG(void(__cdecl *)(uint32_t), 0x100ee418)
 #define wall_auto_repair ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100eea00)
-#define unit_anim_start ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x100f365b)
-#define can_upgrade ORIG(int(__cdecl *)(char, uint8_t), 0x100a60bb)
 
 #define UNIT(id) I(uint8_t **, 0xd656)[(id) & 0xffff]
 #define FLAGS(u) P(uint32_t, u, U_FLAGS)
@@ -91,7 +91,7 @@ void __cdecl struct_repair(uint32_t id, int32_t quiet)
     }
     if (!(P(uint8_t, u, U_FLAGS) & 1)) {
         if (FLAGS(u) >> 2 & 1)
-            unit_anim_start(id & 0xffff, AUTO(u), 0, 1);
+            repair_icon_set(id & 0xffff, AUTO(u), 0, 1);
     } else {
         if (P(int16_t, u, 0xd6) < (int16_t)unit_max_health(u, 0) && !AUTO(u) && !quiet)
             player_announce((uint32_t)LOCAL, 0x22, 1);
@@ -113,7 +113,7 @@ int __cdecl struct_upgrade(uint32_t id)
     uint8_t *t = I(uint8_t *, 0x1980);
     if (P(int32_t, *(uint8_t **)t, P(int32_t, t, 0x2c) * (P(int32_t, u, U_ID_TYPE) - 0x40) * 4) == -1)
         return 0;
-    if (!can_upgrade((char)P(int32_t, u, U_CLASS), (uint8_t)LOCAL))
+    if (!can_repair((char)P(int32_t, u, U_CLASS), (uint8_t)LOCAL))
         return 0;
     return (int)net_send_upgrade(id);
 }

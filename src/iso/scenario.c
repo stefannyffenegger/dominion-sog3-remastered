@@ -8,6 +8,7 @@
 #include "maptiles.h"
 #include "mapedit.h"
 #include "createmap.h"
+#include "pathtable.h"
 #include "scenario.h"
 
 /* not rewritten yet (names ours, provisional) */
@@ -16,7 +17,6 @@
 #define choke_init ORIG(void(__cdecl *)(void), 0x10098542)
 #define choke_link_fix ORIG(void(__cdecl *)(void *), 0x10098970)
 #define choke_grid_done ORIG(void(__cdecl *)(void), 0x1008de00)
-#define choke_point_done ORIG(void(__cdecl *)(void *), 0x10098dd4)
 #define scenario_loaded ORIG(void(__cdecl *)(void), 0x10066fac)
 #define units_after_load ORIG(void(__cdecl *)(void), 0x100dcda0)
 #define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
@@ -161,7 +161,7 @@ static int read_choke(HMMIO f, int version)
     mmioRead(f, (HPSTR)c->grid, c->grid_size);
     choke_grid_done();
     for (int i = 0; i < c->count; i++)
-        choke_point_done(POINT(c, i));
+        sector_check(POINT(c, i));
     return 0;
 }
 

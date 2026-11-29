@@ -4,10 +4,10 @@
  * list, and its type's setup handler (0x101545b8). */
 #include "iso_core.h"
 #include "unitlists.h"
+#include "unitcolor.h"
 #include "unittype.h"
 
 #define FAIL G(uint8_t, 0x1017df58)
-#define net_unit_owner ORIG(void(__stdcall *)(uint8_t *, uint32_t, uint32_t, uint32_t), 0x100b1a78)
 #define building_footprint_set ORIG(void(__cdecl *)(uint8_t *, uint32_t), 0x100f3c43)
 typedef void(__cdecl *setup_fn)(uint32_t, uint32_t, uint32_t, int32_t, int32_t, uint32_t, uint32_t, uint32_t);
 
@@ -57,7 +57,7 @@ uint32_t __stdcall IsoAddUnitTypeC(uint8_t *iso, int32_t fresh, uint32_t id, uin
     }
     I(uint32_t, 0x1858) = P(uint32_t, u, 0);
     if (I(int32_t, 0x175))
-        net_unit_owner(g_iso, id & 0xffff, I(uint32_t, player * ISO_PLAYER_SIZE + 0x1ba2), I(uint8_t, player * ISO_PLAYER_SIZE + 0x1b9f));
+        unit_color_change(g_iso, id & 0xffff, I(uint32_t, player * ISO_PLAYER_SIZE + 0x1ba2), I(uint8_t, player * ISO_PLAYER_SIZE + 0x1b9f));
     if (I(int32_t, ISO_HAVE_SPRITES) && (flags & 1) && (int32_t)kind < 0x40) {
         /* a unit built in the main plant is paired with it while it comes out */
         P(uint16_t, u, 0x9a) = I(uint16_t, 0xd6cb + player * 2);

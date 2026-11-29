@@ -1,6 +1,7 @@
 /* The game logic, 0x1003e0eb-0x1003e7ab: in a network game, a local unit boarding or
  * entering another goes through the host, which answers everyone (0xc45). */
 #include "iso_core.h"
+#include "unitboard.h"
 #include "netflags.h"
 #include "netboard.h"
 
@@ -8,7 +9,6 @@
 #define unit_is_local ORIG(int(__cdecl *)(uint32_t), 0x10010a60)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
 #define unit_set_target ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
-#define board_start ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t, int32_t), 0x100b9c83)
 #define receive_board_request ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t, BoardMsg *), 0x1003e398)
 #define MSG_BOARD_REQUEST 0xc44
 #define MSG_BOARD 0xc45
@@ -47,7 +47,7 @@ uint32_t __cdecl net_send_board(uint32_t id, uint16_t target, uint8_t arg, uint8
 }
 
 /* 0x1003e398: on the host, a unit boards or enters another (0xc44): the unit takes the
- * request's bit 12, action 0x43 and the target, then 0x100b9c83 does it. The answer goes to
+ * request's bit 12, action 0x43 and the target, then board_start (unitboard.c) does it. The answer goes to
  * everyone with the time put off by the network delay and whether it worked (written into
  * the message). 0 outside a network game, on a player other than the host, or for units
  * gone */
@@ -71,7 +71,7 @@ uint32_t __cdecl net_receive_board_request(uint8_t *iso, int32_t from, BoardMsg 
 }
 
 /* 0x1003e5b6: the host's answer (0xc45) on the other players. When it worked the unit
- * takes bit 12 and the target and boards or enters (0x100b9c83, returning its result);
+ * takes bit 12 and the target and boards or enters (board_start, returning its result);
  * otherwise the unit may ask again. Either way the target is free again (+0x112 bit 0) */
 uint32_t __cdecl net_receive_board(uint8_t *iso, int32_t from, const BoardMsg *m)
 {

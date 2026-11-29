@@ -4,6 +4,9 @@
  * are vectors, iso+0x1984, 0x12 bytes each: +4/+6 the point, +9 a direction, +0xa flags,
  * +0xc a wait, +0xe the next. */
 #include "iso_core.h"
+#include "unitstand.h"
+#include "unitrel.h"
+#include "pathtrim.h"
 #include "sector.h"
 #include "status.h"
 #include "pathstart.h"
@@ -22,16 +25,13 @@
 #define unit_find_path ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, int, int32_t, int32_t, uint32_t), 0x100b72e6)
 #define unit_path_set ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t, int), 0x100d559a)
 #define unit_hold ORIG(void(__cdecl *)(uint32_t, int), 0x100db98e)
-#define unit_idle ORIG(void(__cdecl *)(uint8_t *), 0x100d2984)
 #define player_is_ai ORIG(int(__cdecl *)(int), 0x100e2df0)
 #define ai_path_failed ORIG(void(__cdecl *)(uint32_t, uint32_t, int16_t, int16_t), 0x100daa82)
 #define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
 #define unit_set_target ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
 #define unit_set_state ORIG(void(__cdecl *)(uint32_t, int), 0x1009ce9f)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_stop_attack ORIG(void(__cdecl *)(uint32_t), 0x100dbcbb)
 #define patrol_check ORIG(int32_t(__cdecl *)(uint8_t *), 0x100b31e0)
-#define fn_100b95dd ORIG(void(__cdecl *)(uint32_t), 0x100b95dd)
 #define fn_100be084 ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t, int), 0x100be084)
 #define net_send_patrol ORIG(void(__cdecl *)(uint32_t, int), 0x1003254c)
 #define occ_unit_raise ORIG(void(__cdecl *)(uint32_t, int), 0x10067316)
@@ -301,7 +301,7 @@ int32_t __cdecl path_start(uint32_t unit, int32_t keep, int32_t a3, int32_t forc
 
     if (result > 0 && P(int32_t, u, 0xc) >= 0x10 && P(int32_t, u, 0xc) <= 0x13 &&
         (P(uint8_t, u, 0x196) == 0x42 || P(uint8_t, u, 0x196) == 0x41) && P(int16_t, VEC(CUR), 0xe) <= 0)
-        fn_100b95dd(unit);
+        path_trim_end(unit);
     if (result > 0 && CUR > 0 && !(P(uint16_t, VEC(CUR), 0xa) >> 7 & 1))
         fn_100be084(unit, P(uint16_t, VEC(CUR), 4), P(uint16_t, VEC(CUR), 6), 0);
     if (result > 0 && I(int32_t, 0x175) && P(int16_t, u, 0x113) > 0)

@@ -319,4 +319,10 @@ void __stdcall IsoAutofillMap(uint8_t *iso, int w, int h, int unused, uint32_t f
     }
 }
 
-/* 0x1001d225 IsoClearScreen only returns 0: too short to hook, left original */
+/* 0x1001d225 (exported): does nothing; 0 */
+int32_t __stdcall IsoClearScreenC(uint8_t *iso, int32_t unused)
+{
+    (void)iso;
+    (void)unused;
+    return 0;
+}

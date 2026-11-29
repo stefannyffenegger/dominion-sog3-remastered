@@ -3,6 +3,7 @@
  * bytes); a node whose successor is still to come leads to -2, the end of a path to -3. Structures (kinds
  * 0x40-0x9f), dead units and the local player's own units are left alone. */
 #include "iso_core.h"
+#include "pathadvance.h"
 #include "netpathin.h"
 
 #define unit_is_local ORIG(int(__cdecl *)(uint32_t), 0x10010a60)
@@ -10,7 +11,6 @@
 #define vector_link ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x100d4450)
 #define dest_claim ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, uint32_t, int32_t), 0x100be084)
 #define unit_path_follow ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t), 0x100e9260)
-#define path_replace ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100eaa98)
 #define path_stop ORIG(int32_t(__cdecl *)(uint32_t, int32_t), 0x100d4947)
 #define vector_free ORIG(void(__cdecl *)(int32_t), 0x100e9bbc)
 #define occ_lower ORIG(void(__cdecl *)(int32_t, int32_t), 0x10067214)
@@ -98,7 +98,7 @@ uint32_t __cdecl net_receive_path(uint8_t *iso, int32_t from, const PathMsg *m)
     if (P(int16_t, u, 0x113) < 1)
         unit_path_follow(m->id, first, 1);
     else
-        path_replace(m->id, first);
+        path_extend(m->id, first);
     P(uint32_t, u, 0x10e) &= ~0x8000u;
     return 1;
 }

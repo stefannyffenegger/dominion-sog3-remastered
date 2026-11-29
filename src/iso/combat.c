@@ -3,6 +3,9 @@
  * hit's sprite, allies called for help, killing a unit, destroyed structures and what is
  * in, on or under them. */
 #include "iso_core.h"
+#include "playerstate.h"
+#include "objects.h"
+#include "playerinfo.h"
 #include "intfwave.h"
 #include "healthbar.h"
 #include "events.h"
@@ -18,7 +21,6 @@
 #define unit_set_mode ORIG(void(__cdecl *)(uint32_t, char), 0x1009ce9f)
 #define hint_show ORIG(int(__cdecl *)(int, int16_t, int16_t, int, int), 0x1001bbfc)
 #define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
-#define health_badly_hurt ORIG(int(__cdecl *)(uint8_t *, int), 0x100a2550)
 #define health_hurt ORIG(int(__cdecl *)(uint8_t *, int), 0x100a24d0)
 #define score_unit_lost ORIG(void(__cdecl *)(uint32_t, uint8_t, uint8_t), 0x1007e870)
 #define reveal_around ORIG(void(__cdecl *)(int, int, uint32_t, int, uint32_t, uint16_t, int), 0x10090223)
@@ -35,7 +37,6 @@
     ORIG(void(__cdecl *)(void *, int, int, int, uint32_t, int, int, int, int, uint32_t, uint32_t), 0x1006d9bd)
 #define path_stop ORIG(int(__cdecl *)(uint32_t, int), 0x100d4947)
 #define path_release ORIG(int(__cdecl *)(uint32_t, int, int, int), 0x100d559a)
-#define structure_wreck ORIG(void(__cdecl *)(uint32_t, int), 0x100b2953)
 #define IsoHidePopupMenu ORIG(void(__stdcall *)(uint8_t *), 0x100d4263)
 
 #define U_FLAGS2 0x10e
@@ -74,7 +75,7 @@ void __cdecl unit_hit(uint32_t id)
     case 5: {
         int busy = P(uint8_t, u, 0x147) == 0x14 || P(uint8_t, u, 0x148) == 0x14 || P(uint8_t, u, 0x147) == 'O' ||
                    P(uint8_t, u, 0x148) == 'O';
-        if ((int16_t)health_badly_hurt(u, 0) < P(int16_t, u, 0xd6)) {
+        if ((int16_t)unit_health_share_98(u, 0) < P(int16_t, u, 0xd6)) {
             if (P(int16_t, u, 0xd6) <= (int16_t)health_hurt(u, 0) && !busy)
                 P(uint8_t, u, 0x148) = 2;
         } else if (!busy) {
@@ -332,7 +333,7 @@ void __cdecl unit_kill(uint32_t id, uint32_t anim, int sync, uint32_t quiet)
             net_unit_killed((int)id, quiet == 0, (char)anim, 0);
         P(uint32_t, u, U_FLAGS2) |= 0x100000;
     } else {
-        structure_wreck(id, 1);
+        bridge_link(id, 1);
         structure_kill(id, anim, sync);
     }
     if (I(int, 0xd813))
@@ -341,7 +342,6 @@ void __cdecl unit_kill(uint32_t id, uint32_t anim, int sync, uint32_t quiet)
 
 /* ---- structures and what is on or in them ---- */
 
-#define IsoRemoveObject ORIG(void(__stdcall *)(uint8_t *, uint32_t, int, int), 0x100ad9ea)
 #define IsoRedrawObject ORIG(void(__stdcall *)(uint8_t *, uint32_t), 0x100ad5f2)
 #define U_INSIDE 0xf6  /* short: the first unit inside, linked through +0xf6 */
 #define U_ON_TOP 0xf8  /* short: the first unit on it, linked through +0xf8 */
@@ -501,7 +501,7 @@ void __cdecl kill_units_on(uint8_t *u, int building, int keep_units)
                 SpriteGetBounds(I(void *, ISO_HSL), RtGetResource(I(void *, ISO_APP), P(uint32_t, ob, 0))[1], &r);
                 if (IntersectRect(&tmp, area, &r)) {
                     UnionRect(&all, &all, &r);
-                    IsoRemoveObject(g_iso, (uint32_t)o, keep_units, 1);
+                    object_kill(g_iso, (uint32_t)o, keep_units, 1);
                 }
             }
             o = next;

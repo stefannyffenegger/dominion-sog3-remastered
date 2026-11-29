@@ -10,4 +10,7 @@ int32_t __cdecl sector_enemy_near(int32_t id, uint32_t player);
 int32_t __cdecl target_find(int32_t t, uint32_t player, int32_t range, int32_t mode, int32_t type, int32_t a,
                             int32_t b);
 
+int32_t __cdecl sector_best_enemy(int32_t sector, uint32_t player);
+int32_t __cdecl target_pick(int32_t s, int32_t want, int32_t squad);
+
 #endif

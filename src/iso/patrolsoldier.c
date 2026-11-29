@@ -1,5 +1,7 @@
-/* The game logic, 0x100cfb0d-0x100cff4a: the patrolling soldiers (every 3rd tick). */
+/* The game logic, 0x100cfb0d-0x100d01d7: the patrolling soldiers (every 3rd tick). */
 #include "iso_core.h"
+#include "patrolactive.h"
+#include "patrolend.h"
 #include "patrolsoldier.h"
 
 #define S(u) P(uint16_t, u, 0x1cd)
@@ -8,19 +10,16 @@
 #define patrol_reset ORIG(void(__cdecl *)(uint8_t *), 0x100cb37a)
 #define patrol_cell_taken ORIG(void(__cdecl *)(uint8_t *, uint32_t *), 0x100cf5a1)
 #define unit_set_hold ORIG(void(__cdecl *)(uint8_t *, uint32_t), 0x100ce71f)
-#define fn_100cf1d3 ORIG(void(__cdecl *)(uint8_t *), 0x100cf1d3)
-#define soldier_stuck ORIG(int(__cdecl *)(uint8_t *), 0x100ccb2b)
 #define soldier_way_clear ORIG(int(__cdecl *)(uint8_t *), 0x100d0270)
-#define soldier_unstick ORIG(void(__cdecl *)(uint8_t *, int), 0x100cff4a)
 #define orig_qsort ORIG(void(__cdecl *)(void *, size_t, size_t, void *), 0x100f57d0)
 #define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
 
 /* 0x100cfb0d: for each soldier (+0x28 == 1): while its patrol runs (0x100cef5d) it plans its
  * legs again and moves its held cell along (+0x368, 0x100cf5a1); otherwise it stops at its
  * goal, and +0x1cd bit 1 notes that it stood still at its stop. Then up to 30 soldiers that
- * stood still and are stuck (0x100ccb2b) are sorted by the key next to them in the list
+ * stood still and are ours (patrol_is_ours) are sorted by the key next to them in the list
  * 0x10180358 (set elsewhere; comparator 0x100cb254) and the first whose way is not clear
- * (0x100d0270) is helped out (0x100cff4a). */
+ * (0x100d0270) is helped out (soldier_unstick). */
 void __cdecl soldiers_patrol_update(void)
 {
     int32_t n = I(int32_t, 0x1b43);
@@ -53,7 +52,7 @@ void __cdecl soldiers_patrol_update(void)
                 }
                 if (!(S(u) >> 4 & 1)) {
                     if (S(u) >> 3 & 1)
-                        fn_100cf1d3(u);
+                        patrol_legs_plan(u);
                     P(int32_t, u, 0x368) = P(int32_t, u, 0x56);
                 }
             }
@@ -71,7 +70,7 @@ void __cdecl soldiers_patrol_update(void)
         uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
         if (!u || (P(uint32_t, u, 0x10e) >> 15 & 1) || P(uint16_t, u, 0x28) != 1 || !(S(u) >> 1 & 1))
             continue;
-        if (soldier_stuck(u) == 1)
+        if (patrol_is_ours(u) == 1)
             STUCK[cnt++ * 2] = (uint32_t)id;
     }
     if (cnt <= 0)
@@ -84,4 +83,13 @@ void __cdecl soldiers_patrol_update(void)
             break;
         }
     }
+}
+
+/* 0x100cff4a: helps a stuck soldier out: it only clears +0x10e bit 2 and returns 1; the
+ * code after that is never reached */
+int32_t __cdecl soldier_unstick(uint8_t *u, int32_t how)
+{
+    (void)how;
+    P(uint32_t, u, 0x10e) &= 0xfffffffb;
+    return 1;
 }

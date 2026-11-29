@@ -8,4 +8,6 @@ int __cdecl game_over(uint32_t won, uint8_t out);
 int __cdecl IsoSetPlayerName(void *iso, int32_t player, uint32_t id);
 int __cdecl IsoSetAlliance(void *iso, uint32_t a, uint32_t b, int32_t allied, int32_t share);
 
+void __cdecl set_fog(uint32_t player, uint32_t mode);
+
 #endif

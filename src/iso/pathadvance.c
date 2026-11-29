@@ -1,6 +1,8 @@
-/* The game logic, 0x100ea41f-0x100ea9f5: a unit moving on to the next node of its path. */
+/* The game logic, 0x100ea41f-0x100eacd0: a unit moving on to the next node of its path, its
+ * path's last node, and adding a list to its path. */
 #include "iso_core.h"
 #include "pathadvance.h"
+#include "pathlink.h"
 #include "pathnodes.h"
 #include "sector.h"
 #include "unitorder.h"
@@ -79,4 +81,50 @@ int32_t __cdecl unit_next_node(uint32_t id, int32_t full)
     if (I(int32_t, 0x175) && unit_is_local(id))
         net_path_step(id & 0xffff);
     return 1;
+}
+
+/* 0x100ea9f5: the last node of unit `id`'s path (+0x113), or the first value that is not a
+ * node (0 or less); -1 without the unit */
+int32_t __cdecl path_last(uint32_t id)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    if (!u)
+        return -1;
+    int32_t k = P(int16_t, u, 0x113);
+    while (k >= 1) {
+        int32_t n = NEXT(k);
+        if (n <= 0)
+            return k;
+        k = n;
+    }
+    return k;
+}
+
+/* 0x100eaa98: the list `list` goes on the end of unit `id`'s path (when that has an end that
+ * is not 0, as the original links it, also -1) and ends there (-3); its nodes are taken
+ * once more (+8). A unit not moving yet (+0x2a) turns towards the list's first direction
+ * (+0x7a; +0x7b from the turn table 0x1015b5e0, +0x7d = 8). With the debug flag (iso+0xeea
+ * bit 2) the status text says so */
+void __cdecl path_extend(uint32_t id, int32_t list)
+{
+    if (I(uint8_t, 0xeea) & 4) {
+        wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1015b660), id & 0xffff, list,
+                  (int32_t)P(int8_t, NODE(list), 8), (int32_t)NEXT(list));
+        OutputDebugStringA((const char *)(g_iso + 0xdea));
+    }
+    P(int8_t, NODE(list), 8)++;
+    int32_t k = list, last = path_last(id);
+    if (last != 0)
+        vector_link(last, list, 1);
+    while (NEXT(k) > 0) {
+        k = NEXT(k);
+        P(int8_t, NODE(k), 8)++;
+    }
+    vector_link(k, -3, 1);
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    if (!P(uint8_t, u, 0x2a)) {
+        P(uint8_t, u, 0x7d) = 8;
+        P(uint8_t, u, 0x7a) = P(uint8_t, NODE(list), 9);
+        P(uint8_t, u, 0x7b) = G(uint8_t, 0x1015b5e0 + P(uint8_t, u, 0x7a) * 8 + P(uint8_t, u, 0x79));
+    }
 }

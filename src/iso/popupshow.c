@@ -1,5 +1,6 @@
 /* The game logic, 0x100d2e41-0x100d3c1e: building and showing the popup menu. */
 #include "iso_core.h"
+#include "buildtick.h"
 #include "playerinfo.h"
 #include "popupshow.h"
 
@@ -14,7 +15,6 @@
 #define g_strpbrk ORIG(char *(__cdecl *)(char *, const char *), 0x100f7ec0)
 #define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
 #define g_memset ORIG(void *(__cdecl *)(void *, int, size_t), 0x100f4c10)
-#define unit_cost ORIG(void(__cdecl *)(uint32_t, int32_t *, int32_t *), 0x100a5423)
 #define item_draw ORIG(void(__cdecl *)(int32_t, uint8_t *, int32_t, int32_t, int32_t, int32_t, const char *), 0x100d42ea)
 #define HAS(m, i) (((m) >> (i) & 1) != 0)
 #define RECT_OF(i) (&I(int32_t, 0xdb08 + (i) * 16))
@@ -110,7 +110,7 @@ void __stdcall IsoShowPopupMenuC(uint8_t *iso, uint64_t mask, uint64_t enabled, 
                 b = P(int32_t, t, k * 4 + 0x2c);
                 wsprintfA(buf, STR(0x10159214), a, b);
             } else {
-                unit_cost(id & 0xffff, &a, &b);
+                sell_worth(id & 0xffff, &a, &b);
                 wsprintfA(buf, STR(0x10159224), a, b);
             }
             g_strcpy(NAMES(i - 8), buf);

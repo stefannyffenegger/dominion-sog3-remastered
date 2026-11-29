@@ -1,11 +1,11 @@
 /* The game logic, 0x100313e0-0x1003150d: a unit killed by a network message. */
 #include "iso_core.h"
+#include "playerstate.h"
 #include "netkill.h"
 
 #define unit_order ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
 #define unit_set_state ORIG(void(__cdecl *)(uint32_t, char), 0x1009ce9f)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define structure_wreck ORIG(void(__cdecl *)(uint32_t, int), 0x100b2953)
 #define structure_kill ORIG(void(__cdecl *)(uint32_t, uint32_t, int), 0x1000f85e)
 
 /* 0x100313e0: unit `id` dies, killed by `by`. A wall piece (classes 0x88-0x9c) is wrecked;
@@ -27,7 +27,7 @@ void __cdecl net_kill_unit(uint32_t id, uint32_t by, uint32_t unused, uint32_t f
         unit_set_action(id, 0x1a, 1, 0);
         P(uint32_t, u, 0x10e) |= 0x100000;
     } else {
-        structure_wreck(id, 1);
+        bridge_link(id, 1);
         structure_kill(id, by, 0);
     }
 }

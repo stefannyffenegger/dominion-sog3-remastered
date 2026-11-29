@@ -1,6 +1,7 @@
 /* The game logic, 0x1000ec9e-0x1000f2e9: stances and commands for the selected units
  * (IsoSetSelectedUnitState). */
 #include "iso_core.h"
+#include "unitheal.h"
 #include "sector.h"
 #include "commands.h"
 #include "buttons.h"
@@ -8,7 +9,6 @@
 /* not rewritten yet (names ours, provisional) */
 #define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_cmd_3000 ORIG(void(__cdecl *)(uint32_t), 0x100dbe86)
 #define unit_set_behaviour ORIG(int(__cdecl *)(uint32_t, uint32_t, int, int), 0x100b6e66)
 #define net_unit_order ORIG(void(__cdecl *)(uint16_t, uint16_t, uint8_t), 0x10040706)
 
@@ -29,7 +29,7 @@ int __stdcall unit_command(uint32_t id, uint32_t cmd, uint32_t value)
     if (!(id & 0xffff) || !u || cmd >= 0xbb9)
         return 1;
     if (cmd == 3000) {
-        unit_cmd_3000(id);
+        unit_halt(id);
         return 1;
     }
     uint32_t f = P(uint32_t, u, U_FLAGS2);

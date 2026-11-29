@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 int __cdecl tiles_free(void);
+int32_t __stdcall IsoClearScreenC(uint8_t *iso, int32_t unused);
 int __stdcall tiles_background(uint8_t *iso, uint32_t w, uint32_t h, int unused);
 int __cdecl map_free(void);
 int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole);

@@ -6,7 +6,6 @@
 #include "squadlist.h"
 
 #define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define base_select ORIG(void(__cdecl *)(int32_t, int32_t), 0x100921f5)
 #define fn_100e25ba ORIG(int32_t(__cdecl *)(void), 0x100e25ba)
 #define fn_100e25d5 ORIG(int32_t(__cdecl *)(int32_t), 0x100e25d5)
 #define fn_100e2727 ORIG(int32_t(__cdecl *)(int32_t), 0x100e2727)
@@ -31,12 +30,12 @@ int32_t __cdecl ai_command(int32_t cmd, ...)
     case 2: {
         player = va_arg(ap, int32_t);
         int32_t base = va_arg(ap, int32_t);
-        base_select(player, ai_squad_new(player, (uint32_t)base, 0));
+        ai_set_base_squad(player, ai_squad_new(player, (uint32_t)base, 0));
         break;
     }
     case 3:
         /* original: `player` is a local of this call, so this is always player 0 */
-        base_select(player, -1);
+        ai_set_base_squad(player, -1);
         break;
     case 4:
         player = va_arg(ap, int32_t);

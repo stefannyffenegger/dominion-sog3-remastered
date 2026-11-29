@@ -2,6 +2,7 @@
  * a record (0x86 bytes, at 0xe123, 0xe11f of them) with the two posts, the direction and
  * up to 20 cells with their wall pieces. */
 #include "iso_core.h"
+#include "netbatch.h"
 #include "display.h"
 #include "damage.h"
 #include "intfwave.h"
@@ -764,7 +765,6 @@ void __stdcall IsoInitEnergyWalls(uint8_t *iso, uint32_t wall, uint32_t arrow, u
 
 #define post_drop ORIG(void(__cdecl *)(uint32_t), 0x1007a8ab)
 #define post_placed ORIG(void(__cdecl *)(uint32_t), 0x100f223a)
-#define net_send_wall ORIG(void(__cdecl *)(int16_t, int16_t, int), 0x1003527c)
 
 /* 0x1007d228: connects post `post` to the posts its route records point at (ids 1-1999);
  * in network games each new wall is sent to the others */

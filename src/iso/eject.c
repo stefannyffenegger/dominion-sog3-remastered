@@ -1,13 +1,50 @@
-/* The game logic, 0x10059be0-0x1005a56d: what comes out of a destroyed unit: its
+/* The game logic, 0x1005972f, 0x10059be0-0x1005a631 and 0x1005a7d3: what comes out of a destroyed unit: its
  * passengers (a vehicle with seats), or the survivors a structure leaves (its type's
  * list of up to four kinds and counts). */
 #include "iso_core.h"
+#include "engineexp.h"
+#include "unitorder.h"
+#include "unitmove.h"
+#include "spot.h"
 #include "sector.h"
 #include "combat.h"
 #include "eject.h"
 
+
+#define g_rand_eject ORIG(int(__cdecl *)(void), 0x100f4d80)
+
+/* 0x1005a56d: unit `id` takes a free spot near where it is (`formation_spot`, facing
+ * `dir`) and moves there at a random speed 1-4. Not reached by a test. */
+void __cdecl unit_place_out(uint32_t id, uint32_t dir, int32_t rings, int32_t a9)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    if (!u)
+        return;
+    int32_t x = P(int16_t, u, 0x52), cell = 0;
+    int32_t y = P(int16_t, u, 0x54);
+    if (formation_spot(id, 3, 1, (uint16_t)(uint8_t)dir, &x, &y, &cell, rings, 1))
+        unit_move_order(id, (int16_t)x, (int16_t)y, 2, (uint32_t)(g_rand_eject() % 4 + 1), 0, 1, 0, a9, 1);
+}
+
+/* 0x1005972f (exported): every selected unit of the local player that can blow itself up
+ * (types 8-0xb, 0x18-0x1f, 0x24-0x2f) gets +0x3e bit 23 and action 0x14 */
+void __cdecl IsoDetonateSelectionC(uint8_t *iso)
+{
+    g_iso = iso;
+    int32_t me = I(int32_t, 0x1b65);
+    for (int32_t i = 0; i < I(int32_t, 0x1b23 + me * 4); i++) {
+        uint16_t id = I(uint16_t *, 0x193c + me * 4)[i];
+        uint8_t *u;
+        if (!id || !(u = I(uint8_t **, ISO_UNITS)[id]))
+            continue;
+        int32_t t = P(int32_t, u, 0xc);
+        if ((t > 0x17 && t < 0x20) || (t > 7 && t < 0xc) || (t > 0x23 && t < 0x30)) {
+            P(uint32_t, u, 0x3e) |= 0x800000;
+            unit_set_action(id, 0x14, 1, 0);
+        }
+    }
+}
 /* not rewritten yet (names ours, provisional) */
-#define unit_place_out ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1005a56d)
 #define unit_set_target ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
 #define unit_face ORIG(void(__cdecl *)(uint8_t *, char), 0x100a2200)
 #define action_set ORIG(void(__cdecl *)(uint32_t, uint8_t), 0x1009cc60)
@@ -162,4 +199,64 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
     I(uint32_t *, 0x1934)[cell] = old;
     debug_printf(0x10, (const char *)ORIG_PTR(0x1013ef3c), player);
     return rc;
+}
+
+#define unit_entry_point ORIG(void(__cdecl *)(int32_t, int16_t *, int16_t *, int16_t *), 0x100bf0c2)
+#define fn_100e83f5 ORIG(void(__cdecl *)(uint32_t), 0x100e83f5)
+
+/* 0x1005a7d3 (exported): a reinforcement unit (`IsoAddUnitC`: player, kind, a4, place,
+ * facing). With `inside` it starts in plant `plant` (order and lock 0x4d, +0x10e bit 15,
+ * then 0x100e83f5); otherwise it drives in from the map's edge in its facing's direction to
+ * its place (`unit_entry_point`; the start is worked out from the place and the screen
+ * size +0xd709/+0xd71e, `a10`/`a11` passed on). The new unit's id. Not reached by a test. */
+uint32_t __cdecl IsoAddReinforcementC(uint8_t *iso, uint32_t player, uint32_t kind, uint32_t a4, int32_t x, int32_t y,
+                                      uint32_t facing, int32_t inside, uint16_t plant, int16_t a10, int16_t a11)
+{
+    g_iso = iso;
+    uint32_t id = IsoAddUnitC(iso, player, kind, a4, x, (uint32_t)y, facing, 0, 0, 0);
+    if (inside) {
+        unit_set_order_lock(id, 0x4d);
+        unit_order(id, 0x4d, 1, 0);
+        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        P(uint32_t, u, 0x10e) |= 0x8000;
+        P(uint16_t, u, 0x9a) = plant;
+        fn_100e83f5(id);
+        return id;
+    }
+    int32_t c = I(int32_t, 0xd709) - (x < 0 ? -x : x), d = I(int32_t, 0xd71e) - (y < 0 ? -y : y);
+    int wide = (d >> (I(uint8_t, 0x1aa1) & 0x1f)) < (c >> (I(uint8_t, 0x1aa0) & 0x1f));
+    int32_t sx = x, sy = y;
+    switch (facing) {
+    case 0:
+        sx = x - c - 0x20;
+        break;
+    case 1:
+        sx = wide ? x - 4 * d - 0x20 : x - c - 0x20;
+        sy = wide ? y - d - 0x10 : y - (d >> 2) - 0x10;
+        break;
+    case 2:
+        sy = y - 0x40;
+        break;
+    case 3:
+        sx = wide ? x + 4 * d + 0x20 : x + c + 0x20;
+        sy = wide ? y - d - 0x10 : y - (d >> 2) - 0x10;
+        break;
+    case 4:
+        sx = x + 0x80;
+        break;
+    case 5:
+        sx = wide ? x + 4 * d + 0x20 : x + c + 0x20;
+        sy = wide ? y + d + 0x10 : y + (d >> 2) + 0x10;
+        break;
+    case 6:
+        sy = y + 0x40;
+        break;
+    case 7:
+        sx = wide ? x - 4 * d - 0x20 : x - c - 0x20;
+        sy = wide ? y + d + 0x10 : y + (d >> 2) + 0x10;
+        break;
+    }
+    int16_t from[2] = {(int16_t)sx, (int16_t)sy}, to[2] = {(int16_t)x, (int16_t)y}, extra[2] = {a10, a11};
+    unit_entry_point((int32_t)id, from, to, extra);
+    return id;
 }

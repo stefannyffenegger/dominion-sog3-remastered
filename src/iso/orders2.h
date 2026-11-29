@@ -12,5 +12,6 @@ int32_t __cdecl unit_buildup_set(uint32_t unit, int32_t state);
 int32_t __cdecl structure_set_anim(uint32_t unit, int32_t state);
 int32_t __cdecl structure_anim_step(uint32_t unit);
 void __cdecl unit_follow(uint32_t a, int32_t b, uint16_t flag);
+void __cdecl targets_forget(uint32_t id, uint32_t player);
 
 #endif

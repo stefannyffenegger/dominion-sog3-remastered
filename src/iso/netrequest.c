@@ -2,6 +2,7 @@
  * string of the host's to a player, building a unit, selling one (and how long a sale may
  * wait for the host), and a structure marked for sale. */
 #include "iso_core.h"
+#include "unitinfo.h"
 #include "netunitin.h"
 #include "netsellin.h"
 #include "netrequest.h"
@@ -9,7 +10,6 @@
 #define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
 #define receive_build_request ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t, BuildRequestMsg *), 0x100376d0)
 #define receive_sell_request ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t, SellMsg *), 0x1003cdd0)
-#define sell_unit ORIG(uint32_t(__stdcall *)(uint8_t *, uint32_t), 0x1009ff5a) /* IsoSellUnit */
 #define selection_remove ORIG(void(__cdecl *)(uint32_t, uint32_t, int), 0x10005968)
 #define net_delay ORIG(int32_t(__cdecl *)(void), 0x1003f390)
 #define WXP(i) ((const char *)(I(uint8_t *, 0x18f0) + (int32_t)(i) * 0x104))
@@ -86,7 +86,7 @@ uint32_t __stdcall IsoSendSellUnitRequest(uint8_t *iso, uint32_t id)
     m.tick += I(uint32_t, 0x17dd);
     m.id = (uint16_t)id;
     if (!I(int32_t, 0x175)) {
-        sell_unit(iso, id);
+        IsoSellUnit(iso, id);
         return 1;
     }
     if (!I(int32_t, 0x148)) {

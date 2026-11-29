@@ -2,13 +2,13 @@
  * at rest plays one of its idle animations (chosen by the original's C library rand(),
  * seeded from the unit's facing and id); a group's leader can also stir the group. */
 #include "iso_core.h"
+#include "groups.h"
 #include "idle.h"
 
 /* the original's C library: the same random sequence */
 #define orig_srand ORIG(void(__cdecl *)(unsigned), 0x100f4d60)
 #define orig_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
 #define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
-#define group_busy ORIG(int(__cdecl *)(uint32_t), 0x1009514b)
 #define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
 
 #define U_FACING 0x79
@@ -68,7 +68,7 @@ int __cdecl idle_solo(uint8_t *u)
 /* 0x10011a40: a group member (1 while its group is busy) */
 int __cdecl idle_member(uint8_t *u)
 {
-    if (P(uint8_t, u, U_GROUP) && group_busy(P(uint8_t, u, U_GROUP)))
+    if (P(uint8_t, u, U_GROUP) && group_leader(P(uint8_t, u, U_GROUP)))
         return 1;
     if (!at_ease(u))
         return 0;

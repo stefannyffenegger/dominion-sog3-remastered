@@ -5,5 +5,6 @@
 #include <stdint.h>
 
 void __cdecl unit_rest_heal(uint8_t *u);
+void __cdecl unit_halt(uint32_t id);
 
 #endif

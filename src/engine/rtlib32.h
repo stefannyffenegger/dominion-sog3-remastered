@@ -85,6 +85,7 @@ void __stdcall SpriteSendMessage(void *hsl, void *sprite, uint32_t count, const 
 void __stdcall SpriteSetLevel(void *hsl, void *sprite, int32_t level);
 void __cdecl SpriteSetProcessMsgs(void *hsl, void *sprite, int on);
 void __stdcall SpriteShow(void *hsl, void *sprite, uint32_t cel, int redraw);
+void __stdcall SpriteSetColorMap(void *hsl, void *sprite, uint32_t map);
 void __stdcall SpriteSetBkgTransparent(void *hsl, int on);
 void __stdcall SpriteSetSpotColor(void *hsl, int colour);
 void __stdcall SpriteScroll(void *hsl, int dx, int dy, int blit);

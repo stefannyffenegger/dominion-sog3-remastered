@@ -1,4 +1,4 @@
-/* The game logic, 0x1008f31e-0x1008fa3f: smoothing a path. A path (the record at `path`:
+/* The game logic, 0x1008f31e-0x1008fc3d: smoothing a path. A path (the record at `path`:
  * +0 the number of points, +2 + k*2 the sector of point k, +0x64 + k*4 point k as x, y)
  * from (x1, y1) to (x2, y2) is found across sectors; then each corner is moved: where the
  * path bends sharply, onto the sector's edge path (its nearest point); where it is almost
@@ -7,14 +7,12 @@
 #include "iso_core.h"
 #include "vecscore.h"
 #include "aim.h"
+#include "pathtable.h"
+#include "sectorpath.h"
+#include "threatmap.h"
 #include "pathsmooth.h"
 
 #define sector_at ORIG(uint32_t(__cdecl *)(int32_t, int32_t), 0x100987c8)
-#define path_find ORIG(int32_t(__cdecl *)(int16_t, int16_t, int16_t, int16_t, int32_t *), 0x1008deb1)
-#define sector_ptr ORIG(uint8_t *(__cdecl *)(int32_t), 0x10098905)
-#define edge_find ORIG(int32_t(__cdecl *)(int32_t, uint8_t *), 0x1009a456)
-#define edge_nearest ORIG(int32_t(__cdecl *)(int32_t, uint8_t *), 0x1009a4ad)
-#define edge_walk ORIG(int32_t(__cdecl *)(int32_t, int32_t, uint8_t *, int, int, int32_t, int16_t *), 0x1008fa3f)
 
 static int16_t ftol16(long double v) { return (int16_t)(int64_t)v; }
 
@@ -47,13 +45,13 @@ int32_t __cdecl path_smooth(int16_t x1, int16_t y1, int16_t x2, int16_t y2, int3
         P(int16_t, path, 0x6a) = y2;
         return 1;
     }
-    int32_t n = path_find(x1, y1, x2, y2, path);
+    int32_t n = sector_path_find(x1, y1, x2, y2, (uint8_t *)path);
     if (n <= 1)
         return n;
     float prev[2] = { (float)x1, (float)y1 };
     float cur[2] = { (float)P(int16_t, path, 0x68), (float)P(int16_t, path, 0x6a) };
     for (int32_t k = 1; k < path[0]; k++) {
-        uint8_t *sector = sector_ptr(P(int16_t, path, k * 2 + 2));
+        uint8_t *sector = path_sector(P(int16_t, path, k * 2 + 2));
         float next[2] = { (float)P(int16_t, path, k * 4 + 0x68), (float)P(int16_t, path, k * 4 + 0x6a) };
         float in[2], out[2];
         vec_direction(prev, cur, in);
@@ -65,9 +63,9 @@ int32_t __cdecl path_smooth(int16_t x1, int16_t y1, int16_t x2, int16_t y2, int3
             int16_t pt[2] = { point[0], point[1] };
             int32_t cell = cell_at(pt[0], pt[1]);
             if (cell >= 0) {
-                int32_t e = edge_find(cell, sector);
+                int32_t e = sector_edge_find(cell, sector);
                 if (e < 0 || P(int16_t, sector, 0x6a) <= e) {
-                    e = edge_nearest(cell, sector);
+                    e = sector_edge_nearest(cell, sector);
                     point[0] = P(int16_t, sector, 0x70 + e * 8);
                     point[1] = P(int16_t, sector, 0x72 + e * 8);
                     pt[0] = point[0];
@@ -90,9 +88,9 @@ int32_t __cdecl path_smooth(int16_t x1, int16_t y1, int16_t x2, int16_t y2, int3
                 float py = (float)(((long double)b[1] - a[1]) * t2 + a[1]);
                 int32_t cell = cell_at(ftol16(px), ftol16(py));
                 if (cell >= 0) {
-                    int32_t e = edge_find(cell, sector);
+                    int32_t e = sector_edge_find(cell, sector);
                     if (e < 0 || P(int16_t, sector, 0x6a) <= e) {
-                        e = edge_nearest(cell, sector);
+                        e = sector_edge_nearest(cell, sector);
                         px = (float)P(int16_t, sector, 0x70 + e * 8);
                         py = (float)P(int16_t, sector, 0x72 + e * 8);
                     }
@@ -207,4 +205,53 @@ int32_t __cdecl unit_path_build(int16_t unit, int16_t x1, int16_t y1, int16_t x2
         prev = cell;
     }
     return first;
+}
+
+/* 0x1008fa3f: walks the sector's edge path (+0x6a the number of points, +0x6c + k*8 each
+ * point's cell, then x, y) from point `start` in steps of `step`, at most `max` points
+ * (cells with units on them do not count), for a cell less occupied than the last; after a
+ * cell with units on it, the next free one is taken. Found: 1 and the point in pt. With
+ * `mark`, the cell found (or with `force`, the start's) is marked occupied */
+int32_t __cdecl edge_walk(int32_t start, int32_t step, uint8_t *sector, int32_t max, int32_t force, int32_t mark,
+                          int16_t *pt)
+{
+    int32_t found = 0;
+    int16_t px = pt[0], py = pt[1];
+    int16_t k = (int16_t)start, limit = (int16_t)max;
+    int32_t cell = P(int32_t, sector, 0x6c + k * 8);
+    int16_t best = (int16_t)occ_get(cell);
+    uint32_t *cells = I(uint32_t *, 0x1934);
+    if (best <= 0 && !(cells[cell] >> 16 & 0xfff)) {
+        found = 1;
+    } else {
+        int after_units = 0;
+        for (int32_t i = 0; i < limit; i++) {
+            k = (int16_t)(k + (int16_t)step);
+            if (k < 0 || P(int16_t, sector, 0x6a) <= k)
+                break;
+            int32_t c = P(int32_t, sector, 0x6c + k * 8);
+            if (cells[c] >> 16 & 0xfff) {
+                after_units = 1;
+                limit++;
+                continue;
+            }
+            int16_t o = (int16_t)occ_get(c);
+            if (best > o || after_units == 1) {
+                found = 1;
+                px = P(int16_t, sector, 0x70 + k * 8);
+                py = P(int16_t, sector, 0x72 + k * 8);
+                cell = c;
+                break;
+            }
+            best = o;
+            cell = c;
+        }
+        if (!found)
+            cell = P(int32_t, sector, 0x6c + (int16_t)start * 8);
+    }
+    if (mark && (found == 1 || force == 1))
+        occ_cell_raise(cell, 1);
+    pt[0] = px;
+    pt[1] = py;
+    return found;
 }

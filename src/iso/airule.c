@@ -5,8 +5,6 @@
 #include "aiglue.h"
 #include "aislots.h"
 
-#define fn_1009c84d ORIG(Callback *(__cdecl *)(int32_t), 0x1009c84d)
-
 /* 0x100f4599: runs the rule's up to 16 steps in order, for its player (+4). Step kind 0
  * does an action, kind 1 tests a condition and ends the rule when it fails, -1 ends the
  * rule. A rule switched off (+0xc 0) does nothing. 1 if any action was done */
@@ -21,7 +19,7 @@ int32_t __cdecl ai_rule_run(uint8_t *rule)
         if (kind == -1)
             return acted;
         if (kind == 0) {
-            ai_callback((uint32_t)player, fn_1009c84d(P(int32_t, e, 4)), P(uint32_t, e, 8), P(uint32_t, e, 0xc),
+            ai_callback((uint32_t)player, (Callback *)ai_action(P(int32_t, e, 4)), P(uint32_t, e, 8), P(uint32_t, e, 0xc),
                         P(uint32_t, e, 0x10), P(uint32_t, e, 0x14));
             acted = 1;
         } else if (kind == 1) {

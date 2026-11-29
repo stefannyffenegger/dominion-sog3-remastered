@@ -5,5 +5,7 @@
 #include <stdint.h>
 
 int32_t __cdecl unit_next_node(uint32_t id, int32_t full);
+int32_t __cdecl path_last(uint32_t id);
+void __cdecl path_extend(uint32_t id, int32_t list);
 
 #endif

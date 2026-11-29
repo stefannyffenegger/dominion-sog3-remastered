@@ -6,5 +6,6 @@
 
 int32_t __cdecl path_find(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int16_t *head, int32_t a6, uint32_t unit,
                           int32_t a8);
+int32_t __cdecl pf_goal_near(int32_t *start, int32_t *goal);
 
 #endif

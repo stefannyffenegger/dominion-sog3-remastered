@@ -2,6 +2,9 @@
  * drag) on the map: selecting, ordering the selection to a unit or a place, the box
  * selection. */
 #include "iso_core.h"
+#include "netbatch.h"
+#include "unitselectable.h"
+#include "groups.h"
 #include "status.h"
 #include "healthbar.h"
 #include "sound.h"
@@ -17,7 +20,6 @@
 #define unit_selectable ORIG(int(__cdecl *)(uint16_t), 0x100f4167)
 #define order_move ORIG(void(__cdecl *)(int, int, uint32_t, int, uint32_t, int, int), 0x100b39aa)
 #define unit_can_reach ORIG(int(__cdecl *)(uint32_t, uint32_t, int, int), 0x1006b6d3)
-#define unit_can_order ORIG(uint32_t(__cdecl *)(uint16_t), 0x100f4301)
 #define effect_slot_take ORIG(uint32_t(__cdecl *)(uint8_t, uint16_t), 0x1006bbee)
 #define effect_start                                                                         \
     ORIG(void(__cdecl *)(void *, int, int, int, uint32_t, int, int, int, int, uint32_t, uint32_t), 0x1006d9bd)
@@ -29,12 +31,10 @@
 #define order_place ORIG(void(__cdecl *)(uint32_t, int, int, int, int, int), 0x10073f90)
 #define IsoActivateSelectionMode ORIG(void(__cdecl *)(uint8_t *, int, uint32_t, uint32_t), 0x10073acc)
 #define unit_wants_follow ORIG(int(__cdecl *)(uint32_t), 0x1009530a)
-#define unit_follow ORIG(void(__cdecl *)(uint32_t), 0x100955bf)
 #define link_exists ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x1007a562)
 #define link_remove ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1007a27b)
 #define link_possible ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x10077c54)
 #define link_add ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x10078dd5)
-#define net_link ORIG(void(__cdecl *)(uint32_t, uint32_t, int), 0x1003527c)
 #define g_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
 
 typedef void(__cdecl *SpecialHandler)(uint32_t id);
@@ -115,7 +115,7 @@ int __cdecl click_move(void)
     for (int i = 0; i < SELECTED_N(LOCAL); i++) {
         uint16_t v = selected((uint32_t)LOCAL)[i];
         if (v && iso_unit(v) && !(P(uint32_t, iso_unit(v), U_FLAGS) & (1u << 0x19)) && unit_wants_follow(v) > 0)
-            unit_follow(v);
+            group_follow(v);
     }
     return 1;
 }
@@ -164,14 +164,14 @@ int __cdecl structure_link(uint32_t id)
         return 0;
     if (link_exists(last, id)) {
         if (I(int, 0x175))
-            net_link(last, id, 0);
+            net_send_wall(last, id, 0);
         link_remove(last, id);
         return 1;
     }
     if (link_possible(last, id)) {
         link_add(last, id, 0, 1);
         if (I(int, 0x175))
-            net_link(last, id, 1);
+            net_send_wall(last, id, 1);
         return 1;
     }
     return 0;
@@ -210,7 +210,7 @@ int __cdecl map_click(void)
         case 6:
             return unit_sell(id, 0);
         case 8:
-            if (MOD_FORCE || (unit_can_order(id) && power_unit_counts(u)))
+            if (MOD_FORCE || (unit_repairing(id) && power_unit_counts(u)))
                 unit_repair(id, 0);
             return 0;
         case 10:

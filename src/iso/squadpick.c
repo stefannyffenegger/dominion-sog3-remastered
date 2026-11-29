@@ -3,14 +3,16 @@
  * targets: 0x120-byte records at G(0x1018b610), +0x20 the unit, +0x24 its kind, +0x90 per
  * player the squad on it). */
 #include "iso_core.h"
+#include "unitkeep.h"
 #include "squadpick.h"
 #include "aisquads.h"
+#include "unitinfo.h"
+#include "targets.h"
+#include "squadorders.h"
 
 #define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
 #define squad_next ORIG(int32_t(__cdecl *)(int32_t), 0x100c038c)
 #define target_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x1007223b)
-#define unit_find_near ORIG(uint16_t(__cdecl *)(uint16_t, uint32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t), 0x100dc3ca)
-#define sector_best_enemy ORIG(int32_t(__cdecl *)(int32_t, uint32_t), 0x1004df45)
 
 #define SQUAD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
 #define TARGET(i, off) P(int32_t, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
@@ -18,6 +20,70 @@
 #define SECTOR(s) (I(uint8_t *, 0xc2eb) + (s) * 0x1e)
 #define KIND_BASE 0x14
 
+
+/* 0x1004df45: the unit in sector `sector` (its list from +2) of another player than
+ * `player` that `player` may order about (`unit_takes_orders_from`) with the highest
+ * value above 1 (`unit_tile_value`), or -1 */
+int32_t __cdecl sector_best_enemy(int32_t sector, uint32_t player)
+{
+    if (sector == -1)
+        return -1;
+    int32_t best = -1;
+    uint32_t most = 1;
+    uint16_t id = P(uint16_t, SECTOR(sector), 2);
+    uint8_t *u;
+    while (id && (u = I(uint8_t **, ISO_UNITS)[id])) {
+        uint32_t v;
+        if (P(uint8_t, u, 0x14) != player && unit_takes_orders_from(id, (uint8_t)player) &&
+            most < (v = (uint32_t)unit_tile_value(id))) {
+            best = id;
+            most = v;
+        }
+        id = P(uint16_t, u, 0x393);
+    }
+    return best;
+}
+
+/* 0x1004db61: a target for squad `s` from its player's list (from its +0x24, by
+ * `target_field70`): with `want` -2 the first usable one, -1 the one of highest unit value,
+ * 0 the one highest in the player's kind field (+0xd of its AI record), else the first of
+ * kind `want`; usable means its unit takes orders from the player. Squad `squad` is set on
+ * it (`squad_set_target`) when it has a unit. The target (the squad's own +0x24 when
+ * nothing better is found) */
+int32_t __cdecl target_pick(int32_t s, int32_t want, int32_t squad)
+{
+    int32_t best = SQUAD(s, 0x24), t = best, player = SQUAD(s, 0x20);
+    uint8_t field = AI_PLAYER(player, uint8_t, 0xd);
+    uint32_t most = 0;
+    int found = 0;
+    while (!found && t != -1 && TARGET(t, 0x20)) {
+        uint16_t unit = (uint16_t)TARGET(t, 0x20);
+        if (unit_takes_orders_from(unit, (uint8_t)player)) {
+            if (want == -2) {
+                found = 1;
+            } else if (want == -1) {
+                uint32_t v = (uint32_t)unit_tile_value(unit);
+                if (most < v) {
+                    best = t;
+                    most = v;
+                }
+            } else if (want == 0) {
+                uint32_t v = (uint32_t)unit_type_field(unit, field);
+                if (most < v) {
+                    best = t;
+                    most = v;
+                }
+            } else if (TARGET(t, 0x24) == want) {
+                best = t;
+                found = 1;
+            }
+        }
+        t = target_field70(player, t);
+    }
+    if (best != -1 && TARGET(best, 0x20))
+        squad_set_target(squad, best);
+    return best;
+}
 /* the player's first target of kind 0x14, from the first target of its squad +0x123 on */
 static int32_t base_target(uint32_t player)
 {
@@ -91,7 +157,7 @@ static int others_there(uint8_t *s, uint8_t others)
 }
 
 /* 0x1004e052: the enemy unit of the most tile value in the unit's sector or its eight
- * neighbours (0x1004df45 per sector). A neighbour where none is found still compares the
+ * neighbours (`sector_best_enemy` per sector). A neighbour where none is found still compares the
  * value found before it, and can make the answer -1 (kept). -1 when nothing above 0 */
 int32_t __cdecl sector_enemy_near(int32_t id, uint32_t player)
 {
@@ -119,7 +185,7 @@ int32_t __cdecl sector_enemy_near(int32_t id, uint32_t player)
     return best <= 0 ? -1 : best;
 }
 
-/* 0x1004e212: a target near target `t`'s unit for the player: through 0x100dc3ca within
+/* 0x1004e212: a target near target `t`'s unit for the player: through unit_find_threat within
  * `range` (times 64). Mode 0 asks for the type's value (+0xec), mode -1 for its weapon's
  * (+0x20, +0x38); both then drop the type. The unit found gives its target (+0x1b1);
  * when none is found, the best enemy unit nearby (a unit id, where callers expect a
@@ -138,7 +204,7 @@ int32_t __cdecl target_find(int32_t t, uint32_t player, int32_t range, int32_t m
         value = P(int32_t, P(uint8_t *, rec, 0x20), 0x38);
         type = -1;
     }
-    uint16_t found = unit_find_near((uint16_t)unit, player, range << 6, mode, value, type, a, b);
+    uint16_t found = unit_find_threat((uint16_t)unit, player, range << 6, mode, value, type, a, b);
     if (found)
         return P(int16_t, iso_unit(found), 0x1b1);
     return sector_enemy_near(unit, player);

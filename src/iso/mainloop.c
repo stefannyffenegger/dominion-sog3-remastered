@@ -5,6 +5,7 @@
  * display. In a network game it also counts down the timeouts of players who stopped
  * answering. */
 #include "iso_core.h"
+#include "netexports.h"
 #include "debugtime.h"
 #include "view.h"
 #include "mouse.h"
@@ -13,6 +14,8 @@
 #include "movement.h"
 #include "weapons.h"
 #include "mainloop.h"
+#include "netstart.h"
+#include "startpos.h"
 
 #define CS_NET ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
 #define CS_TICK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017c788))
@@ -32,9 +35,72 @@ uint32_t __cdecl game_clock(void)
 }
 #define TIMEOUT(p) I(int16_t, (p) * ISO_PLAYER_SIZE + 0x2fc5)
 #define NETFLAGS(p) I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7)
-#define net_lag_out ORIG(void(__cdecl *)(void), 0x1003150d)
+#define dp_destroy ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x10112056) /* DPDestroyPlayerRemote */
+#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
+#define net_delay_ticks ORIG(int32_t(__cdecl *)(void), 0x1003f390)
+
+/* the players still in, dropping every other player (not the local one) that is in the
+ * match (bit 9) but not `ready` (bit 6 before the start, 7 after) nor gone (bit 3) */
+static int32_t drop_unready(uint32_t ready)
+{
+    int32_t in = 0;
+    for (int32_t p = 0; p < I(int32_t, 0x1b1f); p++) {
+        uint16_t f = NETFLAGS(p);
+        if (I(int32_t, 0x1b65) == p || !(f >> 9 & 1) || (f & ready) || (f >> 3 & 1)) {
+            in++;
+        } else {
+            NETFLAGS(p) &= 0xfdff;
+            dp_destroy(I(uint32_t, 0x1816), (uint32_t)p + 1);
+        }
+    }
+    return in;
+}
+
+/* 0x1003150d: a second of waiting for lagging players is over. The host (+0x148) drops the
+ * players who did not answer. Before the start (+0xd94e clear) it counts those still in
+ * (+0x1b17), resets its own timeout (0x2d), marks the match started and hands out the
+ * start places; after it, it counts them (+0x1b1b, +0x1b17), resets its timeout and sends
+ * the start again (0xc5d with the network delay), then starts. With fewer than two left
+ * the game ends. The original only counts in the first case: after the start, and on a
+ * machine that is not the host, its count is an unset stack value; here those use the
+ * second case's count, and a machine that is not the host does not end the game.
+ * Not reached by a test. */
+void __cdecl net_lag_out(void)
+{
+    int32_t in = 2;
+    if (I(int32_t, 0x148)) {
+        if (!I(int32_t, 0xd94e)) {
+            in = drop_unready(0x40);
+            if (in > 1) {
+                I(int32_t, 0x1b17) = in;
+                TIMEOUT(I(int32_t, 0x1b65)) = 0x2d;
+                I(int32_t, 0xd94e) = 1;
+                IsoHostSetStartLocations(g_iso);
+            }
+        } else {
+            in = drop_unready(0x80);
+            if (in > 1) {
+                I(int32_t, 0x1b1b) = in;
+                I(int32_t, 0x1b17) = I(int32_t, 0x1b1b);
+                uint32_t m[2] = {0, (uint32_t)net_delay_ticks()};
+                TIMEOUT(I(int32_t, 0x1b65)) = 0x2d;
+                dp_send(I(uint32_t, 0x1816), 0, 1, 0xc5d, m, 8);
+                net_start(g_iso, I(int32_t, 0x1b65) + 1, m);
+            }
+        }
+    }
+    if (in < 2) {
+        uint8_t msg[0x22];
+        memset(msg, 0, sizeof msg);
+        *(uint32_t *)(msg + 2) = I(uint32_t, 0x1aba);
+        msg[9] = 3;
+        *(uint32_t *)(msg + 0xa) = 2;
+        *(uint32_t *)(msg + 0xe) = 0;
+        *(uint32_t *)(msg + 0x12) = 1;
+        RtRunMsg(I(void *, ISO_APP), msg);
+    }
+}
 #define net_player_dropped ORIG(void(__cdecl *)(uint32_t), 0x10041c26)
-#define IsoNetWindow ORIG(void(__stdcall *)(uint8_t *, int, int, int), 0x10046d25)
 #define net_send_ticks ORIG(void(__cdecl *)(void), 0x10033cc8)
 #define net_ping ORIG(void(__cdecl *)(void), 0x10041fe4)
 #define net_sync_a ORIG(void(__cdecl *)(void), 0x1004275c)
@@ -77,7 +143,7 @@ static void net_timeouts(uint32_t steps)
     if (I(int32_t, 0x1b17) <= 1)
         return;
     if (!I(int32_t, 0x1af1) && I(uint8_t, 0xd90f))
-        IsoNetWindow(g_iso, 0, I(uint8_t, 0xd916), 0x2d);
+        IsoNetWindowC(g_iso, 0, I(uint8_t, 0xd916), 0x2d);
     I(uint32_t, 0xd918) += steps * 5;
     if (I(uint32_t, 0xd918) < 1000)
         return;
@@ -164,7 +230,7 @@ void __stdcall main_loop(uint8_t *iso)
             }
             if (!I(uint8_t, 0x180)) {
                 if (I(int32_t, 0x1af1))
-                    IsoNetWindow(g_iso, 1, -1, -1);
+                    IsoNetWindowC(g_iso, 1, -1, -1);
                 if (I(int32_t, 0xd813))
                     EnterCriticalSection(CS_TICK);
                 if ((!I(int32_t, 0x175) || I(uint8_t, 0xd90f)) &&

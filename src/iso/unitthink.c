@@ -2,7 +2,11 @@
  * 0x101545bc+type*0x44 for the units that walk: what it does each game tick, by its state).
  * DRAFT */
 #include "iso_core.h"
+#include "unitaim.h"
+#include "vehdraw.h"
+#include "boarded.h"
 #include "sector.h"
+#include "plantexit.h"
 #include "unitthink.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
@@ -24,8 +28,6 @@
 #define dest_release ORIG(int32_t(__cdecl *)(uint32_t, int32_t), 0x100be4d2)
 #define SpriteHitDetect ORIG(int(__stdcall *)(void *, void *, int, int, int), 0x100f49be)
 #define fn_100bca4c ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bca4c)
-#define fn_100bd8e8 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bd8e8)
-#define fn_100bdab0 ORIG(void(__cdecl *)(uint32_t), 0x100bdab0)
 #define path_start ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, int32_t), 0x100b5897)
 #define path_turn                                                                            \
     ORIG(uint32_t(__cdecl *)(uint32_t, char, int16_t, uint8_t, uint8_t, uint8_t *, int, void *, void *), 0x100e4c70)
@@ -39,7 +41,6 @@
     ORIG(int(__cdecl *)(uint32_t, int, int16_t *, int16_t *, int16_t *, int16_t *, int16_t *), 0x100e6328)
 
 #define unit_set_flag_2a ORIG(void(__cdecl *)(uint8_t *, uint8_t), 0x100a2200)
-#define unit_attack ORIG(int(__cdecl *)(uint32_t), 0x100e7b9b)
 #define unit_guard ORIG(int(__cdecl *)(uint32_t), 0x100e80fa)
 #define unit_dying ORIG(void(__cdecl *)(uint32_t), 0x100e83f5)
 #define unit_set_d6f9 ORIG(void(__cdecl *)(uint32_t, int), 0x100e8f48)
@@ -56,9 +57,7 @@
 #define IsoUpdateFootprint ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t), 0x100ef91a)
 #define STEP_DX G(int32_t, 0x10118b20)
 #define STEP_DY G(int32_t, 0x10118b24)
-#define fn_100c697c ORIG(void(__cdecl *)(uint32_t), 0x100c697c)
 #define fn_100d9ead ORIG(int(__cdecl *)(uint32_t, int32_t *, int), 0x100d9ead)
-#define fn_100d9fa9 ORIG(int(__cdecl *)(uint32_t, uint32_t, int), 0x100d9fa9)
 #define carried_follow ORIG(void(__cdecl *)(uint32_t), 0x100bdbeb)
 #define path_move                                                                            \
     ORIG(int(__cdecl *)(int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int32_t *, int32_t *), \
@@ -167,7 +166,7 @@ void __cdecl unit_think(uint32_t unit)
                         unit_kill(unit & 0xffff, 0x20, 1, 1);
                     } else {
                         unit_order(hi(u, P(uint16_t, u, 0x17d)), 0x48, 1, 0);
-                        fn_100bd8e8(unit, hi(u, P(uint16_t, u, 0x17d)));
+                        unit_boarded(unit, hi(u, P(uint16_t, u, 0x17d)));
                     }
                 }
             } else {
@@ -180,7 +179,7 @@ void __cdecl unit_think(uint32_t unit)
         }
         if (F >> 6 & 1) {
             if (P(uint16_t, u, 0x17d) && UNIT(P(uint16_t, u, 0x17d)))
-                fn_100bdab0(unit);
+                unit_got_out(unit);
             F &= 0xffffffbf;
         }
     }
@@ -292,7 +291,7 @@ void __cdecl unit_think(uint32_t unit)
             P(uint8_t, u, 0x2d) = 4;
         if (P(uint16_t, u, 0x9a) && !(F >> 31 & 1)) {
             if (!P(uint32_t, u, 0x1a7))
-                unit_attack(unit);
+                unit_leave_plant(unit);
             else
                 P(uint32_t, u, 0x1a7)--;
         } else if (F >> 18 & 1) {
@@ -515,7 +514,7 @@ L4ffb:
     P(uint16_t, u, 0x145) = P(uint16_t, P(uint8_t *, u, 0x163), 0xc + P(uint8_t, u, 0x157) * 2);
 L501e:
     if (P(int32_t, u, 0xc) >= 0x2c && P(int32_t, u, 0xc) <= 0x2f)
-        fn_100c697c(unit);
+        veh_turret_tick(unit);
     if (P(uint8_t, u, 0x147) == 0x52 || P(uint8_t, u, 0x147) == 0x51) {
         P(uint8_t, u, 0x158) = 0;
         return;
@@ -566,13 +565,13 @@ L501e:
         if (P(uint16_t, u, 0x17d) && UNIT(P(uint16_t, u, 0x17d)) && P(uint8_t, u, 0x196) != 0x13) {
             int32_t want = 0;
             if (!fn_100d9ead(unit, &want, 0)) {
-                P(uint8_t, u, 0x7c) = (uint8_t)(fn_100d9fa9(P(uint8_t, u, 0x7c), want, 0) + P(uint8_t, u, 0x7c));
+                P(uint8_t, u, 0x7c) = (uint8_t)(facing_turn(P(uint8_t, u, 0x7c), want, 0) + P(uint8_t, u, 0x7c));
                 if (P(uint8_t, u, 0x2d) == 1)
                     P(uint8_t, u, 0x2d) = 2;
             }
         } else {
             P(uint8_t, u, 0x7c) =
-                (uint8_t)(fn_100d9fa9(P(uint8_t, u, 0x7c), P(uint16_t, u, 0x145), 0) + P(uint8_t, u, 0x7c));
+                (uint8_t)(facing_turn(P(uint8_t, u, 0x7c), P(uint16_t, u, 0x145), 0) + P(uint8_t, u, 0x7c));
             if (P(uint8_t, u, 0x2d) == 1)
                 P(uint8_t, u, 0x2d) = 2;
         }

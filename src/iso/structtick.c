@@ -1,6 +1,14 @@
-/* The game logic, 0x100ebb44-0x100ed14a: one tick of a structure: being built, running,
- * upgrading, being sold or destroyed, and repairing. */
+/* The game logic, 0x100ebb44-0x100ed2ba: one tick of a structure: being built, running,
+ * upgrading, being sold or destroyed, and repairing; and its extra objects when damaged. */
 #include "iso_core.h"
+#include "structbuild.h"
+#include "repairicon.h"
+#include "structdamage.h"
+#include "structshow.h"
+#include "structrepair.h"
+#include "unitcolor.h"
+#include "wells.h"
+#include "buildtick.h"
 #include "aircraft.h"
 #include "buildinfo.h"
 #include "combat.h"
@@ -37,25 +45,13 @@
 #define sprite_hide ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t), 0x100f48c8)
 #define sprite_post ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t, void *), 0x100f48ce)
 #define sprite_process ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x100f48da)
-#define delete_object ORIG(void(__stdcall *)(uint8_t *, int32_t), 0x100adbde)
 #define unit_after_tick ORIG(void(__cdecl *)(uint32_t), 0x100f308b)
 #define fn_100f3c43 ORIG(void(__cdecl *)(uint8_t *, int32_t), 0x100f3c43)
-#define fn_100ee01c ORIG(void(__cdecl *)(uint32_t), 0x100ee01c)
-#define fn_100b1ce0 ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t, int32_t), 0x100b1ce0)
 #define show_stage ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100ed2ba)
-#define fn_100a67c0 ORIG(void(__cdecl *)(uint8_t *, uint8_t *), 0x100a67c0)
-#define fn_100ed14a ORIG(void(__cdecl *)(uint32_t), 0x100ed14a)
 #define fn_1006c6f6 ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t), 0x1006c6f6)
-#define fn_100eb610 ORIG(void(__cdecl *)(uint32_t), 0x100eb610)
 #define fn_10085da0 ORIG(int32_t(__cdecl *)(uint32_t), 0x10085da0)
-#define fn_100a5240 ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t), 0x100a5240)
 #define fn_100ee5e3 ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100ee5e3)
-#define fn_100ee418 ORIG(void(__cdecl *)(uint32_t), 0x100ee418)
-#define fn_100ee92a ORIG(uint16_t(__cdecl *)(uint32_t), 0x100ee92a)
 #define fn_100ee870 ORIG(int32_t(__cdecl *)(uint32_t), 0x100ee870)
-#define fn_100f3951 ORIG(int32_t(__cdecl *)(uint32_t, int32_t), 0x100f3951)
-#define fn_100f365b ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t), 0x100f365b)
-#define fn_100eb80a ORIG(void(__cdecl *)(uint32_t), 0x100eb80a)
 
 /* the sprite of map object `obj` */
 static uint32_t object_sprite(int32_t obj)
@@ -98,7 +94,7 @@ static void pose_running(uint32_t id, uint8_t *u, uint32_t old_frame)
     if (P(uint8_t, u, 0x2d) == 4)
         P(uint8_t, u, 0x2d) = 2;
     if (FLAGS3E(u) >> 8 & 1)
-        fn_100ee01c(id);
+        structure_build_step(id);
     int32_t top;
     if (!I(int32_t, 0x11c) || !(FLAGS3E(u) >> 9 & 1) || !(top = P(int32_t, INFO(u), 0xdc)))
         return;
@@ -111,7 +107,7 @@ static void pose_running(uint32_t id, uint8_t *u, uint32_t old_frame)
         uint32_t s = object_sprite(P(int32_t, u, 0x1c));
         sprite_process(I(uint32_t, 0x181e), s, 1);
         if (NET && CLASS(u) != 0x5c)
-            fn_100b1ce0(s, PL(u, 0x1ba2), TYPE(u), 0, 0);
+            sprite_color_set(s, PL(u, 0x1ba2), TYPE(u), 0, 0);
     }
     if (P(int16_t, u, 0x42) || CLASS(u) == 0x50)
         show_stage(id, 0);
@@ -138,7 +134,7 @@ static void pose_building(uint8_t *u)
         FLAGS3E(u) &= 0xfffffdff;
     FLAGS3E(u) |= 0x20;
     if ((uint32_t)P(uint8_t, u, 0x14) == I(uint32_t, 0x1b65) && P(int32_t, u, 0xfa) > -1)
-        fn_100a67c0(u, g_iso + 0x1097 + P(int32_t, u, 0xfa) * 43);
+        well_info_update(u, g_iso + 0x1097 + P(int32_t, u, 0xfa) * 43);
 }
 
 /* poses 2 and 3: an upgrade stage shown */
@@ -148,7 +144,7 @@ static void pose_upgraded(uint32_t id, uint8_t *u, uint32_t info_off, int32_t le
         return;
     FRAME(u) = (uint16_t)P(uint32_t, INFO(u), info_off);
     P(uint8_t, u, 0x2d) = 2;
-    fn_100ed14a(id);
+    struct_attachments_adjust(id);
     if (CLASS(u) == 0x80)
         power_grid_sum(P(uint8_t, u, 0x14));
     fn_1006c6f6(id, 0, level);
@@ -169,12 +165,12 @@ static void pose_gone(uint32_t id, uint8_t *u)
     kill_carried(u);
     if (P(uint8_t, u, 0x30) > 1 || (FLAGS3E(u) >> 8 & 1)) {
         if (P(int32_t, u, 0x24) != -1)
-            delete_object(g_iso, P(int32_t, u, 0x24));
+            IsoDeleteObjectC(g_iso, P(int32_t, u, 0x24));
         if (P(int32_t, u, 0x20) != -1)
-            delete_object(g_iso, P(int32_t, u, 0x20));
+            IsoDeleteObjectC(g_iso, P(int32_t, u, 0x20));
     }
     if (P(int32_t, u, 0x1c) != -1) {
-        delete_object(g_iso, P(int32_t, u, 0x1c));
+        IsoDeleteObjectC(g_iso, P(int32_t, u, 0x1c));
         P(int32_t, u, 0x1c) = -1;
         FLAGS3E(u) &= 0xfffffdff;
     }
@@ -224,7 +220,7 @@ static int pose_going(uint32_t id, uint8_t *u, int starting, uint32_t old_pose)
     FRAME(u)--;
     P(uint8_t, u, 0x2d) = 2;
     if (POSE(u) == 0x14)
-        fn_100a5240(id & 0xffff, 0, HB(u, 0x14));
+        sell_refund(id & 0xffff, 0, HB(u, 0x14));
     if (P(uint8_t, u, 0x30) > 1 || (FLAGS3E(u) >> 8 & 1)) {
         int32_t obj = P(int32_t, u, 0x20);
         if (obj != -1) {
@@ -245,7 +241,7 @@ static int pose_going(uint32_t id, uint8_t *u, int starting, uint32_t old_pose)
     NEXT_POSE(u) = 0x4f;
     TIMER(u) = 0;
     if (POSE(u) == 0x14) {
-        fn_100a5240(id & 0xffff, 1, HB(u, 0x14));
+        sell_refund(id & 0xffff, 1, HB(u, 0x14));
         score_own_death(u);
     }
     return 1;
@@ -261,12 +257,12 @@ void repair_step(uint32_t id, uint8_t *u)
     uint32_t da = cost_a - P(uint32_t, u, 0xac), db = cost_b - P(uint32_t, u, 0xb0);
     uint32_t kind = FLAGS3E(u) >> 1 & 1;
     if (PL(u, 0x1b97) < da || PL(u, 0x1b9b) < db) {
-        if (!fn_100f3951(HW(u, 0x4e), kind ? 6 : 5))
-            fn_100f365b(id, kind, 1, 0);
+        if (!repair_icon_is(HW(u, 0x4e), kind ? 6 : 5))
+            repair_icon_set(id, kind, 1, 0);
         return;
     }
-    if (!fn_100f3951(HW(u, 0x4e), kind ? 4 : 3))
-        fn_100f365b(id, kind, 1, 1);
+    if (!repair_icon_is(HW(u, 0x4e), kind ? 4 : 3))
+        repair_icon_set(id, kind, 1, 1);
     PL(u, 0x1b97) -= da;
     PL(u, 0x1b9b) -= db;
     P(uint32_t, u, 0xac) += da;
@@ -279,7 +275,7 @@ void repair_step(uint32_t id, uint8_t *u)
         P(int16_t, u, 0xd6) = (int16_t)(P(int16_t, u, 0xd6) + step);
         P(int32_t, u, 0xb4) += step;
         P(uint32_t, u, 0xa8)++;
-        fn_100eb80a(id);
+        structure_damaged(id);
     }
 }
 
@@ -291,10 +287,10 @@ static void damaged(uint32_t id, uint8_t *u)
         if (IS_WALL(u))
             fn_100ee5e3(id, 1);
         else
-            fn_100ee418(id);
+            repair_setup(id);
     }
     if (IS_WALL(u) && !(P(uint8_t, u, 0x3e) & 1) && power_unit_counts(u)) {
-        uint32_t other = fn_100ee92a(id);
+        uint32_t other = bridge_first(id);
         if (fn_100ee870(other))
             fn_100ee5e3(other, 1);
     }
@@ -356,7 +352,7 @@ void __cdecl structure_tick(uint32_t id)
     case 0x20:
     case 0x21:
         NEXT_POSE(u) = 0x4c;
-        fn_100eb610(id);
+        structure_blow_up((uint16_t)id);
         TIMER(u) = 0xa;
         return;
     case 0x4c:
@@ -381,4 +377,33 @@ void __cdecl structure_tick(uint32_t id)
         else if (CLASS(u) == 0x5c)
             refinery_mine(id);
     }
+}
+
+/* 0x100ed14a, "ISO_AdjustDamagedStructAttachments": an upgraded structure's extra objects
+ * follow its look: +0x24 is hidden (its queue emptied), +0x20 shows the base frame
+ * (+0x145); then the structure is shown again (mode 2) */
+void __cdecl struct_attachments_adjust(uint32_t id)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    DebugStr((const char *)ORIG_PTR(0x1015b91c), id & 0xffff);
+    if (P(uint8_t, u, 0x30) > 1) {
+        if (P(int32_t, u, 0x24) != -1) {
+            void *s = ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, I(uint8_t *, 0x192c), P(int32_t, u, 0x24) * 0x12)))[1];
+            if (s) {
+                SpriteEmptyQueue(I(void *, 0x181e), s);
+                SpriteHide(I(void *, 0x181e), s, 1);
+            }
+        }
+        if (P(int32_t, u, 0x20) != -1) {
+            void *s = ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, I(uint8_t *, 0x192c), P(int32_t, u, 0x20) * 0x12)))[1];
+            if (s) {
+                uint32_t *msg = (uint32_t *)ORIG_PTR(0x101572c0);
+                msg[1] = P(uint16_t, u, 0x145);
+                msg[2] = P(uint16_t, u, 0x145);
+                msg[3] = 0;
+                SpriteSendMessage(I(void *, 0x181e), s, 4, msg);
+            }
+        }
+    }
+    structure_show(id, 2);
 }

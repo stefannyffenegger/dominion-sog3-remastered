@@ -1,5 +1,8 @@
 /* The game logic, 0x10024060-0x100241a0: small functions the AI's tables call. */
 #include "iso_core.h"
+#include "playerinfo.h"
+#include "unitinfo.h"
+#include "aibase.h"
 #include "aiglue.h"
 
 #define g_ai_players G(uint8_t *, 0x1018b604) /* 0x143 bytes a player */
@@ -48,8 +51,6 @@ void __cdecl ai_unit_order_cb(uint32_t unused, int a, uint32_t b)
 #define ai_group_take ORIG(void(__cdecl *)(uint32_t, int), 0x100e487c)
 #define ai_order_group ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int, uint32_t, int), 0x1009f112)
 #define ai_group_done ORIG(void(__cdecl *)(uint32_t), 0x100e4969)
-#define ai_group_free ORIG(void(__cdecl *)(uint32_t, int), 0x100921f5)
-#define ai_group_free_r ORIG(int(__cdecl *)(uint32_t, int), 0x100921f5)
 #define ai_task_first ORIG(int(__cdecl *)(uint32_t, int), 0x100e2ee5)
 #define ai_task_next ORIG(int(__cdecl *)(int), 0x1004bb2c)
 #define ai_task_add ORIG(int(__cdecl *)(uint32_t, int, int, int, int, int, int), 0x1005d140)
@@ -91,7 +92,7 @@ void __cdecl ai_script_24267(uint32_t p, int g, int target, int32_t a, int32_t b
     ai_name(target, name);
     if (group == -1)
         return;
-    ai_group_free(p, group);
+    ai_set_base_squad(p, group);
     int t = task_of_type(p, 0xb);
     int n = ai_task_add(p, 4, target, 7, t, 0, 4);
     if (n == -1)
@@ -108,7 +109,7 @@ void __cdecl ai_script_243d6(uint32_t p, int g, int target)
     if (group == -1)
         return;
     int t = task_of_type(p, 0xb);
-    ai_group_free(p, group);
+    ai_set_base_squad(p, group);
     int n = ai_task_add(p, 4, target, 7, t, 0, 4);
     if (n != -1)
         TASK(n, 0x38) = P(int16_t, g_ai_players + p * 0x143, 0x121);
@@ -325,9 +326,6 @@ void __cdecl ai_script_24f74(int p, int g, int32_t how)
 
 #define g_ai_units G(uint8_t *, 0x1018b610) /* 0x120 bytes an AI unit entry */
 #define ai_squad_unit_next ORIG(int(__cdecl *)(uint32_t, int), 0x1007223b)
-#define ai_a03cf ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100a03cf)
-#define ai_a0339 ORIG(int(__cdecl *)(int, int, uint32_t), 0x100a0339)
-#define unit_busy ORIG(int(__cdecl *)(uint32_t), 0x1009eeb4)
 #define ai_616d4 ORIG(void(__cdecl *)(int, int, int, int), 0x100616d4)
 #define AIUNIT(u, off) P(int32_t, g_ai_units + (u) * 0x120, off)
 
@@ -348,8 +346,8 @@ void __cdecl ai_script_25151(uint32_t p, int g)
     while (u != -1 && AIUNIT(u, 0x24) != 0x14 && AIUNIT(u, 0x24) != 0x19)
         u = ai_squad_unit_next(p, u);
     if (u != -1 && AIUNIT(u, 0x20)) {
-        ai_a03cf(p, (uint32_t)AIUNIT(u, 0x20));
-        P(int16_t, g_ai_players + p * 0x143, 0x123) = (int16_t)ai_group_free_r(p, group);
+        ai_unit_mark(p, (uint32_t)AIUNIT(u, 0x20));
+        P(int16_t, g_ai_players + p * 0x143, 0x123) = (int16_t)ai_set_base_squad(p, group);
     }
 }
 
@@ -359,7 +357,7 @@ void __cdecl ai_script_2528c(int p, int g, int type)
     char name[0x30];
     ai_name(type, name);
     if (!P(int16_t, g_ai_players + p * 0x143, 0xac + type * 2) ||
-        !ai_a0339(p, type, P(uint8_t, g_ai_players + p * 0x143, 0xd)))
+        !can_rebuild(p, type, P(uint8_t, g_ai_players + p * 0x143, 0xd)))
         return;
     int group = ai_group_of((uint32_t)p, g);
     if (group == -1)
@@ -367,7 +365,7 @@ void __cdecl ai_script_2528c(int p, int g, int type)
     for (int u = P(int32_t, g_ai_squads + group * 0x130, 0x24);; u = ai_squad_unit_next((uint32_t)p, u)) {
         if (u == -1 || !AIUNIT(u, 0x20))
             return;
-        if (AIUNIT(u, 0x24) == type && !unit_busy((uint16_t)AIUNIT(u, 0x20))) {
+        if (AIUNIT(u, 0x24) == type && !unit_repair_blocked((uint16_t)AIUNIT(u, 0x20))) {
             ai_616d4(p, u, -1, 10);
             return;
         }

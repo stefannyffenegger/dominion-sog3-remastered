@@ -5,5 +5,7 @@
 #include <stdint.h>
 
 int32_t __stdcall IsoUpdateFootprintC(uint8_t *iso, uint32_t id, int32_t place, int32_t burn);
+int32_t __stdcall IsoCheckFootprintC(uint8_t *iso, uint32_t type, int32_t x, uint32_t y, int32_t power,
+                                     uint32_t player, int32_t unused, int32_t placing);
 
 #endif

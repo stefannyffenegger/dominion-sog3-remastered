@@ -1,4 +1,4 @@
-/* The game logic, 0x100c70bc-0x100c8773: the path finder. It searches the map cells in a
+/* The game logic, 0x100c70bc-0x100c8773 and 0x100c883f: the path finder. It searches the map cells in a
  * rotated grid (one step = one of 8 neighbours, 0x100c9a00 steps round them) from the
  * goal outwards (the cost of each cell in the grid 0x1017e414, the open list 0x1017e3f8
  * with its costs 0x1017e3fc, the current cell 0x1017e408/40c, the original's globals),
@@ -31,7 +31,7 @@
 #define pf_rotate ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100c9aa0)
 #define pf_blocked ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, uint32_t), 0x100c9ae0)
 #define pf_fits ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, int32_t), 0x100c8773)
-#define pf_goal_near ORIG(int32_t(__cdecl *)(int32_t *, int32_t *), 0x100c883f)
+#define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
 
 static int32_t fail(int32_t code)
 {
@@ -335,4 +335,46 @@ int32_t __cdecl path_find(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int16_
 #undef sty
 #undef gtx
 #undef gty
+}
+
+/* 0x100c883f: walks the line from the goal `goal` towards the start `start` (cells as
+ * {column, row}) and moves the goal to the first cell on it that is free (bits 0, 1 and 3
+ * clear). 0 when it reaches the start's column (or row, on a steep line) first */
+int32_t __cdecl pf_goal_near(int32_t *start, int32_t *goal)
+{
+    int32_t dx = start[0] - goal[0], adx = crt_abs(dx), ddx = adx * 2, sx = dx < 0 ? -1 : 1;
+    int32_t dy = start[1] - goal[1], ady = crt_abs(dy), ddy = ady * 2, sy = dy < 0 ? -1 : 1;
+    int32_t x = goal[0], y = goal[1];
+    if (ddy < ddx) {
+        for (int32_t e = ddy - (ddx >> 1);; e += ddy) {
+            uint32_t c = I(uint32_t *, 0x1934)[((uint32_t)y << (SHIFT & 0x1f)) + (uint32_t)x];
+            if (!(c & 1) && !(c >> 1 & 1) && !(c >> 3 & 1)) {
+                goal[0] = x;
+                goal[1] = y;
+                return 1;
+            }
+            if (start[0] == x)
+                return 0;
+            if (e >= 0) {
+                y += sy;
+                e -= adx * 2;
+            }
+            x += sx;
+        }
+    }
+    for (int32_t e = ddx - (ddy >> 1);; e += ddx) {
+        uint32_t c = I(uint32_t *, 0x1934)[((uint32_t)y << (SHIFT & 0x1f)) + (uint32_t)x];
+        if (!(c & 1) && !(c >> 1 & 1) && !(c >> 3 & 1)) {
+            goal[0] = x;
+            goal[1] = y;
+            return 1;
+        }
+        if (start[1] == y)
+            return 0;
+        if (e >= 0) {
+            x += sx;
+            e -= ady * 2;
+        }
+        y += sy;
+    }
 }

@@ -4,6 +4,7 @@
  * All C runtime calls are the original's, so that the FILE objects, strtok's state and
  * the parsing stay the same. */
 #include "iso_core.h"
+#include "terrain.h"
 #include "aiglue.h"
 #include "sdl.h"
 #include "sdlexec.h"
@@ -28,7 +29,6 @@
 #define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
 #define sdl_record_check sdl_exec
 #define sdl_load_client sdc_load
-#define ta_run ORIG(void(__stdcall *)(uint8_t *), 0x10048270) /* the terrain analysis */
 
 #define ISO_RECORDS 0xc2e5   /* the records: +0 type, +4 subtype, +8 short count, +10 values */
 #define ISO_RECORD_COUNT 0xc2e9

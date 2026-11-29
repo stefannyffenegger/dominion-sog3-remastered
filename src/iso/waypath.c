@@ -3,11 +3,11 @@
  * 0x12 bytes each: +4/+6 the point, +8 a count, +0xa flags, +0xc the spread, +0xe the
  * next; a unit's path: +0x119 its first, +0x11d/+0x11f the saved ones). */
 #include "iso_core.h"
+#include "pathappend.h"
 #include "waypath.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define path_build ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, int32_t, int32_t, int, int, int), 0x1008fc3d)
-#define path_put_after ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t), 0x100d51bb)
 #define path_append ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100d4e05)
 #define cell_lower ORIG(void(__cdecl *)(int32_t, int), 0x10067214)
 #define vector_free ORIG(void(__cdecl *)(uint32_t), 0x100e9bbc)

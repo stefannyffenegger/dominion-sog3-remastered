@@ -3,6 +3,7 @@
  * +0x14 its state, 2 being mined, 3 empty; +0x15 and +0x16 the animation and fill frame;
  * +0x1f/+0x23 an extra sprite and its object; +0x27 its owner). */
 #include "iso_core.h"
+#include "wells.h"
 #include "playerinfo.h"
 #include "power.h"
 #include "vecscore.h"
@@ -12,7 +13,6 @@
 
 #define MSG ((uint32_t *)ORIG_PTR(0x101572c0))
 #define TYPE_VALUE(u, off) P(uint32_t, P(uint8_t *, I(uint8_t *, 0x18ec), 0), (off) + P(int32_t, I(uint8_t *, 0x18ec), 0x2c) * P(int32_t, u, 0xc) * 4)
-#define well_info_update ORIG(void(__cdecl *)(uint8_t *, uint8_t *), 0x100a67c0)
 #define unit_set_mode ORIG(void(__cdecl *)(uint32_t, int), 0x100ed2ba)
 #define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
 

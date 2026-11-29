@@ -1,9 +1,9 @@
 /* The game logic, 0x1003ca26-0x1003cb82: telling the other players about a unit's upgrade. */
 #include "iso_core.h"
+#include "structbuild.h"
 #include "netupgrade.h"
 
 #define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define structure_upgraded ORIG(void(__cdecl *)(uint32_t), 0x100ed918)
 #define MSG_UPGRADE 0xc38
 
 #pragma pack(push, 1)
@@ -16,14 +16,14 @@ typedef struct {
 #pragma pack(pop)
 
 /* 0x1003ca26: a unit was upgraded (by the upgrade code, or made above level 1). A structure
- * (+0xc 0x40 and up) first goes to 0x100ed918, and outside a network game that is all.
+ * (+0xc 0x40 and up) first goes to `structure_build_start`, and outside a network game that is all.
  * Otherwise the unit's upgraded values go to everyone (15 bytes). */
 uint32_t __cdecl net_send_upgrade(uint32_t id)
 {
     uint8_t *u = iso_unit((int)(id & 0xffff));
     UpgradeMsg m;
     if (P(int32_t, u, U_ID_TYPE) >= 0x40) {
-        structure_upgraded(id);
+        structure_build_start(id);
         if (!I(int32_t, 0x175))
             return 1;
     }

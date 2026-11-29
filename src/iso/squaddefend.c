@@ -2,13 +2,16 @@
  * guard (squads: 0x130-byte records at G(0x1018b608): +0x14 the state, +0x20 the player,
  * +0x24 its first unit, +0x2c the target to guard). */
 #include "iso_core.h"
+#include "squadpick.h"
+#include "squadorders.h"
+#include "squadmerge.h"
+#include "unitinfo.h"
 #include "squaddefend.h"
 
 #define SQUAD(k) (G(uint8_t *, 0x1018b608) + (k) * 0x130)
 #define TARGET(t) (G(uint8_t *, 0x1018b610) + (t) * 0x120)
 #define ai_timing_start ORIG(void(__cdecl *)(void), 0x10096250)
 #define ai_timing_log ORIG(void(__cdecl *)(int, const char *, uint32_t), 0x1009626b)
-#define unit_guard ORIG(void(__cdecl *)(int32_t, int32_t), 0x1009f71f)
 #define unit_stop ORIG(void(__cdecl *)(int32_t), 0x1009f861)
 #define target_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x1007223b)
 
@@ -25,7 +28,7 @@ int32_t __cdecl squad_setup_defense(int32_t s)
         int32_t unit = P(int32_t, TARGET(t), 0x20);
         if (P(uint8_t, I(uint8_t **, ISO_UNITS)[unit], 0x196) == 0x1e) {
             if (guarded != -1)
-                unit_guard(unit, P(int32_t, TARGET(guarded), 0x20));
+                ai_unit_attack((uint32_t)unit, (uint32_t)P(int32_t, TARGET(guarded), 0x20));
             else
                 unit_stop(unit);
         }
@@ -40,14 +43,10 @@ int32_t __cdecl squad_setup_defense(int32_t s)
 
 #define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
 #define squad_next ORIG(int32_t(__cdecl *)(int32_t), 0x100c038c)
-#define squad_idle ORIG(void(__cdecl *)(int32_t), 0x100c197b)
 #define target_find ORIG(int32_t(__cdecl *)(int32_t, int32_t, int, int, int, int, int), 0x1004e212)
-#define target_pick ORIG(int32_t(__cdecl *)(int32_t, int, int32_t), 0x1004db61)
-#define squad_attack_target ORIG(void(__cdecl *)(int32_t, int32_t), 0x100c21e9)
-#define squad_attack_on ORIG(void(__cdecl *)(int32_t, int32_t), 0x100c23c8)
 
 /* 0x100c2d66: computer player `player`'s detached attack squads (its list 2, task 2, no
- * task record +0x1c): an empty one is let go (0x100c197b); one without a squad to attack
+ * task record +0x1c): an empty one is let go (squad_idle); one without a squad to attack
  * (+0x30) looks for a target near its first unit (0x1004e212) and takes the target's
  * squad, or else sets up its defence; one with a squad but no target picks one of that
  * squad's units (0x1004db61) and attacks it; otherwise it keeps attacking its target. The

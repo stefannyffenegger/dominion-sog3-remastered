@@ -1,4 +1,5 @@
-/* The game logic, 0x100f306f-0x100f33a0: a unit's power tick and its "no power" icon. */
+/* The game logic, 0x100f306f-0x100f34a5: a unit's power tick and its "no power" icon, a refinery's
+ * power indicator. */
 #include "iso_core.h"
 #include "power.h"
 #include "powericon.h"
@@ -55,5 +56,23 @@ int32_t __cdecl unit_power_icon(uint32_t id)
         if (P(int16_t, u, 0x4c) > -1)
             icon_start(u);
     }
+    return 1;
+}
+
+/* 0x100f33a0: refinery `id` gets its own copy of its player's power indicator sprite
+ * (+0xbeee by +0x16), loaded, at +0xfe with its data at +0x102; it becomes the last one
+ * made (+0x1858). 0 when the copy has no data */
+int32_t __cdecl refinery_indicator_add(uint16_t id)
+{
+    DebugStr((const char *)ORIG_PTR(0x1015bdd0), id);
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    P(uint32_t, u, 0xfe) = RtCopy(I(void *, ISO_APP), I(uint32_t, 0xbeee + P(uint8_t, u, 0x16) * 4));
+    RtLoad(I(void *, ISO_APP), P(uint32_t, u, 0xfe));
+    P(void *, u, 0x102) = RtGetResource(I(void *, ISO_APP), P(uint32_t, u, 0xfe))[1];
+    if (!P(void *, u, 0x102)) {
+        DebugStr((const char *)ORIG_PTR(0x1015bdf4), P(uint32_t, u, 0xfe));
+        return 0;
+    }
+    I(uint32_t, 0x1858) = P(uint32_t, u, 0xfe);
     return 1;
 }

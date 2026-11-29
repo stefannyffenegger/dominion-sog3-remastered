@@ -2,14 +2,13 @@
  * to the game: system messages (a player gone), and the game's own messages, each to its
  * handler, straight from the session or through the game's queue. */
 #include "iso_core.h"
+#include "netids.h"
+#include "netpause.h"
 #include "netreceive.h"
 
 #define transfer_buf ORIG(uint8_t *(__cdecl *)(uint32_t), 0x10112080) /* DPGetTransferBuf */
 /* sending all units to a player: the next unit after one (0xc24; 0 when none is left), a
  * stub that returns 0, and the end (0xc28) */
-#define send_next_unit ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t, uint32_t), 0x1003871f)
-#define stub_zero ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t, uint32_t), 0x10038883)
-#define send_units_done ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t), 0x1003889d)
 #define NET_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
 #define NETFLAGS(p) I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7)
 
@@ -98,20 +97,20 @@ static uint32_t deliver(uint8_t *iso, int32_t from, uint32_t type, uint8_t *msg)
     case 0xc23: /* the host: a player asks for everything (IsoRequestAll) */
         if (!I(int32_t, 0x148) || !I(int32_t, 0x175))
             return 0;
-        if (send_next_unit(iso, from, 0))
+        if (net_send_unit_info(iso, from, 0))
             return 1;
-        return send_units_done(iso, from);
+        return net_send_units_done(iso, from);
     case 0xc25: { /* the next unit, after the one in the message's first byte */
         uint32_t b = *MSG();
-        if (send_next_unit(iso, from, b) || stub_zero(iso, from, 0))
+        if (net_send_unit_info(iso, from, b) || net_unit_info_none(iso, from, 0))
             return 1;
-        return send_units_done(iso, from);
+        return net_send_units_done(iso, from);
     }
     case 0xc27: { /* the stub returns 0, so this does nothing */
         uint32_t b = *MSG();
-        if (!stub_zero(iso, from, b))
+        if (!net_unit_info_none(iso, from, b))
             return 0;
-        return send_units_done(iso, from);
+        return net_send_units_done(iso, from);
     }
     case 0xc4d:
         return ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t), 0x1003fe1c)(iso, from);
@@ -178,11 +177,11 @@ uint32_t __stdcall net_queue_receive(uint8_t *iso, int32_t from, int32_t system,
     if (type <= 0xbb8)
         return 1;
     if (type == 0xc60)
-        return ORIG(Handler, 0x1003b2c6)(g_iso, from, QUEUE_AT() + 10);
+        return net_pause_request(g_iso, from, QUEUE_AT() + 10);
     if (type == 0xc32)
-        return ORIG(Handler, 0x1003b4fb)(g_iso, from, QUEUE_AT() + 10);
+        return net_pause_reply(g_iso, from, QUEUE_AT() + 10);
     if (type == 0xc33)
-        return ORIG(Handler, 0x1003b7fe)(g_iso, from, QUEUE_AT() + 10);
+        return net_pause_peer(g_iso, from, QUEUE_AT() + 10);
     if (type == 0xc62)
         return ORIG(Handler, 0x10041cca)(g_iso, from, QUEUE_AT() + 10);
     if (type == 0xc5d)

@@ -1,6 +1,9 @@
 /* The game logic, 0x10016aa0-0x1001782a: the action buttons of the interface
  * (IsoProcessAction) and the check state of the toggle buttons. */
 #include "iso_core.h"
+#include "eject.h"
+#include "repairicon.h"
+#include "mainplant.h"
 #include "misc.h"
 #include "intfwave.h"
 #include "status.h"
@@ -11,7 +14,6 @@
 
 /* not rewritten yet (names ours, provisional) */
 #define unit_locked ORIG(int(__cdecl *)(uint32_t), 0x10042ef3)
-#define unit_anim_start ORIG(void(__cdecl *)(uint16_t, uint32_t, int, int), 0x100f365b)
 #define unit_set_repair ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t), 0x1005af3f)
 #define unit_auto_repair_anim ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100eea00)
 #define unit_sell ORIG(int(__cdecl *)(uint32_t, int), 0x1005ae71)
@@ -20,14 +22,12 @@
 #define unit_10076dbb ORIG(void(__cdecl *)(uint32_t), 0x10076dbb)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
 #define net_unit_order ORIG(void(__cdecl *)(uint16_t, uint16_t, uint8_t), 0x10040706)
-#define unit_set_d6cb ORIG(void(__cdecl *)(uint32_t, int, uint32_t), 0x100e90da)
 #define unit_set_d6f9 ORIG(void(__cdecl *)(uint32_t, int), 0x100e8f48)
 #define unit_set_flag1a ORIG(void(__cdecl *)(uint32_t, int, uint32_t), 0x100e8d86)
 #define player_100bfc73 ORIG(void(__cdecl *)(int), 0x100bfc73)
 #define unit_100a6903 ORIG(void(__cdecl *)(uint8_t, uint16_t), 0x100a6903)
 
 #define IsoActivateSelectionMode ORIG(void(__cdecl *)(uint8_t *, int, uint32_t, uint32_t), 0x10073acc)
-#define IsoDetonateSelection ORIG(void(__cdecl *)(uint8_t *), 0x1005972f)
 #define IsoTogglePlayerColorMode ORIG(void(__cdecl *)(uint8_t *), 0x10070c3b)
 #define IsoAutoRetreat ORIG(int(__stdcall *)(uint8_t *, uint32_t), 0x100a0e7c)
 #define IsoDeleteCommandPoint ORIG(int(__stdcall *)(uint8_t *, uint32_t, uint32_t), 0x100a0996)
@@ -70,7 +70,7 @@ uint32_t __cdecl iso_check_state(uint32_t action, int apply)
             P(uint32_t, u, U_FLAGS) ^= F_AUTO_REPAIR;
             if (!(P(uint32_t, u, U_FLAGS) & F_AUTO_REPAIR)) {
                 P(uint32_t, u, U_FLAGS) &= ~F_REPAIRING;
-                unit_anim_start(id, (P(uint32_t, u, U_FLAGS) >> 1) & 1, 0, 1);
+                repair_icon_set(id, (P(uint32_t, u, U_FLAGS) >> 1) & 1, 0, 1);
                 player_announce(P(uint8_t, u, U_PLAYER), 0x56, 1);
             } else {
                 player_announce(P(uint8_t, u, U_PLAYER), 0x37, 1);
@@ -94,7 +94,7 @@ uint32_t __cdecl iso_check_state(uint32_t action, int apply)
         if (!apply)
             return I(uint16_t, 0xd6cb + player * 2) == id;
         if (I(uint16_t, 0xd6cb + player * 2) != id) {
-            unit_set_d6cb(id, 1, 0xffffffffu);
+            main_plant_set(id, 1, 0xffffffffu);
             player_announce(P(uint8_t, u, U_PLAYER), 0x5c, 1);
             P(uint32_t, u, U_FLAGS) &= ~F_1B;
             return 1;
@@ -230,7 +230,7 @@ void __stdcall IsoProcessAction(uint8_t *iso, int action)
         IsoActivateSelectionMode(iso, 0x424, 0, 0);
         break;
     case 4:
-        IsoDetonateSelection(iso);
+        IsoDetonateSelectionC(iso);
         break;
     case 5:
         IsoActivateSelectionMode(iso, 0x3fc, 0, 0);

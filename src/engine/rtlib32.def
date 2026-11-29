@@ -55,6 +55,7 @@ EXPORTS
     SpritePostMessage@16
     SpriteSendMessage@16
     SpriteSetLevel@12
+    SpriteSetColorMap@12
     SpriteSetProcessMsgs
     RtRegisterCursorSprite
     RtSetScrollBox

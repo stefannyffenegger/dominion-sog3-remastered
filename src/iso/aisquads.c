@@ -1,10 +1,13 @@
-/* The game logic, 0x1004c950-0x1004d392: the AI's targets and the squads that attack
+/* The game logic, 0x1004c950-0x1004d8a6: the AI's targets and the squads that attack
  * them. Squads are 0x130-byte records (G(0x1018b608)), targets 0x120-byte records
  * (G(0x1018b610): +0x1c the owner, +0x20 the unit, +0x90 + player * 4 the squad of
  * each player that attacks it, -1 for none). A squad's targets are a list (+0x24
  * first, +0x28 last) through the original's per-player list helpers. */
 #include "iso_core.h"
+#include "squadmerge.h"
 #include "aisquads.h"
+#include "targets.h"
+#include "unitinfo.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define unit_name ORIG(const char *(__cdecl *)(int32_t, void *), 0x1009ddd0)
@@ -23,7 +26,6 @@
 #define squad_next ORIG(int32_t(__cdecl *)(int32_t), 0x100c038c)
 #define squad_new ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, int32_t), 0x100c0462)
 #define squad_target_changed ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x100c0eab)
-#define squad_idle ORIG(void(__cdecl *)(int32_t), 0x100c197b)
 #define ai_player_active ORIG(int32_t(__cdecl *)(uint32_t), 0x100e2db2)
 #define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
 
@@ -215,4 +217,82 @@ int32_t __cdecl ai_set_lethality(int32_t player, int32_t value)
     P(int16_t, AI, player * 0x143 + 0x78) = (int16_t)value;
     ai_timing_log(0x10, (const char *)ORIG_PTR(0x1013a598), 0);
     return value;
+}
+
+#define near_sector_a ORIG(int32_t(__cdecl *)(uint16_t), 0x1009ec43)
+#define near_sector_b ORIG(int32_t(__cdecl *)(uint16_t), 0x1009ece8)
+#define TGT(i, off) P(int32_t, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
+#define SQD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
+
+/* 0x1004d392: the target AI player `player` has for the first unit of another player in
+ * `sector` (that unit's target record +0x1b1, its entry for the player at +0x90), or a new
+ * one (`target_assign`); -1 without such a unit */
+int32_t __cdecl sector_enemy_target(uint32_t player, int32_t sector)
+{
+    uint16_t id = P(uint16_t, I(uint8_t *, 0xc2eb), sector * 0x1e + 2);
+    uint8_t *u;
+    for (;;) {
+        if (!id || !(u = I(uint8_t **, ISO_UNITS)[id]))
+            return -1;
+        if (P(uint8_t, u, 0x14) != player)
+            break;
+        id = P(uint16_t, u, 0x393);
+    }
+    int32_t rec = P(int16_t, u, 0x1b1);
+    int32_t t = rec == -1 ? -1 : TGT(rec, (int32_t)(player * 4) + 0x90);
+    if (t != -1)
+        return t;
+    return target_assign((int32_t)player, rec, 1);
+}
+
+/* 0x1004d49f: whether squad `s`'s base is threatened, going through its targets (from its
+ * +0x24): an enemy in a target's own sector or one marked there for the player (+0x19 of
+ * the sector) makes it "compromised" (+0xe0, +0xe8, +0xec), one in the ring around it
+ * (0x1009ec43, with +0x6a of the player's AI record above 0) "perimeter" (+0xe8, +0xec), the
+ * first one further out (0x1009ece8, +0x6a above 1) "proximity" (+0xec). The enemy's target,
+ * or -1; a target whose unit is gone is let go of (-1). */
+int32_t __cdecl base_threat(int32_t s)
+{
+    ai_timing_start();
+    uint32_t player = (uint32_t)SQD(s, 0x20);
+    int32_t range = P(int32_t, G(uint8_t *, 0x1018b604), player * 0x143 + 0x6a), found = -1, outer = 0;
+    SQD(s, 0xe0) = 0;
+    SQD(s, 0xe8) = 0;
+    SQD(s, 0xec) = 0;
+    for (int32_t t = SQD(s, 0x24); t != -1 && TGT(t, 0x20); t = target_next((int32_t)player, t)) {
+        int32_t unit = TGT(t, 0x20);
+        if (!unit || !I(uint8_t **, ISO_UNITS)[unit]) {
+            unit_target_free((uint16_t)t, 1);
+            return -1;
+        }
+        uint8_t *u = I(uint8_t **, ISO_UNITS)[unit];
+        uint16_t enemy = (uint16_t)unit_valid_target((uint32_t)unit);
+        if (!enemy) {
+            if ((uint8_t)~(1u << (player & 0x1f)) & P(uint8_t, I(uint8_t *, 0xc2eb), P(int16_t, u, 0x1a1) * 0x1e + 0x19))
+                found = sector_enemy_target(player, P(int16_t, u, 0x1a1));
+        } else {
+            found = TGT(P(int16_t, I(uint8_t **, ISO_UNITS)[enemy], 0x1b1), (int32_t)(player * 4) + 0x90);
+        }
+        if (found != -1) {
+            SQD(s, 0xe0) = 1;
+            SQD(s, 0xe8) = 1;
+            SQD(s, 0xec) = 1;
+            ai_timing_log(0x10, (const char *)ORIG_PTR(0x1013a5bc), 0);
+            return found;
+        }
+        int32_t ring;
+        if (range > 0 && (ring = near_sector_a((uint16_t)unit)) != -1 && (found = sector_enemy_target(player, ring)) != -1) {
+            SQD(s, 0xe8) = 1;
+            SQD(s, 0xec) = 1;
+            ai_timing_log(0x10, (const char *)ORIG_PTR(0x1013a5e0), 0);
+            return found;
+        }
+        if (!outer && range > 1 && (ring = near_sector_b((uint16_t)unit)) != -1 &&
+            (found = sector_enemy_target(player, ring)) != -1) {
+            SQD(s, 0xec) = 1;
+            outer = 1;
+        }
+    }
+    ai_timing_log(0x10, (const char *)ORIG_PTR(0x1013a604), 0);
+    return found;
 }

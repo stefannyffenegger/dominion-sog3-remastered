@@ -1,19 +1,14 @@
 /* The game logic, 0x1005d140-0x1005e5e0: the AI's building requests and tasks (list 8)
  * and whether a player can afford something. */
 #include "iso_core.h"
+#include "buildtick.h"
 #include "aitasks.h"
 #include "aibuild.h"
 #include "unitinfo.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define cancel_build ORIG(void(__cdecl *)(int32_t, int32_t, uint32_t), 0x1009f266)
-#define can_build ORIG(int(__cdecl *)(int32_t, int32_t, uint32_t, int), 0x1009e9a3)
-#define start_build ORIG(void(__cdecl *)(int32_t, int32_t, uint32_t), 0x1009f224)
 #define build_spot_ok ORIG(int(__cdecl *)(int32_t, int32_t, uint32_t, int32_t, int32_t), 0x100a0403)
-#define kind_cost_men ORIG(int32_t(__cdecl *)(uint32_t), 0x1009da9a)
-#define kind_cost_materials ORIG(int32_t(__cdecl *)(uint32_t), 0x1009d9cd)
 #define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define IsoBuildingOnTabset ORIG(int32_t(__cdecl *)(uint8_t *, int32_t, int32_t), 0x100a5bf4)
 #define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
 #define player_men ORIG(int32_t(__cdecl *)(int32_t), 0x100a0285)
 #define player_materials ORIG(int32_t(__cdecl *)(int32_t), 0x100a02b6)
@@ -134,7 +129,7 @@ int32_t __cdecl ai_build_turn(int32_t player)
     ai_list_first(player, 8);
     static const int32_t slot[4] = {0x13f, 0x13b, 0x143, 0x147}, tabset[4] = {3, 0, 1, 2};
     for (int i = 0; i < 4; i++)
-        if (P(int32_t, p, slot[i]) != -1 && IsoBuildingOnTabset(g_iso, player, tabset[i]) == -1) {
+        if (P(int32_t, p, slot[i]) != -1 && IsoBuildingOnTabsetC(g_iso, player, tabset[i]) == -1) {
             task_finish(P(int32_t, p, slot[i]));
             P(int32_t, p, slot[i]) = -1;
         }

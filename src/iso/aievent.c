@@ -1,5 +1,6 @@
 /* The game logic, 0x100e42a6-0x100e487c: events and alerts for the computer players. */
 #include "iso_core.h"
+#include "squadmerge.h"
 #include "aiactivate.h"
 #include "aievent.h"
 #include "ailists.h"
@@ -21,7 +22,6 @@
 #define task_type_done ORIG(void(__cdecl *)(int32_t, uint32_t, int32_t), 0x1005d326)
 #define structure_lost ORIG(void(__cdecl *)(uint32_t, int32_t), 0x10093752)
 #define squad_new_raw ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, int32_t), 0x100c0462)
-#define squad_take ORIG(void(__cdecl *)(int32_t, int32_t), 0x100c179d)
 #define refinery_sell ORIG(void(__cdecl *)(uint32_t), 0x1009f4f3)
 #define unit_stop ORIG(void(__cdecl *)(uint32_t), 0x1009f861)
 

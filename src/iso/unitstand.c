@@ -1,10 +1,12 @@
-/* The game logic, 0x100db98e-0x100dbcbb: a unit ending its attack. */
+/* The game logic, 0x100db98e-0x100dbdae: a unit ending its attack, and stopping going for
+ * its target. */
 #include "iso_core.h"
 #include "groups.h"
 #include "sector.h"
 #include "unitorder.h"
 #include "unitstand.h"
 #include "waypoints.h"
+#include "pathrelease.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 #define NET I(int32_t, 0x175)
@@ -54,4 +56,21 @@ void __cdecl unit_end_attack(uint32_t id, int32_t clear)
     if (P(int32_t, u, 0xc) >= 0x2c && P(int32_t, u, 0xc) <= 0x2f && (!NET || unit_is_local(id)))
         fn_100c6bd6(id, 3);
     fn_100dd5db(id & 0xffff);
+}
+
+/* 0x100dbcbb: unit `id` stops going for its target: a unit in a hold or chase
+ * (+0x193 bit 2 or 3) gives back its path from its current vector on (or all of it, with
+ * no path), and +0x1ab and +0x193 bits 2, 3, 5 and 6 are cleared */
+void __cdecl unit_stop_attack(uint32_t id)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    if (!u)
+        return;
+    if ((P(uint16_t, u, 0x193) >> 2 & 1) || (P(uint16_t, u, 0x193) >> 3 & 1))
+        path_release(id, P(int16_t, u, 0x113) < 1 ? -1 : P(int16_t, u, 0x11b), 1, P(int16_t, u, 0x113) > 0);
+    P(uint16_t, u, 0x1ab) = 0;
+    P(uint16_t, u, 0x193) &= 0xfffb;
+    P(uint16_t, u, 0x193) &= 0xfff7;
+    P(uint16_t, u, 0x193) &= 0xffbf;
+    P(uint16_t, u, 0x193) &= 0xffdf;
 }

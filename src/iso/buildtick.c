@@ -1,17 +1,19 @@
-/* The game logic, 0x100a4a14-0x100a4fce: the build slots' progress, one step per tick, and the
- * interface's build tables (0x100a51a6-0x100a5bf4). A
+/* The game logic, 0x100a4a14-0x100a4fce: the build slots' progress, one step per tick, and
+ * cancelling a build; 0x100a51a6-0x100a621e: the interface's build tables, what a sold
+ * structure is worth, and which upgrades a player may repair. A
  * slot (see buildqueue.c) has +4 its total time (0: idle), +8 its progress, +0xc/+0x10 the
  * men and materials it costs, +0x14/+0x18 what was paid so far, +0x1c set when the
  * interface finishes it, +0x20/+0x24 the tab and bar light sprites, +0x28 the light frame. */
 #include "iso_core.h"
+#include "unitinfo.h"
 #include "intfwave.h"
 #include "debugtime.h"
 #include "buildinfo.h"
+#include "buildqueue.h"
+#include "playerinfo.h"
 #include "buildtick.h"
 
 #define MSG ((uint32_t *)ORIG_PTR(0x101572c0))
-#define slot_interface_update ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t), 0x100a48d2)
-#define unit_place_new ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t, int, int, int, int), 0x1009f6e0)
 #define building_place_start ORIG(void(__cdecl *)(uint32_t, int32_t), 0x10092379)
 
 static void light(uint32_t res, uint32_t fail)
@@ -93,7 +95,7 @@ int32_t __cdecl build_slots_tick(void)
                     I(uint8_t, 0x174) &= 0xfd;
                     I(uint8_t, 0x174) &= 0xfb;
                     if (P(int32_t, sl, 0x1c))
-                        slot_interface_update(s, 1, p);
+                        build_script_run(s, 1, p);
                     else
                         finish(p, P(int32_t, sl, 0));
                     return 1;
@@ -107,11 +109,82 @@ int32_t __cdecl build_slots_tick(void)
     return 1;
 }
 
+/* IsoCancelBuild: cancels the player's build slot: what was paid (+0x14, +0x18) goes back
+ * to its men and materials; for the local human player the slot's script runs (how 0)
+ * first, and afterwards the interface is redrawn and the "cancelled" wave (0x2a) plays */
+void __stdcall IsoCancelBuildC(uint8_t *iso, int32_t slot, int32_t player)
+{
+    g_iso = iso;
+    iso_debug_print();
+    uint8_t *rec = g_iso + 0x2ca + slot * 0x31 + player * 0xc4;
+    I(int32_t, player * ISO_PLAYER_SIZE + 0x1b97) += P(int32_t, rec, 0x14);
+    I(int32_t, player * ISO_PLAYER_SIZE + 0x1b9b) += P(int32_t, rec, 0x18);
+    int local = I(int32_t, player * ISO_PLAYER_SIZE + 0x1b69) == 1 && I(int32_t, ISO_LOCAL_PLAYER) == player;
+    if (local)
+        build_script_run((uint8_t)slot, 0, (uint8_t)player);
+    memset(rec, 0, 0x31);
+    P(int32_t, rec, 0) = -1;
+    if (I(int32_t, player * ISO_PLAYER_SIZE + 0x1b69) == 1 && I(int32_t, ISO_LOCAL_PLAYER) == player) {
+        I(uint8_t, 0xd696) = 1;
+        player_announce((uint32_t)player, 0x2a, 1);
+    }
+}
+
 /* IsoSetTabset: the interface's open tab (iso+0xc33f) */
 void __stdcall IsoSetTabsetC(uint8_t *iso, uint8_t tab)
 {
     g_iso = iso;
     I(uint8_t, 0xc33f) = tab;
+}
+
+/* 0x100a5240: pays a structure being sold back to its player over the selling time (type
+ * +0x90 - +0x8c steps): each step a share of what it is worth, the last step (`last`) the
+ * remainders. Not for wall pieces 0x88, 0x90, 0x94, 0x9c. The local human player's
+ * counters are redrawn */
+void __cdecl sell_refund(uint32_t id, int32_t last, uint8_t player)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    int32_t k = P(int32_t, u, 0x10);
+    if (k == 0x88 || k == 0x94 || k == 0x90 || k == 0x9c)
+        return;
+    uint8_t *t = P(uint8_t *, u, 0x32);
+    uint32_t steps = (uint32_t)(P(int32_t, t, 0x90) - P(int32_t, t, 0x8c));
+    int32_t men, mat;
+    sell_worth(id, &men, &mat);
+    if (!last) {
+        I(uint32_t, player * ISO_PLAYER_SIZE + 0x1b97) += (uint32_t)men / steps;
+        I(uint32_t, player * ISO_PLAYER_SIZE + 0x1b9b) += (uint32_t)mat / steps;
+    } else {
+        I(uint32_t, player * ISO_PLAYER_SIZE + 0x1b97) += (uint32_t)men % steps;
+        I(uint32_t, player * ISO_PLAYER_SIZE + 0x1b9b) += (uint32_t)mat % steps;
+    }
+    if (I(int32_t, player * ISO_PLAYER_SIZE + 0x1b69) == 1 && I(uint32_t, ISO_LOCAL_PLAYER) == player)
+        I(uint8_t, 0xd696) = 1;
+}
+
+static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
+
+/* 0x100a5423: ISO_CalcSellWorth: the kind's two costs (economy values 0 and 1), plus the
+ * upgrade's (10 and 11) from level 2, scaled by the unit's share of its health, then halved
+ * (a switch on the player's +0x1b9f halves for each of 0-3) */
+void __cdecl sell_worth(uint32_t id, int32_t *men, int32_t *mat)
+{
+    DebugStr((const char *)ORIG_PTR(0x10153fe4), id);
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id], *econ = I(uint8_t *, 0x18ec);
+    int32_t *row = P(int32_t *, econ, 0) + P(int32_t, u, 0xc) * P(int32_t, econ, 0x2c);
+    *men = row[0];
+    *mat = row[1];
+    double r = (double)((long double)P(int16_t, u, 0xd6) / (long double)(int16_t)unit_max_health(u, 0));
+    *men = ftol((long double)(uint32_t)*men * r);
+    *mat = ftol((long double)(uint32_t)*mat * r);
+    if (P(uint8_t, u, 0x30) > 1) {
+        *men += ftol((long double)row[10] * r);
+        *mat += ftol((long double)row[11] * r);
+    }
+    if (I(uint8_t, P(uint8_t, u, 0x14) * ISO_PLAYER_SIZE + 0x1b9f) <= 3)
+        r = 0.5;
+    *men = ftol((long double)(uint32_t)*men * r);
+    *mat = ftol((long double)(uint32_t)*mat * r);
 }
 
 /* the first word of a loaded resource, or 0 when it cannot be loaded */
@@ -178,9 +251,44 @@ int32_t __stdcall IsoInitTechDependTablesC(uint8_t *iso, uint32_t sides, uint32_
     return 1;
 }
 
+/* IsoSetTechLevel: the player's tech tier (+0x1baa) */
+void __stdcall IsoSetTechLevelC(uint8_t *iso, int32_t player, uint8_t level)
+{
+    g_iso = iso;
+    I(uint8_t, player * ISO_PLAYER_SIZE + 0x1baa) = level;
+}
+
 /* IsoUnitIsBuilt: whether the player has a unit of `kind` (build level at least 1) */
 int32_t __cdecl IsoUnitIsBuiltC(uint8_t *iso, uint32_t kind, int32_t player)
 {
     g_iso = iso;
     return I(uint8_t, (kind >> 2) + player * 0x29 + 0x182) >= 1;
+}
+
+/* IsoBuildingOnTabset: the kind in the player's build slot, or -1 when the slot is idle */
+int32_t __cdecl IsoBuildingOnTabsetC(uint8_t *iso, int32_t player, int32_t slot)
+{
+    g_iso = iso;
+    uint8_t *rec = g_iso + 0x2ca + slot * 0x31 + player * 0xc4;
+    return P(int32_t, rec, 4) ? P(int32_t, rec, 0) : -1;
+}
+
+/* 0x100a60bb: whether the player's tech tier allows repairing/upgrading kind (a kind*4,
+ * 0x50-0x80): each such kind has a row (0x28 + 0-9) of iso+0x1968; 0 for others */
+int32_t __cdecl can_repair(uint8_t kind, uint8_t player)
+{
+    static const int8_t row[0x31] = {
+        [0x00] = 0, [0x04] = 2, [0x10] = 9, [0x18] = 6, [0x1c] = 7,
+        [0x20] = 5, [0x24] = 3, [0x28] = 4, [0x2c] = 1, [0x30] = 8,
+    };
+    static const uint8_t valid[0x31] = {
+        [0x00] = 1, [0x04] = 1, [0x10] = 1, [0x18] = 1, [0x1c] = 1,
+        [0x20] = 1, [0x24] = 1, [0x28] = 1, [0x2c] = 1, [0x30] = 1,
+    };
+    uint32_t k = (uint32_t)kind - 0x50;
+    if (k > 0x30 || !valid[k])
+        return 0;
+    uint8_t *tt = I(uint8_t *, 0x1968);
+    uint8_t tier = I(uint8_t, player * ISO_PLAYER_SIZE + 0x1baa);
+    return P(int32_t *, tt, 0)[P(int32_t, tt, 0x2c) * (row[k] + 0x28) + tier];
 }

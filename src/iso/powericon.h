@@ -6,5 +6,6 @@
 
 void __cdecl power_tick_of(uint32_t id);
 int32_t __cdecl unit_power_icon(uint32_t id);
+int32_t __cdecl refinery_indicator_add(uint16_t id);
 
 #endif

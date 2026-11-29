@@ -3,6 +3,7 @@
  * (bits 16-23 of a cell); a structure on its player's marked cells is powered. Each
  * player keeps a list of up to 128 grids. Rewritten from the original. */
 #include "iso_core.h"
+#include "repairicon.h"
 #include "intfwave.h"
 #include "power.h"
 #include "view.h"
@@ -13,8 +14,6 @@
 #define alert_add ORIG(void(__cdecl *)(uint32_t, int, int, int), 0x100e42a6)
 #define unit_power_state ORIG(void(__cdecl *)(uint32_t, int), 0x100ed2ba)
 #define hint_show ORIG(void(__cdecl *)(int, int, int, int, int), 0x1001bbfc)
-#define unit_anim_playing ORIG(int(__cdecl *)(int16_t, int), 0x100f3951)
-#define unit_anim_start ORIG(void(__cdecl *)(uint16_t, uint32_t, int, int), 0x100f365b)
 #define unit_after_power ORIG(void(__cdecl *)(uint32_t), 0x100ebb44)
 #define iso_message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
 #define IsoPauseGame ORIG(void(__stdcall *)(uint8_t *, int, int), 0x1008dac1)
@@ -588,8 +587,8 @@ void __cdecl power_unit_update(uint32_t id)
             P(uint32_t, u, 0x46) = 0;
         }
         if ((P(uint8_t, u, U_FLAGS) & 1) &&
-            !unit_anim_playing(P(int16_t, u, 0x4e), 4 - !(P(uint32_t, u, U_FLAGS) >> 1 & 1)))
-            unit_anim_start((uint16_t)id, P(uint32_t, u, U_FLAGS) >> 1 & 1, 1, 1);
+            !repair_icon_is(P(int16_t, u, 0x4e), 4 - !(P(uint32_t, u, U_FLAGS) >> 1 & 1)))
+            repair_icon_set((uint16_t)id, P(uint32_t, u, U_FLAGS) >> 1 & 1, 1, 1);
     } else if (r == (int16_t)0x8003) {
         unit_power_state(id, P(int32_t, u, U_CLASS) == 0x5c ? 2 : 1);
         if (local) {
@@ -601,8 +600,8 @@ void __cdecl power_unit_update(uint32_t id)
                     hint_show(0xb, 0, 0, 0, 1);
                 }
                 if ((P(uint8_t, u, U_FLAGS) & 1) &&
-                    !unit_anim_playing(P(int16_t, u, 0x4e), 6 - !(P(uint32_t, u, U_FLAGS) >> 1 & 1)))
-                    unit_anim_start((uint16_t)id, P(uint32_t, u, U_FLAGS) >> 1 & 1, 1, 0);
+                    !repair_icon_is(P(int16_t, u, 0x4e), 6 - !(P(uint32_t, u, U_FLAGS) >> 1 & 1)))
+                    repair_icon_set((uint16_t)id, P(uint32_t, u, U_FLAGS) >> 1 & 1, 1, 0);
             } else if (!(I(uint8_t, ISO_FLAGS) & 1)) {
                 player_announce(P(uint8_t, u, U_PLAYER), 0x25, 1);
                 I(uint8_t, ISO_FLAGS) |= 1;

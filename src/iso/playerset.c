@@ -1,13 +1,14 @@
 /* The game logic, 0x100562e2-0x10057b3b: a match won or lost, a player's name, and
  * alliances between players. */
 #include "iso_core.h"
+#include "radarmap.h"
+#include "vision.h"
 #include "playerset.h"
 #include "screen.h"
 #include "debugtime.h"
 
 #define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
 #define mark_enemies ORIG(void(__cdecl *)(uint32_t), 0x1007f73e)
-#define player_lost ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10053a65)
 #define IsoNetWindow ORIG(void(__stdcall *)(uint8_t *, int, int, int), 0x10046d25)
 #define run_msg ORIG(int(__cdecl *)(uint32_t, void *), 0x100f48ec) /* RtRunMsg */
 #define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
@@ -20,7 +21,7 @@
 
 /* 0x100562e2: this player won (`won`) or lost. Outside a network game 0x1007f73e runs with
  * the result (1 won, 0 lost) as its player. In a network game of more than one player, a
- * loss with `out` shows the map (iso+0x12c) and takes this player out (0x10053a65). Then,
+ * loss with `out` shows the map (iso+0x12c) and lifts this player's fog (`set_fog`). Then,
  * when the game has its window (iso+0x1aba), the network window closes if open and a
  * message of kind 3 (won, out) goes to it; its result is returned, else 0 */
 int __cdecl game_over(uint32_t won, uint8_t out)
@@ -34,7 +35,7 @@ int __cdecl game_over(uint32_t won, uint8_t out)
         debug_print(6, (const char *)ORIG_PTR(0x1013e76c));
         I(int32_t, 0x12c) = 1;
         radar_show(I(int32_t, 0x12c));
-        player_lost((uint32_t)I(int32_t, 0x1b65), 0);
+        set_fog((uint32_t)I(int32_t, 0x1b65), 0);
     }
     if (!I(uint32_t, 0x1aba))
         return 0;
@@ -111,4 +112,53 @@ int __cdecl IsoSetAlliance(void *iso, uint32_t a, uint32_t b, int32_t allied, in
     iso_debug_log(); /* the original passes (6, iso+0xdea) */
     refresh_allies();
     return 1;
+}
+
+/* 0x10053a65: player `player`'s fog of war. Mode 0 lifts it: every cell seen (+0x1904 top
+ * byte bit), and for the local player the fog picture (+0x1960 +0x10) and +0x17a7 cleared.
+ * Modes 1 and 2 bring it back: no cell seen, for the local player the fog picture full, and
+ * the radar's fog picture (+0xbf02) set to 10; then each of the player's units sees around
+ * it again (`iso_reveal`, radius 6, or 8 for kinds 4 and up; state 1 becomes 2). Then the
+ * radar's fog is drawn again and the screen refreshed. Other modes only log. */
+void __cdecl set_fog(uint32_t player, uint32_t mode)
+{
+    uint8_t *rf = I(uint8_t *, 0xbf02);
+    uint32_t cells = (uint32_t)(I(int32_t, ISO_MAP_W) * I(int32_t, ISO_MAP_H));
+    size_t shade = (size_t)I(uint16_t, 0x17b9) * I(uint16_t, 0x17ab);
+    uint32_t bit = 1u << (player & 0x1f);
+    if (mode == 0) {
+        if (I(uint32_t, 0x1b65) == player) {
+            memset(P(void *, I(uint8_t *, 0x1960), 0x10), 0, cells);
+            memset(I(void *, 0x17a7), 0, shade);
+        }
+        for (uint32_t i = 0; i < cells; i++) {
+            uint32_t *c = &I(uint32_t *, 0x1904)[i];
+            *c = (*c >> 24 | bit) << 24 | (*c & 0xffffff);
+        }
+    } else if (mode > 2) {
+        DebugStr((const char *)ORIG_PTR(0x1013d9f8));
+        return;
+    } else {
+        if (I(uint32_t, 0x1b65) == player) {
+            memset(P(void *, I(uint8_t *, 0x1960), 0x10), 1, cells);
+            memset(I(void *, 0x17a7), 0, shade);
+            memset(P(void *, rf, 0x20), 10, (size_t)(P(int32_t, rf, 8) * P(int32_t, rf, 0xc)));
+        }
+        for (uint32_t i = 0; i < cells; i++) {
+            uint32_t *c = &I(uint32_t *, 0x1904)[i];
+            *c = (*c >> 24 & ~bit) << 24 | (*c & 0xffffff);
+        }
+        for (int32_t k = 0; k < I(int32_t, 0x1b43); k++) {
+            uint8_t *u = I(uint8_t **, ISO_UNITS)[I(int32_t *, 0xd67a)[k]];
+            if (!u || P(uint8_t, u, 0x14) != player)
+                continue;
+            iso_reveal(P(int16_t, u, 0x52), (uint32_t)(int32_t)P(int16_t, u, 0x54), player,
+                       P(int32_t, P(uint8_t *, u, 0x32), 0x74) < 4 ? 6 : 8, 0xffffffff, P(uint16_t, u, 0x1cb), 0);
+            if (P(uint8_t, u, 0x2d) == 1)
+                P(uint8_t, u, 0x2d) = 2;
+        }
+    }
+    IsoUpdateRadarFogBitmap(g_iso, (uint32_t)-(I(int32_t, 0xd6f1) >> 1), (uint32_t)-(I(int32_t, 0xd6f5) >> 1),
+                            I(int32_t, 0xd6f1) >> 1, I(int32_t, 0xd6f5) >> 1, (uint8_t)bit);
+    SpriteRefreshRect(I(void *, 0x181e), NULL);
 }

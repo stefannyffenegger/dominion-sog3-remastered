@@ -8,6 +8,8 @@
  * Several of these pass unit ids whose upper 16 bits the original left as they were on its
  * stack; ours are 0. */
 #include "iso_core.h"
+#include "unitheal.h"
+#include "unitboard.h"
 #include "radarmap.h"
 #include "debugtime.h"
 #include "vehcargo.h"
@@ -15,7 +17,6 @@
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
 #define unit_order ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
 #define unit_set_target ORIG(void(__cdecl *)(uint32_t, int), 0x100dcabd)
-#define unit_cmd_3000 ORIG(void(__cdecl *)(uint32_t), 0x100dbe86)
 #define net_delay ORIG(int32_t(__cdecl *)(void), 0x1003f390)
 #define unit_is_local ORIG(int(__cdecl *)(uint32_t), 0x10010a60)
 #define formation_spot                                                                             \
@@ -23,7 +24,6 @@
 #define unit_move_order                                                                            \
     ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, uint32_t, uint32_t, int, int32_t, int, int, uint32_t), 0x100b4ba4)
 #define net_send_cargo ORIG(void(__cdecl *)(uint16_t, uint16_t, uint8_t), 0x10040706)
-#define unit_leave_vehicle ORIG(int32_t(__cdecl *)(uint32_t, uint16_t, int16_t, int16_t, uint32_t), 0x100ba274)
 
 #define UNIT(id) (I(uint8_t **, ISO_UNITS)[(id) & 0xffff])
 #define CAPACITY(u) P(int32_t, P(uint8_t *, u, 0x32), 0xe0)
@@ -167,7 +167,7 @@ int32_t __cdecl cargo_queue_call(uint32_t vehicle)
         uint16_t id = k;
         k = P(uint16_t, c, 0xfa);
         if (!(P(uint32_t, c, 0x10e) >> 4 & 1) && !(P(uint32_t, c, 0x10e) >> 5 & 1))
-            unit_cmd_3000(id);
+            unit_halt(id);
         else
             all = 0;
     }

@@ -3,6 +3,7 @@
  * the point, +8 a count, +9 a direction, +0xa flags, +0xe the next; +0x115 a path found
  * ahead of time). */
 #include "iso_core.h"
+#include "pathadvance.h"
 #include "sector.h"
 #include "unitfind.h"
 
@@ -16,8 +17,6 @@
 #define slot_offset ORIG(void(__cdecl *)(uint32_t, int16_t, int32_t *), 0x10091860)
 #define path_find ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, int32_t, int16_t *, int, uint32_t, int), 0x100c70bc)
 #define path_stop ORIG(int(__cdecl *)(uint32_t, int), 0x100d4947)
-#define patrol_point ORIG(int32_t(__cdecl *)(uint32_t), 0x100ea9f5)
-#define patrol_path_set ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100eaa98)
 #define unit_path_follow ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t), 0x100e9260)
 #define unit_blocked ORIG(int(__cdecl *)(uint32_t), 0x100d2319)
 #define unit_moved ORIG(void(__cdecl *)(uint32_t), 0x100cb2b2)
@@ -68,7 +67,7 @@ int32_t __cdecl unit_find_path(uint32_t unit, int32_t tx, int32_t ty, int32_t pa
     }
     int32_t sx, sy;
     if (patrol && P(int16_t, u, 0x113) > 0) {
-        int32_t r = patrol_point(unit);
+        int32_t r = path_last(unit);
         sx = P(int16_t, VEC(r), 4);
         sy = P(int16_t, VEC(r), 6);
     } else {
@@ -130,7 +129,7 @@ int32_t __cdecl unit_find_path(uint32_t unit, int32_t tx, int32_t ty, int32_t pa
                     result = 0;
             }
         } else {
-            patrol_path_set(unit, k);
+            path_extend(unit, k);
         }
         if (result > 0)
             unit_moved(unit & 0xffff);

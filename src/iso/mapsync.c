@@ -1,13 +1,13 @@
-/* The game logic, 0x10031996-0x1003254f: before a multiplayer match the host tells the
- * players which map it chose and describes its two files (the .wxp and the scenario), and
- * each player answers whether it has them and whether they are the same. */
+/* The game logic, 0x10031996-0x1003254f and 0x10048031: before a multiplayer match the
+ * host tells the players which map it chose and describes its two files (the .wxp and the
+ * scenario), and each player answers whether it has them and whether they are the same;
+ * a file error message. */
 #include "iso_core.h"
 #include "mapsync.h"
 #include "misc.h"
 
 #define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
 #define map_path ORIG(void(__cdecl *)(const char *, char *, int), 0x100480f7)
-#define file_missing ORIG(void(__cdecl *)(const char *), 0x10048031)
 #define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
 #define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
 #define g_strcat ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)
@@ -27,6 +27,20 @@
 #define MSG_EXISTS 0xbbc
 #define MSG_VALID 0xbbd
 
+
+/* 0x10048031: a message box "File Error: <name>" with the system's text for the last
+ * error. Not reached by a test. */
+void __cdecl file_missing(const char *name)
+{
+    char *sys = NULL, text[256];
+    FormatMessageA(0x1100, NULL, GetLastError(), 0x400, (LPSTR)&sys, 0, NULL);
+    ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)(text, (const char *)ORIG_PTR(0x10139e08));
+    ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)(text, name);
+    ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)(text, (const char *)ORIG_PTR(0x10139e18));
+    ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)(text, sys);
+    ORIG(int(__cdecl *)(int, const char *, const char *, int), 0x1005c515)(0, text, (const char *)ORIG_PTR(0x10139e20), 0);
+    LocalFree(sys);
+}
 /* what the host sends about its files */
 #pragma pack(push, 1)
 typedef struct {

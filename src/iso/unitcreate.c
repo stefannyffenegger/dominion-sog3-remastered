@@ -1,10 +1,14 @@
 /* The game logic, 0x100aa238-0x100ab4aa: creating a unit in its slot (called by IsoAddUnit
- * and when units are built). Transports (kinds 0x88-0x9f) are made by 0x100b0837; other
+ * and when units are built). Bridges (kinds 0x88-0x9f) are made by bridge_add (bridgeadd.c); other
  * units get their record (0x3a9 bytes) and are set up by IsoAddUnitType, then counted,
  * linked and announced. Units built by the player (flags bit 0) come out of the player's
  * main plant (iso+0xd6cb), which takes damage when it is marked (+0x3e bit 12). The result
  * is the unit's id; 0 or a negative code when it fails (the reason in 0x1017df58). */
 #include "iso_core.h"
+#include "footprint.h"
+#include "powericon.h"
+#include "structdamage.h"
+#include "wells.h"
 #include "sector.h"
 #include "combat.h"
 #include "relay.h"
@@ -19,22 +23,18 @@
 #include "playerinfo.h"
 #include "buildinfo.h"
 #include "unitlists.h"
+#include "bridgeadd.h"
 #include "unitcreate.h"
 
 #define FAIL G(uint8_t, 0x1017df58)
 #define IsoSnapTilePos ORIG(int32_t(__stdcall *)(uint8_t *, int *, uint32_t *, int *, int *), 0x100aeebb)
-#define IsoCheckFootprint ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int32_t, uint32_t, int, uint32_t, int, int), 0x100f00bf)
 #define IsoAddUnitType ORIG(uint32_t(__stdcall *)(uint8_t *, int, uint32_t, uint32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t, int32_t, uint32_t, int32_t, uint32_t), 0x100b2d8c)
-#define transport_create ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t, int, int, int, int32_t, uint32_t), 0x100b0837)
 #define player_message ORIG(void(__cdecl *)(uint32_t, const char *, int), 0x1003ba11)
 #define net_send_new_unit ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t), 0x100332af)
 #define wall_cell_mark ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t), 0x1007a2e9)
-#define refinery_setup ORIG(void(__cdecl *)(uint32_t), 0x100f33a0)
-#define well_info_update ORIG(void(__cdecl *)(uint8_t *, uint8_t *), 0x100a67c0)
 #define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
 #define player_unit_built ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100b1dcb)
 #define net_send_upgrade ORIG(void(__cdecl *)(uint32_t), 0x1003ca26) /* netupgrade.c, through the original address for the trace */
-#define plant_damaged ORIG(void(__cdecl *)(uint32_t), 0x100eb80a)
 #define net_send_damage ORIG(void(__cdecl *)(uint32_t, int), 0x10034aef)
 
 static uint8_t *U(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
@@ -55,7 +55,7 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
             else if (base > 0x94)
                 kind += 4;
         }
-        uint32_t t = transport_create(player, kind, a4, x, y, a7, flags & 1, a8, level, flags & 2, 0, 0, 0, a10, id & 0xffff);
+        uint32_t t = bridge_add(player, kind, a4, x, y, a7, flags & 1, a8, level, flags & 2, 0, 0, 0, a10, id & 0xffff);
         if (!t)
             return 0;
         if (I(int32_t, ISO_HAVE_SPRITES) && !a10)
@@ -135,7 +135,7 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
     if (I(int32_t, 0x175) && net && I(int32_t, 0x17f5) == 4 && I(uint8_t, 0xd90f) &&
         !net_send_new_unit(id, player, kind, a4, x, y, a7, a8, level, flags)) {
         /* in a network game the unit is made when the message comes back */
-        if ((int32_t)kind >= 0x40 && !IsoCheckFootprint(g_iso, kind, x, y, 0, player, 1, 1)) {
+        if ((int32_t)kind >= 0x40 && !IsoCheckFootprintC(g_iso, kind, x, y, 0, player, 1, 1)) {
             DebugStr((const char *)ORIG_PTR(0x10157910));
             winfree(U(id));
             I(uint8_t **, ISO_UNITS)[id & 0xffff] = 0;
@@ -163,7 +163,7 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
     }
     if (P(int32_t, U(id), 0x10) == 0x5c && (uint32_t)P(uint8_t, U(id), 0x14) == I(uint32_t, 0x1b65) &&
         I(int32_t, ISO_HAVE_SPRITES)) {
-        refinery_setup(id);
+        refinery_indicator_add(id);
         if ((uint32_t)P(uint8_t, U(id), 0x14) == I(uint32_t, 0x1b65) && P(int32_t, U(id), 0xfa) > -1 &&
             I(int32_t, 0x17f5) == 1)
             well_info_update(U(id), g_iso + P(int32_t, U(id), 0xfa) * 0x2b + 0x1097);
@@ -209,7 +209,7 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
                 }
             } else {
                 /* the original passes the id with a stack leftover in its upper half */
-                plant_damaged(pid);
+                structure_damaged(pid);
                 if (I(int32_t, 0x175))
                     net_send_damage(pid, 0);
             }

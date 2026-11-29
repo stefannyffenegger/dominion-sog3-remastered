@@ -1,12 +1,12 @@
 /* The game logic, 0x100d0e81-0x100d1afa: whether a soldier's patrol ends somewhere it can
  * stand. Legs: 25 bytes each at +0x1e9 (start x, y, end x, y as floats, the direction). */
 #include "iso_core.h"
+#include "unitrel.h"
 #include "soldiercheck.h"
 
 #define LEG(u, i) ((u) + 0x1e9 + (i) * 25)
 #define OCC (I(uint32_t *, 0x1934))
 #define OBJ(c) ((c) >> 16 & 0xfff)
-#define fn_100d27d8 ORIG(int(__cdecl *)(uint32_t), 0x100d27d8)
 #define NEIGHBOUR(table, row) G(int32_t, (table) + ((row) & 1) * 4)
 
 /* a cell a soldier can stand on: bit 14, or bits 13, 12, 0 and the object clear */
@@ -46,7 +46,7 @@ int32_t __cdecl soldier_patrol_check(uint8_t *u)
         if (!(c >> 13 & 1) && !(c >> 12 & 1) && !(c >> 14 & 1)) {
             uint16_t obj = (uint16_t)OBJ(c);
             if (obj) {
-                if (!fn_100d27d8(obj)) {
+                if (!id_is_bridge(obj)) {
                     if ((c >> 3 & 1) && (int16_t)obj > 0 && I(uint8_t **, ISO_UNITS)[(int16_t)obj] &&
                         unit_kind_of(obj) != 3) {
                         uint8_t *o = I(uint8_t **, ISO_UNITS)[(int16_t)obj];

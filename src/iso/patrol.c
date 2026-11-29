@@ -8,6 +8,7 @@
  * the step's time. Both are whatever earlier calls left on the stack; the entry stub below
  * takes them from the same stack slots, so the game behaves as it did. */
 #include "iso_core.h"
+#include "pathappend.h"
 #include "sector.h"
 #include "patrol.h"
 
@@ -38,7 +39,6 @@
 #define unit_path_set ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t, int), 0x100d559a)
 #define unit_path_join ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t, int), 0x100d4bfa)
 #define path_append ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100d4e05)
-#define path_after ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t), 0x100d4f51)
 #define path_insert ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, int32_t, int32_t, uint32_t, uint32_t), 0x100b54c7)
 #define fn_100be084 ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t, int), 0x100be084)
 #define net_send_patrol_step ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t, uint32_t), 0x10032cd4)

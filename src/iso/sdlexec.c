@@ -1,8 +1,10 @@
-/* The game logic, 0x10028603-0x1002c74e: carrying out one scenario description record
+/* The game logic, 0x10028549-0x1002c74e: finding a unit by its place, carrying out one scenario description record
  * (from IsoLoadSDCFile's loader for the shipped .sdc files, and the text loader): the
  * main records (subtype 0: timers, hot spots, mission info) and the game settings,
  * units, objects, AI and events (by subtype). */
 #include "iso_core.h"
+#include "centretext.h"
+#include "playerstate.h"
 #include "misc.h"
 #include "intfwave.h"
 #include "healthbar.h"
@@ -22,17 +24,14 @@
 #define unit_guard_at ORIG(void(__cdecl *)(uint32_t, int, int, int), 0x1007618a)
 #define player_count_type ORIG(void(__cdecl *)(uint32_t, uint8_t), 0x100b1e2c)
 #define unit_set_mode ORIG(void(__cdecl *)(uint32_t, uint8_t), 0x1009ce9f)
-#define wall_link ORIG(void(__cdecl *)(uint32_t, int), 0x100b2953)
 #define IsoAddObject ORIG(int(__stdcall *)(uint8_t *, int, int, int, uint32_t, int, int), 0x100aca6e)
 #define ai_map_loaded ORIG(void(__cdecl *)(void), 0x100e1e80)
-#define show_text ORIG(void(__cdecl *)(const char *, int), 0x1005878b)
 #define game_over_cb ORIG_PTR(0x100562c2)
 #define IsoFindUnit ORIG(int32_t(__stdcall *)(uint8_t *, int32_t, int32_t), 0x100a9ec9)
 #define ai_player_race ORIG(void(__cdecl *)(int, uint8_t), 0x100e2bf6)
 #define ai_player_computer ORIG(void(__cdecl *)(uint32_t, uint8_t, int32_t, int), 0x100e2c82)
 #define ai_player_reset ORIG(void(__cdecl *)(int, int), 0x100e2a64)
 #define ai_init_record ORIG(void(__cdecl *)(int, ...), 0x100e1073)
-#define unit_by_place ORIG(int32_t(__stdcall *)(uint8_t *, int32_t, int32_t), 0x10028549)
 #define unit_convoy ORIG(void(__cdecl *)(int32_t, int32_t *, int32_t), 0x10076787)
 #define unit_follow ORIG(void(__cdecl *)(int32_t, int32_t, int), 0x10075f93)
 #define unit_patrol ORIG(void(__cdecl *)(int32_t, int32_t *, int32_t *, int32_t, int32_t), 0x100764b2)
@@ -55,6 +54,20 @@ static const char *designer(uint32_t fallback)
     return I(char *, 0x1918) ? I(char *, 0x1918) : S(fallback);
 }
 
+
+/* 0x10028549: the first unit in the list (+0xd67a, +0x1b43 entries) standing exactly at
+ * map point (x, y) (+0x52/+0x54), or -1 */
+int32_t __stdcall unit_by_place(uint8_t *iso, int32_t x, int32_t y)
+{
+    g_iso = iso;
+    for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
+        int32_t id = I(int32_t *, 0xd67a)[i];
+        uint8_t *u;
+        if (id > 0 && (u = I(uint8_t **, ISO_UNITS)[id]) && P(int16_t, u, 0x52) == x && P(int16_t, u, 0x54) == y)
+            return id;
+    }
+    return -1;
+}
 /* a message box about a bad record; the record fails */
 static int bad(void)
 {
@@ -239,7 +252,7 @@ static int add_unit(uint8_t *r)
     if (kind >= 0x88 && kind <= 0x9c) {
         I(int32_t, 0xd9de) = id;
         if (P(uint16_t, iso_unit(id), 0xf8) && kind != 0x88 && kind != 0x94)
-            wall_link((uint32_t)id, 0);
+            bridge_link((uint32_t)id, 0);
     }
     if (!I(int32_t, ISO_HAVE_SPRITES)) {
         *P(uint8_t *, iso_unit(id), 0x3a1) = difficulty;

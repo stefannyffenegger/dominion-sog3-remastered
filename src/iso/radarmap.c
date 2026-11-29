@@ -299,3 +299,72 @@ int32_t __stdcall IsoCreateRadarScreenArea(uint8_t *iso)
     SpriteSetFlip(I(void *, 0x181e), I(void *, 0xbf1e), 0, 1);
     return 1;
 }
+
+/* 0x100508bc: the radar dot (colour `c`) for map point (x, y), scaled down by the view's
+ * +0xd70d/+0xd732 around the radar's middle (+0xbf06), unless it falls on the radar's
+ * last row or column. The dot's place (+0xbf22 to a row), or 0. Without `which` (the
+ * radar's own map rather than +0xbefe's) only while there is a radar. */
+int32_t __cdecl radar_dot(int32_t x, int32_t y, uint8_t c, int32_t which)
+{
+    uint8_t *r = I(uint8_t *, 0xbf06);
+    if (!r || (which && !I(int32_t, 0xbefe)))
+        return 0;
+    uint32_t rx = (uint32_t)(x / (int32_t)(I(uint8_t, 0xd70d) + 1)) + (P(uint32_t, r, 8) >> 1);
+    uint32_t ry = (uint32_t)(y / (int32_t)(I(uint8_t, 0xd732) + 1)) + (P(uint32_t, r, 0xc) >> 1);
+    if (rx >= P(uint32_t, r, 8) - 1u || ry >= P(uint32_t, r, 0xc) - 1u)
+        return 0;
+    int32_t at = (int32_t)(I(uint16_t, 0xbf22) * ry + rx);
+    radar_plot(at, c, which);
+    return at;
+}
+
+/* 0x10050d3e: the colour of unit `u`'s radar dot. Outside a network game (or in mode
+ * +0xe098 1): the local player's own 0xdd (0x5b while +0x1c5 is still ahead of the
+ * tick), others 0x77, or with `all` 0xbe, a hidden one (+0x3e bit 16) none (0). In a
+ * network game the owner's colour (0x1013a638 by +0x1ba2), 0x5b likewise, and none for a
+ * hidden enemy without `all`. */
+uint8_t __cdecl radar_dot_colour(const uint8_t *u, int32_t all)
+{
+    uint8_t c = 0x77;
+    if (!I(int32_t, 0x175) || I(uint8_t, 0xe098) == 1) {
+        if (P(uint8_t, u, 0x14) == I(uint32_t, 0x1b65)) {
+            c = 0xdd;
+            if (I(uint32_t, 0x17dd) < P(uint32_t, u, 0x1c5))
+                c = 0x5b;
+        } else if (!all) {
+            if (P(uint32_t, u, 0x3e) >> 16 & 1)
+                c = 0;
+        } else {
+            c = 0xbe;
+        }
+        return c;
+    }
+    c = G(uint8_t, 0x1013a638 + I(int32_t, P(uint8_t, u, 0x14) * ISO_PLAYER_SIZE + 0x1ba2));
+    if (I(uint32_t, 0x17dd) < P(uint32_t, u, 0x1c5))
+        c = 0x5b;
+    if (P(uint8_t, u, 0x14) != I(uint32_t, 0x1b65) && !all && (P(uint32_t, u, 0x3e) >> 16 & 1))
+        c = 0;
+    return c;
+}
+
+/* 0x10050e74: unit `u`'s radar dot moves: the old one (+0x98) goes, and a new one is drawn
+ * unless there is no radar picture, the local player doesn't see the unit (+0x2f), or
+ * without `all` it is gone into something (+0x10e bit 3) or a hidden one in state 'M';
+ * structures 0x84-0x87 get none without `all`. 0 for a refinery (type 0x5c), else 1 */
+int32_t __cdecl radar_unit_moved(uint8_t *u, int32_t all, int32_t which)
+{
+    if (P(int32_t, u, 0x10) == 0x5c)
+        return 0;
+    radar_plot(P(uint16_t, u, 0x98), 0, which);
+    P(uint16_t, u, 0x98) = 0;
+    if (!P(int32_t, I(uint8_t *, 0xbf06), 0x20) || !((1u << (I(uint8_t, 0x1b65) & 0x1f)) & P(uint8_t, u, 0x2f)) ||
+        ((P(uint32_t, u, 0x10e) >> 3 & 1) && !all) ||
+        ((P(uint32_t, u, 0x3e) >> 16 & 1) && P(uint8_t, u, 0x147) == 'M' && !all)) {
+        P(uint16_t, u, 0x98) = 0;
+        return 1;
+    }
+    uint8_t c = radar_dot_colour(u, all);
+    if (P(int32_t, u, 0xc) < 0x84 || P(int32_t, u, 0xc) > 0x87 || all)
+        P(int16_t, u, 0x98) = (int16_t)radar_dot(P(int16_t, u, 0x52), P(int16_t, u, 0x54), c, which);
+    return 1;
+}

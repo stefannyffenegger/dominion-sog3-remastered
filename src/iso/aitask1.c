@@ -2,6 +2,8 @@
  * by the task's type) and the functions that create those tasks: recon (type 1), scanning for
  * threats (0), building (2), the base's buildings (0xb) and type 0x16. */
 #include "iso_core.h"
+#include "unitinfo.h"
+#include "aibase.h"
 #include "aitasks.h"
 #include "aisquads.h"
 #include "aibuild.h"
@@ -25,7 +27,6 @@
 #define base_check_buildings ORIG(void(__cdecl *)(int32_t, int32_t), 0x10092ade)
 #define base_check_repairs ORIG(void(__cdecl *)(int32_t, int32_t), 0x10092c44)
 #define unit_set_order ORIG(void(__cdecl *)(uint32_t, int), 0x1009ce9f)
-#define unit_set_flag ORIG(void(__cdecl *)(uint32_t, int), 0x1009fc30)
 #define player_men ORIG(uint32_t(__cdecl *)(int32_t), 0x100a04d3)
 #define squad_new ORIG(int32_t(__cdecl *)(int32_t, int, int, int), 0x100c0462)
 #define squad_add_target_ ORIG(void(__cdecl *)(int32_t, int32_t), 0x100c1344)
@@ -101,7 +102,7 @@ int32_t __cdecl task_recon(int32_t t)
             uint8_t *u = I(uint8_t **, ISO_UNITS)[TARGET(k, 0x20)];
             if (P(uint8_t, u, 0x196) == 0x1e || P(uint8_t, u, 0x196) == 0x23) {
                 unit_set_order((uint32_t)TARGET(k, 0x20), '(');
-                unit_set_flag((uint32_t)TARGET(k, 0x20), 1);
+                unit_action_on_off((uint32_t)TARGET(k, 0x20), 1);
                 sent = 1;
             }
         }
@@ -202,10 +203,8 @@ int32_t __cdecl task_base(int32_t t)
 
 #define task_next_ ORIG(int32_t(__cdecl *)(int32_t), 0x1004bb2c)
 #define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
-#define target_to_base ORIG(void(__cdecl *)(int32_t, int32_t, uint32_t, int32_t, int), 0x10093150)
 #define squad_review ORIG(void(__cdecl *)(int32_t, int32_t, int), 0x100933da)
 #define ai_build_done ORIG(void(__cdecl *)(int32_t), 0x1005e21d)
-#define can_build ORIG(int(__cdecl *)(int32_t, int32_t, uint32_t, int), 0x1009e9a3)
 #define player_men_total ORIG(int32_t(__cdecl *)(int32_t), 0x100a0285)
 
 /* 0x10062630: the reserves task (type 0xe), unless the player has one already (-1) */
@@ -237,7 +236,7 @@ int32_t __cdecl task_reserves(int32_t t)
         squad_add_target_(TASK(t, 0x38), target);
         uint32_t n = (uint32_t)TASK(t, 0x64);
         TASK(t, 0x64)++;
-        target_to_base(target, base_squad, n, TASK(t, 0x64) % 6, 1);
+        ai_send_to_base(target, base_squad, n, TASK(t, 0x64) % 6, 1);
         TASK(t, 0x48) = -1;
         TASK(t, 0x2c) = 2;
         state = 2;

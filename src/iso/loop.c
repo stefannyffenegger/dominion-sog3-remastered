@@ -2,6 +2,10 @@
  * hidden, the unit under the mouse, the cursor, effects, the interface), the map
  * editor's loop, the debug sprites, "next unit" and selecting groups. */
 #include "iso_core.h"
+#include "pickat.h"
+#include "netexports.h"
+#include "buildtick.h"
+#include "groups.h"
 #include "status.h"
 #include "radarmap.h"
 #include "healthbar.h"
@@ -17,23 +21,16 @@
 /* not rewritten yet (names ours, provisional) */
 #define IsoBriefingScreen ORIG(void(__cdecl *)(uint8_t *, int), 0x1005b438)
 #define IsoShowObjects ORIG(void(__stdcall *)(uint8_t *, int), 0x100ae0ae)
-#define IsoNetWindow ORIG(void(__stdcall *)(uint8_t *, int, int, int), 0x10046d25)
 #define IsoSetFollowUnit ORIG(void(__cdecl *)(uint8_t *, int), 0x10055f9f)
 #define BF_BlastText                                                                         \
     ORIG(int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int), 0x101120b6)
-#define unit_cost ORIG(void(__cdecl *)(int, int *, int *), 0x100a5423)
 #define radar_update ORIG(int(__cdecl *)(void), 0x100a25d0)
-#define objectives_window ORIG(void(__cdecl *)(int), 0x10047656)
 #define unit_shade ORIG(int(__cdecl *)(uint16_t), 0x10076ca3)
 #define unit_shade_done ORIG(int(__cdecl *)(uint16_t), 0x10076af2)
 #define structure_shade ORIG(int(__cdecl *)(uint16_t), 0x10076e53)
-#define unit_draw_hidden ORIG(int(__cdecl *)(uint8_t *, uint32_t, int), 0x10050e74)
 #define unit_effects ORIG(int(__cdecl *)(uint32_t), 0x1006d672)
-#define find_event_pos ORIG(int(__cdecl *)(int *, int *, int, int), 0x1005c77a)
 #define unit_selectable ORIG(int(__cdecl *)(uint16_t), 0x100f4167)
 #define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
-#define group_clear ORIG(void(__cdecl *)(uint32_t), 0x10095214)
-#define group_made ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1009519a)
 
 #define HSL I(void *, ISO_HSL)
 #define APP I(void *, ISO_APP)
@@ -134,7 +131,7 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
                     radar_plot(P(uint16_t, u, 0x98), 0, 0);
                     P(uint16_t, u, 0x98) = 0;
                 } else {
-                    unit_draw_hidden(u, allied, 0);
+                    radar_unit_moved(u, allied, 0);
                 }
                 continue;
             }
@@ -150,7 +147,7 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
             P(uint32_t, u, U_FLAGS) &= 0xffffffbf;
         }
         if (I(int, 300))
-            unit_draw_hidden(u, allied, 0);
+            radar_unit_moved(u, allied, 0);
         uint16_t hit;
         if (over_map && (!over || !over_unit) && mouse_over_unit((uint16_t)id, &hit)) {
             over = hit;
@@ -179,7 +176,7 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
                 a = type_value(P(int32_t, iso_unit((int)over), U_ID_TYPE), 0x28);
                 b = type_value(P(int32_t, iso_unit((int)over), U_ID_TYPE), 0x2c);
             } else {
-                unit_cost((int)over, &a, &b);
+                sell_worth((int)over, &a, &b);
             }
             uint8_t c = G(uint8_t, 0x10118a5c + I(uint8_t, local * ISO_PLAYER_SIZE + 0x1b9f));
             char text[80];
@@ -253,9 +250,9 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
     if (I(int, 0x175))
         messages_draw();
     if (I(int, 0x1af1))
-        IsoNetWindow(iso, 2, -1, -1);
+        IsoNetWindowC(iso, 2, -1, -1);
     if (I(int, 0xbe71))
-        objectives_window(I(uint32_t, 0xbec1) < I(uint32_t, 0x17dd));
+        net_info_draw(I(uint32_t, 0xbec1) < I(uint32_t, 0x17dd));
     if (I(int, 0xcd8a))
         countdown_draw();
     return 1;
@@ -335,7 +332,7 @@ int __stdcall IsoFindNextUnit(uint8_t *iso, uint32_t start, uint32_t player, int
     int pass = 1, match = 0;
     if (kind == 10) {
         int x, y;
-        if (find_event_pos(&x, &y, (int)player, 0))
+        if (group_middle(&x, &y, (int)player, 0))
             view_scroll_to(x, y);
         return 0;
     }
@@ -457,7 +454,7 @@ int __stdcall IsoSelectGroup(uint8_t *iso, uint32_t player, uint32_t kind, int m
             P(uint16_t, u, 0x1ab) = 0;
         }
     }
-    group_clear(kind);
+    group_clear_leader(kind);
     /* original: counts by the given player but takes the local player's selection */
     uint32_t leader = 0;
     uint16_t j;
@@ -469,11 +466,11 @@ int __stdcall IsoSelectGroup(uint8_t *iso, uint32_t player, uint32_t kind, int m
         if (P(int32_t, u, U_CLASS) == 0xc) {
             leader = id;
             if (P(uint8_t, u, U_GROUP))
-                group_clear(P(uint8_t, u, U_GROUP));
+                group_clear_leader(P(uint8_t, u, U_GROUP));
         }
         P(uint8_t, u, U_GROUP) = (uint8_t)kind;
     }
-    group_made(kind, leader);
+    group_set_leader(kind, leader);
     DebugStr((const char *)ORIG_PTR(0x10118ac0), kind, (unsigned)j, leader);
     return SELECTED_N(player);
 }

@@ -2,13 +2,13 @@
  * the display mode, the unit name popup, the radar on and off, a unit's screen bounds,
  * and the countdown clock. */
 #include "iso_core.h"
+#include "textfmt.h"
 #include "view.h"
 #include "loop.h"
 #include "screen.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define order_move ORIG(void(__cdecl *)(int, int, uint32_t, int, uint32_t, int, int), 0x100b39aa)
-#define time_split ORIG(void(__cdecl *)(uint32_t, uint32_t *, uint32_t *, uint32_t *), 0x1005cc4a)
 #define BF_BlastText                                                                         \
     ORIG(int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int), 0x101120b6)
 

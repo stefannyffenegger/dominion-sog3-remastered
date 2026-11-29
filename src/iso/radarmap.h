@@ -13,4 +13,8 @@ int32_t __stdcall IsoUpdateRadarFogBitmap(uint8_t *iso, uint32_t x0, uint32_t y0
                                           uint8_t mask);
 int32_t __stdcall IsoCreateRadarScreenArea(uint8_t *iso);
 
+int32_t __cdecl radar_dot(int32_t x, int32_t y, uint8_t c, int32_t which);
+uint8_t __cdecl radar_dot_colour(const uint8_t *u, int32_t all);
+int32_t __cdecl radar_unit_moved(uint8_t *u, int32_t all, int32_t which);
+
 #endif

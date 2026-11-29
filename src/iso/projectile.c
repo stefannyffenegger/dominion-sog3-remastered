@@ -3,6 +3,7 @@
  * current frame, flying (turning, for guided kinds) towards the target until it reaches it
  * or its range or time runs out. */
 #include "iso_core.h"
+#include "clut.h"
 #include "healthbar.h"
 #include "sound.h"
 #include "threatmap.h"
@@ -171,7 +172,6 @@ int32_t __cdecl projectile_launch(uint32_t id, uint32_t unit, uint32_t x, uint32
 #define iso_cos ORIG(int32_t(__stdcall *)(uint8_t *, int32_t), 0x10070380)
 #define effect_end ORIG(void(__cdecl *)(uint32_t, int, void *), 0x1006b00a)
 #define unit_hit_flash ORIG(void(__cdecl *)(uint32_t, int), 0x10076de9)
-#define IsoSetBlitProc ORIG(void(__cdecl *)(uint8_t *, void *, int), 0x100944b2)
 #define effect_start                                                                         \
     ORIG(void(__cdecl *)(void *, int, int, int, uint32_t, int, int, int, int, uint32_t, uint32_t), 0x1006d9bd)
 #define UNIT_HIT_HANDLERS ((uint8_t *)ORIG_PTR(0x101545c8)) /* per unit type, 0x44 apart */

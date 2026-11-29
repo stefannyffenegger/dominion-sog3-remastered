@@ -1022,6 +1022,777 @@ Checked (part 281): single player stays equal up to the known forks (952-990); t
 
 Checked (part 282): single player stays equal up to the known forks (952-990); the 2-player matches and the base test stay within the earlier baselines. One destroy run (po) came out just past them (health 76, gap 36); two reruns gave 36/0 and 26/10, so it was noise.
 
+### Part 283: finding a path across map sectors (`sectorpath.c`, 15 functions, 0x1008deb1-0x1008eea3)
+* **`sector_path_find` (0x1008deb1):** the path that `path_smooth` then smooths.
+  * Both ends are first joined to the sector graph. A point in an area (cell value below 0x80) becomes a new node, numbered from `sector_count`, linked to each of the area's sectors at its rounded distance; a link of distance 0 is dropped, but its entry is left in the list. A point on a sector (0x80-0xfd) is that sector.
+  * An end off the sector map first moves towards the other end (`spath_nearest_cell`: steps of 32, then of 0x1011318c).
+  * Ends in the same cell, or directly linked, give a one-point path.
+* **`spath_search` (0x1008e58e):** A* from the destination towards the start. The estimate is the x plus y distance, and costs are floats.
+  * The open list is sorted by estimate, a new node going after equal ones; the closed list is pushed at the front.
+  * A closed node is opened again when a shorter way reaches it.
+  * The search ends at the first node linked to the start, and the chain of parents runs from the start to the destination.
+* **Helpers (0x1008e771-0x1008ee49):** the node pool (100 nodes of 0x28 bytes at 0x1014946c; taking a node is unchecked), the estimate, and popping, inserting, finding and removing on the two lists.
+* `pathfind.c` was already the name of the cell-grid path finder (part 138), hence `sectorpath.c` and the `spath_` prefix. When this part was written, that file was briefly overwritten by mistake; it was restored from git before anything was built or committed.
+
+Checked (part 283): single player stays equal up to the known forks (952-990); the 2-player matches and the base test stay within the earlier baselines.
+
+### Part 284: the edge walk, AI build wishes and base squad, blitter effects, numbered group leaders (11 functions, 0x1008fa3f-0x100958a8)
+* **`edge_walk` (0x1008fa3f), in `pathsmooth.c`:** walks a sector's edge path from a point for a cell less occupied than the last. Cells with units on them don't count towards the limit, and the first free cell after one is taken. With `mark`, it marks the cell found as occupied.
+* **`ai_build_wishes` (0x10091a42), in `aibase.c`:** the 16 build wishes for a kind. They come from the table at 0x10151018, by the kind's row and the player's tech tier (+0x1baa / 13, at most 1). A wish above the base squad's limit that can't be built spills over to cheaper kinds, in a fixed order and with weights 1-3.
+* **`ai_set_base_squad` (0x100921f5) and `ai_send_to_base` (0x10093150):** the player's base squad (+0x121, -1 for the default), and sending a target's unit to the meeting point of the squad's n-th target.
+  * The ORIG names `base_select`, `ai_group_free` and `target_to_base` are replaced.
+* **`IsoSetBlitProc` (0x100944b2), in `clut.c`:** sets the game-state pointer, then a sprite's blitter effect by its kind (0x12f, 0x194, 0x1f9, 0x25e, 0x2c3). Most of these effects depend on +0x120 being set; 0x1f9 depends on +0x13c.
+* **Numbered groups (0x1009514b-0x100955bf), in `groups.c`:**
+  * `group_leader`, `group_set_leader` and `group_clear_leader` read and set a group's leader.
+  * `group_new_leader` picks a new leader: the first member of unit class 0xc-0xf.
+  * `group_follow`: the other ground members drop their targets and follow the leader.
+  * The ORIG names `group_busy`, `group_made`, `group_clear` (`loop.c`, `idle.c`) and `unit_follow` (`click.c`, which clashed with 0x10075f93) are replaced.
+* **`unit_send_back` (0x100958a8):** sends a unit back.
+  * First choice: the first of its player's units with flag 0x100000; it then waits there.
+  * Otherwise: the player's rally point.
+  * Otherwise, if asked: the nearest held key target.
+
+Checked (part 284): the 2-player matches and the base test stay within the earlier baselines. Single player came out at 951, 847 and 857 in the round, all early; three reruns on the same install gave 952-990, so it was noise.
+
+### Part 285: the sector table, adding and linking sectors (`pathtable.c`, 10 functions, 0x100988d9-0x1009a4ad)
+* **The path table's layout** is now written out at the top of `pathtable.c`. In brief:
+  * cells below 0x80 are areas (0x2a bytes: a count, then 20 sector numbers);
+  * cells 0x80-0xfd are sectors (0x46c bytes: a box, a centre, 20 links of sector and distance, and up to 128 edges of cell and point).
+* **Accessors:** `path_area`, `path_sector` and `path_sector_count` (0x100988d9-0x10098952) replace ORIGs in `sectorpath.c` and `pathsmooth.c`.
+* **`sector_corridor_clear` (0x100989da):** walks a sector's line from its first point to its second, in steps of 4, with probes 6 to each side. It gives 0 if a probe meets a cell that is neither a sector nor off the table. Cells with a unit on them are checked even when open.
+* **`sector_check` (0x10098dd4):** runs on each sector as a map loads (it was `choke_point_done` in `scenario.c`). A line sector (more than one edge) whose corridor isn't clear brings up "This map needs to be resaved. Notify the author". It also looks up the cells under its box's corners and tests them, but never uses the result.
+* **`sector_add` (0x1009904c):** puts a sector in the first free record, growing the table when none is free. Its centre is the middle of its box, snapped to its tile.
+  * In an area: it links to the area's sectors, at distances from its first corner rather than its centre, and joins the area.
+  * On another sector: it copies that sector's links and joins the first two areas holding it. Neither area is checked for being found.
+  * Every sector it links to links back.
+* **`sector_link` (0x10099cc3)** links two sectors both ways. **`sector_add_pair` (0x10099e8a)** adds two linked one-point sectors, each with a single edge on its cell.
+* **`sector_edge_find` and `sector_edge_nearest` (0x1009a456, 0x1009a4ad):** a sector's edge on a cell, or the edge whose cell number is nearest. The nearest is by cell number alone, so it can be across the map.
+* The name `sector_line_clear` was already taken (recon, 0x10015b7e), hence `sector_corridor_clear`.
+
+### Part 286: small unit and AI lookups (`unitinfo.c`, `aislots.c`, 8 functions, 0x1009c84d-0x1009eeb4)
+* **`ai_action` (0x1009c84d):** an AI script action record (12 bytes each, at 0x101533a0), used by `ai_rule_run`.
+* **Kind costs (0x1009d9cd, 0x1009da9a):** a kind's materials and men costs, values 0 and 1 of its row in the economy table (iso+0x18ec).
+* **`unit_type` (0x1009dce7):** a unit's type. `aibase.c` called it `kind_table_row`, and `ai_build_wishes`'s `kind` turns out to be a unit id.
+* **`unit_is_wall_piece` and `unit_is_structure` (0x1009e845, 0x1009ed8d):** kind 0x88-0x9c, and type 0x40 or above. `unit_is_wall` (types 0x40-0x43) was taken.
+* **`can_build` (0x1009e9a3):** whether a player can build kind×4+side.
+  * Kinds 5 and 0x16 are never buildable.
+  * With the check flag, a kind whose resource value (+0x20) is negative isn't buildable either, except kind 0xf.
+  * Otherwise the tech tree decides (0x100a37fa, still original).
+* **`unit_repair_blocked` (0x1009eeb4):** flag 0x100 is set, or the level (+0x30) isn't 1. It's the same test as the repair button's.
+  * `aibase.c` called it `unit_building`, and `aiglue.c` called it `unit_busy`; the AI skips such units when rebuilding and when picking units.
+
+### Part 287: the AI's build, attack, infect and move wrappers, selling (`unitinfo.c`, 8 functions, 0x1009f224-0x1009ff5a)
+* **`start_build` and `cancel_build` (0x1009f224, 0x1009f266):** wrappers of `IsoInitBuildStart` and `IsoCancelBuild` (both ported in part 289). A build is cancelled by the kind's value at +0xcc of the resource table.
+* **`unit_place_new` (0x1009f6e0):** a wrapper of `IsoAddUnit`.
+* **`ai_unit_attack` (0x1009f71f):** sends a unit to attack, unless:
+  * it already has that target (+0x17d);
+  * it is in state 'E' or '&';
+  * it can't attack the target.
+  * It prints "NEW AI TARGET" to the debug output. Several ORIG names were `unit_guard`, which clashed with 0x100e80fa.
+* **`ai_unit_infect` (0x1009f8ec):** an engineer (type 0x10-0x13) goes to infect a structure (type 0x40-0x87). It sets flag 0x1000, the target, and action 0x41.
+* **`unit_move_ai` (0x1009fa73):** moves member k of n to a point.
+  * It takes a formation spot: how 3 for a lone unit, 0 for the first member, 1 for the others.
+  * It moves with a random spread of 0-4, and the formation is reset after the last member.
+  * The original passes the spread with stale upper bits. Only the low 16 bits are used, so ours passes them clean.
+* **`unit_action_on_off` (0x1009fc30):** gives a unit action 0x28 (on) or 0x1e (off).
+* **`IsoSellUnit` (0x1009ff5a):**
+  * Refused in states 0x14 and 'O', and in 'L', ' ' and '!'. The last of these is tested twice on the current state and never on the next one.
+  * A wall piece is wrecked (0x100b2953) and its occupants are put out.
+  * Any other structure gets flag 0x100000 and the next state 0x14, and the local player hears the selling voice.
+  * The ORIG `sell_unit` in `netrequest.c` and `netsellin.c` is replaced.
+
+Checked (parts 285-287): the 2-player matches and the base test stay within the earlier baselines; single player 970-990 and 950. One destroy run's health count (77) was just over its range.
+
+### Part 288: rebuilding, meeting points, healing, the tech tree's test (`playerinfo.c`, 8 functions, 0x100a0339-0x100a37fa)
+* **`can_rebuild` (0x100a0339):** the AI may rebuild a kind if it is a structure (0x40-0x83), has a repair entry (iso+0x1980), and the player can repair it (0x100a60bb, still original).
+* **Small helpers:**
+  * `ai_unit_mark` (0x100a03cf) wraps 0x100e90da.
+  * `game_clock_17dd` (0x100a0513) returns the game clock.
+* **Meeting points:**
+  * `unit_send_to_meeting` (0x100a10e5) sends a unit to a meeting point through 0x100a1196, unless it is in state 0xd. It was `fn_100a10e5` in `unitstate.c` and `vehstate.c`.
+  * `unit_go_to_meeting` (0x100a13e9) moves a unit there in formation. Once the move is given, the unit leaves its partner (+0x9a) and gets state and action 0x1e.
+* **`unit_heal` (0x100a214a):** adds the type's +0x14 to the unit's health, up to its maximum, and updates the health bar.
+* **`unit_health_share_98` (0x100a2550):** like `unit_health_share`, with the type's +0x98 percentage instead of +0x94. It was `health_badly_hurt` in `combat.c`, `netstatein.c` and `structplace.c`.
+* **`tech_allows` (0x100a37fa):** the tech tree's test. The kind must pass all of these:
+  * Without the check flag, its build slot must be free.
+  * It must be allowed at the player's tech tier (iso+0x1968).
+  * Each of its up to 10 prerequisites (iso+0x18e4: a kind, +1000 for level 2) must stand at that level.
+  * Aircraft also need a landing pad.
+  * One exception: kind 0x50 passes on a missing prerequisite when the player has none of kind 0x50 yet.
+
+### Part 289: starting and cancelling builds (`buildqueue.c`, `buildtick.c`, 5 functions, 0x100a42bb-0x100a4fce)
+* **The build slot record** (0x31 bytes, four per player at iso+0x2ca + player×0xc4):
+  * +0 the kind;
+  * +4 the time;
+  * +8 set when the time is 1;
+  * +0xc and +0x10 the costs;
+  * +0x14 and +0x18 what was paid;
+  * +0x1c the script to run when done;
+  * +0x29 and +0x2d the script's arguments.
+* **`IsoSetMenMat`:** sets a player's men and materials.
+* **`IsoInitBuildStart`:** fills the kind's slot.
+  * The time is the kind's economy value 2, unless the call gives one, or 1 while the flag at 0x10153bd0 is set.
+  * For an upgrade, each unit of the base kind the player already has (at the needed level) takes a quarter off the time, except the first. The time is at least 1.
+  * The costs default to economy values 0 and 1.
+* **`upgrade_base` (0x100a474d):** an upgrade's base kind, which is the last of its prerequisites. A prerequisite of +1000 means it needs level 2.
+* **`build_script_run` (0x100a48d2, "ISO_RunBuildCompleteScript"):** runs a slot's script with its two arguments and how it ended (1 done, 2 cancelled, 0 from `IsoCancelBuild`).
+* **`IsoCancelBuild`:** gives back what was paid. For the local human player it also runs the script, then plays the "cancelled" wave (0x2a).
+
+### Part 290: selling, the tech level, the build tab, repairs (`buildtick.c`, 5 functions, 0x100a5240-0x100a60bb)
+* **`sell_worth` (0x100a5423, "ISO_CalcSellWorth"):** what a structure is worth when sold.
+  * Its kind's two costs (economy values 0 and 1), plus the upgrade's (10 and 11) from level 2.
+  * Scaled by its share of its health, then halved. The halving is a switch on the player's +0x1b9f whose four cases all give one half.
+* **`sell_refund` (0x100a5240):** pays that back over the selling time (type +0x90 − +0x8c steps): a share each step, and the remainders on the last step. Wall pieces get nothing back.
+  * The callers in `structtick.c` and `posttick.c`, and `unit_cost` in `loop.c` and `popupshow.c`, are moved off the ORIGs.
+* **Interface exports:**
+  * `IsoSetTechLevel` sets a player's tech tier.
+  * `IsoBuildingOnTabset` returns the kind in a player's build slot, or -1 when the slot is idle.
+* **`can_repair` (0x100a60bb):** whether a player's tech tier allows repairing or upgrading kinds 0x50-0x80. Each has its own row (0x28 + 0-9) of the tech table; other kinds give 0.
+  * `structcmd.c` called it `can_upgrade`.
+
+Checked (parts 288-290): the 2-player matches stay within the earlier baselines. Single player came out at 951, 952 and 847; the base test split the original from itself at 847 in the same round, so it is the known noise.
+
+### Part 291: a well's fill sprite, the local player (`wells.c`, 2 functions, 0x100a67c0 and 0x100a9fc8)
+* **`well_info_update` (0x100a67c0):** a mining structure's well sprite (+0x102) shows how full its well is.
+  * With no well (+0xfa < 0) it shows frame 0.
+  * Otherwise, with n one less than the sprite's frame count, it shows frame n − trunc(n × left ÷ total) (the well's +0xc and +0x10). When the frame changes, the sprite is moved to the structure's position and to one level above it.
+  * The callers in `mining.c`, `unitcreate.c` and `structtick.c` are moved off the ORIGs.
+* **`IsoGetPlayerId`:** the local player (iso+0x1b65).
+
+### Part 292: killing and deleting a map object (`objects.c`, 2 functions, 0x100ad9ea and 0x100adbde)
+* **`object_kill` (0x100ad9ea, "IsoKillObject"):**
+  * In a running network game it first tells the others (message 0xc55, through the unported 0x10040430). The message carries a flag for whether the object explodes.
+  * If the map has a destruction effect (iso+0xd9e2: sprite and frames), the object explodes with sound 0x11 unless `quiet`.
+  * Then it is deleted. `combat.c` called it `IsoRemoveObject`.
+* **`IsoDeleteObject`:** takes an object off the map.
+  * A well's object (0x104-0x107) frees its well record and erases it from the radar.
+  * An object that blocks cells (flags bit 0) clears them: with footprint 1, its cell and four neighbours; otherwise just its cell. Bit 0 stays where the tile itself blocks (iso+0xd755).
+  * A wall piece unit (type 0x88-0x9f) on one of those cells gets its footprint placed again.
+  * The sprite is stopped and its resource deleted. Returns 1 if the object was there.
+  * The callers in `groundobj.c`, `posttick.c`, `structtick.c` and `unitdelete.c` are moved off the ORIGs.
+
+### Part 293: placing a bridge (`bridgeadd.c`, 1 function, 0x100b0837)
+* **`bridge_add` (0x100b0837, "ISO_AddBridge"):** places a bridge (kinds 0x88-0x9f) one segment at a time.
+  * Each call makes one unit record, set up as `IsoAddUnitType` does. It then calls itself for the next segment, (±0x40, ±0x20) further along the direction.
+  * The segments are chained: +0xf8 the one before, +0xf6 the one after.
+  * The first segment takes the length from `IsoCheckBridgeFootprint` and becomes the start piece: type value +0x4c along directions 1 and 7, +0x48 along 3 and 5.
+  * The middle segments keep the kind. The last one (fewer than 3 left) becomes the end piece, using the other value.
+  * In a network game the ids come from the shared pool (0x10038540), which also gives the length, and the build is sent (0x100333ad) with a code: 0 the first segment, 1 a middle one, 2 the last.
+  * A placed bridge (built in the game) has its scouting redone once the last segment is down, and `bridge_link` (part 295) joins the path sectors at its ends.
+  * `unitcreate.c` called it `transport_create`.
+  * The original has an empty check on types 0x8c, 0x98, 0x90 and 0x9c (single player, no `a14`) that does nothing.
+
+### Part 294: a unit's colours (`unitcolor.c`, 2 functions, 0x100b1a78 and 0x100b1ce0)
+* **`sprite_color_set` (0x100b1ce0):** sets a sprite's colour map.
+  * The map's number comes from 0x10140e98 by kind (8 colours per kind) and the player's colour. A structure's extra object in look 2 or 3 uses the table at 0x10140e78 or 0x10140e88 instead.
+  * Each map is 0x400 bytes in the tables at 0x10140e70.
+  * A negative number means no map, or the neutral map at 0x101424d8 in a network game.
+  * `posttick.c` and `structtick.c` called it `fn_100b1ce0`.
+* **`unit_color_change` (0x100b1a78, "IsoInGameChangeUnitColor"):** recolours a unit and its health bar.
+  * A structure (kinds 0x40-0x9f) also recolours its objects +0x1c, and +0x20 and +0x24 (except bridges) in the given look.
+  * Then it marks the unit for redrawing (+0x2d = 2). `unittype.c` called it `net_unit_owner`.
+* `SpriteSetColorMap` is added to the engine import list (`src/engine/rtlib32.def`, `rtlib32.h`).
+
+### Part 295: unlinking an object, the path across a bridge (`playerstate.c`, 2 functions, 0x100b2715 and 0x100b2953)
+* **`object_unlink` (0x100b2715):** takes an object out of its sector's list. When the object is the first, the new first object keeps its back link (+0x10) to the removed one.
+* **`bridge_link` (0x100b2953):** in single player, joins the path sectors at a bridge's two ends (`sector_add_pair`), or parts them when it is destroyed (the unported 0x10099feb).
+  * The ends are found by walking the segments from the given one.
+  * Each end is moved off the bridge by the direction offsets at 0x1015738c-0x101573a6, chosen by type (0x8c, 0x90, 0x98, 0x9c).
+  * It writes "Build/Destroy bridge points" to the status text (iso+0xdea).
+  * `combat.c`, `netkill.c` and `unitinfo.c` called it `structure_wreck`, and `bridgeadd.c` and `sdlexec.c` called it `wall_link`.
+
+### Part 296: trimming a path's end (`pathtrim.c`, 1 function, 0x100b95dd)
+* **`path_trim_end` (0x100b95dd):** for kinds 0x10-0x13 under action 0x41 or 0x42 (from `pathstart.c`), pulls the last point of the unit's path back along its direction.
+  * It moves up to 10 cells, while the cell under the point is the unit's own (+0x17d in the cell's bits 16-27).
+  * On reaching the point before, it drops the last vector (`vector_link` to -3, `vector_free`) and carries on from the new last point.
+  * The unit's target point (+0x70/+0x72) and its vector +0x11b follow the moved point.
+
+### Part 297: boarding and getting out (`unitboard.c`, 2 functions, 0x100b9c83 and 0x100ba274)
+* **`board_start` (0x100b9c83):** sends a unit to board (or enter, bit 16) a target.
+  * It makes a vector 5 pixels above the target, or at the type's docking offset (type +0xb0) for the facing in +0x10e bits 10-11, flags it (+0xa bit 8), and ends the path there.
+  * With a path already set, the vector gets the time and goes on the end (`path_add_last`, part 309). Otherwise the unit follows it at once.
+  * A second vector at the same point follows. The unit is marked as boarding (+0x10e bit 4), heads for the target, leaves the selection and closes its popup.
+  * The target is marked as taken (+0x112 bit 0).
+  * Returns 0 when the unit is already boarding or the target is taken. A target that is gone stops the unit (action 0x1e).
+  * The callers pass a fifth argument that the original never reads. `netboard.c` and `unitstate.c` used the ORIG.
+* **`unit_leave_vehicle` (0x100ba274):** a unit gets out of a carrier and walks to a point.
+  * Its paths are cleared, and it appears 5 pixels above the carrier.
+  * A flagged vector at the point ends a new path (with the time when the unit already had a path), and a second one follows.
+  * It is marked as getting out (+0x10e bit 6, bit 15 cleared), targets the carrier, and takes order 0 and action 0x1e.
+  * Returns 0 when the unit is already getting out or no vector is free.
+
+### Part 298: the boarding actions (`boardact.c`, 2 functions, 0x100bc3cd and 0x100bc7df)
+* **`board_approach` (0x100bc3cd, action 0x41):** a unit makes for its target's docking point (type +0xb0, for the facing in +0x10e bits 10-11).
+  * A friendly target (own or allied) that is not marked (+0x3e bit 12) and has full health is not boarded; the unit gives up. It also gives up when the target is gone.
+  * While the unit is closer to the target than the docking point is, it moves to the point. When the move order succeeds, or the path is at its last vector, it switches to action 0x42.
+  * Otherwise it clears its cell mark (+0x5a: the bit from +0x10e bits 28-29 among the cell's bits 4-7) and boards (action 0x43).
+  * In a network game only the unit's owner runs it.
+* **`board_arrive` (0x100bc7df, action 0x42):** once the path is down to its last vector, the path and move state are cleared. A unit that has stopped then boards (action 0x43).
+* `unitstate.c` called them `fn_100bc3cd` and `fn_100bc7df`.
+
+### Part 299: a virus removed, getting into and out of a carrier (`boarded.c`, 3 functions, 0x100bd586-0x100bdab0)
+* **`virus_remove` (0x100bd586, "ISO_RemoveVirus"):** a structure (kinds 0x40-0x87) is no longer infected (+0x3e bit 12).
+  * Types 0x40-0x4c halt (`unit_halt`, part 314), and a power plant (0x80) recounts its grid.
+  * The AI hears of it (event 0xc, except for type 0x84), and with `announce` the player hears wave 0x34.
+  * When no other unit of that player and kind is infected, the player's flag for the kind (+0x2dcb + (kind − 0x40) / 4) is cleared.
+  * The local player's build options are redone, and the virus sprite (+0x4c) is removed.
+  * The switch on the type sets the same flag in every case, so the event, the wave and the options always follow. `unitdelete.c` called it `plant_lost`.
+* **`unit_boarded` (0x100bd8e8):** a unit is inside its carrier.
+  * It stops and takes order 0x50, state 0x50 and action 0x1e. It is marked as carried (+0x10e bit 15) and leaves the selection.
+  * It leaves the map: hidden, out of its sector, its paths dropped. Its type's handler at 0x101545ec is called with 2.
+  * The carrier's health bar is redrawn to show the load.
+* **`unit_got_out` (0x100bdab0):** a unit is out of its carrier (+0x17d).
+  * The carrier's load (+0xf3) drops by the unit's size (type +0xe4), not below 0.
+  * Unless the unit is under action 0xc, its target is cleared. It takes action 0x1e.
+  * `action.c` and `step.c` had it as `unit_leave_vehicle`, a name now used for 0x100ba274. `unitthink.c` used `fn_100bd8e8` and `fn_100bdab0`.
+
+### Part 300: moving units between squads (`squadmerge.c`, 5 functions, 0x100c179d-0x100c200a)
+* **`squad_take` (0x100c179d):** a unit (target) joins a squad. For an attacking squad (lists 4 and 5) it is first dropped from the player's targets, otherwise from its old squad.
+* **`squad_merge` (0x100c1858):** all of one squad's units join another. The emptied squad can be released.
+* **`squad_idle` (0x100c197b):** releases a squad.
+  * Every reference to it is cleared: the player's tasks on list 7 (+0x38, +0x40), squads on list 2 (+0x30, +0xdc), and the player record's +0x125 (its group is taken back), +0x127, +0x129, +0x12d and +0x131.
+  * It is taken off its list and put first on the free list. Returns the list's last squad.
+  * The clearing sits in a loop over the 8 players that only checks each one is active. Every pass clears the squad's own player, so the same work is done up to 8 times.
+* **`squad_fill` (0x100c1e64):** a squad takes units from another (the first that is not of kind 4) until its total +0x118, or +0x114, reaches the amount asked for, or the other runs out. Returns whether it got there.
+* **`squad_ready` (0x100c200a):** whether a squad is strong enough against the squad it is to fight (+0x30). If not, it tops up from its player's reserve group (+0x135):
+  * on list 2, up to twice the foe's +0x114, when its own +0x120 is the smaller;
+  * on list 7, when its +0x118 is below the foe's +0x114.
+* The callers in `aievent.c`, `aitask2.c`, `aisquads.c` and `squaddefend.c` are moved off the ORIGs.
+
+### Part 301: a computer player's squad orders (`squadorders.c`, 7 functions, 0x100c21e9-0x100c2c0d)
+* **`squad_attack_target` (0x100c21e9):** sends each unit of the squad (up to the first one that is gone) at a target's unit, and sets the squad's order (+0x14) to 6. The squad and its task (+0x1c, task +0x44) record the target.
+  * The original has separate branches for units of kind 4 and the rest, but both make the same call.
+* **`squad_attack_on` (0x100c23c8):** the same, for a squad already attacking. Units under action 0xb, 0x14 or 0x1f are left alone.
+* **`squad_go_to_target` (0x100c2765):** the squad's units follow a target's unit.
+* **`squad_retreat` (0x100c2858):** the squad's units go to the meeting point, sharing the spot found. +0x128 is cleared and the order is 5.
+* **`squad_set_target` (0x100c2a7e):** the units the squad wants (+0x8a, by kind) are those the AI would build against the target's unit (`ai_build_wishes`).
+* **`squad_take_kind` (0x100c2b2e):** a squad takes up to n units of one kind from another.
+* **`squad_arrived` (0x100c2c0d):** whether the squad has the units it wants.
+  * Missing units are taken from the player's reserve group (+0x135).
+  * Whatever is still missing is requested (type 6 for kinds 0-5, else 5, with the given priority, on behalf of the squad's task).
+* `aitask2.c` and `squaddefend.c` used the ORIGs.
+
+### Part 302: a vehicle reaching its next path node (`vehnode.c`, 1 function, 0x100c561e)
+* **`veh_next_node` (0x100c561e):** the "moving" handler (slot 0x101545d4 of the type table) for several vehicle types (0x22, 0x28 and on). It is reached only through that table.
+  * It works like `unit_next_node` (`pathadvance.c`), with three differences:
+    * the node's cell always gives up its mark, whatever the node's bit 9;
+    * at the end of the path a unit standing at its leg's end takes order 0. Otherwise it takes the order that ends its pose, from its own table (poses 1, 4, 6, 0xe, 0x10 → 0x11; 2, 3, 5, 0xd, 0xf → 0x12; 0x17 → 0x1a; 0x18 → 0x19; 0x20, 0x21, 0x4c → 0x4c; others 0);
+    * with `full` it also works the pose out again (`unit_pose`), sets flag bit 30 when the unit is still moving, and has its owner send the waypoint in a network game.
+
+### Part 303: drawing vehicles (`vehdraw.c`, 4 functions, 0x100c5c27, 0x100c67e7-0x100c6b6f)
+* **`veh_draw` (0x100c5c27):** the "draw" handler (slot 0x101545c0) for vehicle types 0x28 and on. In single player it skips units marked unchanged (+0x2d = 1).
+  * It sets the level (y + 10000) and the flip (+0x159, when +0x10e bit 8), puts the base frame (+0x145) into cel 0, and the facing frame into cel 0xe.
+  * Facing frame, for poses 0x26/0x27: types 0x2c-0x2f use the base frame. Others use type +0x90 + 0x60 + +0x157, or + (+0x156 − +0x157) for 0x27. +0x7c is cleared.
+  * Facing frame, for other poses:
+    * single player: +0x90 / 8 + +0x79 + 1;
+    * network game: +0x90 + +0x7c × 2, plus 1 with +0x193 bit 4;
+    * types 0x2c-0x2f: +0x90 + +0x7c × 9, plus the turret's step from 0x101589b0.
+  * It then places the sprite and sends the selection box message. A selected unit's box is coloured by whether it is the local player's, and shows its health bar frame (+0x8c by +0x159).
+  * A fresh unit (+0x2d = 2) is marked unchanged after the third game tick.
+* **`veh_offsets_set` (0x100c67e7):** the record at +0x36 takes the frame's offset pair from the table at iso+0x1964. It goes in +8/+0xc, or in +0x10/+0x14 when the unit is selected, and the other pair is cleared. The second argument (the facing frame) is never read.
+* **`veh_turret_tick` (0x100c697c):** moves a type 0x2c-0x2f unit's turret (+0x82) by its state (+0x7e):
+  * 2 raises it to 5, one step every other tick, then sets state 1;
+  * 3 lowers it to 0, one step every other tick, then sets state 0;
+  * 4 jumps it to 8, then sets state 5;
+  * 5 lowers it to 6, one step every fourth tick, then sets state 1.
+  * A change marks the unit for redrawing (+0x2d = 2, unless it is 4). `unitthink.c` used the ORIG.
+* **`veh_turret_dir` (0x100c6b6f):** the turret facing (+0x82) of a type 0x2c-0x2f unit, else 0.
+
+### Part 304: moving a blocked goal (`pathfind.c`, 1 function, 0x100c883f)
+* **`pf_goal_near` (0x100c883f):** for `path_find`, walks a line (Bresenham) from the goal cell towards the start and moves the goal to the first free cell on it (bits 0, 1 and 3 clear).
+  * Returns 0 when the walk reaches the start's column first (or its row, on a steep line).
+
+### Part 305: planning a patrol again (`patrolend.c`, 2 functions, 0x100cc9ca and 0x100ccb2b)
+* **`patrol_is_ours` (0x100ccb2b):** whether this game plans the unit's patrol. In a network game only the unit's owner does. `patrolsoldier.c` called it `soldier_stuck`.
+* **`patrol_redo` (0x100cc9ca):** a unit plans its patrol again, unless it is already on its way (+0x1cd bit 3).
+  * Its cells give up their marks, and the patrol order starts afresh. The old way is kept unless +0x1cd bit 5 or 8 is set.
+  * When that works the unit is marked set up (+0x10e bits 2 and 25, +0x1cd bit 3) and heads for its vector +0x11b.
+  * Like other callers of `patrol_order`, it passes the unit id with the record pointer's upper half above it. It passes the way as −1, where the decompile shows 0xffff.
+
+### Part 306: patrol leg geometry (`patrolgeom.c`, 2 functions, 0x100cda4a and 0x100cdb3a)
+* **`leg_side` (0x100cda4a):** returns 2 when one point lies ahead of another along a direction (0, 1, 7: x up; 2: y up; 3-5: x down; 6: y down), else 1.
+  * For directions 2-5 the x87 test also counts an unordered comparison (a NaN) as ahead, so the port writes those compares as `!(a >= b)`.
+* **`leg_widen` (0x100cdb3a):** spreads a point into a crossing 20 wide across a direction. The second point gets the far side and the first moves to the near side, 10 each way (0x101132d0).
+* Both are called only from unported code (0x100cce21, 0x100d0622, 0x100d0bf2).
+
+### Part 307: two switched-off patrol helpers (`patrolactive.c`, `patrolsoldier.c`, 2 functions, 0x100cf1d3 and 0x100cff4a)
+* **`patrol_legs_plan` (0x100cf1d3, 974 bytes):** only clears a unit's patrol leg count (+0x1e7) and jumps to its end. The leg planning after that jump is never reached.
+* **`soldier_unstick` (0x100cff4a, 653 bytes):** only clears +0x10e bit 2 and returns 1. The code after it (using 0x100d0bf2) is never reached.
+* `patrolveh.c` and `patrolsoldier.c` called them through the ORIGs (`fn_100cf1d3`, `soldier_unstick`).
+
+### Part 308: wall posts, bridges, a unit stopping (`unitrel.c`, 5 functions, 0x100d2624-0x100d2984)
+* **`unit_rec_is_post` (0x100d2624) and `id_is_post` (0x100d26a4):** whether a unit, by record or by id (1-1999), is a wall post (kinds 0x40-0x4f). The name `unit_is_post` is already taken by 0x100787e3. `patrolcell.c` and `patrolblock.c` called `id_is_post` `is_post`.
+* **`unit_is_bridge` (0x100d2792) and `id_is_bridge` (0x100d27d8):** whether a unit, by record or by id, is a bridge (types 0x88-0x9c).
+  * `patrolveh.c`, `patrolend.c` and `soldiercheck.c` called `id_is_bridge` `fn_100d27d8`. The comment in `patrolend.c` that called it "not passable" now says what it tests.
+* **`unit_idle` (0x100d2984):** a unit stops where it is.
+  * Its patrol way and hold are cleared, and its target point becomes its own position (+0x360/+0x362 = 0x8300, no legs).
+  * Its type's "arrived" handler (0x101545f8) runs with 0xb, or with 0x10 when +0x3e bit 18 is set. Like the others, it passes the id with the record pointer's upper half above it.
+  * `pathstart.c` used the ORIG.
+
+### Part 309: a node at the end of a path (`pathlink.c`, 1 function, 0x100d45f7)
+* **`path_add_last` (0x100d45f7):** puts a node at the end of a unit's path (+0x113 its first node), keeping whatever end marker the old last node had. Returns 0 without the unit. `unitboard.c` used the ORIG.
+
+### Part 310: replacing nodes of a saved path (`pathappend.c`, 2 functions, 0x100d4f51 and 0x100d51bb)
+* **`path_after` (0x100d4f51):** one node takes the place of another (or of the first) in a unit's saved path (+0x119; +0x11b follows).
+  * The new node keeps the old one's bit 6. The old node gives up its cell's mark (unless its bit 9) while +0xe113 is set, and is freed.
+  * Without a saved path the node is added as a path of its own. Returns 0 when the old node is not on the path.
+* **`path_put_after` (0x100d51bb):** a list of nodes replaces the saved path from a given node (or the first).
+  * The nodes from there that are marked as stops (bit 0), and the one after them, are dropped: their cells are unmarked and they are freed. +0x11b moves to the list if it pointed at one of them.
+  * The rest of the old path is joined after the list's end. Without a saved path, or when the node is not on it, the list is added as a path of its own.
+  * When the walk runs off the end, the original still reads the cell of node k < 1 before deciding not to free it. The port does the same.
+* `patrol.c`, `unitmove.c` and `waypath.c` used the ORIGs.
+
+### Part 311: range and facing (`unitaim.c`, 3 functions, 0x100d99ca-0x100d9fa9)
+* **`unit_within` (0x100d99ca):** whether a unit is within n times its range of another unit's target point (+0x70/+0x72), or of its position with +0x193 bit 6.
+  * The range comes from the table at iso+0x1990 (by +0xe6, column 1) and is at least 0xe1.
+  * The distance (the CRT square root, truncated) is kept in +0xc2.
+  * `unitstate.c` and `unitkeep.c` called it `fn_100d99ca` and `unit_follow_near`.
+* **`unit_aim_target` (0x100d9ead):** the facing (0-47) from a unit to its target (+0x17d), from `iso_angle` / 0x4b. Returns whether the unit faces it, allowing the given slack.
+* **`facing_turn` (0x100d9fa9):** which way to turn from one facing to another: 1 or −1, the shorter way, or 0 when they are equal. With `fast` the step is doubled when the facings are 2-46 apart. (`unitthink.c` already has a static `turn_step`.)
+* `posttick.c`, `unitattack.c` and `unitthink.c` used the ORIGs.
+
+### Part 312: no longer going for the target (`unitstand.c`, 1 function, 0x100dbcbb)
+* **`unit_stop_attack` (0x100dbcbb):** a unit stops going for its target.
+  * A unit in a hold or chase (+0x193 bit 2 or 3) gives back its path, from its current vector on, or all of it when it has no path.
+  * +0x1ab is cleared, along with +0x193 bits 2, 3, 5 and 6.
+  * `orders.c` and `pathstart.c` used the ORIG, and `unitinfo.c` called it `ai_target_note`.
+
+### Part 313: engaging a target (`unitattack.c`, 1 function, 0x100db772)
+* **`unit_engage` (0x100db772):** a unit engages its target.
+  * In range, a unit not holding fire (+0x195 bit 0) turns towards the target, and opens fire (action 0x14) once it faces it.
+  * Types that turn in steps (type +0xb4) use `unit_aim_target`, with slack 1 for types 0x44-0x47 against kinds 0x30-0x37. Others use `unit_faces_target`.
+  * Out of range it ends the attack and looks for another target in its group (+0x1a1, through the unported 0x100da582).
+  * Returns 0 when it cannot engage: a structure (kinds 0x40-0x9f) without its attack pose (+0x147, +0x148), a carried unit (+0x10e bit 15), or another player's unit in a network game.
+  * `unitstate.c` and `vehstate.c` used the ORIG.
+
+### Part 314: a unit halting (`unitheal.c`, 1 function, 0x100dbe86)
+* **`unit_halt` (0x100dbe86):** a unit halts. In a network game only its owner runs this.
+  * A hovercraft (kinds 0x30-0x37) stops through the unported 0x1008a1e1, and in a network game tells the others (0x10042902).
+  * Any other unit stops only if it is not boarding or getting in or out (+0x10e bits 4-6), and not under action 0x39.
+  * A carrier type (+0xe0) first halts the units in its cargo chain (+0xfa) that are not boarding or getting in or out either, and is no longer taken (+0x112 bit 0).
+  * Then the unit ends its attack, stops going for its target (+0x1ab; +0x193 bits 2, 3, 6, 7) and takes action 0x1e.
+  * A mobile unit (kind below 0x40) also restarts its patrol, and heads for its current vector (+0x74/+0x76), or stays where it is without one.
+  * The original passes each cargo id as a 16-bit value whose upper half is stack garbage. The callees only use the lower half, so the port passes the clean id.
+  * `boarded.c`, `vehcargo.c` and `commands.c` called it `unit_cmd_3000`.
+
+### Part 315: the free cells of a ring (`ringtest.c`, 1 function, 0x100ddf7f)
+* **`ring_cells` (0x100ddf7f):** collects up to n free cells of a ring around a point, in ring order, as {x, y} pairs. It uses the even- or odd-row table, as `ring_find_cell` does. Returns the number found. `startpos.c` used the ORIG for placing a start's units.
+
+### Part 316: the nearest threat (`unitkeep.c`, 1 function, 0x100dc3ca)
+* **`unit_find_threat` (0x100dc3ca, "ISO_FindNearestThreat"):** the nearest unit that threatens a player, seen from a unit (its player and position) or from a given player and point.
+  * A candidate must:
+    * be attacked by the player's units, and not be an ally;
+    * be seen by the player (+0x2f) and placed (+0x1b1);
+    * not be of class 1 (+0x84);
+    * be of the given type (unless −1);
+    * not be under action 0x23;
+    * be within the given range of the point, when a range is given.
+  * With mode −1 its threat value (0x1004d14f) must reach the minimum; with mode 0 its type value for the player's difficulty (+0x16) must.
+  * The nearest by its last distance (+0xc2) wins.
+  * `squadpick.c` called it `unit_find_near`.
+
+### Part 317: the main plant, a unit waiting (`mainplant.c`, `unitfollow.c`, 2 functions, 0x100e90da and 0x100e97ca)
+* **`main_plant_set` (0x100e90da):** makes a unit a player's main plant (iso+0xd6cb), where the units it builds come out. Player −1 means the local player.
+  * Only plants count (kinds 0x38-0x3b, 0x50-0x53, 0x64-0x67), and in a network game only the owner's call.
+  * Its +0x3e bit 26 is cleared. If it was the player's unit at 0xd6f9, another takes that place (`player_replace_d6f9`).
+  * With `send`, a network game is told (0x1003d74e).
+  * `buttons.c` and `playerinfo.c` called it `unit_set_d6cb`.
+* **`unit_wait` (0x100e97ca):** a unit waits where it is.
+  * Its leg ends are its position, and its facing stays (+0x79).
+  * Its path is put aside (+0x113 into +0x115, then −1) and the time is cleared.
+  * It is marked idle: +0x10e bits 24 and 31 off, bit 25 on; +0x15a and +0x123 cleared; +0x7d = 1.
+  * `unitblocked.c` used the ORIG.
+
+### Part 318: a path's last node, adding to a path (`pathadvance.c`, 2 functions, 0x100ea9f5 and 0x100eaa98)
+* **`path_last` (0x100ea9f5):** the last node of a unit's path (+0x113). Without a path it returns the first value that is not a node (0 or less), and −1 without the unit.
+* **`path_extend` (0x100eaa98):** puts a list of nodes on the end of a unit's path and ends it there (−3). Each node's use count (+8) goes up by one.
+  * The original links the list to whatever `path_last` returned unless it is 0, so a missing unit (−1) links node −1. The port does the same.
+  * A unit not yet moving (+0x2a) turns towards the list's first direction (+0x7a; +0x7b from the turn table at 0x1015b5e0; +0x7d = 8).
+  * With the debug flag (iso+0xeea bit 2) it writes the waypoint to the status text and the debug output.
+  * `unitfind.c` called them `patrol_point` and `patrol_path_set`, and `netpathin.c` called `path_extend` `path_replace`.
+
+### Part 319: setting up a repair, a bridge's first segment (`structrepair.c`, 2 functions, 0x100ee418 and 0x100ee92a)
+* **`repair_setup` (0x100ee418):** sets up a structure's repair from its kind's economy row:
+  * the time, +0xa4 (value 5, at least 1);
+  * the part already done, +0xa8: the time scaled by the health share, truncated;
+  * the men, materials and health that part stands for (+0xac, +0xb0 from values 3 and 4; +0xb4).
+  * Then the repair state and the animation are switched as +0x3e bit 1 says.
+  * `netstatein.c`, `structtick.c` and `posttick.c` called it `fn_100ee418`.
+* **`bridge_first` (0x100ee92a):** the first segment of a bridge, found by following +0xf8 back.
+  * Called on the second segment, it returns that segment itself. The walk returns the id it came from once the segment before has no back link, which is one step short there. From any later segment it reaches the first.
+  * `netstatein.c` and `structtick.c` called it `fn_100ee92a`, and `unitselectable.c` called it `wall_chain_head`.
+
+### Part 320: a structure blowing up and its damage look (`structdamage.c`, `structtick.c`, 3 functions, 0x100eb610, 0x100eb80a, 0x100ed14a)
+* **`structure_blow_up` (0x100eb610, "ISO_BlowUpBuilding"):**
+  * the explosion sound;
+  * the type's explosion (cel +0x68, frames +0x6c) above the structure (+0xba), flipped at random with the CRT `rand`;
+  * unless it is a bridge, the view shakes, more for its size and health.
+  * `events.c`, `posttick.c` and `structtick.c` called it `structure_destroy` or `fn_100eb610`.
+* **`structure_damaged` (0x100eb80a):** a structure was hit.
+  * In an attack, open or closing pose (0x14, 0x16, 0x4c, 0x4f) nothing happens. Otherwise its health bar shows the hit and the local player's alarm (iso+0xd696) goes off.
+  * At full health its repair ends: +0x3e bit 2 is cleared, and bit 15 too without bit 1. A power plant recounts its grid.
+  * Then its look (+0x148), by two health thresholds:
+    * above `unit_health_share`, sound (1). When it was not sound before, an upgraded one's extra object goes back to frame 7, the structure is shown again, and its effects are cleared;
+    * above `unit_health_share_98`, damaged (2);
+    * else badly damaged (3).
+  * `structtick.c` and `unitcreate.c` called it `fn_100eb80a` and `plant_damaged`.
+* **`struct_attachments_adjust` (0x100ed14a, "ISO_AdjustDamagedStructAttachments"):** an upgraded structure's extra objects follow its look. +0x24 is hidden, +0x20 shows the base frame, and the structure is shown again (mode 2).
+
+### Part 321: a unit coming out of its plant (`plantexit.c`, 1 function, 0x100e80fa)
+* **`unit_exit_plant` (0x100e80fa):** a newly built unit leaves its plant (+0x9a).
+  * It heads for its player's rally point (+0x2db7/+0x2dbb, when +0x2dbf is set), or the plant's way out (`plant_exit_point`, part 322). The point is kept as its goal (+0x74/+0x76).
+  * It takes a free spot near the point (`formation_spot`, at a random facing from the CRT `rand`, with a second try without rings) and moves there.
+  * Once moving, it is no longer paired with the plant (+0x9a on both, +0x10e bit 18). It takes action 0xc, or with a rally point action 0xf and no target.
+  * When no way out or spot is found it tries again later (+0x1a7 = 0x10). Returns 0 only when no spot is found.
+  * In a network game, another player's unit only clears bit 18.
+  * `action.c` and `step.c` called it `unit_guard`.
+
+Checked (parts 291-321): the 2-player matches stay within the earlier baselines (one destroy run's position gap of 52 did not repeat: 0, 10 and 0 in the next round). Single player came out at 867, 951 and 949; see the next note.
+
+### Part 322: a plant's way out, a unit leaving its plant (`plantexit.c`, 2 functions, 0x100e761b and 0x100e7b9b)
+* **`plant_exit_point` (0x100e761b):** finds a cell outside plant `plant` from the point (*x, *y).
+  * It casts up to `tries` rays from the plant's cell, starting at direction *dir and turning by `turn` each time. *dir is left at the last direction and is not kept within 0-7, so directions 8-15 read past the step table at 0x1013b468 (see HIDDEN_AND_UNUSED.md).
+  * A ray walks over the plant's own cells and free cells. It stops at the first cell without bits 12/13 after it has passed some, or at the map edge (the ray is dropped). A cell of another object, or a wall (bits 8-11; with `pads` only a full wall), without bits 12/13 spoils the ray.
+  * Pass 1 takes the cell where the ray stops, pass 2 one step to the side (direction - 2), pass 3 one step to the other side (direction + 2; for direction 7 the table gives no step).
+  * The cell must be on the map and free (bits 0, 1, 3, 12, the object; walls only with `pads`). *x and *y become its centre in screen terms, and the cell is marked when tile marks are shown (+0xeea bit 0).
+  * Returns 0, or with `pads` the first side of the four without walls (bits 8-11 and 4-7), or -1 when nothing is found. The 7th argument is never read, and a first map test before each ray is overwritten before use.
+* **`unit_leave_plant` (0x100e7b9b):** a unit in a plant (+0x9a) comes out.
+  * Without the plant it dies (animation 0x20) and, the first time (+0x3e bit 30), counts as a loss in the score.
+  * From a plant of kind 0x45 or type 100-103, it first goes back to its group (`unit_send_back`) when the plant is its player's main plant (+0xd6cb); otherwise it looks over 8 rays. From any other plant it goes back to its group, or looks over 5 rays.
+  * The way out (with pad cells when its kind +0x32/+0x74 is 1) becomes its goal (+0x74/+0x76). It takes a spot near it and moves there, lets go of the plant (+0x9a on both) and takes state and action 0x1e. With no way out, or when the move fails, it tries again later (+0x1a7 = 0x10).
+  * In a network game, another player's unit only lets go of the plant (+0x9a, +0x10e bit 31).
+  * `action.c`, `step.c` and `unitthink.c` called it `unit_attack`.
+
+### Part 323: a refinery's power indicator, the repair icon, whether a unit is being repaired (`powericon.c`, `repairicon.c`, `unitselectable.c`, 4 functions, 0x100f33a0-0x100f4301)
+* **`refinery_indicator_add` (0x100f33a0, "ISO_AddRefineryPowerIndicator"):** a refinery gets its own loaded copy of its player's power indicator sprite (+0xbeee by +0x16) at +0xfe, with its data at +0x102. That copy becomes the last one made (+0x1858). Returns 0 when the copy has no data. `unitcreate.c` called it `refinery_setup`.
+* **`repair_icon_set` (0x100f365b, "ISO_SetRepairIcon"):** a unit's repair icon (+0x4e, a slot of the shared icon sprites) is put away. With `show`, a new one is taken and placed over the unit at level 23000, blinking between a frame and nothing: frame 3 or 5 (with or without the 4th argument), or 4 or 6 with the 2nd. The callers called it `unit_anim_start`.
+* **`repair_icon_is` (0x100f3951):** whether an icon slot shows a given frame (its sprite's +0x74). Returns 0 when there is no slot. Used to restart the icon only when its frame changes.
+* **`unit_repairing` (0x100f4301):** whether a unit is being repaired (+0x3e bit 2). For a bridge (types 0x88-0x9f with a segment before or after it), it is whether any segment is, starting from `bridge_first` and following +0xf6. Returns 0 for no unit or a missing segment. `click.c`, `mouse.c` and `popup.c` called it `unit_can_order`; there it decides, with the power check, whether a click with the repair cursor reaches `unit_repair`.
+
+### Part 324: a structure being built up (`structbuild.c`, 2 functions, 0x100ed918 and 0x100ee01c)
+* **`structure_build_start` (0x100ed918):** a structure starts being built (or built again, after an upgrade).
+  * Its player must have both costs of its kind (+0x18ec +0x28 against +0x1b97, +0x2c against +0x1b9b), except while the map is being set up (+0x17f5 = 1). Otherwise the local player hears which one is missing (0x24, 0x23), and the result is 0.
+  * In play (+0x17f5 = 4) the player hears 0x20, the structure speaks (10), and both costs are paid.
+  * It is marked as building (+0x3e bit 8) and gets its build object (0xaa + 2 × its side +0x16) at +0x20, coloured in a network game (not type 0x5c). In play with +0x154 set, its build level goes to 2, and +0xd696 is set when the local player's +0x1b69 is 1.
+  * While the map is set up it is finished at once: the build object shows frame 7, the finished object (build kind + 1) is added at +0x24 with its overlay, and the structure is complete (+0x30 = 2, bit 8 cleared, healed; a type 0x80 recounts its player's power). Returns 0 only when the finished object has no sprite.
+  * Its step time (+0x167) starts now. The last call is to `iso_debug_print` and is dropped.
+  * `netsellin.c` and `netupgrade.c` called it `structure_upgraded`.
+* **`structure_build_step` (0x100ee01c):** one step of the build-up, once the kind's step time (+0x32/+0xac) has passed since +0x167. The build object shows its next frame.
+  * At frame 7 the finished object is added. In play (+0x11c) it plays from its first frame to its kind's last (+0x1930 +4/+8), at the speed of the structure kind (+0x1980 +8 by type - 0x40). The structure is complete (+0x30 = 2, bit 8 cleared, its player's power recounted, healed).
+  * The step time is taken again, unless the build object or the finished object has no sprite.
+  * `structtick.c` called it `fn_100ee01c`.
+
+### Part 325: a grouped unit looking for a target (`unitscan.c`, 1 function, 0x100da582)
+* **`unit_scan_group` (0x100da582):** used by `unit_scan_targets` for units in a group and types 0x44-0x47, and by `unit_engage`. It looks through the same sectors (0x11: the 9 near ones and one further out) and the same "may attack" tests.
+  * Among the units it may attack, it picks the one with the least health (+0xd6, below 10000). Within one sector's list it stops at the first unit of types 0x10-0x13 (or, for types 0x44-0x47, of types 0x30-0x37), but the next sectors are still searched and can replace that pick.
+  * The pick becomes its target (`unit_attack_target`, +0x193 bit 8). Bit 0 is also set when the player is of kind 2 (+0x1b69); the original tests this per unit looked at, and the last value counts. Without a pick, a mobile unit waits 2 ticks (+0x198).
+  * Unlike `unit_scan_targets`, it has no special case for types 0x40-0x4f with +0x3e bit 12. With a target already, it only runs with `flags` bit 0 and does not prefer armed units.
+
+### Part 326: whether two patrol legs meet (`soldierway.c`, 1 function, 0x100d0622)
+* **`legs_meet` (0x100d0622):** whether leg i of unit u (a0 to a1) meets leg j of unit o (b0 to b1), for `patrols_collide`. It compares the two leg directions (+0x10 of each 25-byte leg).
+  * **Same direction:** the legs meet when b0 is not ahead of a0 (`leg_side`) and the units stand no further apart (`sqrt` of the squared distance) than the leg's step times 0x101132f8.
+  * **At right angles (4 apart):** a0-a1 is tested against b1 widened across the direction (`leg_widen`). If the crossing lies on that widened line but not within the leg, a1 widened is tested against b0-b1, and a meeting there also sets +0x1cd bit 8.
+  * **Otherwise:** both legs are stretched back and forward along their direction (step × 0x101132b8). If they cross within both, each unit's distance to the crossing (leg length × fraction + leg start, +0x11/+0x15) is compared. They meet when the distances are within the larger unit size (+0xb8/+0xba) of each other, or when the times (distance over speed +0x1d3) differ by less than that size over the lower speed.
+  * The x87 compares are kept, including the unrounded first product in the stretch and unordered results counting as "meet" in the last test. The 4th and 9th arguments (the patrol lengths) are never read.
+
+### Part 327: whether two vehicles' patrols cross (`patrolend.c`, 1 function, 0x100ccb6d)
+* **`patrols_cross` (0x100ccb6d):** the vehicle version of the first half of `patrols_collide`, for the patrol tick. The two patrol boxes (+0x1d7-+0x1e3, grown by 0x101132cc) must overlap, with an unordered compare counting as apart, and both vehicles must have legs. Then every pair of legs goes to `vehicle_legs_meet` (part 328), with both patrols' lengths; the first pair that meets counts.
+
+### Part 328: whether two vehicles' patrol legs meet, and who plans again (`patrolend.c`, 1 function, 0x100cce21)
+* **`vehicle_legs_meet` (0x100cce21):** the vehicle version of `legs_meet`. When two legs meet, one or both vehicles plan their patrols again (`patrol_redo`).
+  * **Same direction:** the vehicle behind (u, unless b0 is behind a0 by `leg_side`) is A, the other B. A's leg is crossed with B's end widened across the direction. Within A's leg, B plans again when A stands at its stop (+0x1cd bit 3), or when A's place at the crossing is within the larger vehicle size of A's patrol length. Past the end of A's leg, B plans again when A stands at its stop; otherwise B's leg is crossed with A's end widened, and B plans again when A's whole leg (start + length) is that close to A's patrol length.
+  * **At right angles:** the same crossings as `legs_meet`. The slower vehicle (+0x1d3; u when o is not at least as fast) gets +0x1cd bit 8 and plans first, then the other.
+  * **Other directions:** both legs are stretched. When they cross within both: if one vehicle stands at its stop, the other plans again. Otherwise, when their places (or times) at the crossing are close (as in `legs_meet`), the one further along plans again (u when o's place is lower, or unordered).
+  * The original also works out time differences in the same-direction case that it never uses; they are left out, since `aim_fabs` has no side effects.
+
+### Part 329: whether a structure can be built at a place (`footprint.c`, 1 function, 0x100f00bf)
+* **`IsoCheckFootprintC` (0x100f00bf, the exported `IsoCheckFootprint`):** whether structure `type` can be built at (x, y) for `player`. With `placing`, the reason goes to 0x1017df58; the local player sees it on the status line (after the beacon directions are hidden, for most reasons). Returns 1 (and clears the status line for the local player), 0, or -1.
+  * **The build cursor** (+0x182a, with +0x154): when not placing, it is hidden while +0x17d is set and +0x174 bit 7 is clear (result -1; the original's reason 7 there can never be stored), and otherwise shown again from its current frame.
+  * **The footprint** (+0x18f8, the shape from +0x197c +0x88) is laid out from its anchor cell (the last cell of value 2, 4, 6 or 8). The place and every cell must lie within the screen area (+0xd709/+0xd71e less a margin; reasons 8, 9), and every cell must be seen by the local player (+0x1904 top byte; 10).
+  * **Taken cells:** an energy wall (bit 14) refuses (11), unless the structure is a wall piece (types 0x40-0x4f) whose anchor stands on a wall (bit 14 without bit 15) and the cell belongs to the player (0x10078d58, still original). Other taken cells refuse unless they have bit 29 or 30 (13), and then only a refinery (0x5c) may use them (12); a refinery whose anchor cell has bit 29 stands on a well.
+  * **Power:** with `power` (for type 0x50 only while the player's +0x196 is set), the place must be in power range (`power_reachable`; 14, and outside a network game the AI hears event 10). When placing anything but types 0x50 and 0x80 there must also be power (`power_reach_x`; 15, the local player hears 0x4e). 0x10118030 switches both off.
+  * **Towers:** with +0x154 a wall piece must not be too close to a tower (`beacon_directions`; 16); otherwise the beacon directions are hidden.
+  * **Refineries** must stand on an energy well (17), and that well must be ready (18: "depleted" for state 3, else "not yet matured").
+  * The 7th argument is never read. Without an anchor cell the original leaves the anchor's row and column unset (stack contents); here they are 0, which only matters for a refinery shape without an anchor.
+  * `unitcreate.c` used it from the original.
+
+Checked (parts 322-337, the ones a test reaches being 322-329): the 2-player matches stay within the earlier baselines, except one fight run's position gap of 87 (baseline up to 84). Single player came out at 847 three times, but an all-original run made right after also splits from the saved original runs at 847 (and the base test's live original runs split from each other at 843-847), so the saved runs no longer match this machine (TESTING.md).
+
+### From part 330 on: functions no test reaches
+Every function a test reaches is ours from part 329 on. The rest are ported in address order without a test to check them, so that the original ISO.R32 can go (the user's decision of 2026-11-29). Each part below that is not reached by a test says so; when later scenarios reach one, its part is the place to check first, and `DOMINION_ISO_ORIGINAL` can still switch any of them back to the original. `tools/iso/needed.py` lists the unported functions the game still needs (exported, named by our code, referenced by address in the original, called by the C library, or called by another needed one); `--dead` lists the rest, which nothing can run any more and which are not ported (see the list at the end of this file).
+
+### Part 330: an empty export, the unit at a place (`mapedit.c`, `sdlexec.c`, 2 functions, 0x1001d225 and 0x10028549). Not reached by a test.
+* **`IsoClearScreenC` (0x1001d225, exported):** does nothing and returns 0. The old note that it was too short to hook was wrong: the hook needs 5 bytes and it has 20.
+* **`unit_by_place` (0x10028549):** the first unit in the unit list (+0xd67a) standing exactly at a map point, or -1. Used by the scenario commands that address a unit by its place.
+
+### Part 331: saving a scenario (`scensave.c`, `sdlsave.c`, 3 functions, 0x10020bea, 0x10026aac, 0x10028308). Not reached by a test.
+* **`IsoSaveScenarioC` (0x10020bea, exported):** the map editor's save, the counterpart of `IsoLoadScenario`. It writes the 0x80-byte header ("WXM" or "WXP", version 1.5, title, players and races, map size), then the map cells, the used object slots (12 bytes each), the tile list (0x444 for the first 100 tiles and every tile the map uses, -0x444 for the others; the header counts and sums the used ones), the description file, and the AI's choke points. It finally writes the header again with every section's place and size and a CRC-32 of the cells and the object table. The unit section is recorded in the header but never written; outside the game it is recorded as empty, by setting the unit count to 0 for the time of the save (on the last three failures it is not put back). It returns 0 or a negative code per step.
+* **`sdl_save` (0x10026aac):** writes the .sdl description beside the map: mission info, GAME_INIT (map, next scenario, players with postures, races, colours, tech levels, men and material), the terrain analysis (0x1004ad6c) when the editor's question is answered yes, AI_INIT with the energy wells and every unit as ADD_UNIT lines grouped into DEFBASE/DEFGROUP blocks, then the AI rule sets copied from the temporary _AITemp files (or a default rule set 0: objective 0 wins, 1 loses). The original copies names into 20-byte stack buffers with at most 19 characters and no terminator of its own; ours start zeroed. A rule-set file whose first line is empty is left open, as in the original.
+* **`unit_save_order` (0x10028308):** the qsort order for the units: empty slots last, structures before mobile units, then by player, group and the AI record's +6.
+
+### Part 332: saving the compiled scenario description (`sdcget.c`, 2 functions, 0x1002cbfa and 0x1002cec2). Not reached by a test.
+* **`IsoSaveSDCFile` (0x1002cec2, exported)** names the file by a string resource; **`sdc_save` (0x1002cbfa)** writes the compiled description held in memory (+0xc2e5, 0x5a-byte records) as the 0x18-byte header `sdc_load` reads ("SDC", the map's info from the first LOAD_MAP record, read by `map_file_info` from the map folder, 1 unless `keep`, 0x18, the count) followed by the records. Without a LOAD_MAP record or map info it returns 0 and leaves the file open, as the original does; the header's bytes 0xd-0xf were stack contents and are 0 here.
+
+### Part 333: dropping lagging players (`mainloop.c`, 1 function, 0x1003150d). Not reached by a test.
+* **`net_lag_out` (0x1003150d):** called from the main loop after each second of waiting for players in a network game. The host drops every other player who is in the match (flag bit 9) but has not answered (bit 6 before the start, bit 7 after) and is not gone (bit 3). Before the start, with two or more left, it records the count, resets its own timeout, marks the match started and hands out the start places. After the start it records the count, resets its timeout, sends the start again (0xc5d with the network delay) and starts. With fewer than two players left the game ends.
+* The original counts the players only in the before-the-start case; in the other case, and on any machine that is not the host, its "fewer than two" test reads an unset stack value. Ours uses the second case's count, and does not end the game on a machine that is not the host (see HIDDEN_AND_UNUSED.md).
+
+### Part 334: building messages, the id pool, the unit list for a joining player (`netunitmsg.c`, `netids.c`, 5 functions, 0x100333ad-0x1003889d). Not reached by a test.
+* **`net_send_build` (0x100333ad):** puts together the 0xc4b message for a new structure or bridge made of several units: stage 0 starts it (time, player, kind, place, facing, placed), every stage adds a unit id, stage 2 sends it. The 0x48-byte buffer holds 24 ids, and the count is never checked.
+* **`net_take_ids` (0x10038540):** keeps a list of unit ids received in advance (without `take`), or hands out the next one and says how many are left.
+* **`net_send_unit_info` (0x1003871f), `net_unit_info_none` (0x10038883), `net_send_units_done` (0x1003889d):** the replies to a player asking for the list of units: the next unit after an id (0xc24: owner, id, type, side, place, facing), an empty second half (0), and "done" (0xc28: game clock, tick, +0xd893). Bytes the original left as stack contents are 0 here (the receivers don't read them). `netreceive.c` called them `send_next_unit`, `stub_zero` and `send_units_done`.
+
+### Part 335: a unit's AI state for the other players (`netunitmsg.c`, 1 function, 0x100335da). Not reached by a test.
+* **`net_send_ai_state` (0x100335da):** a unit of this machine tells the others its AI state (0xc2a, 0x1d bytes): its +0x199, the state, id, place and facing, the target and the target's facing (or a given facing without a target), +0x183/+0x185, its plant +0x9a and two values. For state 0x43 the first value is +0x3e bit 12; state 0x18 also clears +0xf0. It is reached through a table of senders (its address is in the data).
+
+### Part 336: a player's defeat, two wall posts linked (`netbatch.c`, 2 functions, 0x100350a3 and 0x1003527c). Not reached by a test.
+* **`net_send_defeat` (0x100350a3):** in a network game, the host tells everyone a player lost (0xc4a) and also puts the message in its own receive queue, so it handles it like the others. With `drop` it takes the player out of the session instead.
+* **`net_send_wall` (0x1003527c):** two wall posts linked or unlinked (0xc35). `click.c` and `sdcget.c` called it `net_link`.
+
+### Part 337: receivers of remote orders and actions (`netorderin.c`, 4 functions, 0x10038bde, 0x10039444, 0x1003961b, 0x100396d1). Not reached by a test.
+The original keeps a sender and a receiver per order (table 0x10136610) and per action (0x101368a8); these four are reached only through those tables.
+* **`net_action_target_in` (0x10038bde):** action 0x12, attacking a target. Unless the host has no such target, the unit stops its current attack (an aircraft halts instead), then takes +0x183/+0x185, the target, the action and its time.
+* **`net_order_moved` (0x10039444):** like the plain receiver, but the unit also takes the sender's place and facing, and with the last value +0x3e bit 16 and +0x10e bit 12.
+* **`net_order_placed` (0x1003961b) and `net_order_entered` (0x100396d1):** the unit takes the sender's place, facing and time, the order, and no target; the second also first makes its target its plant (+0x9a).
+
+### Part 338: pausing a network game (`netpause.c`, 3 functions, 0x1003b2c6, 0x1003b4fb, 0x1003b7fe). Not reached by a test.
+* **`net_pause_request` (0x1003b2c6, message 0xc60, at the host):** a player asks to pause (m+4 = 1) or resume. It is ignored while the same change is already due, and a resume is ignored from anyone but the player who paused (+0x179). Otherwise the host sets the change for a tick one network delay ahead and tells everyone (0xc32: the tick, pause, the player). To pause, the tick counts from the game clock; to resume, from the clock at 0x1008ce4e (still original), or from 0 while a pause is still due. The original doesn't set `g_iso` in this handler.
+* **`net_pause_reply` (0x1003b4fb, 0xc32):** the host's answer sets the pause or resume for the given tick (+0xd8af/+0xd8b7, +0xd8b3/+0xd8bb), unless this machine is already in that state or the change is already due.
+* **`net_pause_peer` (0x1003b7fe, 0xc33, at players other than the host):** the same on a second set of fields (+0x180, +0xd89f-+0xd8ab). The original takes the network lock (0x1017bc28) here and never releases it; ours keeps that (see HIDDEN_AND_UNUSED.md).
+
+### Part 339: chat messages (`netchat.c`, 2 functions, 0x1003ba11 and 0x1003baef). Not reached by a test.
+* **`net_chat_send` (0x1003ba11):** sends chat text to a player (0xc36, 0xbc bytes), or adds it at once when the receiver is the local player; `named` puts the sender's name in front. The text is copied into the 0xb4-byte field without a length check, as in the original. `movement.c` called it `net_message`.
+* **`net_chat_add` (0x1003baef):** makes a message the newest of the five chat lines on screen (0xc0 bytes each at +0xa22). It shows from the next tick for 10000 / +0xd863 ticks; when that would end no later than the line before, it ends 500 / +0xd863 ticks after that line instead. When the ring is full, the oldest line moves on. The text is assembled in string resource +0xc34a (name, ": ", text), and the local player hears sound 0xc.
+
+### Part 340: small messages (`netsmall.c`, 4 functions, 0x1003bf32, 0x1003d5e2, 0x1003d74e, 0x1003d8ba). Not reached by a test.
+* Four senders, each the tick plus a few values: **`net_send_player_res`** (0xc53: a player's men and material, and whether to set, add or take away), **`net_send_msg_c3d`** and **`net_send_main_plant`** (0xc3e; a unit id), and **`net_send_msg_c5f`** (a unit id and a byte). The three about a unit send nothing (result 0) for another player's unit. Their receivers are in `netreceive.c`'s table; they are named by message number until their receivers are ported.
+
+### Part 341: receivers of small messages (`nethandlers.c`, 7 functions). Not reached by a test.
+`nethandlers.c` gathers receivers from netreceive.c's table (the table calls each through its original address, which the hook sends to ours).
+* **`net_in_bbe` (0x1003194c, 0xbbe):** sets +0x138, +0xd8ec and +0xd89b from the message.
+* **`net_in_c26` (0x10038869, 0xc26):** does nothing and returns 0.
+* **`net_in_speed` (0x1003b137, 0xc31):** a machine that is not the host takes the game speed (+0xd863), and half of it as +0xd897.
+* **`net_in_wall` (0x1003b986, 0xc35):** links two wall posts, or unlinks them when the last value is 0.
+* **`net_in_c3d` (0x1003d6a9):** a unit becomes the sender's +0xd6f7 entry. The original's test is inverted: it reads through a null pointer for a missing unit. Ours refuses a missing unit.
+* **`net_in_main_plant` (0x1003d815, 0xc3e):** a unit becomes the sender's main plant (+0xd6c9).
+* **`net_in_c5f` (0x1003d98d):** sets a unit's +0x3e bit 26.
+
+### Part 342: five more receivers (`nethandlers.c`, 0x1003def8, 0x1003e02d, 0x1003fe1c, 0x10040162, 0x100404e7). Not reached by a test.
+* **`net_in_c42`, `net_in_c43`:** pass a unit (and a second unit with two values) to 0x1006a48d / 0x1006a8f9, both still original, when the unit exists and is not dying.
+* **`net_send_c48` (0x1003fe1c):** with +0x160 set, sends an empty message 0xc48.
+* **`net_in_change_player` (0x10040162, 0xc4f):** at a machine that is not the host, a unit changes owner.
+* **`net_in_object_kill` (0x100404e7, 0xc55):** at a machine that is not the host, a map object is killed. The original returns whatever `object_kill` left in eax; ours returns 1.
+
+### Part 343: object kills, halts, commands (`nethandlers.c`, 6 functions). Not reached by a test.
+* **`net_object_kill` (0x10040430)** and **`net_in_object_kill`:** the host announces a killed map object (0xc55).
+* **`net_send_halt` (0x10042902)** and **`net_in_halt` (0x1004296a):** a unit halts (0xc66 sent; on 0xc67 an aircraft that exists halts through 0x1008a1e1, still original).
+* **`net_in_command` (0x100413b1, 0xc61):** a unit gets a command (`unit_command`).
+* **`net_in_c59` (0x10040b7a)** and **`net_in_c5e` (0x100412e9):** pass the message on to 0x100c6bd6 and 0x100bcd2f, both still original.
+
+### Part 344: six more small senders (`netsmall.c`). Not reached by a test.
+* **`net_send_c42` (0x1003de7e), `net_send_c43` (0x1003df97):** messages for the tick one network delay ahead, with a unit and a value, or two units and two values.
+* **`net_send_ally_offer`, `net_send_ally_break`, `net_send_ally_accept` (0x1003f7dd, 0x1003f943, 0x1003fb87; messages 0xc80, 0xc82, 0xc84):** the alliance messages (the tick, from whom, to whom); 1 outside a network game. Before 0xc84 the host also runs 0x100b1e8d (still original).
+* **`net_send_change_player` (0x100400ef):** the host announces a unit changing owner (0xc4f, for the tick ahead); the counterpart of `net_in_change_player`.
+
+### Part 345: small network exports (`netexports.c`, 7 functions). Not reached by a test.
+* **`IsoLoadHostIniSettingsC` (0x10042bf3), `IsoSetClockDelayC` (0x100452bb):** do nothing.
+* **`IsoSendHostIniSettingsC` (0x10042c0d):** puts the host's three settings together (+0x138, +0xd8ec, +0xd89b, exactly what message 0xbbe and `net_in_bbe` carry) and never sends them.
+* **`IsoRequestAllC` (0x10042e7e):** a player who is not the host asks for everything (0xc23) and keeps the handler for the answer (+0x1add).
+* **`IsoRequestHostStatsC` (0x100465a7):** asks the host for its statistics through 0x10046605 (still original).
+* **`IsoKaboomC` (0x100468b2):** arms the deliberate crash (+0xe020).
+* **`IsoPlayerIsDeadC` (0x10047f9f):** whether the local player is out (flag bit 8 or 3).
+
+### Part 346: four more senders (`netsmall.c`, 0x1003fe66, 0x10040572, 0x10040b06, 0x10041277). Not reached by a test.
+* **`net_send_c4e` (0x1003fe66):** a unit and its target for the tick ahead. The host doesn't send it but handles it at once through the receiver 0x1003ff17 (still original). `unitstate.c` and `vehstate.c` called it `net_3fe66`.
+* **`net_send_c56` (0x10040572):** a unit, a value and two points, each coordinate cut to 16 bits.
+* **`net_send_c59` (0x10040b06), `net_send_c5e` (0x10041277):** the tick, a unit and a byte; the second announces a unit entering a building (`action.c` called it `building_entered`).
+
+### Part 347: three more receivers (`nethandlers.c`, 0x1003845d, 0x1003f864, 0x10040639). Not reached by a test.
+* **`net_in_build` (0x1003845d, 0xc4b):** the counterpart of `net_send_build`. It keeps the unit ids sent along (`net_take_ids`) and adds the structure or bridge through `IsoAddUnitC`.
+* **`net_in_ally_offer` (0x1003f864, 0xc80):** player m+4 offers player m+5 an alliance (+0x1ba1 holds a player's pending offers, next to the ally mask +0x1ba0). When m+5 is the local player, +0x1c keeps who offered and +0x20 a time 0xa0 ticks ahead, for the offer on screen.
+* **`net_in_c56` (0x10040639):** sends an aircraft between the two points of `net_send_c56` (0x10089669, still original).
+
+### Part 348: the AI's terrain analysis (`terrain.c`, 27 functions, 0x10048270-0x1004ba20). Mostly not reached by a test.
+`ta_run` (0x10048270) is reached: the scenario loader starts it before the sector grid exists, and it stops at once. Everything past that stop is not reached by a test, because the shipped missions give their AOAs and key terrain in the scenario.
+* **Corridors (`find_corridors` and helpers):** in each of the four directions (along a row, down right, down, down left), every sector not yet looked at starts a run of open sectors (`sector_run`). A run longer than the corridor length (ta_corridor along rows and columns, ta_min diagonally) becomes an AOA with all its sectors. With none found, `ta_run` halves the corridor length (ta_min at least 4, ta_area scaled with it) and tries again, down to length 1.
+* **Merging (`merge_corridors`, `merge_once`, `aoas_touch`, `aoas_merge`):** two AOAs in the same direction whose lines across the direction come within ta_near, and which overlap along it, become one. An AOA lying within the other is dropped; otherwise a new AOA takes the first one's sectors up to the other's start, then the other's.
+* **Key terrain (`find_key_terrain`):** every crossing of two AOAs becomes key terrain (type 0, value 100), and those AOA ends are no longer open. **Secondary terrain (`find_secondary_terrain`):** the middle of each AOA that crosses none (type 1, value 50).
+* **Base locations (`find_bases`, `base_at`, `sector_blocked`, `open_neighbour`, `open_end_gap`):** at every open AOA end further than ta_area from all other open ends, the sector itself becomes a base location (type 2) if it is at most 20% blocked, or else its first neighbour that is. "Blocked" is the share of 29 sample points around the sector's middle that hit a taken cell. With fewer than four bases, `find_alternate_bases` tries every open end, then the key terrain at AOA ends before the first base.
+* **Logs:** `aoa_log`, `aoa_log_sectors`, `aoas_log`, `kts_log` write the results to the debug output.
+* **Quirk kept:** `sector_blocked` turns the sector's place into a cell, then turns the cell numbers into a cell again as if they were a place.
+
+### Part 349: using and saving the terrain analysis (`terrain.c`, 5 functions). Not reached by a test.
+* **`kt_nearest` (0x1004a3e1):** the key terrain of a type nearest to a sector (by `sector_distance`; ties go to the later entry), among those an optional test accepts. Type 3 counts as 0. Returns -1 without one.
+* **`sector_threats_log` (0x1004abf2), `IsoPrintSectorThreatsC` (0x1004acb9, exported):** log every sector with units, with the local player's standing there (`sector_balance`).
+* **`IsoGetTerrainTypeC` (0x1004acd8, exported):** the type of the key terrain at a sector, or -1.
+* **`ta_write` (0x1004ad6c):** runs the analysis and writes its AOAs and key terrains into the scenario description the editor saves (`sdl_save`).
+
+### Part 350: a joining player's side of the unit list (`netids.c`, 2 functions, 0x100385dc and 0x100388f9). Not reached by a test.
+* **`net_in_unit_info` (0x100385dc, 0xc24):** for each unit the host reports, the joining player remakes it when the slot holds a unit of another type (`IsoAddUnitC`, with the id preset in +0x1ad1), then asks for the next one (0xc25). For an empty slot it returns 0 and asks for nothing more. The making branch's own test for an empty slot can never be reached, so the original's first test looks inverted (see HIDDEN_AND_UNUSED.md). It passes byte 0x17 of the message to `IsoAddUnitC`, which the original sender never sets.
+* **`net_in_units_done` (0x100388f9, 0xc28):** the joining player takes the host's network clock, tick and +0xd893, each moved on by the host's latency, and tells the waiting handler (+0x1add).
+
+### Part 351: a remote unit's AI state arriving, message 0xc2d (`netorderin.c`, `nethandlers.c`, 0x10038a0b and 0x1003987a). Not reached by a test.
+* **`net_receive_ai_state` (0x10038a0b, 0xc2a):** a remote unit's AI state goes to that action's receiver (table 0x101368ac, e.g. `net_action_target_in`), with the target, its values and the place. It refuses a unit that is gone, dying or this machine's, a target that is gone, and an action without a receiver.
+* **`net_in_c2d` (0x1003987a):** away from the host, a unit gets +0xf0 = 3. The host answers the sender with the message itself, after setting whether a unit (indexed by a full 32-bit value at m+6) exists.
+
+### Part 352: a unit's order, leaving a vehicle (`netsmall.c`, `nethandlers.c`, 4 functions). Not reached by a test.
+* **`net_send_c40` (0x1003dc38), `net_in_c40` (0x1003dd3f):** a unit's place, facing and order lock go to the others for the tick ahead. The receiver takes them and passes the last byte to 0x100bdd54 (still original).
+* **`net_in_leave_host` (0x1003e91b, 0xc46), `net_in_leave` (0x1003ea5c, 0xc47):** a unit leaving its carrier. The host does it first and passes the message on to everyone, one network delay later; the others do it when that arrives. Both clear +0x10e bit 5.
+
+### Part 353: breaking and accepting alliances (`nethandlers.c`, 0x1003f9ca and 0x1003fc25). Not reached by a test.
+* **`net_in_ally_break` (0xc82):** the two players are allies no more, and any pending offer between them is dropped. For the player it concerns, the other player takes its colour by relation again (0x100b18a7, the in-game colour change, still original, when colours show relations, +0xe098 = 1), and it hears 0x3f.
+* **`net_in_ally_accept` (0xc84):** the offer becomes an alliance both ways. The player it concerns gets 0x10091400 (still original), and its units stop attacking the new ally's (`allies_stop_attacking`, 0x1005797d); the other player takes the ally colour (when colours show relations), and sound 0x3e plays. The host also runs 0x100b1e8d.
+* Both redraw the radar's wells.
+
+### Part 354: a unit blowing itself up on a target (`nethandlers.c`, 0x1003ff17). Not reached by a test.
+* **`net_in_c4e` (0xc4e):** at the host, a unit takes the target given and blows up (`unit_blast`). The target's health goes into the health batch when the unit has health left, and the unit dies (animation 0x20), counted once as a loss. Players other than the host send this through `net_send_c4e`; the host calls it directly.
+
+### Part 355: the host's statistics, a player out (`netexports.c`, 3 functions). Not reached by a test.
+* **`net_send_host_stats` (0x10046605):** the host brings the statistics up to date (0x1007f46e, still original) and sends every player's block (+0x2e05: five 0x54-byte parts and 10 more bytes; message 0xcee, 0x1bc bytes). `IsoRequestHostStatsC` calls it.
+* **`net_in_host_stats` (0x1004678f):** stores a player's block and returns 1 once all eight have arrived (counter 0x1017bcbc).
+* **`net_send_player_out` (0x100422eb):** the host announces, once per player (+0x2fc7 bit 4), that a player is out (0xc64). `playerstate.c` called it `net_player_out`.
+
+### Part 356: resources from the network (`nethandlers.c`, 0x1003bfaf). Not reached by a test.
+* **`net_in_resources` (0xc53):** sets, adds to or takes from a player's men (+0x1b97) and material (+0x1b9b). On an addition the player hears 0x53 for men and 0x52 for material. Then men are capped at 9999 and material at 99999. The caps compare unsigned, so a balance taken below 0 becomes the cap (see HIDDEN_AND_UNUSED.md).
+
+### Part 357: a player out of the game (`nethandlers.c`, 0x10042425). Not reached by a test.
+* **`net_in_player_out` (0xc64):** a player has lost or won. Every machine but the sender shows "** name has been defeated! **" or "** name has won! **" on the status line. The player is marked out (+0x2fc7 bits 8 and 4), and 0x1007f73e (still original) runs for it when it lost, or for every other player when it won. Unless m+6 is set, the network game is over (+0x164). The player concerned ends its game (`game_over`); without m+6, a local player who is out but not gone ends it as lost.
+
+### Part 358: cheat codes from the network (`nethandlers.c`, 0x1003f4e6). Not reached by a test.
+* **`net_in_cheat` (0xc4c):** a cheat code from another player. Each machine carries it out for its own local player, unless that player is out or gone. Code numbers:
+  * 0: 0x100a2b0a (still original). 1: recalculate the build info. 2: the power switch (0x10118030). 3: instant building (0x10153bd0).
+  * 4: every player's +0x1baa set to 13. 5: 9999 men and 99999 material. 19: no men and no material.
+  * 6: the switch 0x1013d6ec (on: 0x10053a65 with 0 and the radar shown; off: with 1 and the radar hidden). 10: every power icon (0x1013d6f0). 11: the radar. 12: +0x110. 21: the switch 0x1013d6f4.
+  * The other numbers do nothing.
+* Because every machine applies the cheat to its own local player, a code sent by one player gives the same effect to all players (see HIDDEN_AND_UNUSED.md).
+
+### Part 359: a player's defeat arriving (`nethandlers.c`, 0x10039eed). Not reached by a test.
+* **`net_in_defeat` (0xc4a):** the player is out (+0x2fc7 bit 8). Each of its units loses its health. With m+4 = 0 the units take order 0x4c and action 0x1a (+0x10e bit 20, the defeated units' last orders); otherwise they are killed. Viruses (types 0x7c-0x7f) of players the defeated player had infected (+0x2dda, +0x2df3) are removed. The original passes the unit ids with an unset stack word above them; ours pass the plain ids, and the callees use only the low 16 bits.
+
+### Part 360: a remote unit's path point (`nethandlers.c`, 0x10036f47). Not reached by a test.
+* **`net_in_path_point` (0xc20):** a mobile unit's next path point from its owner. The unit takes the goal; a new path point (`vector_new`) gets the place, facing and +0x10, is marked as sent (+10 bit 8), and either starts the unit's path (`unit_path_follow`) or is put at its end (`path_extend`). The point then leads to m+0xf, or to -2 when that is positive. Structures (types 0x40-0x9f) are refused.
+
+### Part 361: waiting for a player (`nethandlers.c`, 0x10041cca). Not reached by a test.
+* **`net_in_waiting` (0xc62):** a player waits for the others: unless the game already waits, it holds the pause, its wait count goes up, its timeout is set to 0x2d, and it is marked waiting. When it waits no more, the first player still in the match who waits (or is flagged 1) and is not gone holds the pause. This runs under the network lock.
+
+### Part 362: stopping the network, sending chat (`netexports.c`, 2 exports). Not reached by a test.
+* **`IsoStopNetProcessC` (0x10045961):** tells the network thread to stop (+0xd803, its event and the session's), busy-waits until it has ended, frees the receive queue, and deletes the five network locks.
+* **`IsoSendChatC` (0x10045f78):** unless the local player is out or gone, sends chat text (a string resource) with the sender's name to every player in the match and not gone; with `allies`, only to the local player's allies.
+
+### Part 363: the reconnect window (`netexports.c`, `IsoNetWindowC`, 0x10046d25). Not reached by a test.
+* **`IsoNetWindowC` (exported):** the "Reconnecting to …" window, two sprites loaded the first time. 0 opens it for a player with a number of seconds (levels 0x6176/0x6177) and tells its script handler +0x1b0d; 1 closes it and unloads the sprites; 2 draws its text again: "Reconnecting to name", "n seconds...", and at the host "(Press [ESC] to disconnect player)". `loop.c` and `mainloop.c` used the original.
+
+### Part 364: the network player info window (`netexports.c`, 0x10047322 and 0x10047656). Not reached by a test.
+* **`IsoActivateNetPlayerInfoWindowC` (exported):** opens the window (its sprite centred on the view, plus eight copies of the player line sprite) and draws it, or closes it and frees the copies. It stays closed when a sprite is missing.
+* **`net_info_draw` (0x10047656):** draws the window again and keeps it up for 5000 / speed ticks, after updating the statistics. Each named player gets a line, from the bottom up: name and score, and in a network game also "/" and the kills, plus the player's side icon. The colour is the player's own in a network game; elsewhere it is the local player's colour, an enemy colour, or none for an ally; a player who is out is grey. `loop.c` called it `objectives_window` (it redraws while the time lasts).
+
+### Part 365: switching away from the game (`netexports.c`, 2 exports). Not reached by a test.
+* **`IsoTaskSwitchC` (0x10047b75):** the game window loses or regains the focus.
+  * Outside a network game, it pauses on losing the focus unless it was paused already (remembered in +0xd948), unpauses on return only if it wasn't paused before, and restarts the elapsed clock on return.
+  * In a network game, the local player tells the others it is away or back (0xc62, `net_in_waiting`'s message). On return, the first other player still waiting holds the pause; otherwise the clock restarts.
+  * The original calls `IsoPauseGame` with one argument too few. Its stack frame hides the imbalance, and the missing argument is never read.
+* **`IsoResetElapsedClockC` (0x1008dcf2):** unless the game waits for a player, the elapsed clock restarts from now.
+
+### Part 366: a file error box, two AI pickers (`mapsync.c`, `squadpick.c`, 3 functions). Not reached by a test.
+* **`file_missing` (0x10048031):** a message box "File Error: name" with the system's text for the last error.
+* **`sector_best_enemy` (0x1004df45):** the unit of another player in a sector that the AI player may give orders about, with the highest unit value above 1.
+* **`target_pick` (0x1004db61):** picks a target for a squad from its player's list: the first usable one (-2), the most valuable (-1), the one highest in the player's kind field (0), or the first of a given kind. The squad is then set on it.
+
+### Part 367: whether an AI base is threatened (`aisquads.c`, 0x1004d392 and 0x1004d49f). Not reached by a test.
+* **`sector_enemy_target` (0x1004d392):** the AI player's target for the first unit of another player in a sector (from that unit's target record), or a new one.
+* **`base_threat` (0x1004d49f):** goes through a squad's base targets. An enemy at a target, or one marked in its sector, means "compromised" (+0xe0, +0xe8, +0xec); one in the ring around it (0x1009ec43, when the player's +0x6a is above 0) means "perimeter"; the first one further out (0x1009ece8, +0x6a above 1) means "proximity" and the search goes on. A target whose unit is gone is let go of (-1).
+* **Quirk kept:** after a "proximity" find, the next target's check sees the value that was found and reports it as "compromised".
+
+### Part 368: the map editor's tile tools (`tiletools.c`, 2 exports). Not reached by a test.
+* **`IsoBuildSuperTileC` (0x1004f45a):** draws a tile into a sprite at a place, or clears the sprite. The original hands the drawing an unset 32-byte stack area as the tile instead of the tile it has just looked up; ours hands it a zeroed one (see HIDDEN_AND_UNUSED.md).
+* **`IsoBuildTileHistogramFileC` (0x1004f563):** for every tile of a tile library, finds its most common colour (among 10-0xf5), or that colour's shade when a shade level is given, and writes one byte per tile to the library's name with ".TLH" in place of ".TL2". A failed write deletes the file. The copy of the name (`strdup`) is never freed.
+
+### Part 369: a unit's radar dot (`radarmap.c`, 3 functions, 0x100508bc, 0x10050d3e, 0x10050e74). Not reached by a test.
+* **`radar_dot` (0x100508bc):** the radar dot for a map point, scaled down around the radar's middle, unless it falls on the last row or column.
+* **`radar_dot_colour` (0x10050d3e):** outside a network game: own units 0xdd (0x5b while +0x1c5 is still ahead), others 0x77, with `all` 0xbe, hidden ones (+0x3e bit 16) none. In a network game: the owner's colour from table 0x1013a638, the same 0x5b rule, and none for a hidden enemy.
+* **`radar_unit_moved` (0x10050e74):** removes the unit's old dot and draws the new one when the local player sees the unit (and, without `all`, the unit isn't inside something or hidden in state 'M'; structures 0x84-0x87 only with `all`). Refineries get no dot. `loop.c` called it `unit_draw_hidden`.
+
+### Part 370: the cheat codes (`cheats.c`, `IsoCheckCheatCodesC`, 0x10052df4). Not reached by a test.
+* Compares a script variable's text (case ignored) with the 30 codes at 0x1013d368, keeps only the ones switched on (single player: 3, 6, 9, 0xb, 0x15, 0x1a; a network game: the eight colours, 0xf-0x12 and 0x16-0x19), and carries the code out for the given player. For what each code does, see HIDDEN_AND_UNUSED.md.
+* In a network game, a code that worked and has a message ("CHEATING WITH ...") is sent by chat to every other player in the match, followed by the cheater's men and material (`net_send_player_res`). It does not use message 0xc4c, so it is not the sender of `net_in_cheat`.
+* The colour codes call the in-game colour change (0x100b18a7). Code 0x1d (switched off) writes 0x2f into the economy table at an 8-bit index and stores the table's new CRC in +0xd8f8.
+* Two loops over the unit list count with a byte, as in the original, so with more than 255 units they never end (see HIDDEN_AND_UNUSED.md).
+
+### Part 371: building AISTRUCT.BLD (`aifoot.c`, 0x1004f90d and 0x1004fbc4). Not reached by a test.
+* **`ai_footprints` (0x1004fbc4):** the developer tool behind the switched-off code GENERATE AI FOOTPRINTS. For each side and structure type 0x10-0x21, it places the structure at map point (0, 0) as player 0. Then, for every other type and each of 8 directions, it walks out from there in fixed steps until `IsoCheckFootprintC` allows that structure, and records the point. Finally it takes the structure out again. The resulting 0xa200-byte table is what the shipped AISTRUCT.BLD holds, which the computer player uses for placing its buildings.
+  * The original keeps the table in a 0xa1d8-byte stack buffer, so the last entries are written past its end; ours uses a full zeroed buffer.
+  * A direction where nothing ever fits would loop forever, as in the original.
+* **`sight_mark` (0x1004f90d):** sets or clears a player's sight bit (map cell byte 2) over a round mask of a given radius (masks at 0x10118038).
+
+### Part 372: the fog of war (`playerset.c`, `set_fog`, 0x10053a65). Not reached by a test.
+* **`set_fog`:** mode 0 lifts a player's fog (every cell seen, the local player's fog pictures cleared); modes 1 and 2 bring it back (no cell seen, the fog pictures filled, the radar's set to 10). Then every unit of the player sees around itself again (`iso_reveal`, radius 6, or 8 for unit kinds 4 and up). The radar's fog is redrawn and the screen refreshed. Used when the game ends (`game_over`) and by the cheat code INFRARED. `playerset.c` called it `player_lost`.
+
+### Part 373: the developers' unit info box (`devinfo.c`, 0x10054b89 and 0x10054dc7). Not reached by a test.
+* **`IsoShowSelectedUnitInfoC` (exported):** pauses the game and shows a message box about the first unit of the selected group. The title has the id, type, player, place and level. The body shows the states (by name, from the tables at 0x1013a640 and 0x1013ae08), health, group, side, redraw, objective, priority, upgrade level, directions, the visibility mask, the path and AI fields, and the nearest safe key terrain. There are two layouts, one for network games and one for single player, with different fields. Afterwards the elapsed clock restarts. The decompile loses the long argument lists, so they were transcribed from the asm, field by field.
+* **`unit_flag_name` (0x10054b89):** names for a unit's redraw, path, side and AI movement fields; an empty string otherwise.
+
+### Part 374: three more developer boxes (`devinfo.c`, exports 0x10055843, 0x10055a3c, 0x10055b73). Not reached by a test.
+* **`IsoShowComputerPlayerInfoC`:** the first computer player's unit counts, men, material and tech level.
+* **`IsoShowAllMenMaterialC`:** every player's men and material.
+* **`IsoShowAllPlayerInfoC`:** each player's name, unit count, losses and kills; at the host, also +0x2fc0.
+* Each pauses the game while the box is open and restarts the elapsed clock afterwards.
+
+### Part 375: text field, follow, capture (`devinfo.c`, 4 exports 0x10055e35-0x100561a7). Not reached by a test.
+* **`IsoShiftChars`:** a typed character is added to a text field's string, after dropping characters from the front while the drawn text is too wide. When nothing had to be dropped, the original adds the character to an unset stack buffer instead of the text; ours starts that buffer with the text (see HIDDEN_AND_UNUSED.md).
+* **`IsoSetFollowUnitC`:** follows exactly one selected unit (the view jumps to it), or shows "Select a (single) unit to follow".
+* **`IsoEnableCaptureModeC`, `IsoCaptureScreenC`:** screen captures to DOMInnnn.bmp (set × 1000 + count), each confirmed on screen.
+
+### Part 376: a player's figures, the sector info box (`devinfo.c`, exports 0x1005649f and 0x10056a0f). Not reached by a test.
+* **`IsoGetPlayerInfoC`:** a player's figure by number: units, men, material, side, colour, tech level, +0x2dc3, +0x2dc7, or (0x10) its name copied into a string resource.
+* **`IsoShowSelectedSectorInfoC`:** a developer box about the sector under the mouse: unit count, units, access count, building, unit and hot-spot bits, recon flag and the local player's standing there. The format string still contains a line meant to be left out, so every value after the first appears one line late and the last four come from the stack; ours passes 0 for those four (see HIDDEN_AND_UNUSED.md).
+
+### Part 377: allies stop attacking each other (`nethandlers.c`, 0x1005797d). Not reached by a test.
+* **`allies_stop_attacking`:** a player's units drop their targets among the new ally's units, and stop being marked as aimed at by them.
+
+### Part 378: the alliance key (`nethandlers.c`, `IsoToggleAlliedC`, 0x10056feb). Not reached by a test.
+* In a network game with alliances allowed (+0x118), and the local player not out:
+  * Without `reply`, the other player is the owner of the one selected unit; otherwise it shows "** Must select one unit for alliances **".
+  * An ally becomes an enemy again: message 0xc82, its colour by relation, "x breaking alliance with y" to everyone, sound 0x3f.
+  * Otherwise an offer goes out: message 0xc80, "x requesting alliance with y" to everyone, and to that player "Press 'Y' to accept alliance request from x".
+  * With `reply` (the Y key) and the offer still showing (+0x1c, until +0x20), the alliance forms: message 0xc84, the ally colour, units stop attacking each other, "x formed alliance with y", sound 0x3e.
+
+### Part 379: session name, build version, system info (`devinfo.c`, exports 0x1005833c, 0x100584f3, 0x10058535). Not reached by a test.
+* **`IsoParseSessionNameC`:** splits a session name "map|rest" into the part before '|' and the rest. Without a first part the original copies an unset stack buffer into the rest; ours copies an empty string.
+* **`IsoDisplayMapInfoC`:** shows "BUILD VERSION: Thu Jul  9 12:46:14 1998" on the status line, the build date of the shipped ISO.R32.
+* **`IsoDisplaySpriteUsageC`:** the "ISO System Info" box: sprites, units (limit 2000), objects (0x800), weapons (0x100) and vectors (0x1000) against their limits, the weapon pool, other sprites, memory used, the clocks and speed, pauses, network bytes sent and received, and the roles.
+
+### Part 380: a message in the middle of the screen (`centretext.c`, 0x1005878b and 0x100589a9). Not reached by a test.
+* **`show_text`:** draws a text into the message sprite, centred on the view, and shows it. With `timed` it disappears after 2000 ms. A timer (0xf0, 0xa0 ticks later) hides it through `hide_text`; the original's address is stored in the timer, as the original does. The original hands its application handle, not the sprite list, to `SpriteSetScrollable`; kept.
+* **`hide_text`:** empties and hides both message sprites.
+
+### Part 381: message boxes, CD-check timers, preloading (`msgbox.c`, 5 functions). Not reached by a test.
+* **`message_box` (0x1005c515):** a task-modal Windows message box over the game window, with the screen handed to GDI meanwhile; in a network game the player counts as away during it. Many ported files still call it through its original address, which now reaches ours.
+* **`cd_check_schedule` (0x1005c1a8), `cd_check_later` (0x1005c137):** unless the CD check is off (+0x170), a check is set for a random time 1-320 ticks ahead. When it finds no CD, the game ends soon after (timer 0x29a). The check itself, `IsoCheckForCD`, is still original. Phase 1a's no-CD patch leaves this path unused.
+* **`escape_backslashes` (0x1005c073):** doubles every backslash, counting with bytes as the original does. **`IsoPreloadUnitsC` (0x1005a631):** loads every player's unit sprites.
+
+### Part 382: times and numbers as text (`textfmt.c`, 0x1005cc4a-0x1005cdc8). Not reached by a test.
+* **`time_split`:** milliseconds as hours, minutes and seconds. **`IsoGetElapsedTimeStringC`:** the elapsed game time as "hh:mm" or "hh:mm.ss" in a script variable.
+* **`IsoFormatCommaNumberStringC`:** a number with thousands separators. For negative numbers the original reads a stack byte it never set; ours gives an empty text there (see HIDDEN_AND_UNUSED.md).
+
+### Part 383: a refinery under a point, a group's middle, forgetting a target (`pickat.c`, `orders2.c`, 3 functions). Not reached by a test.
+* **`refinery_at` (0x1005c64d):** the first of a player's refineries (types 100-103, optionally only those with +0x3e bit 11) whose sprite bounds hold a point. It stores the bounds in the unit (+0xc6). With no refinery found, the original returns the upper half of its game-state pointer with 0 below; the callers use only the low 16 bits.
+* **`group_middle` (0x1005c77a):** the average place of a group's units, optionally leaving out aircraft. `loop.c` called it `find_event_pos`.
+* **`targets_forget` (0x1005c899):** no unit keeps a given unit as its target or aim mark any more. `orders2.c` called it `unit_built`.
+
+### Part 384: placing a unit out, detonating the selection (`eject.c`, 0x1005a56d and 0x1005972f). Not reached by a test.
+* **`unit_place_out`:** a unit takes a free spot near where it is (`formation_spot`) and moves there at a random speed of 1-4.
+* **`IsoDetonateSelectionC` (exported):** every selected unit of the local player that can blow itself up (types 8-0xb, 0x18-0x1f, 0x24-0x2f) gets +0x3e bit 23 and action 0x14. `buttons.c` used the original.
+
+### Part 385: sprite colour map, cell flags box (`devinfo.c`, exports 0x1005b932 and 0x1005ba6c). Not reached by a test.
+* **`IsoSetSpriteColorMapC`:** draws a sprite through one of five colour maps, or none.
+* **`IsoDisplayObstructInfoC`:** a developer box with the flags of the map cell under a screen point (land, air, soldier and so on, the object, the top bits).
+
+### Part 386: a developer's unit command (`devinfo.c`, `IsoSendUnitCommandC`, 0x10059849). Not reached by a test.
+* Acts on the local player's selection. 0: runs 0x100d2552 (still original) on the first unit. 1: the first unit patrols afresh (`patrol_order`) and heads for its vector's point. 2 and 3: the same two for every selected unit.
+
+### Part 387: reinforcements (`eject.c`, `IsoAddReinforcementC`, 0x1005a7d3). Not reached by a test.
+* Makes a unit (`IsoAddUnitC`). With `inside`, it starts inside a plant (order and lock 0x4d, +0x10e bit 15, then 0x100e83f5, still original). Otherwise it drives in to its place from a start worked out from the place, the screen size and its facing (eight cases), through `unit_entry_point` (still original).
+
 ### Open items (as of part 223)
 * **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.
 * **Next step:** every game function the tests reach is now ours, except 0x10060cfd (runs before the hooks) and 0x1006f7d3 (too short to hook). The 1,099 game functions left were never reached by a test, so porting them needs new test scenarios first. Earlier list note: from 0x100f4599 (list the live ones with `work/tmp/iso/live.txt`). Left original, not reached: 0x1008d1b1 ("Host migrated"), `IsoGetPause`, 0x1008de6e-0x1008f31e, 0x10091400, 0x1009167e, 0x100921f5-0x10092ade, 0x10092dfc-0x100933da, `IsoFreeColorLookUpTables`, the AI record file functions (0x1009c6bb-0x1009c755, 0x1009c84d), 0x1009d1ff, 0x100a2b0a, `IsoColonySpaceAvail`, 0x100a4161, `IsoSetMenMat`, `IsoInitBuildStart`, `IsoCancelBuild`, `IsoGetTabset`, `IsoInitIntfFXTable`, `IsoSetTechLevel`, `IsoBuildingOnTabset`, `IsoDisplayRefineryInfo`, 0x100a6e30, 0x100a6e59, 0x100b0837 (transport creation), 0x100b2715, 0x100b2953, 0x100b31e0 (reached only without a map), 0x100c8773 and 0x100c883f (the path finder's range check and its search for a free cell near a blocked goal), 0x100caf39 and 0x100cb194 (a vehicle backing out of a blocked cell), 0x100ce61d (a patrol meeting an enemy wall post), 0x100cf7cf (whether an enemy wall lies ahead), 0x100b380a, `IsoFindObject`, `IsoGetPlayerId`, `IsoGetScrollRate`, and everything between 0x1007eb13 and 0x1008c755. Parts go on in address order. Run the state checks when the machine is idle, with an all-original run alongside. Watch for a split at tick 949 (seen twice, parts 139 and 141, both the first run after an install, and a third time at part 230, again the first run after an install, where the two reruns reached 980-990; the two runs were identical to the end, about 1 run in 15 then; not reproduced in 14 targeted runs; never in 7 all-original runs): if it comes back more often, bisect it with `DOMINION_ISO_ORIGINAL`.

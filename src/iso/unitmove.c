@@ -4,6 +4,7 @@
  * waypoint, 2 starts a patrol, 3 queues the point at the path's end. Units with a patrol
  * (+0x113) get it through 0x100b7a66 instead. 1 when the order was taken. */
 #include "iso_core.h"
+#include "pathappend.h"
 #include "sector.h"
 #include "waypoints.h"
 #include "unitmove.h"
@@ -14,7 +15,6 @@
 #define patrol_order ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, int, int, int, int, int32_t, int), 0x100b7a66)
 #define path_insert ORIG(uint32_t(__cdecl *)(uint32_t, int32_t, int32_t, int32_t, int32_t, uint32_t, uint32_t), 0x100b54c7)
 #define path_append ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100d4e05)
-#define path_after ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t), 0x100d4f51)
 #define unit_path_set ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t, int), 0x100d559a)
 #define path_start ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, int32_t, int), 0x100b5897)
 

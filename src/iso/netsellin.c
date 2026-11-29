@@ -1,12 +1,12 @@
 /* The game logic, 0x1003cc18-0x1003d10b: in a network game, another player's upgrade and
  * sales arriving, and a unit's state to the other players. */
 #include "iso_core.h"
+#include "structbuild.h"
+#include "unitinfo.h"
 #include "netflags.h"
 #include "netsellin.h"
 
 #define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define structure_upgraded ORIG(void(__cdecl *)(uint32_t), 0x100ed918)
-#define sell_unit ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t), 0x1009ff5a) /* IsoSellUnit */
 #define MSG_SOLD 0xc3b
 #define MSG_UNIT_STATE 0xc3c
 
@@ -41,7 +41,7 @@ uint32_t __cdecl net_receive_upgrade(uint8_t *iso, int32_t from, const uint8_t *
     if (!u || P(uint32_t, u, U_ID_TYPE) != P(uint8_t, m, 6))
         return 0;
     if (P(int32_t, u, U_ID_TYPE) > 0x3f && P(uint8_t, u, 0x30) == 1) {
-        structure_upgraded(id);
+        structure_build_start(id);
         P(uint16_t, u, 0xda) = P(uint16_t, m, 7);
         P(uint16_t, u, 0xe8) = P(uint16_t, m, 9);
         P(uint16_t, u, 0xde) = P(uint16_t, m, 0xb);
@@ -60,7 +60,7 @@ uint32_t __cdecl net_receive_sell_request(uint8_t *iso, int32_t from, SellMsg *m
         return 0;
     if (!live_unit(m->id))
         return 0;
-    sell_unit(iso, m->id);
+    IsoSellUnit(iso, m->id);
     m->tick = I(uint32_t, 0x17dd);
     uint8_t *u = iso_unit(m->id);
     P(uint32_t, u, 0x149) = m->tick;
@@ -75,7 +75,7 @@ uint32_t __cdecl net_receive_sell(uint8_t *iso, int32_t from, const SellMsg *m)
     g_iso = iso;
     if (!live_unit(m->id))
         return 0;
-    sell_unit(iso, m->id);
+    IsoSellUnit(iso, m->id);
     uint8_t *u = iso_unit(m->id);
     P(uint32_t, u, 0x149) = m->tick;
     P(uint8_t, u, 0x112) |= 2;

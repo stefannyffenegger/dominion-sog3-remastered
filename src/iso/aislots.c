@@ -50,6 +50,9 @@ uint8_t *__cdecl ai_record_add(const uint8_t *r)
     return s;
 }
 
+/* 0x1009c84d: the AI script action k (12 bytes each at 0x101533a0) */
+uint8_t *__cdecl ai_action(int32_t k) { return (uint8_t *)ORIG_PTR(0x101533a0) + k * 12; }
+
 /* 0x1009c86a: the global condition k */
 uint8_t *__cdecl ai_global_condition(int32_t k) { return (uint8_t *)ORIG_PTR(CONDS) + k * 0x18; }
 

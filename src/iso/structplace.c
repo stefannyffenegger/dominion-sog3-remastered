@@ -26,7 +26,6 @@
 #define FLAGS3E(u) P(uint32_t, u, 0x3e)
 
 #define update_footprint ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t), 0x100ef91a)
-#define health_badly_hurt ORIG(int32_t(__cdecl *)(uint8_t *, int32_t), 0x100a2550)
 #define replace_cells ORIG(void(__stdcall *)(uint32_t, uint32_t, uint32_t, uint32_t, int32_t, int32_t), 0x100f495e)
 #define sprite_level ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t), 0x100f48d4)
 #define sprite_position ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t, int32_t, int32_t), 0x100f496a)
@@ -55,7 +54,7 @@ static void starting_pose(uint8_t *u)
         break;
     case 3:
         P(uint16_t, u, 0x145) = (uint16_t)P(uint32_t, INFO(u), 0xa0);
-        P(uint16_t, u, 0xd6) = (uint16_t)health_badly_hurt(u, 1);
+        P(uint16_t, u, 0xd6) = (uint16_t)unit_health_share_98(u, 1);
         FLAGS3E(u) |= 0x1000000;
         break;
     }

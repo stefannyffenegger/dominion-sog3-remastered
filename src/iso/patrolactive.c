@@ -1,4 +1,5 @@
-/* The game logic, 0x100cef5d-0x100cf1d3: whether a vehicle's patrol is still under way. */
+/* The game logic, 0x100cef5d-0x100cf5a1: whether a vehicle's patrol is still under way, and
+ * planning its legs (switched off). */
 #include "iso_core.h"
 #include "patrolactive.h"
 
@@ -54,3 +55,7 @@ int32_t __cdecl patrol_active(uint8_t *u)
     }
     return on;
 }
+
+/* 0x100cf1d3: plans a unit's patrol legs: it only clears the leg count (+0x1e7); the
+ * planning code after that is never reached */
+void __cdecl patrol_legs_plan(uint8_t *u) { P(uint16_t, u, 0x1e7) = 0; }

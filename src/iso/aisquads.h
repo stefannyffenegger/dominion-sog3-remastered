@@ -15,4 +15,7 @@ void __cdecl ai_assign_targets(int32_t player);
 int32_t __cdecl unit_tile_value(uint16_t id);
 int32_t __cdecl ai_set_lethality(int32_t player, int32_t value);
 
+int32_t __cdecl sector_enemy_target(uint32_t player, int32_t sector);
+int32_t __cdecl base_threat(int32_t s);
+
 #endif

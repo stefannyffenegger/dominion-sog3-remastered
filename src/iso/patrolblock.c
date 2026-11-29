@@ -2,6 +2,7 @@
  * patrol way, and two small helpers. Floats go through memory as floats between the steps,
  * as in the original. */
 #include "iso_core.h"
+#include "unitrel.h"
 #include "patrolblock.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
@@ -12,7 +13,6 @@
 #define cells_between ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, uint32_t), 0x100ce796)
 #define on_map_px ORIG(int(__cdecl *)(int, int), 0x100d2a70)
 #define object_at ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t *), 0x1007883c)
-#define is_post ORIG(int(__cdecl *)(int16_t), 0x100d26a4)
 #define patrol_meets_post ORIG(void(__cdecl *)(uint8_t *, uint32_t, uint32_t, int32_t), 0x100ce61d)
 #define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
@@ -24,7 +24,7 @@ static uint32_t pack(int16_t x, int16_t y)
 
 /* 0x100ce277: walks unit `u`'s patrol (+0x113) as far as 3 times its range plus 80, cell by
  * cell (0x100ce796, steps from table 0x101590c8), looking for a cell marked bit 14 (not its
- * own) with a wall post (0x100d26a4) of a player it is not allied with; then 0x100ce61d and
+ * own) with a wall post (id_is_post) of a player it is not allied with; then 0x100ce61d and
  * 1. Not for units marked +0x1cd bit 5, ignoring marks (0x100d26fb) or without legs. */
 int32_t __cdecl patrol_blocked(uint8_t *u)
 {
@@ -65,7 +65,7 @@ int32_t __cdecl patrol_blocked(uint8_t *u)
             int tx = px, ty = py, a, b, extra;
             IsoVTilePos(g_iso, &tx, &ty, &a, &b);
             int16_t obj = (int16_t)object_at(tx, ty, &extra);
-            if (obj <= 0 || obj >= 0x7d0 || !is_post(obj))
+            if (obj <= 0 || obj >= 0x7d0 || !id_is_post(obj))
                 continue;
             uint8_t *o = I(uint8_t **, ISO_UNITS)[obj];
             if (!o || players_allied(P(uint8_t, u, 0x14), P(uint8_t, o, 0x14)))

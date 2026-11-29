@@ -1,7 +1,13 @@
-/* The game logic, 0x10092060-0x1009350e: the AI's squads by kind, a new squad, the base's
- * building list, rebuilding lost buildings, and the squad review. */
+/* The game logic, 0x10091a42-0x1009350e: the AI's build wishes, its squads by kind, a new
+ * squad, the base squad, the base's building list, rebuilding lost buildings, sending a
+ * unit to its base, and the squad review. */
 #include "iso_core.h"
+#include "playerinfo.h"
+#include "unitinfo.h"
 #include "aibuild.h"
+#include "debugtime.h"
+#include "rendezvous.h"
+#include "sound.h"
 #include "aibase.h"
 
 #define AI G(uint8_t *, 0x1018b604)
@@ -15,14 +21,66 @@
 #define squad_new ORIG(int32_t(__cdecl *)(int32_t, int, int, int), 0x100c0462)
 #define ai_squads_changed ORIG(void(__cdecl *)(int32_t, int), 0x100e48de)
 #define target_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x1007223b)
-#define can_rebuild ORIG(int(__cdecl *)(int32_t, int32_t, uint32_t), 0x100a0339)
-#define unit_building ORIG(int(__cdecl *)(uint32_t), 0x1009eeb4)
 #define task_new_rebuild ORIG(void(__cdecl *)(int32_t, int32_t, int32_t, int), 0x100616d4)
-#define kind_cost_men ORIG(int32_t(__cdecl *)(uint32_t), 0x1009da9a)
-#define kind_cost_materials ORIG(int32_t(__cdecl *)(uint32_t), 0x1009d9cd)
 #define ai_reserve ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x1005e1c0)
 #define ai_request_unit ORIG(void(__cdecl *)(int32_t, int, int, int, int32_t, int, int), 0x1005d140)
-#define ai_timing_start ORIG(void(__cdecl *)(void), 0x10096250)
+
+/* moves the excess of wish i over the base squad's limit (+0x38 + i*2) on to wishes a and b
+ * (times ma, mb; -1 for none), unless kind i can be built */
+static void spill(int32_t *w, const int32_t *buildable, const uint8_t *squad, int i, int a, int ma, int b, int mb)
+{
+    int32_t e = (int32_t)((uint32_t)w[i] - P(uint16_t, squad, 0x38 + i * 2));
+    if (e <= 0 || buildable[i])
+        return;
+    if (a >= 0)
+        w[a] += e * ma;
+    if (b >= 0)
+        w[b] += e * mb;
+    w[i] -= e;
+}
+
+/* 0x10091a42: the player's 16 build wishes for unit `kind` (a unit id, despite the name:
+ * from table 0x10151018 by its type's row and the player's tech tier, +0x1baa / 13, at most
+ * 1). A wish above the base squad's limit that cannot be built moves on to cheaper kinds;
+ * with `no_check` none counts as buildable. `w` is returned */
+int32_t *__cdecl ai_build_wishes(int32_t player, uint32_t kind, int32_t *w, int32_t no_check)
+{
+    int32_t row = unit_type(kind);
+    uint32_t tier = I(uint8_t, player * 0x1461 + 0x1baa) / 13u;
+    if (tier > 1)
+        tier = 1;
+    const int32_t *src = (const int32_t *)ORIG_PTR(0x10151018 + tier * 0x40 + G(int32_t, 0x10150d88 + row * 4) * 0x100);
+    for (int k = 0; k < 16; k++)
+        w[k] = src[k];
+    int32_t buildable[16];
+    for (int k = 0; k < 16; k++)
+        buildable[k] = no_check ? 0 : can_build(player, k, P(uint8_t, AI + player * 0x143, 0xd), 1);
+    const uint8_t *sq = SQUADS + P(int16_t, AI + player * 0x143, 0x135) * 0x130;
+    spill(w, buildable, sq, 14, -1, 0, -1, 0);
+    spill(w, buildable, sq, 15, 1, 1, -1, 0);
+    spill(w, buildable, sq, 9, 8, 1, 11, 1);
+    spill(w, buildable, sq, 8, 7, 1, 11, 1);
+    spill(w, buildable, sq, 7, 6, 1, 11, 1);
+    spill(w, buildable, sq, 6, 11, 2, -1, 0);
+    spill(w, buildable, sq, 13, 12, 2, -1, 0);
+    spill(w, buildable, sq, 12, 10, 2, -1, 0);
+    spill(w, buildable, sq, 11, 10, 2, -1, 0);
+    spill(w, buildable, sq, 10, 2, 2, -1, 0);
+    spill(w, buildable, sq, 4, 0, 1, -1, 0);
+    spill(w, buildable, sq, 3, 1, 2, -1, 0);
+    spill(w, buildable, sq, 2, 1, 3, -1, 0);
+    spill(w, buildable, sq, 1, 0, 2, -1, 0);
+    spill(w, buildable, sq, 0, -1, 0, -1, 0);
+    return w;
+}
+
+/* 0x100921f5: the player's base squad (+0x121): `squad`, or with -1 the default (+0x123) */
+int32_t __cdecl ai_set_base_squad(int32_t player, int32_t squad)
+{
+    uint8_t *a = AI + player * 0x143;
+    P(int16_t, a, 0x121) = squad == -1 ? P(int16_t, a, 0x123) : (int16_t)squad;
+    return P(int16_t, a, 0x121);
+}
 
 /* 0x10092060: the player's squad of `kind`: -0x1e its base squad, -0x14 the first squad,
  * otherwise the first with that kind (+0x18). -1 if none */
@@ -69,7 +127,7 @@ void __cdecl ai_rebuild_lost(int32_t player, int32_t task)
             continue;
         uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
         if (can_rebuild(player, P(int32_t, TARGETS, t * 0x120 + 0x24), P(uint8_t, AI, player * 0x143 + 0xd)) &&
-            !unit_building((uint16_t)id) && u && !P(uint8_t, u, 0xf1))
+            !unit_repair_blocked((uint16_t)id) && u && !P(uint8_t, u, 0xf1))
             task_new_rebuild(player, t, task, 10);
     }
 }
@@ -106,4 +164,30 @@ int32_t __cdecl ai_squad_review(int32_t squad)
 {
     ai_timing_start();
     return squad;
+}
+
+/* 0x10093150: sends the target's unit (+0x20) towards the squad's n-th target (counted round
+ * its list, +0x24 / +0x34): to the meeting point of that target's unit; `target` is returned */
+int32_t __cdecl ai_send_to_base(int32_t target, int32_t squad, uint32_t n, int32_t a4, int32_t a5)
+{
+    timeGetTime();
+    uint8_t *sq = SQUADS + squad * 0x130;
+    int32_t list = P(int32_t, sq, 0x20);
+    int32_t x = 0, y = 0;
+    uint32_t unit = P(uint32_t, TARGETS + target * 0x120, 0x20);
+    int32_t t = P(int32_t, sq, 0x24);
+    if (t == -1)
+        return target;
+    n %= P(uint16_t, sq, 0x34);
+    while (n--)
+        t = target_next(list, t);
+    t = P(int32_t, TARGETS + t * 0x120, 0x20);
+    int32_t spot = t ? pick_rendezvous(t, 0, 6) : -1;
+    if (spot != -1 && unit) {
+        IsoGetSectorCoordinates(g_iso, spot, &x, &y);
+        uint32_t since = timeGetTime();
+        unit_move_ai(unit, x, y, a4, a5);
+        ai_timing_log(0x10, (const char *)ORIG_PTR(0x10152938), since);
+    }
+    return target;
 }

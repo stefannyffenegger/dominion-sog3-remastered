@@ -3,6 +3,8 @@
  * units of types with one), its sprites, objects and memory freed, and the counts, the AI
  * and the scores told. */
 #include "iso_core.h"
+#include "boarded.h"
+#include "objects.h"
 #include "aircraft.h"
 #include "debugtime.h"
 #include "power.h"
@@ -24,10 +26,8 @@
 #include "unitdelete.h"
 
 #define unit_free_links ORIG(void(__cdecl *)(uint32_t), 0x100dd5db)
-#define plant_lost ORIG(void(__cdecl *)(uint32_t, int), 0x100bd586)
 #define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, uint32_t), 0x100e42a6)
 #define unit_stop_targeting ORIG(void(__cdecl *)(uint32_t, int), 0x100dcabd)
-#define IsoDeleteObject ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t), 0x100adbde)
 #define IsoUpdateFootprint ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t), 0x100ef91a)
 #define unit_forget_1 ORIG(void(__cdecl *)(uint32_t), 0x100e9c85)
 #define unit_forget_2 ORIG(void(__cdecl *)(uint32_t), 0x100e9e85)
@@ -74,7 +74,7 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
     }
     if (P(uint32_t, u, 0x3e) >> 12 & 1) {
         iso_debug_print();
-        plant_lost(id, 1);
+        virus_remove(id, 1);
     }
     if (!I(int32_t, 0x175) && I(int32_t, ISO_HAVE_SPRITES)) {
         iso_debug_print();
@@ -193,7 +193,7 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
                 r.bottom -= I(int32_t, 0xcd86) - 0x10;
                 refresh = 1;
             }
-            IsoDeleteObject(g_iso, m);
+            IsoDeleteObjectC(g_iso, m);
             iso_debug_print();
             P(int32_t, u, 0x18) = -1;
         }

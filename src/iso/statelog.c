@@ -18,6 +18,7 @@
  * ISO and ours) a virtual timeGetTime that advances <ms> per displayed frame, so that the
  * game does not depend on how fast the computer is either. */
 #include "iso_core.h"
+#include "unitinfo.h"
 #include "statelog.h"
 #include "loop.h"
 
@@ -135,7 +136,7 @@ static void give_base_orders(void)
     int32_t plant = tick >= 320 ? base_find_plant(player, type, X, Y) : 0, id;
     switch (tick) {
     case 100:
-        ORIG(void(__cdecl *)(uint32_t, int, int), 0x1009f224)(player, POWER_PLANT, side);
+        start_build((int32_t)player, POWER_PLANT, side);
         break;
     case 300:
         ORIG(void(__cdecl *)(uint32_t, int, int, int, uint32_t, int), 0x1009f112)(player, POWER_PLANT, side, X, Y, 1);

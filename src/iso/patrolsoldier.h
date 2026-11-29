@@ -3,5 +3,6 @@
 #define DOMINION_ISO_PATROLSOLDIER_H
 
 void __cdecl soldiers_patrol_update(void);
+int32_t __cdecl soldier_unstick(uint8_t *u, int32_t how);
 
 #endif

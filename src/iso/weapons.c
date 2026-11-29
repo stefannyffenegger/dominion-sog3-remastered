@@ -1,6 +1,7 @@
 /* The game logic, 0x1006ab64-0x1006be2a: instant hits, area damage, whether a unit may
  * attack another, a random point on a unit, and taking a free effect sprite. */
 #include "iso_core.h"
+#include "clut.h"
 #include "healthbar.h"
 #include "sound.h"
 #include "threatmap.h"
@@ -448,7 +449,6 @@ void __stdcall IsoWeaponMovementLoop(uint8_t *iso, uint32_t unused)
 /* ---- 0x1006c6f6-0x1006dbc6 (part 72): attachment slots, clearing a unit's effects, starting
  * an effect animation ---- */
 
-#define IsoSetBlitProc ORIG(void(__cdecl *)(uint8_t *, void *, uint32_t), 0x100944b2)
 #define MSG_FLIP ((uint32_t *)ORIG_PTR(0x10157324))  /* posted to every effect: +8 the flip */
 #define MSG_DELAY ((uint32_t *)ORIG_PTR(0x10157348)) /* +4 the delay */
 #define MSG_PLAY ((uint32_t *)ORIG_PTR(0x101572c0))  /* +4 0, +8 the last frame, +0xc the speed */

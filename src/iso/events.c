@@ -4,6 +4,7 @@
  * event's record, up to the next record of the same type and subtype. Also the map
  * information of a .sdc file for the menus. */
 #include "iso_core.h"
+#include "structdamage.h"
 #include "filelist.h"
 #include "sdlexec.h"
 #include "events.h"
@@ -16,7 +17,6 @@
 #define ai_player_hold ORIG(void(__cdecl *)(int, int), 0x100e48de)
 #define ai_group_done ORIG(void(__cdecl *)(int), 0x100e4969)
 #define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
-#define structure_destroy ORIG(void(__cdecl *)(uint16_t), 0x100eb610)
 
 #define S(addr) ((const char *)ORIG_PTR(addr))
 #define NREC I(uint16_t, 0xc2e9)
@@ -314,7 +314,7 @@ void __cdecl destroy_units(uint32_t obj, int effects)
                 unit_set_anim(v, 0x20, 1, 0);
         } else {
             if (effects)
-                structure_destroy((uint16_t)v);
+                structure_blow_up((uint16_t)v);
             P(int32_t, u, 0x1a7) = 10;
             unit_set_anim(v, 0x4c, 1, 0);
         }

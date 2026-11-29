@@ -1,6 +1,13 @@
-/* The game logic, 0x100ef91a-0x100f00bf: a structure's footprint on the map cells. */
+/* The game logic, 0x100ef91a-0x100f0c6a: a structure's footprint on the map cells, and
+ * whether a structure can be built at a place. */
 #include "iso_core.h"
 #include "footprint.h"
+#include "aievent.h"
+#include "intfwave.h"
+#include "power.h"
+#include "status.h"
+#include "walls.h"
+#include "wells.h"
 #include "maptiles.h"
 #include "screen.h"
 #include "tilepos.h"
@@ -120,4 +127,175 @@ int32_t __stdcall IsoUpdateFootprintC(uint8_t *iso, uint32_t id, int32_t place, 
     if (I(uint8_t, 0xeeb) & 8)
         IsoRefreshScreen(iso);
     return 0;
+}
+
+#define FAIL G(uint8_t, 0x1017df58) /* why a placement failed */
+#define LOCAL(player) (I(uint32_t, 0x1b65) == (player))
+#define CELL(x, y) I(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
+#define cell_wall_owner ORIG(uint32_t(__cdecl *)(int32_t, uint32_t), 0x10078d58)
+
+/* a refusal: the local player sees `msg` (after the beacon directions are hidden, with
+ * `hide`), and when placing the reason is kept */
+static int32_t refuse(uint8_t *iso, uint32_t player, int hide, uint32_t msg, int placing, uint8_t code)
+{
+    if (LOCAL(player)) {
+        if (hide)
+            IsoHideBeaconDirections(iso);
+        status_text((const char *)ORIG_PTR(msg), 0);
+    }
+    if (placing)
+        FAIL = code;
+    return 0;
+}
+
+/* 0x100f00bf: whether structure `type` can be built at (x, y) for `player`, with the
+ * reason in 0x1017df58 when `placing` and shown to the local player. With the build
+ * cursor sprite (+0x182a) and +0x154: it is hidden (result -1) while +0x17d is set and
+ * +0x174 bit 7 clear when not placing, else shown again when not placing.
+ * The place and each footprint cell (+0x18f8 shape +0x197c +0x88, laid out from its
+ * anchor cell) must be on the screen area (8, 9) and seen by the local player (10); a
+ * taken cell refuses: an energy wall (bit 14) unless a wall piece (types 0x40-0x4f) on a
+ * wall that the anchor stands on (bit 14 without 15) and the player owns (11), cells
+ * without bits 29/30 (13), other structures than a refinery on bits 29/30 (12). With
+ * `power` (and for type 0x50 only while +0x196 of the player is set), it must be in
+ * power range (14; outside a network game the AI hears event 10), and when placing,
+ * other than types 0x50 and 0x80, have power (15; the local player hears 0x4e). With
+ * +0x154 a wall piece must not be too close to a tower (16); otherwise the beacon
+ * directions are hidden. A refinery (0x5c) must stand on an energy well with its anchor
+ * (17) that is ready (18: depleted or not yet matured). The 7th argument is not read. */
+int32_t __stdcall IsoCheckFootprintC(uint8_t *iso, uint32_t type, int32_t x, uint32_t y, int32_t power,
+                                     uint32_t player, int32_t unused, int32_t placing)
+{
+    (void)unused;
+    g_iso = iso;
+    if (I(int32_t, 0x154) && *I(int32_t *, 0x182a) != -1) {
+        uint32_t res = *I(uint32_t *, 0x182a);
+        if (I(uint8_t, 0x17d) && !placing && !(I(uint8_t, 0x174) >> 7 & 1)) {
+            SpriteHide(I(void *, 0x181e), RtGetResource(I(void *, ISO_APP), res)[1], 1);
+            return -1; /* (the original's reason 7 here is never stored: not placing) */
+        }
+        if (!placing) {
+            uint8_t *spr = (uint8_t *)RtGetResource(I(void *, ISO_APP), res)[1];
+            P(uint32_t, spr, 0xec) = 0;
+            SpriteShow(I(void *, 0x181e), spr, P(uint32_t, spr, 0x74), 1);
+        }
+    }
+    int32_t minx = 0x20 - I(int32_t, 0xd709), miny = 0x10 - I(int32_t, 0xd71e);
+    int32_t maxx = I(int32_t, 0xd709) - 0x20, maxy = I(int32_t, 0xd71e) - 0x10;
+    int32_t kind = (int32_t)(type & 0xfffffffc);
+    uint8_t *tab = I(uint8_t *, 0x197c);
+    int32_t shape = P(int32_t *, tab, 0)[P(int32_t, tab, 0x2c) * (int32_t)type + 0x22];
+    int wall_piece = (int32_t)type >= 0x40 && (int32_t)type <= 0x4f;
+    /* the anchor cell (the last of values 2, 4, 6, 8); the original leaves its row and
+     * column unset without one */
+    int32_t ax = 0, ay = 0, arow = 0, acol = 0, on_wall = 0, well = 0;
+    for (int32_t r = 0; r < FP_ROWS; r++) {
+        for (int32_t c = 0; c < FP_COLS; c++) {
+            int32_t v = fp_value(shape, r, c);
+            if (!is_anchor_value(v))
+                continue;
+            ay = r << 4;
+            ax = (r & 1) ? c * 0x40 + 0x20 : c << 6;
+            arow = r;
+            acol = c;
+            if (v == 2 && wall_piece) {
+                int tx = x, a, b;
+                uint32_t ty = y;
+                IsoVTilePosC(iso, &tx, &ty, &a, &b);
+                uint32_t cell = CELL(tx, ty);
+                if ((cell >> 14 & 1) && !(cell >> 15 & 1))
+                    on_wall = 1;
+            }
+        }
+    }
+    if (minx > x || maxx < x || miny > (int32_t)y || (int32_t)y > maxy)
+        return refuse(iso, player, 1, 0x1015ba04, placing, 8);
+    int px = x, a, b;
+    uint32_t py = y;
+    IsoVTilePosC(iso, &px, &py, &a, &b);
+    int32_t reach;
+    int rx = 0;
+    uint32_t ry = 0;
+    if (!power || G(int32_t, 0x10118030)) {
+        reach = 1;
+    } else {
+        rx = px;
+        ry = py;
+        reach = power_reachable(&rx, &ry, (int16_t)type, (uint8_t)player);
+    }
+    for (int32_t r = 0; r < FP_ROWS; r++) {
+        for (int32_t c = 0; c < FP_COLS; c++) {
+            if (fp_value(shape, r, c) <= 0)
+                continue;
+            int32_t cy = r * 0x10 + (int32_t)y - ay;
+            int32_t cx = ((r & 1) ? c * 0x40 + x + 0x20 : c * 0x40 + x) - ax;
+            if (minx > cx || maxx < cx || miny > cy || cy > maxy)
+                return refuse(iso, player, 1, 0x1015ba24, placing, 9);
+            int tx = cx;
+            uint32_t ty = (uint32_t)cy;
+            int32_t idx = IsoVTilePosC(iso, &tx, &ty, &a, &b);
+            if (LOCAL(player) && I(int32_t, 0x154) &&
+                !((I(uint32_t *, 0x1904)[idx] >> 24) & (1u << (player & 0x1f)) & 0xff))
+                return refuse(iso, player, 1, 0x1015ba44, placing, 10);
+            uint32_t cell = CELL(tx, ty);
+            if (!(cell & 1) && !(cell >> 1 & 1) && !(cell >> 3 & 1) && !(cell >> 16 & 0xfff) && !(cell >> 2 & 1) &&
+                !(cell >> 12 & 1) && !(cell >> 13 & 1))
+                continue;
+            if (cell >> 14 & 1) {
+                if (!(cell >> 16 & 0xfff) && wall_piece && on_wall && cell_wall_owner(tx, ty) == player)
+                    continue;
+                return refuse(iso, player, 1, 0x1015ba68, placing, 0xb);
+            }
+            if (!(cell >> 29 & 1) && !(cell >> 30 & 1))
+                return refuse(iso, player, 1, 0x1015baac, placing, 0xd);
+            if (kind != 0x5c)
+                return refuse(iso, player, 1, 0x1015ba8c, placing, 0xc);
+            if (r == arow && c == acol && (cell >> 29 & 1))
+                well = 1;
+        }
+    }
+    if (power && (kind != 0x50 || I(uint8_t, 0x182 + (kind >> 2) + player * 41) >= 1)) {
+        if (!reach) {
+            if (LOCAL(player)) {
+                IsoHideBeaconDirections(iso);
+                status_text((const char *)ORIG_PTR(0x1015bacc), 0);
+            }
+            if (!I(int32_t, 0x175))
+                ai_event((int32_t)player, 10, 0, 0);
+            if (placing)
+                FAIL = 0xe;
+            return 0;
+        }
+        if (placing && kind != 0x80 && kind != 0x50) {
+            if (!G(int32_t, 0x10118030))
+                reach = power_reach_x(rx, ry, (uint8_t)player, (int)type, 0, 1);
+            if (!reach) {
+                if (LOCAL(player)) {
+                    status_text((const char *)ORIG_PTR(0x1015baec), 0);
+                    player_announce(I(uint32_t, 0x1b65), 0x4e, 1);
+                }
+                FAIL = 0xf;
+                return 0;
+            }
+        }
+    }
+    if (!I(int32_t, 0x154) || !wall_piece)
+        IsoHideBeaconDirections(iso);
+    else if (!beacon_directions(x, y, (uint16_t)player))
+        return refuse(iso, player, 1, 0x1015bb10, placing, 0x10);
+    if (kind == 0x5c) {
+        if (!well)
+            return refuse(iso, player, 0, 0x1015bb28, placing, 0x11);
+        uint32_t state;
+        if (IsoFindActiveEnergyWellC(g_iso, x, (int32_t)y, &state) >= 0 && state != 2) {
+            if (LOCAL(player))
+                status_text((const char *)ORIG_PTR(state == 3 ? 0x1015bb54 : 0x1015bb74), 0);
+            if (placing)
+                FAIL = 0x12;
+            return 0;
+        }
+    }
+    if (LOCAL(player))
+        status_text(0, 0);
+    return 1;
 }

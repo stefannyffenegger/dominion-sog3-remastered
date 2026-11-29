@@ -3,6 +3,7 @@
  * (net_pump), timers, the AI, every unit's handlers and movement, and the power and
  * structure updates. */
 #include "iso_core.h"
+#include "netchat.h"
 #include "power.h"
 #include "netflags.h"
 #include "relay.h"
@@ -11,7 +12,6 @@
 #include "statelog.h"
 #include "movement.h"
 
-#define net_message ORIG(void(__cdecl *)(uint32_t, const char *, int), 0x1003ba11)
 #define sell_marked ORIG(void(__cdecl *)(void), 0x1003a24e) /* sellmarked.c, called through the original address for the trace */
 #define ai_tick ORIG(void(__cdecl *)(void), 0x100cc1be)
 #define unit_scan_targets ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x100da072)
@@ -49,9 +49,9 @@ int32_t __stdcall IsoSetMoveDelay(uint8_t *iso, uint32_t delay, int dir)
     I(int32_t, 0xd8dc) = 1;
     for (uint8_t p = 0; p < 8; p++) {
         if (dir == 1)
-            net_message(p, (const char *)ORIG_PTR(0x101493f4), 0);
+            net_chat_send(p, (const char *)ORIG_PTR(0x101493f4), 0);
         else if (dir == 0)
-            net_message(p, (const char *)ORIG_PTR(0x1014940c), 0);
+            net_chat_send(p, (const char *)ORIG_PTR(0x1014940c), 0);
     }
     return 1;
 }
@@ -180,7 +180,7 @@ void __stdcall IsoMovementLoop(uint8_t *iso)
         ORIG(void *(__cdecl *)(void *, const void *, uint32_t), 0x100f5530)(0, 0, 1);
     int32_t due = I(int32_t, 0x17e5) - I(int32_t, 0x17e1);
     if (I(uint8_t, 0xd947)) {
-        net_message(0, (const char *)ORIG_PTR(0x10149454), 0);
+        net_chat_send(0, (const char *)ORIG_PTR(0x10149454), 0);
         I(uint8_t, 0xd947) = 0;
     }
     while (due) {

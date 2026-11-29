@@ -5,5 +5,7 @@
 #include <stdint.h>
 
 int32_t __cdecl path_append(uint32_t id, int32_t list);
+int32_t __cdecl path_after(uint32_t id, int32_t at, int32_t k);
+int32_t __cdecl path_put_after(uint32_t id, int32_t at, int32_t list);
 
 #endif

@@ -2,13 +2,13 @@
  * current operation and for the unit under the mouse (move, attack, enter, repair, load,
  * ...), whether a cell can take the operation, and the unit name popup's text. */
 #include "iso_core.h"
+#include "unitselectable.h"
+#include "buildtick.h"
 #include "power.h"
 #include "mouse.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define IsoTilePos ORIG(int32_t(__stdcall *)(uint8_t *, int *, int *, int *, int *), 0x100af006)
-#define unit_can_order ORIG(uint32_t(__cdecl *)(uint16_t), 0x100f4301)
-#define can_repair ORIG(int(__cdecl *)(char, uint8_t), 0x100a60bb)
 #define unit_cargo ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x100a36d6)
 #define unit_reachable ORIG(int(__cdecl *)(uint32_t, int, int), 0x1006b633)
 #define IsoUnitCanEnter ORIG(int(__stdcall *)(uint8_t *, uint32_t), 0x100f0c6c)
@@ -223,7 +223,7 @@ uint32_t __cdecl cursor_for_unit(uint32_t id, int unused, int selected_any, int 
                     return 6;
                 if (cursor == 9) {
                     if (player == local &&
-                        (I(int, 0xd797) || (unit_can_order((uint16_t)id) && power_unit_counts(u))))
+                        (I(int, 0xd797) || (unit_repairing((uint16_t)id) && power_unit_counts(u))))
                         return 8;
                 } else if (cursor == 0xb && P(uint8_t, u, 0x30) == 1) {
                     int32_t *t = I(int32_t *, 0x1980);

@@ -1,6 +1,10 @@
 /* The game logic, 0x100d7b3d-0x100d979f: the second unit state machine (+0x196 the state
  * being run, +0x197 the next one), with the states of carriers and the recon double click. */
 #include "iso_core.h"
+#include "pickat.h"
+#include "netsmall.h"
+#include "unitattack.h"
+#include "playerinfo.h"
 #include "combat.h"
 #include "netflags.h"
 #include "orders2.h"
@@ -36,14 +40,11 @@
 #define fn_100dcabd ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
 #define net_40c27 ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x10040c27)
 #define net_40ec1 ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, int32_t), 0x10040ec1)
-#define net_3fe66 ORIG(void(__cdecl *)(uint32_t), 0x1003fe66)
-#define fn_1005c64d ORIG(uint16_t(__cdecl *)(int32_t, int32_t, uint32_t, int32_t), 0x1005c64d)
 #define fn_1006b343 ORIG(void(__cdecl *)(uint32_t), 0x1006b343)
 #define fn_10071bc0 ORIG(int32_t(__cdecl *)(uint32_t), 0x10071bc0)
 #define fn_100720d1 ORIG(void(__cdecl *)(uint32_t), 0x100720d1)
 #define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
 #define debug_log ORIG(int32_t(__cdecl *)(int32_t, const char *), 0x10095f64)
-#define fn_100a10e5 ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t, int32_t), 0x100a10e5)
 #define fn_100bb729 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bb729)
 #define fn_100bbaa3 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bbaa3)
 #define fn_100c6bd6 ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100c6bd6)
@@ -52,7 +53,6 @@
 #define fn_100d9c57 ORIG(int32_t(__cdecl *)(uint32_t, int32_t *), 0x100d9c57)
 #define fn_100d9ead ORIG(int32_t(__cdecl *)(uint32_t, int32_t *, int32_t), 0x100d9ead)
 #define fn_100dafc3 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dafc3)
-#define fn_100db772 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100db772)
 #define fn_100db98e ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100db98e)
 #define fn_100dc1e7 ORIG(int32_t(__cdecl *)(uint32_t), 0x100dc1e7)
 #define debug_str ORIG(void(__cdecl *)(const char *, ...), 0x100f492e)
@@ -118,7 +118,7 @@ static void state_aim(uint32_t id, uint8_t *u, uint8_t *target, uint32_t tid, in
 {
     if (P(uint32_t, u, 0x3e) >> 23 & 1) {
         if (NET) {
-            net_3fe66(id);
+            net_send_c4e(id);
         } else {
             fn_1006b343(id);
             unit_kill(id & 0xffff, 0x20, 1, 0);
@@ -242,7 +242,7 @@ void __cdecl unit_ai_state2(uint32_t id)
         int32_t ready = fn_100dc1e7(id);
         if (target && can && ready) {
             if ((S193(u) >> 5 & 1) || (TYPE(u) >= 0x40 && TYPE(u) <= 0x4f))
-                fn_100db772(id, tid);
+                unit_engage(id, tid);
             else
                 fn_100dafc3(id, tid);
         } else {
@@ -262,7 +262,7 @@ void __cdecl unit_ai_state2(uint32_t id)
         }
         break;
     case 0xd:
-        fn_100a10e5(id, 0, 0, 1);
+        unit_send_to_meeting(id, 0, 0, 1);
         ACT(0xf);
         break;
     case 0xf:
@@ -277,7 +277,7 @@ void __cdecl unit_ai_state2(uint32_t id)
     case 0x10:
         if (finished(u)) {
             S193(u) &= 0xff7f;
-            uint16_t w = fn_1005c64d(P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(uint8_t, u, 0x14), 1);
+            uint16_t w = refinery_at(P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(uint8_t, u, 0x14), 1);
             if (w) {
                 P(uint16_t, u, 0x17d) = w;
                 if (!P(uint16_t, UNIT(w), 0x9a)) {

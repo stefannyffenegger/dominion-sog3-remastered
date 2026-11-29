@@ -3,6 +3,8 @@
  * the turning animations 0x13/0x14 and keep no place on their cell. When the current
  * action's steps are used up the next one is chosen; then the unit takes one step. */
 #include "iso_core.h"
+#include "plantexit.h"
+#include "boarded.h"
 #include "intfwave.h"
 #include "sound.h"
 #include "sector.h"
@@ -18,9 +20,7 @@
 #define unit_near ORIG(int(__cdecl *)(uint32_t, int, int, int, uint32_t), 0x100d979f)
 #define cell_claim ORIG(int(__cdecl *)(uint32_t, int), 0x100be4d2)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_boarded ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bd8e8)
 #define unit_enter_building ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x100bca4c)
-#define unit_leave_vehicle ORIG(void(__cdecl *)(uint32_t), 0x100bdab0)
 #define unit_next_waypoint ORIG(int(__cdecl *)(uint32_t, int, int, int), 0x100b5897)
 #define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
 #define unit_face ORIG(void(__cdecl *)(uint8_t *, char), 0x100a2200)
@@ -35,8 +35,6 @@
 #define path_move                                                                            \
     ORIG(int(__cdecl *)(int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int32_t *, int32_t *), \
          0x100e64f3)
-#define unit_attack ORIG(int(__cdecl *)(uint32_t), 0x100e7b9b)
-#define unit_guard ORIG(int(__cdecl *)(uint32_t), 0x100e80fa)
 #define unit_dying ORIG(void(__cdecl *)(uint32_t), 0x100e83f5)
 #define unit_moved ORIG(void(__cdecl *)(uint32_t), 0x100bdbeb)
 #define debug_log ORIG(void(__cdecl *)(int, const char *, ...), 0x10095f64)
@@ -340,7 +338,7 @@ void __cdecl unit_action_tick2(uint32_t id)
             }
             if (P(uint32_t, u, U_FLAGS2) >> 6 & 1) {
                 if (P(uint16_t, u, U_CARRIER) && iso_unit(P(uint16_t, u, U_CARRIER)))
-                    unit_leave_vehicle(id);
+                    unit_got_out(id);
                 P(uint32_t, u, U_FLAGS2) &= 0xffffffbf;
             }
         }
@@ -448,12 +446,12 @@ void __cdecl unit_action_tick2(uint32_t id)
                     if (P(int16_t, u, 0x113) > 0 && !P(uint8_t, u, U_NEXT) && P(uint8_t, u, U_STATE) != 8)
                         turn(u, id, 0, 0, 0);
                 } else if (!P(int32_t, u, 0x1a7)) {
-                    unit_guard(id);
+                    unit_exit_plant(id);
                 } else {
                     P(int32_t, u, 0x1a7)--;
                 }
             } else if (!P(int32_t, u, 0x1a7)) {
-                unit_attack(id);
+                unit_leave_plant(id);
             } else {
                 P(int32_t, u, 0x1a7)--;
             }

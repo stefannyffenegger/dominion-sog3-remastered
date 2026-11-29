@@ -3,6 +3,8 @@
  * state is at +0x2c: 1 starting, 2 gathering, 4 waiting for its group, 5 in transit
  * (retreating), 6 engaged. */
 #include "iso_core.h"
+#include "squadorders.h"
+#include "squadmerge.h"
 #include "aitasks.h"
 #include "aibuild.h"
 #include "ailists.h"
@@ -26,19 +28,7 @@
 
 #define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
 #define ai_timing_log ORIG(void(__cdecl *)(int, const char *, uint32_t), 0x1009626b)
-#define unit_guard ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1009f71f)
-#define unit_infect ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1009f8ec)
-#define target_pick ORIG(int32_t(__cdecl *)(int32_t, uint32_t, int32_t), 0x1004db61)
 #define task_new_escort ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t), 0x10064e0c)
-#define squad_take ORIG(void(__cdecl *)(int32_t, int32_t), 0x100c179d)
-#define squad_merge ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t), 0x100c1858)
-#define squad_ready ORIG(int(__cdecl *)(int32_t), 0x100c200a)
-#define squad_attack_target ORIG(void(__cdecl *)(int32_t, int32_t), 0x100c21e9)
-#define squad_attack_on ORIG(void(__cdecl *)(int32_t, int32_t), 0x100c23c8)
-#define squad_go_to_target ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100c2765)
-#define squad_retreat ORIG(int32_t(__cdecl *)(int32_t), 0x100c2858)
-#define squad_set_target ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100c2a7e)
-#define squad_arrived ORIG(int(__cdecl *)(int32_t, int32_t), 0x100c2c0d)
 
 /* 0x100638c3: an attack task for the player against squad `threat` (-1: none; its target
  * +0x2c is taken), aimed at units of kind `kind` (0: the highest threat). -1 when one is
@@ -88,7 +78,7 @@ int32_t __cdecl task_attack(int32_t t)
         squad_add_unit(group, joining);
         TASK(t, 0x48) = -1;
         if (state == 6 && target != -1)
-            unit_guard((uint32_t)TARGET(joining, 0x20), (uint32_t)TARGET(target, 0x20));
+            ai_unit_attack((uint32_t)TARGET(joining, 0x20), (uint32_t)TARGET(target, 0x20));
     }
     if (threat != -1 && !SQUAD_UNITS(threat)) {
         SQUAD(threat, 0x1c) = -1;
@@ -309,7 +299,7 @@ int32_t __cdecl task_virus(int32_t t)
                 /* "Implant Virus Order %i: Player %i. Target %i, group %i, acquired " */
                 debug_print(0x10, (const char *)ORIG_PTR(0x10140478), t, player, target, threat);
                 squad_go_to_target(group, eng);
-                unit_infect((uint32_t)TARGET(eng, 0x20), (uint32_t)TARGET(target, 0x20));
+                ai_unit_infect((uint32_t)TARGET(eng, 0x20), (uint32_t)TARGET(target, 0x20));
                 TASK(t, 0x2c) = 6;
             }
         }

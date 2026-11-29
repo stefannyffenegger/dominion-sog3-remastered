@@ -1,18 +1,26 @@
-/* The game logic: IsoAddObject, the object cells and IsoAddEnergyWell (0x100aca6e-0x100ad985), placing a map object (iso+0x192c,
- * 0x800 slots of 0x12 bytes: +0 its sprite object, +4/+6 its position, +8 its type, +0xa its
+/* The game logic: IsoAddObject, the object cells, IsoAddEnergyWell, IsoKillObject and
+ * IsoDeleteObject (0x100aca6e-0x100ae0ab): placing and removing a map object (iso+0x192c, 0x800 slots of 0x12 bytes: +0 its sprite object, +4/+6 its position, +8 its type, +0xa its
  * flags, +0xc its slot). Object types come from a table (iso+0x1930: +0 the resource, +4 the
  * frames, +8 the frame delay). */
 #include "iso_core.h"
+#include "nethandlers.h"
+#include "clut.h"
 #include "objects.h"
+#include "display.h"
+#include "sound.h"
+#include "weapons.h"
+#include "radarmap.h"
+#include "footprint.h"
+#include "wells.h"
 
 #define MSG ((uint32_t *)ORIG_PTR(0x101572c0))
 #define OBJ(k) (I(uint8_t *, 0x192c) + (k) * 0x12)
 #define TYPE(t, off) P(int32_t, P(uint8_t *, I(uint8_t *, 0x1930), 0), (off) + P(int32_t, I(uint8_t *, 0x1930), 0x2c) * (t) * 4)
 #define IsoSnapTilePos ORIG(int32_t(__stdcall *)(uint8_t *, int *, uint32_t *, int *, int *), 0x100aeebb)
-#define IsoDeleteObject ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t), 0x100adbde)
+#define effect_start                                                                         \
+    ORIG(void(__cdecl *)(void *, int, int, int, uint32_t, int, int, int, int, uint32_t, uint32_t), 0x1006d9bd)
 
 #define object_radar ORIG(void(__cdecl *)(uint32_t, int), 0x100b2623)
-#define IsoSetBlitProc ORIG(void(__cdecl *)(uint8_t *, void *, int), 0x100944b2)
 
 void __stdcall object_cells_mark(uint8_t *iso, uint32_t k);
 
@@ -32,7 +40,7 @@ int32_t __stdcall IsoAddObjectC(uint8_t *iso, int32_t type, int32_t x, int32_t y
             if ((t == 0x123 || t == 0x122) && P(int16_t, OBJ(k), 4) == px && P(int16_t, OBJ(k), 6) == py) {
                 if (type != 0x123 || P(uint16_t, OBJ(k), 8) != 0x122)
                     return (int32_t)k;
-                IsoDeleteObject(iso, k);
+                IsoDeleteObjectC(iso, k);
                 break;
             }
         }
@@ -221,4 +229,84 @@ int32_t __stdcall IsoAddEnergyWellC(uint8_t *iso, int32_t x, int32_t y, uint32_t
         return n;
     }
     return -1;
+}
+
+
+/* 0x100ad9ea, "IsoKillObject": in a network game a running game tells the others first
+ * (`notify`; the flag sent says whether it went up in flames). An object of a type with a
+ * destruction effect (iso+0xd9e2: its sprite and frames) explodes with a sound unless
+ * `quiet`; then it is deleted */
+void __stdcall object_kill(uint8_t *iso, uint32_t k, int32_t quiet, int32_t notify)
+{
+    g_iso = iso;
+    DebugStr((const char *)ORIG_PTR(0x10157b60), k, quiet);
+    if (notify && I(int32_t, 0x175) && I(int32_t, 0x148))
+        net_object_kill(k, I(uint32_t *, 0xd9e2) && !quiet);
+    if (I(uint32_t *, 0xd9e2) && !quiet) {
+        int32_t sprite = table_get(I(uint32_t *, 0xd9e2), 1, 0);
+        int32_t frames = table_get(I(uint32_t *, 0xd9e2), 2, 0);
+        general_sound(0x11, P(int16_t, OBJ(k), 4), P(int16_t, OBJ(k), 6), 0, 0);
+        int32_t slot = (int32_t)effect_slot_take(0, 0);
+        if (slot >= 0 && slot < (int32_t)I(uint16_t, 0xd6e7))
+            effect_start(P(void *, I(uint8_t *, 0xd6e9) + 6 + slot * 0xe, 0), P(int16_t, OBJ(k), 6) + 0x2712,
+                         P(int16_t, OBJ(k), 4), P(int16_t, OBJ(k), 6), (uint32_t)sprite, frames, 0, 0, 0, 0x40, 0);
+    }
+    IsoDeleteObjectC(g_iso, k);
+}
+
+/* IsoDeleteObject: takes an object off the map: a well's object (0x104-0x107) frees its
+ * well; an object that blocks cells (flags bit 0) clears them (a footprint 1 also its four
+ * neighbours, and a wall piece of a unit there, types 0x88-0x9f, is placed again), leaving
+ * bit 0 where the tile itself blocks. 1 when it was there */
+int32_t __stdcall IsoDeleteObjectC(uint8_t *iso, uint32_t k)
+{
+    g_iso = iso;
+    object_radar(k, 2);
+    if (!I(uint8_t *, 0x192c))
+        return 0;
+    uint16_t type = P(uint16_t, OBJ(k), 8);
+    if (type >= 0x104 && type <= 0x107) {
+        uint32_t state;
+        int32_t n = IsoFindActiveEnergyWellC(g_iso, P(int16_t, OBJ(k), 4), P(int16_t, OBJ(k), 6), &state);
+        if (n >= 0 && n < 0x28) {
+            P(uint8_t, g_iso + n * 0x2b + 0x1097, 0x14) = 0;
+            radar_plot_object(g_iso + n * 0x2b + 0x1097, 1, 1);
+        }
+    }
+    uint32_t obj = P(uint32_t, OBJ(k), 0);
+    if ((int32_t)obj <= 0)
+        return 0;
+    if (P(uint16_t, OBJ(k), 0xa) & 1) {
+        int x = P(int16_t, OBJ(k), 4) - 0x20, a, b;
+        uint32_t y = (uint32_t)(P(int16_t, OBJ(k), 6) - 0x10);
+        int32_t c = IsoSnapTilePos(iso, &x, &y, &a, &b);
+        if (TYPE(P(uint16_t, OBJ(k), 8), 0x10) == 1) {
+            uint32_t par = (y & 1) != 0;
+            for (int n = 0; n < 5; n++) {
+                int32_t cell = n > 0 ? NEIGHBOUR5(n, par) + c : c;
+                if (cell <= 0 || I(int32_t, ISO_MAP_H) * I(int32_t, ISO_MAP_W) <= cell)
+                    continue;
+                uint32_t id = (I(uint32_t *, 0x1934)[cell] >> 16) & 0xfff;
+                memset(I(uint32_t *, 0x1934) + cell, 0, 4);
+                if (*I(int32_t **, 0xd755)[I(uint32_t *, 0x1904)[cell] & 0x7fff])
+                    I(uint32_t *, 0x1934)[cell] |= 1;
+                if (id && I(uint8_t **, ISO_UNITS)[id] && P(int32_t, I(uint8_t **, ISO_UNITS)[id], 0x10) >= 0x88 &&
+                    P(int32_t, I(uint8_t **, ISO_UNITS)[id], 0x10) <= 0x9f)
+                    IsoUpdateFootprintC(g_iso, id, 1, 0);
+            }
+        } else {
+            memset(I(uint32_t *, 0x1934) + c, 0, 4);
+            if (*I(int32_t **, 0xd755)[I(uint32_t *, 0x1904)[c] & 0x7fff])
+                I(uint32_t *, 0x1934)[c] |= 1;
+        }
+    }
+    P(uint32_t, OBJ(k), 0) = 0;
+    uint8_t *s = ((uint8_t **)RtGetResource(I(void *, ISO_APP), obj))[1];
+    if (!s)
+        return 0;
+    SpriteSendMessage(I(void *, 0x181e), s, 1, (uint32_t *)ORIG_PTR(0x10157324));
+    if (!RtDelete(I(void *, ISO_APP), obj))
+        DebugStr((const char *)ORIG_PTR(0x10157b78));
+    I(int32_t, 0x1b4d)--;
+    return 1;
 }

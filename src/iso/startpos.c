@@ -3,6 +3,7 @@
  * player's base object and starting units there. The 0x35-byte message: +4 the number of
  * starting units, then per slot (6 bytes from +5) x, y, facing and player (0xff: none). */
 #include "iso_core.h"
+#include "ringtest.h"
 #include "startpos.h"
 #include "netstart.h"
 
@@ -12,7 +13,6 @@
 #define crt_srand ORIG(void(__cdecl *)(uint32_t), 0x100f4d60)
 #define crt_rand ORIG(int32_t(__cdecl *)(void), 0x100f4d80)
 #define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define ring_cells ORIG(int32_t(__cdecl *)(int32_t *, int32_t, int32_t *, int32_t), 0x100ddf7f)
 #define IsoAddObject ORIG(int(__stdcall *)(uint8_t *, int, int, int, int, int, int), 0x100aca6e)
 #define IsoAddUnit ORIG(int(__stdcall *)(uint8_t *, int, uint32_t, uint32_t, int, uint32_t, uint32_t, int, uint32_t, uint32_t), 0x100aa140)
 
@@ -88,7 +88,7 @@ int __cdecl IsoHostSetStartLocations(void *iso)
 
 /* 0x1005462c: every slot's player gets its base object (kind 0x78 + its side, iso+0x1b9f)
  * at its start position, then its starting units on the free cells in rings around it
- * (0x100ddf7f), their types from the table at 0x1013d6f8 plus the side, facing the slot's way.
+ * (ring_cells), their types from the table at 0x1013d6f8 plus the side, facing the slot's way.
  * Then this player tells the host it is ready. Returns 1 */
 int __cdecl IsoPlaceEggStartsRemote(void *iso, void *msg)
 {
