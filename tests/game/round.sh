@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# usage: round.sh NAME - the full regression round (docs/TESTING.md section 1): installs the
+# current build, then runs every whole-game check of ours against the original and prints one
+# line per check. Output in work/cmp/round_NAME/. About 3 to 4 hours; needs an otherwise idle
+# machine (the engine's timers run on real time).
+#   single player: three state checks of ours and one all-original, against the four saved
+#     original runs (work/cmp/state_o1-4.log);
+#   two players, ours against the original both ways: the build chain, structures, a fight,
+#     the Recon, destroying a structure, boarding;
+#   the base test (structures on Darken 12) and saved games.
+cd "$(dirname "$(readlink -f "$0")")/../.."
+[ -n "$1" ] || { echo "usage: $0 NAME"; exit 1; }
+O=work/cmp/round_$1
+mkdir -p "$O"
+tools/install_modules.sh work/dh/game >/dev/null 2>&1
+for r in 1 2 3; do echo "single player: $(tests/game/statecheck.sh $O/state_$r.log 2>&1 | head -2 | tr "\n" " ")"; done
+echo "single player all-original: $(DOMINION_ISO_ORIGINAL=all tests/game/statecheck.sh $O/state_orig.log 2>&1 | head -1)"
+m() { echo "$1 $2: $(python3 tools/iso/mpcheck.py $O/$1/${2}_h.log $O/$1/${2}_j.log | head -1)"; }
+# the ticks where host and joiner differ, in windows (a pass: the same windows as the original's, and the end agrees)
+w() { python3 - $1_h.log $1_j.log <<'P'
+import sys; sys.path.insert(0,'tools/iso'); from statecmp import rd, first_diff
+a,b=rd(sys.argv[1]),rd(sys.argv[2]); c,d=first_diff(a,b); w=[]
+for t in d:
+    if w and t-w[-1][1]<=6: w[-1][1]=t; w[-1][2]+=1
+    else: w.append([t,t,1])
+print([f'{x}-{y}:{n}' for x,y,n in w], 'end agrees' if c and c[-1]==min(len(a),len(b))-1 else 'END DIFFERS')
+P
+}
+for c in po op; do
+  MP_ACTIONS=tests/game/actions/mp_chain.sh tests/game/mpstate.sh $O/chain $c 240 2>&1 | grep faults; echo -n "chain $c: "; w $O/chain/$c
+  DOMINION_ISO_STATELOG_ORDERS=5 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_structures.sh tests/game/mpstate.sh $O/structures $c 120 2>&1 | grep faults; m structures $c
+  MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=6 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_fight.sh tests/game/mpstate.sh $O/fight $c 330 2>&1 | grep faults; m fight $c
+done
+MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=6 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_recon.sh tests/game/mpstate.sh $O/recon op 180 2>&1 | grep faults; m recon op
+for c in po op po; do MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=7 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_destroy.sh tests/game/mpstate.sh $O/destroy $c 780 2>&1 | grep -E "faults|beacon destroyed"; m destroy $c; done
+for c in po op; do MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=7 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_board.sh tests/game/mpstate.sh $O/board $c 520 2>&1 | grep faults; m board $c; done
+echo "base: $(tests/game/basecheck.sh $O/base 2>&1 | tr "\n" " ")"
+echo "savecheck: $(tests/game/savecheck.sh $O/save 2>&1 | tail -9 | tr "\n" " ")"

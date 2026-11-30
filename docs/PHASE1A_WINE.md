@@ -30,7 +30,7 @@ Not problems:
 
 ## Still open for Phase 1a
 * ~~**Music:**~~ done. Rip the discs with `tools/rip_music.sh`; our `WAVEPLAY.R32` plays the tracks from files (see PHASE1B_MODULES.md).
-* **Play-testing:** campaign missions for all 4 factions, skirmish, save/load, every video mode.
+* **Play-testing:** campaign missions for all 4 factions, save/load, every video mode. (We found no skirmish mode in the original; see `ROADMAP.md`, Phase 2.)
 * **Other `GetDeviceCaps` checks:** bit depth (`BITSPIXEL`), `SIZEPALETTE` and `NUMCOLORS` still report the true-color desktop. Nothing has broken yet. If something does, the cleaner fix is one wrapper for all `GetDeviceCaps` calls that answers like Windows 98 in 8-bit mode.
 * **Windows 10/11:** test the same patches with a DirectDraw wrapper (cnc-ddraw). The palette patch should fix the same crash there.
 * **Multiplayer over a real network:** only tested with games on one machine (127.0.0.1). The host needs TCP/UDP port 47624 open in a firewall (DirectPlay also needed a dynamic range; our NETPLAY.R32 a random TCP port on the other players, or `NetPeerPort`).

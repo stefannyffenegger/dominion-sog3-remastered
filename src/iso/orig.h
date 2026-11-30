@@ -23,9 +23,21 @@ extern uint8_t *g_orig; /* where ISO_orig.dll is loaded */
 #define G(type, addr) (*(type *)ORIG_PTR(addr))
 
 /* A function of the original as a value (a callback, a handler table, a timer, or compared
- * with one stored in the original's data): for now its address in the original, whose jump
- * patch leads to our rewrite; once the original's code is gone (step 3a), our function. */
-#define FN(addr) ORIG_PTR(addr)
+ * with one stored in the original's data): in the test-only shell its address in the
+ * original, whose jump patch leads to our rewrite (hooks.c); in ISO.R32 our function
+ * (native.c). */
+void *__cdecl iso_fn(uint32_t addr);
+#define FN(addr) iso_fn(addr)
+
+/* the ported functions by original address (origlink.c, from ported.h) */
+typedef struct Hook {
+    uint32_t addr; /* original address */
+    void *func;    /* our rewrite */
+    const char *name;
+} Hook;
+extern const Hook g_ported[];
+extern const uint32_t g_ported_count;
+extern const int g_iso_native; /* 1 in ISO.R32, 0 in the test-only shell */
 
 void rt_debug(const char *fmt, ...);
 

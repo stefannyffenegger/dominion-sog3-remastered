@@ -2,8 +2,8 @@
 
 Goal: replace the original DLLs one at a time with our own source code, while the
 rest of the game keeps running unchanged. Each replacement must look and behave
-exactly like the original. Once all of `Rtlib32.dll` is ours, the game logic
-(`ISO.R32`) is next, and then a native 64-bit build without Wine.
+exactly like the original. All the modules are ours now; next are our own executable and
+a native build without Wine (`ROADMAP.md`).
 
 Order (smallest and most self-contained first):
 
@@ -14,7 +14,7 @@ Order (smallest and most self-contained first):
 | 3 | `WAVEPLAY.R32` | Sound effects (DirectSound) and CD music | **Done**: music from ripped files, own sound-effect engine |
 | 4 | `NETPLAY.R32` | Multiplayer (was DirectPlay) | **Done**: own network code, DirectPlay no longer needed |
 | 5 | `Rtlib32.dll` | Engine runtime: script interpreter, resources, sprites, DirectDraw | **Done**: the whole engine is ours (1,384 functions); none of the original's code runs, it is read as data |
-| 6 | `ISO.R32` | The game logic: maps, units, AI, path finding, the interface | **In progress**: our DLL wraps the original; 707 of about 1,986 game functions are ours |
+| 6 | `ISO.R32` | The game logic: maps, units, AI, path finding, the interface | **Done**: all 1,811 game functions the game reaches are ours; none of the original's code runs, it is read as data (step 3a) |
 
 Hidden, unused and unfinished things found on the way are collected in `HIDDEN_AND_UNUSED.md`.
 
@@ -29,10 +29,11 @@ tools/install_modules.sh --restore     # back to the originals
 
 How the modules are built:
 * They are 32-bit Windows DLLs with the same file names, export names and ordinals as the originals.
-* They call back into the original `Rtlib32.dll` through an import library made from `src/engine/rtlib32.def`. `src/engine/rtlib32.h` declares those engine functions.
+* They call the engine (`Rtlib32.dll`, ours now) through an import library made from `src/engine/rtlib32.def`. `src/engine/rtlib32.h` declares those engine functions. The game logic has its own import lists for the engine and the other modules (`src/iso/imports_*.def`).
   * Most engine functions are `cdecl`.
   * The `Sprite*` drawing functions are `stdcall`: the called function removes its own arguments. Getting this wrong corrupts the stack.
-* They don't use the C runtime. The game folder ships a 1998 `msvcrt.dll`, which Windows would load instead of the system one. `src/common/minicrt.c` has the few functions we need (`memset`, `memcpy`, …).
+* They don't use the C runtime. The game folder ships a 1998 `msvcrt.dll`, which Windows would load instead of the system one. `src/common/minicrt.c` has the few functions we need (`memset`, `memcpy`, …). The game logic has its own copies of the C library functions the original used (`src/iso/crt.c`), because their results decide the game: `rand`, `qsort`, the x87 math.
+* The game logic is built twice from the same objects: `ISO.R32`, and the test-only `ISO_shell.R32`, which runs the original's code for the reference runs (`TESTING.md` section 1).
 
 ## How each module is checked
 1. Screenshots of a fixed tour of menu screens with the original and with our module. They must be pixel-identical; only the animated mouse cursor may differ.
@@ -539,19 +540,1737 @@ Our `Rtlib32.dll` exports its own functions under the original's 430 names and o
 | Part | Functions | Status |
 |---|---|---|
 | Engine core, resources, utilities, sprites, display, audio | 1,384 | **ours** |
-| Exports too short to hook (`RtEnableDirectDraw`, `RtSetScreenRes`) | 2 | original |
+| Exports too short to hook (`RtEnableDirectDraw`, `RtSetScreenRes`) | 2 | **ours** (empty in the original; steps 4 and 7) |
 | Sprite assembly routines whose callers are all ours (C versions in `blit.c`) | 14 | dead in the original, no hook needed |
 | Wave codec helpers whose callers are all ours (C versions in `codec.c`) | 20 | dead in the original, no hook needed |
-| C runtime | ~400 | not ported; replaced by the system's |
+| C runtime | ~400 | not needed: our copies of the few the engine used (`crt.c`, `math87.c`), the rest unused |
 
-## 6. ISO.R32 (in progress)
-The game logic: Ion Storm's "Isometric Engine PlugIn", an engine plugin (`RtLibInit`) that the menu scripts call by name. A debug build: 325 named exports, about 2,560 functions (123,000 lines of decompiled C), 405 of them a statically linked C runtime. Only one source file name survives (`E:\dev\rtplugin\iso\src\PathTbl.cpp`, the path tables). It is replaced from the inside the same way as the engine:
-* **The shell** (`src/iso/`): our `ISO.R32` forwards all 325 exports to the original, installed as `ISO_orig.dll` (a forwarded export names its module without an extension, which Windows completes as `.dll`; `ISO_orig.R32` was not found). `hooks.c` patches each function listed in `ported.h` into a jump to ours. The original's globals stay its own while its code still runs.
-* `DOMINION_ISO_ORIGINAL` (names or `all`) and `DOMINION_ISO_TRACE` work as the engine's did.
-* Checked: the empty shell, menu tour and Human mission 1 (no change).
-* A first-call trace (`DOMINION_ISO_TRACE`, every non-library function) through the menu tour and mission 1: 720 of the 2,120 game functions run there (`work/tmp/iso/live.txt`, not published).
-* **Calling conventions:** most functions are cdecl (a debug build's default), but the `Iso*` exports are not all: `IsoVTilePos`, `IsoResetTileSet` and `IsoRefreshScreen` are stdcall. Called as cdecl, the stack is off by the arguments' size and the game crashes when a mission starts. Check each callee's `ret` before calling it.
-* Our code calls the engine through `src/engine` (an import library and `rtlib32.h`), extended with what the game logic needs.
+## 6. ISO.R32 (done)
+The game logic: Ion Storm's "Isometric Engine PlugIn", an engine plugin (`RtLibInit`) that the menu scripts call by name. A debug build: 325 named exports, about 2,560 functions (123,000 lines of decompiled C), 405 of them a statically linked C runtime. Only one source file name survives (`E:\dev\rtplugin\iso\src\PathTbl.cpp`, the path tables). It was replaced from the inside, the same way as the engine.
+* **How it was replaced:**
+  * **Stage 1, the shell** (`src/iso/hooks.c`, now the test-only `ISO_shell.R32`): our `ISO.R32` forwarded all 325 exports to the original, installed as `ISO_orig.dll`. A forwarded export names its module without an extension, which Windows completes as `.dll`; `ISO_orig.R32` was not found. `hooks.c` patched each function listed in `ported.h` into a jump to ours, while the original's globals stayed its own.
+  * **The parts:** the functions were rewritten in 460 parts, mostly in address order (below), each checked against the original (`TESTING.md`).
+  * **Step 3a** (`STEP3A_ISO_DATA.md`): our code calls itself directly, has its own copies of the C library functions, and imports the other modules directly. The original is only mapped as data: its globals are used in place, and the function addresses stored in its data are rewritten to ours. Its 325 exports are ours (`iso_native.def`).
+* **What is left:** `tools/iso/needed.py` lists one original function, 0x10060cfd, which only stored the module handle at start-up (`native.c` does that now). The other 180 unported functions are dead: nothing calls them, no table points to them and nothing exports them.
+* **What no test reaches:** most parts from 330 on say "Not reached by a test" (`TESTING.md` section 5).
+* **A first-call trace** (`DOMINION_ISO_TRACE`, every non-library function) through the menu tour and mission 1 found 720 of the 2,120 game functions running there (`work/tmp/iso/live.txt`, not published).
+* **Calling conventions:** most functions are cdecl (a debug build's default), but the `Iso*` exports are not all: `IsoVTilePos`, `IsoResetTileSet` and `IsoRefreshScreen` are stdcall. Called as cdecl, the stack is off by the arguments' size and the game crashes when a mission starts. `tools/iso/convcheck.py` compares every declaration with the original's `ret`.
+
+### Part 1: power grids (`power.c`, 10 functions)
+Structures that give power (an energy well, a relay) mark the map cells within their radius with their player's bit (bits 16-23 of a cell, the radius per unit type from a table, the shape from a mask per radius); each player keeps a list of up to 128 power grids with an icon sprite each. Placing or removing a structure marks or clears its cells and remarks the neighbours within 1,400 pixels.
+* Checked: menu tour, Human mission 1 (no change), and Alt+F4 at the main menu.
+### Part 2: power use and the "no power" icons (`power.c`, 16 functions, 0x10001f74-0x10003fd4)
+A grid is rebuilt by a flood fill from its energy well over the cells marked with the player's bit (the original's own 24,000-entry stack; when it is full, the fill just stops going deeper), then what its structures give and use is summed (power plants give half when damaged, less at levels 2 and 3; upgraded structures use a quarter more). A structure has power when its grid gives at least what it uses; below 50% left it gets a warning icon (up to 128, shown for the local player only), without a grid the "no power" icon, with the spoken hints once each. Also the search whether a cell reaches a grid with power to spare, allied grids in reach, and `IsoDisplayPowerInfo`, a debug box with the selected structure's figures.
+* Original quirk: with the "all powered" cheat on, the icon choice reads an uninitialized variable; ours shows no icon.
+* Checked: menu tour, Human mission 1 (no change), and Alt+F4 at the main menu.
+### Part 3: the power bar, scrolling and selections (`view.c`, 11 functions, 0x10003fd4-0x10005bb1)
+The power bar (its frame and the "<n>% total power" text), the scroll box for the screen size, scrolling the map: with the mouse outside the scroll box, with the keys when `KeyboardScrolling` is on (three times as fast with the fast-scroll flag), gliding to a stop over five frames, and the screen shake; the radar's view box; centring on a unit; clearing a player's selection or taking one unit out of it.
+* Original quirks kept: the radar check compares the box's new y with the stored one before negating it, so it reports a move nearly every time; the scroll box is left unset for screen widths other than 640, 800, 1024 and 1280 (ours takes 640's).
+* The radar box divides with the x87 at the precision the game sets, as the original did (`long double` in our code), and truncates the way `__ftol` does.
+* Checked: menu tour, Human mission 1 (no change), Alt+F4 at the main menu, and a key-scrolling run with `KeyboardScrolling=1` (identical to the original).
+### Part 4: debug sprites, straight lines, chat lines, display timing (`display.c`, 10 functions, 0x10005bb1-0x100065c3)
+The debug sprites (show, hide; set by `IsoSetDebugSprite`), the direction from one unit to another when it lies on one of the eight straight lines, and whether the way along it is clear (it gives up after 20 empty cells). The multiplayer chat lines: up to five of the newest at the top left, drawn with BmpFont in the sender's colours, dropped when they expire. A lookup in the game's 2D tables, and the display process's frame delay.
+* `BF_BlastText` is still called through the original's import (which reaches our BmpFont); the text is copied into the engine's buffer of a string resource first, as the original does.
+* Checked: menu tour, Human mission 1 (no change), Alt+F4 at the main menu, and a two-player match with two chat lines (`tests/game/chat.sh`): the lines look the same as the original's and disappear.
+### Part 5: the display loop and groups (`loop.c`, 5 functions, 0x100065c3-0x10008772)
+`IsoDisplayLoop`, one frame of the game: on the first frame the briefing makes way for the map; then every unit is drawn (through its type's handler) or hidden depending on the view, with its shading, the unit under the mouse found and the cursor set, its name and figures drawn into the popup; the effects list drawn or hidden the same way; the radar, frame capture, following a unit, chat lines, the network and objectives windows. Also the map editor's loop, `IsoSetDebugSprite`, `IsoFindNextUnit` (the player's next unit of a kind, e.g. damaged or an energy well) and `IsoSelectGroup` (select all, those in view, by type, by the last one's class; numbered groups).
+* Original quirks kept: the unit popup's extra step depends on the last unit of the list rather than the one under the mouse; `IsoFindNextUnit` keeps the previous unit's answer for unknown kinds; making a group counts the given player's selection but takes the local player's.
+* Checked: menu tour, Human mission 1 (no change), Alt+F4 at the main menu, and a group run (`tests/game/groups.sh`: drag-select, Ctrl+1, deselect, 1): identical to the original. `IsoFindNextUnit` has not been run by a test.
+### Part 6: screen refresh, radar clicks, popups, countdown (`screen.c`, 9 functions, 0x10008772-0x100090e0)
+`IsoGetProfilerValue`, `IsoRefreshScreen`, `IsoRefreshRect`, `IsoRadarClickPos` (a click on the radar moves the view there, or sends the selected units), `IsoSetDirectDrawMode`, `IsoHideUnitNamePopup`, switching the radar on and off, a unit's screen bounds, and the countdown clock some missions show.
+* The radar click's scaling uses the x87 and `__ftol` truncation like the radar box (part 3).
+* `IsoGetProfilerValue` takes two arguments (it is stdcall and removes 8 bytes); the second is unused.
+* Checked: menu tour, Human mission 1 (no change), Alt+F4 at the main menu. The radar is off in mission 1 (no radar building yet), so `tests/game/radar.sh` could not exercise radar clicks; the countdown has not been seen in a test either.
+### Part 7: placing a unit (`unit.c`, 3 functions, 0x100090e0-0x1000a86b)
+Setting up a unit when it is put on the map (about 120 fields: its cell and one of four places on it, facing, health and weapon from its type's record, the player's upgrade, being built or ready, its sprite cells, depth, bounds, a turret on top for the turret types), the player's upgrades for its kind, and keeping track of its square in the fog grid (32 pixels) and its sector (256 pixels).
+* `IsoVTilePos` returns the cell index (now in its declaration).
+* Original quirk kept: an upgrade halves the 0xd6 field of non-infantry and adds one.
+* Checked: menu tour, Human mission 1 (no change), Alt+F4 at the main menu, the group run (unit positions and selections the same; idle animation poses differ by a frame from run to run, also between two runs of ours).
+### Part 8: a unit's action each tick (`action.c`, 1 function of 8 KB, 0x1000a86b-0x1000c898)
+Once per game tick for every unit: when its action's steps are used up it is removed if it was dying, waits for its order or delay, finishes arriving (its place on the cell, boarding a vehicle, entering a building), takes the next waypoint, and starts the next action (81 actions in a two-level jump table: standing, walking, turning, attacking, building, dying, the unit kind's own); then one step of the action is taken (movement from the action's animation record by facing, its sprite cell, mirrored for three facings) and its sector updated.
+* Original quirks kept: two calls pass on more than the byte they mean (the whole register of a callee's byte result; a byte with the upper bytes of the unit's address), and ids are passed with the upper half of the unit's address. Our code works on the same unit memory, so it passes exactly the same values.
+* Checked: the unit state log (ours equal to an original run over the whole run of 1,690 ticks, and to the others as far as they agree with each other), menu tour, Human mission 1, Alt+F4 at the main menu.
+### Part 9: sprites, script values, damage (`unit.c`, `items.c`, `damage.c`, 10 functions, 0x1000c898-0x1000d96c)
+A unit's sprite following its state every frame (depth, mirroring, cell, position, the selection marker's colour and health bar) and making room where a structure is put down; `IsoSetUnitItem`, `IsoGetUnitItem`, `IsoSetObjectItem`, `IsoGetObjectItem` (single values for the engine's scripts); the damage an effect does at a distance from its centre (x87 like the original, `__ftol` truncation), taking damage, and whether a weapon gets through armour (also for a unit inside a vehicle).
+* Original quirks kept: `IsoSetUnitItem` items 0x3ef and 0x3f0 do their work but report failure (a missing `break`).
+* Two more calls Ghidra marks fastcall are plain cdecl with one argument (`FUN_1000e7e2`); the "register" arguments it shows don't exist.
+* Checked: the unit state log (as far as the original runs agree), menu tour, Human mission 1, Alt+F4. In the test fight the sprite update and armour checks run; effect damage, taking damage and the item functions are not called there.
+### Part 10: hits and kills (`combat.c`, 5 functions, 0x1000d96c-0x1000f85e)
+A unit hit by a weapon or an effect: the damage (direct, or falling off with distance; weapons reach twice their radius here), its armour, the "under attack" announcement, death with its score, the team and the revealed area, the host's network message when a unit falls below half or a quarter of its health (multiplayer); then fighting back or, for an enemy's unarmed unit that can't reach the attacker, running. Also the hit's reaction (ducking; vehicles and structures turning to their hurt states) and sprite, calling the units of the sector for help (at most once a second per unit), and killing a unit (structures are wrecked).
+* The decompile left out part of the weapon damage: the attacker's health counts. A unit above half its health does half again as much damage, one at a quarter or less half as much (`HIDDEN_AND_UNUSED.md`).
+* Ghidra's fastcall functions with 64-bit results here (`FUN_100a2550`, `FUN_100a24d0`, `FUN_1006b6d3`) are plain cdecl with a 32-bit result.
+* Our earlier parts now call `unit_kill` and `unit_hit` directly.
+* Checked: the unit state log (as far as the original runs agree; all five functions run in the test fight), menu tour, Human mission 1, Alt+F4.
+### Part 11: commands, destroyed structures, sectors (`commands.c`, `combat.c`, `sector.c`, 15 functions, 0x1000ec9e-0x10010ca9)
+Stances for the selected units (`IsoSetSelectedUnitState`: stand, kneel, crawl, through the stance between when needed; a vehicle's behaviour), a unit's fire button; a destroyed structure's dying and the units inside and on top of it killed or sent out one after another (scheduled 8 or 16 ticks apart), the units under a destroyed bridge or a new building killed and the map objects under a building removed; the sectors' unit lists (leave, join, which players have units and structures there); small tests and a player's slots.
+* Original quirk: `IsoSetSelectedUnitState` passes a value whose upper 24 bits are left over on the stack; ours passes the low byte only (the vehicle behaviour 0-7, all the callee is given).
+* Our earlier parts call these directly now.
+* Checked: the unit state log, with the stances added to the scripted input (new baselines), as far as the original runs agree (ticks 949-981 in three runs, the same spread as the originals); menu tour, Human mission 1, Alt+F4. Destroyed structures and bridges are not reached in the test.
+### Part 12: power relays (`relay.c`, 10 functions, 0x10010ca9-0x100118ad)
+Putting a relay ("umbilical") on the map and taking it off (a slot of its player's, its cell marked), the ring of eight sprites circling a relay to show its reach (growing to the relay's radius, then staying five seconds or for ever), the nearest relay to a point (`IsoShowClosestUmbilical`).
+* Original quirk: the ring's size comes from an 11-entry table indexed by the relay's power radius without a check; ours takes 0 outside it.
+* `power.c` calls `relay_add` and `relay_remove` directly now.
+* Checked: the unit state log (equal to one original run over all 1,681 ticks), menu tour, Human mission 1, Alt+F4. Mission 1 has no relays, so the relay functions themselves have not run in a test.
+### Part 13: idle infantry, the mouse cursor (`idle.c`, `cursor.c`, 13 functions, 0x100118ad-0x10012852)
+Infantry at ease play one of two idle animations every 21-35 periods of 16 ticks; a group's leader stirs its group (their own idle animation; the most hurt member sets how long until the next time). The random choices come from the original's own C library `rand()`, reseeded from the unit's facing and id each time, so ours calls the original's `srand`/`rand` (0x100f4d60, 0x100f4d80) to get the same numbers. Also the in-game mouse cursor (loading its animation table and sprite, enabling it, its state and operation) and `IsoInitInGameFont`.
+* Original quirk: the idle animation number is passed with leftover stack bytes above it; ours passes the byte.
+* Checked: the unit state log (as far as the original runs agree; all five idle functions and the cursor run in it), menu tour, Human mission 1, Alt+F4.
+### Part 14: the mouse over the map (`mouse.c`, 3 functions, 0x10012852-0x10014160)
+The mouse each frame (anything selected, over the map, the cursor for the current operation, whether the operation stands alone), whether a cell can take a move or a structure (free, and seen by the local player), and the cursor over a unit: move, attack, enter, load, repair, capture, the waypoint and building cursors, about 30 cases from the unit's owner, kind and state and the option keys. After the mouse rests on a unit for 30 ticks, its name popup: own units with their figures (a carrier's load in percent, a power plant's output), allies and enemies by player name.
+* The names I gave `mouse_state`'s outputs in part 5 were guesses; they are now named for what they are (`selected_any`, `over_map`, `fixed`), and `loop.c` calls these functions directly.
+* Checked: a hover run (`tests/game/hover.sh`: a unit's name popup, the move cursor over ground with units selected, a vehicle's popup): ours pixel-identical or within two pixels of the original's; the unit state log; menu tour, Human mission 1, Alt+F4.
+### Part 15: selection abilities, popup and scroll cursor, scouting (`mouse.c`, `recon.c`, 5 functions, 0x10014160-0x10014d9e)
+What the local player's selection can do, as a set of bits worked out from the selected units' classes each frame (the cursors of part 14 and the command buttons depend on it); placing the unit name popup under a unit; the scroll cursor's arrow for the scroll direction; the cursor sprite following the mouse. And where a scouting unit goes next: the corner of the map, of the three other quarters, its player has seen least of, by a sector on the way it can reach.
+* The word at 0xe099 is this ability set, not "option keys" as part 14 called it; renamed in `mouse.c`.
+* The scouting function has a second mode that was never finished (it returns -1 in every case).
+* Checked: the hover run (pixel-identical), the unit state log, menu tour, Human mission 1, Alt+F4. The scouting function is not reached in the tests.
+### Part 16: the Recon unit's double click (`recon.c`, 9 functions, 0x10014d9e-0x10015efc)
+A double click on a Recon unit standing still sends it to a sector still in fog: a random neighbouring sector its side has not seen and it can reach in a straight line (a line of cells drawn Bresenham-style), else the nearest such sector in its area, else (once) anywhere on the map. Its goal is the sector's middle or a free spot near it; a sector it cannot reach is marked so its player's scouts skip it. Also whether a player or its allies have seen a sector, and the share of sectors a player has not seen.
+* The random choice uses the original's C library `rand()`, seeded with `time(NULL)`, the wall clock in seconds: ours calls the original's `time`, `srand` and `rand`, so it draws the same numbers in the same second. Runs differ from each other, the original's too.
+* Distances are the original C library's `sqrt` (called, kept in extended precision as the original compares them against a stored `float`).
+* Original quirks kept: a range check on the sector number never fires (it tests a 16-bit value for being negative); one check reads the order at +0x11b after testing +0x119.
+* Ghidra lost `FUN_10015b7e`'s body (the two tile positions and its result); written from the assembly.
+* Checked: `tests/game/recon.sh` (double click on the Recon unit in mission 1: in two runs each of the original and ours, the unit once drives off and once stays, as the seed decides), the unit state log, menu tour, Human mission 1, Alt+F4.
+### Part 17: scouting areas, a record table, unit categories (`recon.c`, `records.c`, 14 functions, 0x10015efc-0x10016aa0)
+The share of a quarter of the map a player has not seen (what `recon_next_sector` of part 15 compares), a scout ordered to the sectors around one (its area for later double clicks), and the local player's scouts forgetting their marked sectors. A table of 200 records of 0x4c bytes (allocate, add, remove, look up, search with a test callback, and save and load it whole in saved games). And a unit's category for the interface (infantry, special infantry, the vehicle kinds, armed and unarmed structures).
+* Original quirks: the quarter share gives 0 for a quarter number over 3; the category function leaves other bits in the register for three categories, but every caller uses the low byte only, so ours returns a byte.
+* Checked: the unit state log, the hover run, menu tour, Human mission 1, Alt+F4. Saving and loading the record table (saved games) and the scout orders are not reached in the tests.
+
+### Part 18: the action buttons (`buttons.c`, 3 functions, 0x10016aa0-0x1001782a)
+`IsoProcessAction`, what the engine calls for a button of the interface: actions 0-0x27 for the local player's selection (stances, detonate, the selection modes for move, attack and the like, the rendezvous and withdrawal points, automatic retreat, repair, sell, each unit type's special action, and eight actions for the unit the interface shows), and 0x30-0x37 the toggle buttons, whose check state the interface also asks for without toggling (automatic repair, the commander's thumper, two per-player unit choices, two unit flags, player colours). And the fire button of one unit: a relay shows its ring, another unit its weapon's range.
+* The original writes two lines to its debug log when the automatic repair button is toggled; the log function returns at once in the shipped build, so ours leaves the calls out.
+* The decompile drops the second argument (1) of the sell and the 0x1005b314 calls; the assembly has it.
+* Checked: the unit state log (its scripted stances now go through `IsoProcessAction`, actions 9, 8, 10, which call the same function as before), menu tour, Human mission 1, Alt+F4. The other actions and the toggle buttons are not reached in the tests.
+
+### Part 19: the popup menu, the mouse over a unit, click or drag (`popup.c`, 5 functions, 0x1001782a-0x10018711)
+The right-click popup menu (on by default, `PopupEnabled` in `Dominion.ini`): which items it has and which are available, for one unit or for the whole selection, from a table of two 64-bit item sets per unit category (one unit, several units) adjusted per unit (allies to give a structure to, entering, repair, the toggle buttons' states), then shown by the original's `IsoShowPopupMenu`. Also the test whether the mouse is over a unit (every frame, from the display loop: the box for infantry and relays, the sprite's pixels otherwise) and whether a mouse press was a click or a drag (10 pixels).
+* The decompile gets the 64-bit item sets wrong in places (it puts the per-player bits 32-39 in the low word, and shows two 64-bit locals as four mixed ones); ours follows the assembly.
+* Original quirk: more than 15 items are not shown, only reported through `DebugStr`.
+* Checked: new `tests/game/popup.sh` (the menu without a unit, "Command Points", which needs a long right click on the ground: set, locate and remove the rendezvous and withdrawal points, the last two greyed while none is set; the Commander's menu; the selection's menu; all equal to the original's), the hover run, the unit state log, menu tour, Human mission 1, Alt+F4.
+
+### Part 20: a click or drag on the map (`click.c`, 7 functions, 0x10018711-0x10018edb and 0x10019b52-0x1001a434)
+What a left click or drag on the map does when the mouse button comes up: a drag selects the local player's units in the box (added to the selection with the add modifier); a click on the ground moves the selection there (with the marker effect; the order modifier places a structure instead where the selection can build); a click on a unit sells, repairs or upgrades it when the cursor is in that mode, adds it to or removes it from the selection, uses a single selected unit's special action on itself, links two structures of the same owner, has the selection guard it or detonate at it (order modifier), or hands it to each selected unit's order for that unit (part 21), and otherwise selects it alone (another player's unit goes into its owner's selection list).
+* A debug option (bit 2 of byte 0xeea) paints the clicked tile with a random ground tile; ours keeps it, with the original's `rand`.
+* The decompile drops the second argument (0) of the sell, repair and 0x1005b314 calls, and invents register arguments for two calls; ours follows the assembly.
+* Checked: the unit state log, Human mission 1 (its move click), the groups run (drag select; the poses of idle units differ from the original runs by about 250 pixels, as much as with this part kept original), the popup and hover runs, menu tour, Alt+F4. Not reached: clicks on structures, other players' units, the modifiers, structure links.
+
+### Part 21: a selected unit's order for a clicked unit (`orders.c`, 5 functions, 0x10018edb-0x10019b52)
+What each selected unit does with the unit the player clicked (called from `map_click` of part 20): board a vehicle or enter a structure with room (where the vehicle waits moves to the boarders' middle), go into a building of class 100 or make it the owner's choice (0xd6f9), the type 0x21 unit's order, an engineer's repair or capture of a structure, and attacking (also an own unit with Ctrl). Units ordered together start their action 2 ticks apart.
+* The decompile shows the attack order as fastcall with two invented register arguments, and leaves out an argument of the attack call (the callee reads only four, so ours passes four).
+* Checked: new `tests/game/orders.sh` (Ctrl+click: the infantry shoot the Recon to pieces; Alt+click on a soldier: "Guarding specified unit/structure"; equal to two original runs apart from the animated pool), the unit state log, menu tour, Human mission 1, Alt+F4. Not reached: boarding (no transport at the start of mission 1), entering buildings, engineers, the type 0x21 unit.
+
+### Part 22: the modifier keys, the random map generator (`mapgen.c`, 13 functions, 0x1001a434-0x1001b380)
+`IsoGetKeyModifiers` (the script asks which of Shift, Ctrl, Alt and the right button are down) and the unfinished random map generator `IsoGenerateMap` (see `HIDDEN_AND_UNUSED.md`): a new map, a ring of numbered object areas on a grid of 9x9-cell blocks, clusters of objects from per-terrain tables on the free cells, with the original's `srand`/`rand`.
+* Most of its functions are stdcall with more arguments than the decompile shows (it drops the seed, the block grid and the area count); ours follows the assembly. Four steps of the original that only return 1 or loop over nothing (0x1001aa18, 0x1001adbd, 0x1001ae15, 0x1001b050) and the debug print of the block grid are not hooked: all their callers are ours.
+* Checked: the unit state log, menu tour, Human mission 1, the orders run (Ctrl, Alt), Alt+F4. The generator itself is not reached (nothing in the tests calls `IsoGenerateMap`).
+
+### Part 23: sounds on the map, unit voices (`sound.c`, 7 functions, 0x1001b380-0x1001bd92)
+A sound placed on the map: full volume in the middle of the view, 3 per pixel quieter beyond half the view's width or height, panned by 6 per pixel from the view's left edge, and not played at all below 7500 (9000 in multiplayer); it goes to `WAVEPLAY.R32`'s `rdfPlayWave` through the original's import thunk. On top of it: a unit's voice (attack, selected, dying, moving and two more; a wounded soldier speaks its next recording; the file number comes from the unit type's table), general sounds (`gen800xx.wav`), and a weapon's firing and hit sounds by projectile or by weapon number. And `IsoGetSectorCoordinates`.
+* The function earlier parts called `tutorial_event` is the unit voice (`unit_voice`): an order makes only the first unit speak. Renamed in `action.c`, `combat.c`, `click.c` and `orders.c`.
+* The original reports missing waves through its debug printf, which returns at once in the shipped build; left out.
+* Checked: the orders run with the new `DOMINION_WAVE_LOG`: the same 59 waves with the same volume and pan as the original (voices, 24 weapon sounds with panning, interface sounds); the unit state log, menu tour, Human mission 1, Alt+F4.
+
+### Part 24: sector paths (`paths.c`, 7 functions, 0x1001bd92-0x1001c7c0)
+Helpers on top of the path finder (0x100c70bc) between sectors' middles: releasing a found path's nodes (reference counted, back to a free list), its length (the sum of the straight pieces, with the original's `hypot` and truncation), whether a path exists from a sector or a point to a sector, how far a straight run of sectors goes in one direction (recursive), and a flag bit of the map cell in a sector's middle.
+* The run in one direction also works out the slope between the two sectors as a float and never uses it; left out.
+* Checked: the unit state log, the Recon run, menu tour, Human mission 1, Alt+F4. None of the seven ran in those (a trace of the Recon run, and the earlier trace of the menus and mission 1): probably the AI of later missions.
+
+### Part 25: tile background and tile library, map editor helpers (`mapedit.c`, 7 functions, 0x1001c7c0-0x1001d92f)
+Making the engine's tile background from the map's cells, freeing the map arrays, loading a tile library (`.TL2`: an 18-byte "TLX" header with the tile count, then the tiles; all of it or only listed tiles) and freeing it, `IsoUnloadMaskSubSystem`, and two map editor functions: `IsoCompileTileLibrary` (writes a tile list resource's tiles into a library file) and `IsoAutofillMap` (random tiles from a range, none equal to its upper or left neighbours, seeded from the clock; it uses the map width as the row stride for the neighbours, also where the map's rows are wider).
+* `IsoClearScreen` (it only returns 0) is too short to hook and stays original.
+* Checked: menu tour, Human mission 1, Alt+F4, the unit state log. A trace of the mission run shows none of the seven running (the scenario loader of part 26 loads tiles its own way).
+
+### Part 26: a new map (`createmap.c`, 1 function, 0x1001d92f-0x1001e25a)
+`IsoCreateMap`, run for every mission: the view's size in cells for the screen width (tables for 640, 800, 1024 and 1280) and the map size (32-256 by 64-512 cells), the row shifts, the cell size (64 x 32 pixels) and its logarithms, the map's pixel size and middle, clearing objects, units and the old map, the map and object arrays, the scenario's tiles (or the editor's autofill), the path finder and the AI.
+* The decompile drops the fourth argument of the tile read (the tile count, 0xcda2); ours follows the assembly.
+* Checked: the unit state log (one run equal to an original run to its end, tick 1681), menu tour, Human mission 1, Alt+F4. Only the 640-pixel table and mission 1's map size are reached.
+
+### Part 27: loading a scenario (`scenario.c`, 2 functions, 0x1001e25a-0x10020b81)
+`IsoLoadScenario` and the 10 KB loader behind it, run for every mission. A `.wxm` or `.wxp` file: a 0x80-byte header ("WXM"/"WXP", version, map size, tile set, offsets and sizes of the parts), the map's cells, the tiles (from the tile set's library, or embedded in the file), the objects (record layouts for versions 0, 1 and 2-5), and the AI's choke points (versions 3-5: points with their cells, the links between them, and a grid). Afterwards the cells' temporary bits are cleared, and in the editor (the engine started without sprites) tiles over 22000 are repaired ("Repairing corrupted map...").
+* All 105 shipped maps are version 1.5. Versions 3 and 4 differ only in how points and links are stored (version 3 points have 6-byte cells; versions 3 and 4 links have 10 points, version 5 links 20).
+* Original quirks kept: version 1 objects are counted as 12-byte records but stepped through 48 bytes apart (reading past the buffer); version 3 recomputes the points' cells when the previous map's grid was 0x8000 bytes or more; two arguments carry the header's address in their high halves.
+* The loader calls several helpers of the original that are still original: the tile set's library (0x10023657, 0x10023b04, 0x10023559), the choke point set-up (0x10098542, 0x10098970, 0x1008de00, 0x10098dd4).
+* Checked: the unit state log (equal to an all-original run made at the same time, both 847 on a busy machine), Human mission 1 (4_moved pixel-identical), the orders run, menu tour, Alt+F4.
+
+### Part 28: map cells and tiles for the scripts (`maptiles.c`, 7 functions, 0x10020b81-0x10020bea, 0x10021667-0x10021c65)
+`IsoRescanMap` (run by the scenario loader: clears the cells' top byte and marks which cells block, the edge and cells of blocking tiles), `IsoGetTile`, `IsoSetTile` and `IsoSetTileSet` (only in the editor or without sprites; otherwise they return 1 and do nothing), `IsoSetTileLib`, clearing the object map's marks, and `IsoMessageBox`.
+* Original quirk kept: the cell checks allow x equal to the map width and y equal to its height (one past the end).
+* Checked: the unit state log (980/990), Human mission 1, Alt+F4.
+
+### Part 29: the tile background's view, obstructions (`maptiles.c`, 3 functions, 0x10021c65-0x100221d9)
+`IsoResetTileSet` (in the game it only sets the tile background's flags: show blocking cells, or the local player's view; in the editor it fills the background with the cells' tiles and, as debug colours, their marks), `IsoGetObstruction` and `IsoSetObstruction` (a cell's object-map word; whether it blocks).
+* Checked: the unit state log (950), Human mission 1, Alt+F4.
+
+### Part 30: the map file list (`filelist.c`, 3 functions, 0x100221d9-0x100229d0)
+`IsoBuildFileList` (all files matching a pattern) and `IsoBuildFileListIni` (only those an ini file lists as "<key>1".."<key>n"), for the menus' map and mission lists: 0x104-byte names, sorted with the original's `qsort` and comparison (0x1004e9d2), so the order stays the same. A multiplayer client keeps the list it has.
+* Checked: menu tour, the unit state log (970), Human mission 1, Alt+F4.
+
+### Part 31: map file info (`filelist.c`, 4 functions, 0x100229d0-0x10023185)
+`IsoGetWXPInfo` (for the map lists: a map's header, its title, tile set, number of players and size, whether it is a .wxm; a multiplayer client compares the host's map with the header it got, and returns 0 only when it lacks the file), `IsoGetSDLFilenameIndex` (the current scenario's place in the list), `IsoFreeFileList`, and a map file's info by path.
+* Checked: menu tour, Human mission 1, the two-player chat run (both players reach the match; the joining player's screenshot is garbage in that test also with the original), Alt+F4.
+
+### Part 32: the mask and tile libraries (`tilelib.c`, 4 functions, 0x10023185-0x10023ee6)
+`IsoLoadMaskLibrary` (the fog masks, a "TLX" file; a mask of odd size is followed by a padding byte, moved in with the original's `memmove`), loading the scenario's tile library (a "TL2" file of 0x444-byte tiles: all, or the ones the map uses), freeing it, and the tile background the engine draws (tile numbers, mask list, map and object map). All run for every mission; the scenario loader and `IsoCreateMap` now call ours.
+* Original quirk kept: when the mask list cannot be allocated, the file stays open.
+* Checked: the unit state log (970), Human mission 1 (fog and tiles), menu tour, Alt+F4.
+
+### Part 33: script file commands, small AI callbacks (`filelist.c`, `aiglue.c`, 7 functions, 0x10023ee6-0x100241a0)
+`IsoRenameFile`, `IsoDeleteFile` (optionally in the save folder) and `IsoGetMapFilename` for the scripts (the first two take the state from the global, not from their first argument, as the original does), and four functions of the AI's callback tables: calling a callback with 0-4 more arguments, a debug log line (silent in the shipped build), setting an AI player's value at 0x6a, and passing a unit order on.
+* Checked: the unit state log (970), Human mission 1, Alt+F4.
+
+### Part 34: AI script commands (`aiglue.c`, 10 functions, 0x100241a0-0x10024acc)
+Ten commands of the AI's scripts: they find an AI player's group or task (tasks are 0x74-byte records at 0x1018b600, players 0x143-byte records at 0x1018b604), add tasks, hand groups orders, and mark tasks done. They only glue the AI's own functions together, which stay original; their names are by address until the AI is worked out. The debug log lines between them are silent in the shipped build; the name lookups for those lines are kept.
+* Checked: the unit state log (970, with an all-original run at the same time 980), Human mission 1, Alt+F4. None of the ten ran in the earlier trace.
+
+### Part 35: more AI script commands (`aiglue.c`, 10 functions, 0x10024acc-0x1002511b)
+Ten more: marking an AI unit record, setting values of an AI player's first task of a type, orders with a value to an AI player's squads (0x130-byte records at 0x1018b608: the main one, the first, all, or those of a type), and setting the squads' mode (1-4 as 3, 4, 5, 2). 0x10024b57 runs in mission 1.
+* Checked: the unit state log (ours 847 with an all-original run at the same time at 656: a busy machine), Human mission 1, Alt+F4.
+
+### Part 36: AI script commands, the editor's AI temp files (`aiglue.c`, 10 functions, 0x1002511b-0x10025747)
+Six more AI script commands (an AI player's group leader of type 0x14 or 0x19, an idle unit of a type, and orders passed on), the map editor's AI temp files ("_AITemp<n>.txt") and `IsoInitMapEditAITempFiles` (the editor's AI defaults per player), and sorting the AI's table of 201 names (with the original's `qsort`).
+* Checked: the unit state log (952, one run equal to an original to its end), Human mission 1, Alt+F4.
+
+### Part 37: the scenario description in text form (`sdl.c`, 2 functions, 0x10025747-0x10026aac)
+`IsoLoadSDLFile` and its parser: a scenario description as text (`.sdl`, the form the map editor writes). The shipped missions come as compiled `.sdc` files, which `IsoLoadSDCFile` (0x1002d4de, with 0x1002cf1c) reads instead, so this parser does not run in the game. The text file is read twice (the first pass counts the command lines and allocates 0x5a-byte records, the second parses them). A line loses its blanks (not inside quotes or text), quotes and comments (`/`, `;`); its first word is looked up among 64 commands (type, subtype, number of values, how many are required), the values are numbers, names from the AI's sorted table of 201 (binary search), or strings; commands of type 0x32 and 0x3c start a block of text lines (the briefing, collected at 0x1860). With `check` each record is checked as it is read (0x10028603) and the mission is then started (0x10048270). The map editor also copies the AI rule sets (`DEFRULESET`) to its temp files. A multiplayer client loads the host's description with another loader (0x1002cf1c, still original).
+* All C runtime calls are the original's (the files are the original runtime's FILE objects, and `strtok` keeps its state there).
+* Original quirks kept: the record before the first is read for a text line's type; an empty line takes no record; in the editor the AI temp file is closed again on every line of the second pass.
+* Checked: the unit state log, Human mission 1, menu tour, the two-player chat run, Alt+F4, all unchanged; but none of them runs this parser (an earlier note here said otherwise: a trace shows only the `.sdc` loader running).
+
+### The map editor's saving (0x10020bea `IsoSaveScenario`, 0x10026aac-0x10028603): left for later here, ported in part 331
+Saving a map from the editor: the map file (`IsoSaveScenario`) and its scenario description, written as text (build info, briefing, players with race, colour, tech level and resources, terrain analysis, energy wells, the units grouped into bases and groups; 0x10026aac with a sort comparison 0x10028308 and 0x10028549). Nothing in the tests can reach the editor, so these stay original until it is known whether the editor can still be started (see `HIDDEN_AND_UNUSED.md`).
+
+### Part 38, step 1: the scenario record executor, main records (`sdlexec.c`, 0x10028603)
+The executor (16.7 KB) carries out one record of the scenario description; `IsoLoadSDCFile`'s loader runs it for every timer, hot spot and settings record of a mission. Ported a part at a time: our function handles the subtypes rewritten so far and hands the others to the original's code through a trampoline (its 9-byte prologue, then a jump past the hook). Step 1: the main records (subtype 0): timers (`TIMER_EVENT`), hot spots (sector flags per player), the briefing's line count, the cinematics, the briefing's wave, designer, version and date.
+* Checked: the unit state log (970), Human mission 1, Alt+F4. Mission 1 has one timer-free set of main records (types 0x28-0x50).
+* Step 2: `ADD_UNIT` (subtype 10, 45 of mission 1's records): player, type, direction, mode, damage (1000 a flag, 2000 half health, 3000 a quarter), position, count, difficulty (0-2: from that difficulty on, 3-5: only at difficulty 0-2) and two values for the unit; in multiplayer the host sends the units instead; the wall pieces placed one after another are linked; the editor keeps the difficulty and mode with the unit. Subtype 5 does nothing. Checked: the unit state log (970, as an all-original run at the same time), Human mission 1, Alt+F4.
+* Step 3: subtypes 20-130: `ADD_APC_UNIT` (a unit with fewer settings), `ADD_OBJECT`, game won and game lost (a timer 0x30 ticks later calls the original's end-of-game handler), `LOAD_MAP` (our scenario loader), `SET_TECH_LEVEL` (21 and up mean 13), `PLAYWAVE` (one of the local player's announcements), showing a text, and three that only write to the debug log (transport link, load description, maximum game time). Mission 1 uses `LOAD_MAP` and `SET_TECH_LEVEL`. Checked: the unit state log (951), Human mission 1, Alt+F4.
+* Step 4: subtypes 120-200: `SET_OBJECTIVE` (values for the unit at a place), `SET_COMPUTER_PLAYER` (with its posture), `SET_PLAYER_RACE` (also the player's name, "Human (AI)" and so on for computer players, and its alliance with itself), `SET_PLAYER_COLOR`, `SET_MAX_PLAYERS`, `SET_MEN_MATERIAL` (set, none or add; per difficulty when given; the editor keeps all six values), `SET_NEXT_SCENARIO`, `SET_DEBUG_LEVEL` (the debug bits at 0xeea). Mission 1 uses the player settings. Checked: the unit state log (950 and 857; an all-original run at the same time 970), Human mission 1, Alt+F4.
+* Step 5: subtypes 210-310: the AI's records (`DEFRULE`, the rule's settings, its end, `DEFGROUP` with the player's next group number, the group's end; they go to the AI's set-up function 0x100e1073, which needs the AI started first), linking energy walls, enabling, disabling and destroying (timers, a unit), and two more records handed to 0x1004b03a and 0x1004b119. Mission 1 uses all but the timers and destroying. Checked: the unit state log (847 twice, with all-original runs at the same time at 491 and 656: a busy machine), Human mission 1, Alt+F4.
+* Step 6, the last: subtypes 320-660: convoys and patrol paths (way points from the record), following a unit, `DEFBASE` with the player's next base number and the base's end, default objectives (164 pairs), changing a unit's owner or objective values (by objective number or place), uncovering fog (around a place or the units of an objective; the player argument's high half is the unit's address, as in the original), `ADD_ENERGYWELL` (a bad one only warns), alliances, entry points, the game's end condition, and the countdown display (shown for n seconds, hidden). An unknown subtype gives the original's "UNDEFINED SUBREC" message. The trampoline to the original is gone: the whole executor is ours. Checked: the unit state log (867, with an all-original run at the same time at 847), Human mission 1 (it uses the patrol path, energy wells and the end condition), the two-player chat run (the joining player in the match), Alt+F4.
+
+### Part 39: the description's getters, energy wall links (`sdcget.c`, 5 functions, 0x1002c74e-0x1002cbfa)
+For the scripts: a briefing line, the briefing's wave, a cinematic (appended to a variable) and the next scenario's name; and linking two energy wall towers by their places (the `ENERGYWALL_LINK` record: the towers must be aligned and the line free; both towers' power is checked first). The first three run in mission 1 (briefing).
+* Checked: the unit state log (867), Human mission 1 (briefing and pause screens), Alt+F4.
+
+### Part 40: loading the compiled scenario description (`sdcget.c`, 2 functions, 0x1002cf1c-0x1002d589)
+`IsoLoadSDCFile` and its loader, run for every mission: the `.sdc` file (a 0x18-byte header with the record count, then 0x5a-byte records), read whole; the timers, hot spots and settings records are carried out by the executor of part 38, the lines after the briefing record are collected as the briefing, and the mission is started (0x10048270). A multiplayer client without the host's file reads its text form (part 37) instead. The editor's writing of `.sdc` files (0x1002cbfa, `IsoSaveSDCFile`) stays original with the rest of the editor's saving.
+* Checked: the unit state log (one run equal to an original run to its end, tick 1677), Human mission 1 (4_moved pixel-identical), Alt+F4.
+
+### Part 41: the scenario's timers and events (`events.c`, 11 functions, 0x1002d589-0x1002e6f7)
+The mission's events: timers (32 slots of 0x1a bytes, kept sorted by time with the original's `qsort`; a due timer runs its callback, such as the end of the game or units leaving a destroyed building, or the records after its `TIMER_EVENT` record, with the AI players held meanwhile, and is set again when it repeats), hot spots (a unit entering a flagged sector runs the records after the first matching `HOTSPOT_EVENT` record, clearing its sectors when it fires once), event counters (type 0x1e records counting down, for example when a group's leader dies), enabling and disabling timers, destroying the units of an objective, and the map information of `.sdc` files for the menus (`IsoGetSDCInfo`). The records "after" an event are those up to the next record of the same type and subtype.
+* Original quirks kept: a repeating callback timer is set again with its arguments read from its slot after the slots were cleared and sorted; `IsoGetSDCInfo` returns the stack's contents as the map information when a multiplayer client lacks the file.
+* Checked: the unit state log (867, with an all-original run at the same time at 847; a trace shows the event counter and the timers running in its fight), Human mission 1, Alt+F4.
+
+### Part 42: `IsoProcessSDCRecord` (`sdcget.c`, 1 function, 0x1002e6f7)
+For the menus: looks through the description's records of a type for player 0's race, the next scenario or the cinematics.
+* Checked: the unit state log (858, with an all-original run at the same time at 656: the machine had just started), menu tour, Human mission 1 (normal after the start-up load was over), Alt+F4.
+
+### Part 43: `unit_action_tick2` (`step.c`, 1 function, 0x1002e8e0)
+The second variant of a unit's action each tick, a sibling of `unit_action_tick` (part 5): it chooses the next action when the current one's steps are used up, then takes one step. Unlike the first variant, its units keep no place on their cell. It has timers at 0x1b3/0x1c9 and turns with the 0x13/0x14 turning animations, using three [to][from] direction tables (0x1015b5a0, 0x1015b5e0, 0x1015b620). Types 0x24 and 0x27 only move on even ticks. Added `SpriteHitDetect@20` to the engine imports.
+* Checked: the trace shows the unit state log run reaches it. Unit state log at 847, with an all-original run at the same time at 656. Human mission 1 and Alt+F4 also checked.
+
+### Part 44: `unit_path_next`, `unit_action_done` (`step.c`, 2 functions, 0x10030760-0x100313d0)
+* **`unit_path_next`:** moves the unit on to its next path point, using the order records at I(0x1984). The next record is at +0xe; -1, -2, -3 and 0 end the path, and then the unit stops with the fitting animation. With `set`, it also takes the point's position (+4/+6), facing (+9) and waiting time (+0), turns towards the point and, in multiplayer, sends the new path for the local player's units.
+* **`unit_action_done`:** chooses the action that follows a finished one in `unit_action_tick2`. When there is still turning to do, it picks a turn on the spot (0x13/0x14, or 0xd-0x10 when the animation record allows the long way round).
+* Checked: the trace shows the unit state log run reaches both. Unit state log at 950 and 950, the full range two original runs share. Human mission 1 and Alt+F4 also checked.
+
+### Part 45: the network flags (`netflags.c`, 5 functions)
+From the network code (from 0x100313e0 on), only the parts every game runs: `net_delay` (0x1003f390: the two counters 0xd857 + 0xd86b, read under the network lock while the network thread runs; the due tick for a path point sent to the others) and `IsoSetServerFlag`, `IsoGetServerFlag`, `IsoSetNetworkPlay`, `IsoGetNetworkPlay` (stdcall). The rest of that range was left original then and ported in later parts.
+* Checked: unit state log (847), Human mission 1, Alt+F4, and a two-player match (`tests/game/chat.sh`: both players in the match; the chat shots came out as garbage, the same as with these functions original).
+
+### Part 46: more of the network code every game runs (`netflags.c`, 6 functions, 0x10045c72-0x10047322)
+* **`net_pump` (0x10045c72):** hands up to 256 received network messages a call from the ring buffer at I(0x1ac7) to the message handler 0x100443d3 (still original), under its lock. When starting or joining a game failed, it says so in a message box and leaves the game with an engine message. With the `IsoKaboom` flag (0xe020) set, it crashes on purpose by copying from address 0, as the original does.
+* **`IsoInitCRCCheck`:** the CRC32 (WAVEPLAY's ordinal 48, `calc_crc32`) of five tile and mask libraries, which the players compare before a network game.
+* **Small ones:** `IsoInitSDLShowText`, `IsoGetWXPInvalid`, `IsoDebugScriptMessageProc`, `IsoInitNetworkSprites`.
+* Checked: unit state log (867), menu tour, Human mission 1, Alt+F4. Also a two-player match: the host shows both chat lines, the joiner's first shot came out as garbage (as often), and both later shots show the match.
+
+### Part 47: the terrain analysis' set-up and the scenario's AOAs and key terrain (`terrain.c`, 10 functions)
+The AI's terrain analysis (0x10048270-0x1004b181) finds corridors, key terrain ("KT"), areas of approach ("AOA") and base locations on the sector grid. The shipped missions give their AOAs and key terrain as scenario records instead (`sdl_exec` hands them to `sdl_aoa` 0x1004b03a and `sdl_kt` 0x1004b119). Ported: those two; the set-up and teardown (`ta_init`: the corridor width and nearness limits from the grid size; `ta_free`; and 0x10049720, which clears a 0x800-byte table and which Ghidra misnamed `AfxResetMsgCache`); AOAs (`aoa_new`, `aoa_add_sector`, `aoa_free`); and key terrain (`kt_add`, which does nothing when one of the same type lies within `ta_near` sectors, and `kt_find`). The analysis' state stays in the original's data (0x10139e60-0x10139e84), and its lists use the original's list library (0x100c9cf0-0x100ca30a).
+* Checked: the trace shows the unit state log run reaches all of them except `ta_run`. Unit state log at 952/953, the full range. Human mission 1 and Alt+F4 also checked.
+
+### Part 48: the AI's task pool (`aitasks.c`, 12 functions, 0x1004baf0-0x1004c950)
+Tasks are 0x74-byte records (G(0x1018b600)). Each AI player (G(0x1018b604), 0x143 bytes each) keeps its tasks in a doubly linked list (list 7, through the original's player-list helpers 0x100e2e62-0x100e2f15); the free tasks are linked from the players' block +4. `ai_run_tasks` (0x1004be3b) is one AI turn: each of the player's tasks takes a step (`task_step`), and when a task's steps are used up its handler runs (`task_run`, by type: 16 handlers, still original). A task without the repeat flag (+0x20) then finishes (0x1004c1bf, still original). The turn's time goes to the AI's timing log. Also `task_new` and `task_link`, and the getters and setters.
+* Checked: the trace shows the unit state log run reaches `ai_run_tasks`, `task_new`, `task_link`, `task_step` and `task_run`. Unit state log at 858 and 951. Human mission 1 and Alt+F4 also checked.
+
+### Part 49: the AI's targets and squads (`aisquads.c`, 10 functions, 0x1004c950-0x1004d392)
+Squads are 0x130-byte records (G(0x1018b608)), targets 0x120-byte records (G(0x1018b610): +0x1c the owner, +0x20 the unit, +0x90 + player * 4 each player's squad that attacks it). Each squad keeps its targets in a list (+0x24 first, +0x28 last), through the original's per-player list helpers 0x1007225e-0x10072505.
+* **The functions:** `ai_assign_targets` gives each target the player knows a squad (`target_assign`). It skips targets of allies and dead units, and, with the AI's fog flag (+0xa2c), unspotted ones. It takes the first squad of list 4 (units) or 5 (structures) that can hit the target (`squad_find_for`, `squad_can_attack`), or a new squad. Also `squad_add_target`, `squad_drop_target`, `target_tell_players`, `unit_attacked_by`, and `unit_tile_value`.
+* **`ai_set_lethality`:** the summed squad strength scaled by the difficulty: none, x1.2 on the x87 truncated as `__ftol` does, x2, or x3.
+* Checked: the trace shows the unit state log run reaches all of them except `unit_attacked_by`. Unit state log at 952-1002, the full range. Human mission 1 and Alt+F4 also checked.
+
+### Part 50: neighbour offsets, external tables, cel offsets (`tables.c`, 6 functions, 0x1004e360-0x1004ea01)
+* **`map_neighbour_offsets`** (0x1004e360, formerly `map_reset_objects` in `createmap.c`): the cell offsets of the eight neighbours for the map's row length, in the original's tables at 0x1017c4f8-0x1017c574.
+* **`IsoLoadExternalTable`** (stdcall): loads a text file of comma-separated numbers into an engine resource's array (layers x rows x columns of ints). Spaces are dropped, `;` or `/` starts a comment, empty lines are skipped, and values starting with a letter leave the entry as it was. It reads line by line with `mmioSeek`/`mmioRead` and needs CR LF line ends.
+* **Small ones:** `IsoSetCelOffset` (stdcall, moves two cels' offsets), `IsoFileExists`, `IsoGetShortUnitTypeString` (15-character names per race from a table at 0x1013b548), and the file list's comparator 0x1004e9d2 (`strcmpi`).
+* Checked: unit state log (952-970), menu tour, Human mission 1, Alt+F4. Coverage from `live.txt` (map offsets, the external tables and the comparator run; `IsoFileExists`, `IsoGetShortUnitTypeString` and `IsoSetCelOffset` are not reached).
+
+### Part 51: health bars (`healthbar.c`, 3 functions, 0x1004ea01-0x1004f45a)
+Each unit has two small 8-bit DIBs (+0x90/+0x94) appended to its sprite as cels (+0x8c/+0x8e; for types 0x30-0x37 to the turret's sprite). They hold the health bar and, for the local player's units that have them, a row of pips above it (6x8 pictures, full or empty: the counts come from the type at +0xe0 and +0xf3, or for class 0x30 from the type's +0x28 and +0xdc divided by the tile record's +0x1c).
+* **`unit_health_bar` (0x1004ebe6):** draws the bar. Network games use the palette's last four entries; single player uses 10, 0x4f, 0x77 and 0xdd, with the missing part in the high colour above half health and the low one below. With `hit` set, a unit at half health or less reports the damage, once every 500 ticks (+0x1b3). It was named `unit_selected` in five files and has been renamed.
+* **`unit_health_bar_init` (0x1004ea01):** creates the two DIBs. It was named `unit_set_frame` in `unit.c` and has been renamed.
+* **`unit_set_report_kind` (0x1004f34e):** sets the report kind +0x1bd (0x46 for structures, 0x40 for types 0x28-0x2f). It was named `unit_clear_path` in `unit.c` and has been renamed.
+* Added `SpriteDibCreate`, `SpriteAppendBitmap` and `SpriteGetNumCels` to the engine imports.
+* Checked: unit state log (952-990), Human mission 1, Alt+F4, and the orders test (`orders.sh`), whose shots came out pixel-identical to an original run.
+
+### Parts 52-54: the radar, and small script exports (`radarmap.c`, `exports.c`, 15 functions, 0x1005077d-0x10052df4)
+The radar has a sprite (I(0xbf1e)), a background DIB (I(0xbefe)), a fog DIB (I(0xbf02)) and a third DIB (I(0xbf06)) whose size sets the centre. The pitch is I(0xbf22); the scale is I(0xd70d)/I(0xd732), map pixels per radar pixel; the aspect ratio I(0xd733) is a float.
+* **Dots:** `radar_plot` (2x2, formerly `unit_sound_stop` in `loop.c`) and `radar_plot_object` (4x4 framed: own player 0xdd, allied 0xbe, enemy 0x77; network games use each player's colour).
+* **Scale:** `radar_set_scale` (formerly `map_reset_view` in `createmap.c` and `scenario.c`). An aspect ratio between -1.15 and 1.15 counts as 1. The original tests the aspect with the x87's "equal" flag, which a NaN also sets, and ours keeps that.
+* **The background:** `IsoCreateRadarBgndBitmap`. Each radar pixel takes the colour of its map cell's tile from the scenario's `.TLH` file (the `.TL2` name with H), and the fog DIB keeps the cells already cleared. Also `IsoSetRadarBitmap`, and `IsoUpdateRadarFogBitmap`, which clears the fog where the map cells carry a player's seen bit.
+* **The view box:** `IsoCreateRadarScreenArea`. Its size comes from the screen and the map on the x87, truncated as `__ftol` does, and divided by `fabs` of the aspect. Its corner colour is 0x5b for scenarios 0-3; the original leaves it unset for others.
+* **Exports** (`exports.c`, all stdcall): `IsoGetUnitString`, `IsoCalcSliderPosition` and `IsoCalcSliderStartItem` (x87, 64-bit loads of the unsigned values), `IsoGetDibDimensions`, `IsoSetRace`, `IsoGetRace`, `IsoCampaignInfo`.
+* Checked: the trace shows the unit state log run reaches all of them except `IsoGetUnitString` and the sliders. Unit state log 847-990 (an all-original run at the same time: 952-990), menu tour, Human mission 1, Alt+F4. In the two-player match the radar looks like the original's, but empty (`TESTING.md` section 5).
+
+### Part 55: the status line, scrolling the view, small exports (`status.c`, 6 functions, 0x10053e3b-0x10054b89)
+* **`status_text` (0x10053ef5):** the status line at the bottom of the screen. It is drawn into the status DIB with BmpFont's `BFDrawTextShadow` (through the original's import, as in part 4) from a script variable, then the status sprite gets the redraw message (0x101572c0). The text is shown for `ms` milliseconds; with NULL the DIB is cleared. The callers in four files used it through `ORIG`.
+* **`view_scroll_to` (0x100549b0, formerly `view_follow` in `loop.c`):** sets the engine's scroll position for a map point, offset by half the view, with an odd x made even. It also sets the view's edges and updates the radar's view box.
+* **Small ones:** `IsoMouseInScrollRegion`, `IsoDebugStrIntf`, `IsoMemUsed` (`MemMgrSize`, added to the engine imports), `IsoSetGameState`.
+* Checked: unit state log (952-990), Human mission 1, Alt+F4, and the orders test, whose status line ("Guarding specified unit/structure") matches the original. The only difference is the crater's animation, which varies between runs. The trace shows the state log run reaches `IsoMemUsed`, `IsoSetGameState` and `view_scroll_to`.
+
+### Part 56: players, alliances, ground marks (`players.c`, 10 functions, 0x10055def-0x10056feb)
+* **`ground_mark` (0x10056837):** puts a crater on a free map cell, picked with `srand(seed)` and `rand() % 5`: 0x3d-0x41 for big ones, 0x37-0x3b for small ones. Cells whose tile takes no marks (0x100f34a5) are skipped. Afterwards the screen is redrawn there.
+* **Exports:** `IsoSetSpriteMerge` (`SpriteSetMergeDefault`, added to the engine imports), `IsoSetMissionEndCallback`, `IsoSetDifficulty` (0-2, otherwise 1), `IsoSetNumPlayers`, `IsoGetNumPlayers`, `IsoEnableAlliances` (when off in a network game, every player is allied with itself only).
+* **Callbacks:** the two unit-kill callbacks 0x10056276 and 0x1005629c, and the game-over timer callback 0x100562c2.
+* Checked: the trace shows the unit state log run reaches six of them, including the game-over timer and the ground marks. Unit state log (952-990), menu tour, Human mission 1, Alt+F4, orders test (only the crater animation differs).
+
+### Part 57: the interface's spoken messages (`intfwave.c`, 5 functions, 0x10057deb-0x1005833c)
+The interface speaks waves "int_%04d.wav" (0-99), one at a time from a queue of four kept in the original's data (0x1017c518: the wave, and the wave playing; -1 when empty).
+* **`player_announce` (0x1005810f):** speaks a message to the local player, at once or queued. A message already waiting is not queued twice. Six files called it through `ORIG`.
+* **`IsoIntfWaveQueueDone`:** when a message is done, the queue moves up and its next message starts.
+* **Also:** `IsoAddIntfWaveToQueue`, `IsoJustPlayTheDamnWaveFile`, and the queue's reset 0x10057f48.
+* Checked: unit state log (952-981), Human mission 1, Alt+F4. The orders test with `DOMINION_WAVE_LOG` played 59 waves, as did an all-original run, and the 20 interface messages are identical, volume and pan included. One weapon wave differed: the orders test runs on real time, so its fight varies a little between runs.
+
+### Part 58: text sprites, preloading, special units, random numbers (`misc.c`, 8 functions, 0x10058a73-0x1005c073)
+* **`IsoHideTextSprites`:** hides the scenario's "show text" sprites and, in network games, the five chat sprites.
+* **`player_preload_units` (0x1005a67b, formerly `player_tech_changed` in `sdlexec.c`):** loads the resources of the units the player's race can build at its tech level.
+* **`player_replace_d6cb` and `player_replace_d6f9` (formerly `player_unset_*` in `buttons.c`):** a player's special unit (types 0x50-0x53, or types 0x38-0x3a in action 'E') is replaced by another that fits, or cleared, when it goes.
+* **`path_unescape` (0x1005bfc2, formerly `path_fix` in `filelist.c`):** turns "\\" into "\".
+* **Small exports:** `IsoRand` (lo + `rand()` mod the range), `IsoBriefingScreen` (`RtSetBriefingScreenStatus`, added to the engine imports), `IsoInBriefingScreen`.
+* Checked: the trace shows the unit state log run reaches all of them except `IsoRand`. Unit state log (952-990), menu tour, Human mission 1, Alt+F4, and the orders test, identical to one of the original runs in three of four shots.
+
+### Part 59: what comes out of a destroyed unit (`eject.c`, 1 function, 0x10059be0)
+`unit_eject`, called from `IsoDeleteUnit`.
+* **A vehicle with seats** (type +0xe0, passengers at +0xf3, linked through +0xf6): its passengers are put out around it in turning directions and attack the unit that killed it (+0x18b) unless allied. A passenger dies if the vehicle's cell is taken, and passengers in a turret (types 0x30-0x37) die with it.
+* **A structure** (types 0x40-0x83, not class 0x5c): leaves survivors from its type's list of up to four kinds and counts (a nibble each, in +0x2c or +0xc of the type by its level). They are added through `IsoAddUnit`, or `IsoRequestAddUnit` in network games, and face away from the killer or in a random direction.
+* **Faithfully kept:** the original tests a second argument without effect. Unit ids passed on carry the upper half of a unit's address, as the original's registers did.
+* Checked: the trace shows the unit state log run reaches it (which branch is not known). Unit state log 952-1001, Human mission 1, Alt+F4, and the orders test (the Recon destroyed): identical to one of the original runs in two shots, and in the other two only the crater animation differs.
+
+### Part 60: races, tab sets, graphics quality, the copy protection (`prefs.c`, 8 functions, 0x1005c5b7-0x1005d140)
+* **`IsoResetPlayerRace`:** changes all of a player's units to another race's types (type = class + offset).
+* **`IsoGetTabsetParms` and `IsoSetTabsetParms`:** two banks of 0x1c-byte records at iso+0x8ea, each a value and five parameters; value -0x29a clears both banks.
+* **`IsoSetGraphicsQuality`:** levels 1-3, giving the engine's two switches 1/1, 1/0 or 0/0 (`SpriteSetGraphicsQuality`, added to the engine imports).
+* **`IsoCopyProtection`:** switched off; see `HIDDEN_AND_UNUSED.md`. The `rand()` call it makes is kept, since it moves the random numbers.
+* **Also:** `IsoSetTextEntryFlag`, and the two `fabs` helpers 0x1005d110/0x1005d0f0, which return on the x87 stack (ours return `long double`).
+* Checked: the trace shows the unit state log run reaches the tab sets, graphics quality, copy protection and `fabs`. Unit state log (952-990), menu tour, Human mission 1, Alt+F4.
+
+### Part 61: the AI's building turn (`aibuild.c`, 2 functions, 0x1005d7c1-0x1005e5e0)
+* **`ai_build_turn` (0x1005d7c1):** a computer player's building turn. Its four build slots (+0x13f, +0x13b, +0x143, +0x147, for tab sets 3, 0, 1, 2) are freed (the task finished) when the tab set no longer has a building. Then its build tasks are tried by priority: 10, then 7-9, then 3-6; any that succeeds ends the turn. If tasks were found but none could start, it waits; otherwise it tries priorities 0-3.
+* **`ai_can_afford` (0x1005e4b6):** whether the player has the men (+0x10a) and materials (+0x10e) the next build asks for.
+* Left original: the task's own try 0x1005db67 (reached only through ours).
+* Checked: the trace shows the unit state log run reaches both. Unit state log (twice: 952-990), menu tour, Human mission 1, Alt+F4.
+
+### Part 62: the game window's message handler and the drag box (`wndproc.c`, 5 functions, 0x1005e5e0-0x100600b8)
+The plugin subclasses the engine's window; `iso_window_proc` (0x1005e5e0) sees every message first and passes on what it does not take.
+* **Keys:** Ctrl, Shift and Alt are read on every key and button message (0xd797, 0xd7af, 0xd79b). The script's keyboard hook (0xa1e) gets key presses as messages (kind 1); its text hook (0xa1a) gets typed characters; Alt+F4 goes to its exit hook (0xe094); F10 and Pause are swallowed. In a network game the host's Escape asks every player still in to leave.
+* **Mouse moves:** queued moves are merged into the last one. While Shift or Ctrl is held, waiting key presses other than digits, letters and 0x1b-0x2f are dropped. The cursor sprite follows the mouse, and an open popup menu follows it too.
+* **The right button:** a press notes the time. A release over the map selects the unit under the mouse and opens the popup menu for it (`popup_menu_open`), unless the click was shorter than `PopupClickLength` with nothing under the mouse, or the unit is another player's, or a selection mode is on. A release over an open popup chooses its item.
+* **The drag box** (0x1005f8c3, 0x1005fab2, 0x1005fb7f, 0x1005fe4b): starts on a left press inside the map's part of the screen, follows the mouse (kept inside that part), and moves as a whole while the right button is held. It is drawn with GDI by XOR (or by the engine under DirectDraw). On release it is ordered and handed to `map_click` and to the script's drag handler (a message of kind 6, with the box and Ctrl and Shift); Escape cancels it.
+* **Map editor:** with no sprites shown and a path being edited, mouse messages go to the editor's path handler.
+* Checked: the trace (popup test) shows all five are reached. Unit state log (952-953), Human mission 1, the orders, groups (drag box) and popup tests, menu tour, Alt+F4. In one groups run the right click deselected instead of opening the popup, like a later run of ours and an all-original run did not: which one happens depends on whether a frame (which sets the unit under the mouse, 0xd781) runs between the mouse move and the click.
+
+### Part 63: the drag box exports, paint hooks, keyboard hooks (`rubber.c`, 13 functions, 0x100600b8-0x10060700)
+* **`RubberBand`, `IsoRubberBand`, `RubberSetActiveBox`:** the script's drag handler, whether the map takes the mouse, and the part of the screen a drag is kept to. Switching off ends a drag going on; switching on hides the beacon directions and the power ring.
+* **The engine hooks:** 0x10060166 ends a drag when the engine switches the plugin off. 0x10060191 is the sprite paint hook: it redraws the drag box where the engine painted over it, then calls the hook that was there before. 0x1006025a is the map editor's paint hook.
+* **`IsoEditTextHook`, `IsoKeyboardHook`, `IsoExitGameHook`:** set the script's handlers. `IsoCtrlPressed` and `IsoShiftPressed` read the key state. `IsoSetIgnoreInputFlag` makes the window handler drop typed characters.
+* **0x10060521:** the map editor's path editing with the mouse: pick or add a point, drag it, drop it.
+* Checked (with parts 64-67): the trace shows the unit state log run reaches `RubberSetActiveBox`, `IsoRubberBand`, the paint hook, the keyboard and exit hooks and `IsoSetIgnoreInputFlag`. Unit state log (952-970, twice; one run 847), menu tour, Human mission 1, the orders, groups and popup tests, Alt+F4.
+
+### Part 64: the plugin's start and end (`plugin.c`, 4 functions, 0x10060700-0x10060d40)
+* **`RtLibInit`** (0x10060804) allocates the state block (0xe12f bytes). It then hands the engine the game-info hook (the tick function 0x100af179) and the paint hook. **0x100608c3** subclasses the window and looks up the other plugins (waveplay, netplay, bmpfont). It hands the network module the build's checksum and three `dominion.ini` settings (`SyncThreshold`, `NetworkPing`, `EnableTerrainAnalysis`; see `HIDDEN_AND_UNUSED.md`), seeds `rand()` from the clock and sets the window title to "Dominion".
+* **`RtLibFree`** (0x10060700 and 0x1006071d) undoes all of this.
+* The callbacks are passed at the original's addresses, so `DOMINION_ISO_ORIGINAL` still switches them.
+* Left original: the DLL entry's helper 0x10060cfd (it runs before the hooks are in place), and `WEP`.
+* A first version declared `SpriteSetPaintHook` cdecl; it is stdcall (the engine's `@16`), and the stack went wrong: a black screen from the start. Every call's stack fix-up in the original was then checked.
+* Checked: as part 63; the trace shows `RtLibInit` and the setup run.
+
+### Part 65: the first AI task handlers (`aitask1.c`, 10 functions, 0x10060d40-0x100616d4)
+Each handler is run by `task_run` for its task type; next to each is the function that creates that kind of task.
+* **Recon (type 1, 0x10060e41):** takes the player's recon squad, or makes one. It asks for recon units while the squad has fewer than wanted and the player has more men than the task's minimum, then sends the squad's units of types 0x1e and 0x23 out.
+* **Scanning for threats (type 0):** runs `ai_assign_targets`.
+* **Building (type 2):** runs `ai_build_turn`.
+* **Keeping up the base (type 0xb):** hands a target to the base squad and removes a unit of kind 0x10-0x13 there, then checks the base's buildings and repairs (0x10092c44, 0x10092ade).
+* **Type 0x16:** runs 0x100e3f0d between two debug prints.
+* Checked: as part 63; the trace shows all ten run in the unit state log run.
+
+### Part 66: building reserves (`aitask1.c`, 2 functions, 0x10062630-0x10062b12)
+* **Creating the task (0x10062630):** a reserves task (type 0xe) is made only if the player has none.
+* **The handler (0x100626bb):**
+  * At first it notes the player's men (at most 500) and takes the reserve squad.
+  * Later, a target it was given goes to the squad and is spread around the base (0x10093150, in turn over six places).
+  * When no building is under way and the player can afford one, it asks for the first unit kind from 0xe down to 0 (not 8) the player's race can build.
+  * Every tenth turn it reviews the squad (0x100933da).
+* Left original, not reached in the tests: the other task handlers from 0x10062b12 to 0x10066fac. These are types 7, 8, 0xd, 0xf and 0x10-0x15, with their creators (about 17 functions, 21 KB).
+* Checked: as part 63; the trace shows both run.
+
+### Part 67: the occupied-cells map, distances, unit boxes, effect frames (`threatmap.c`, 12 functions, 0x10066fac-0x10067abc)
+* **The occupied-cells map (0xe117):** a byte per map cell, 0-6, made when a scenario is loaded. Structures raise the cells they stand on (not unit types 0-7 and 0xc-0x17) and lower them when they go. Single cells can be raised (not cells flagged 1) and lowered. Reading a cell returns the upper bits the original's registers held, as the original did.
+* **Distances (0x10067620, 0x10067664):** `hypot` truncated, and the distance along the axes.
+* **`unit_screen_box` (0x10067690):** a unit's box on the screen, from its sprite's frame. Turrets are raised by their height.
+* **Effects:** a timer per effect (0x100677e6) runs its kind's step from a table at 0x10157154. 0x10067883 shows an effect's next frame, and its second sprite's.
+* Checked: as part 63; the trace shows all run except raising a single cell, lowering a unit's cells and the two distances.
+
+### Part 68: projectiles (`projectile.c`, 2 functions, 0x10067acc-0x10068ba2)
+A weapon's shot is an entry of the effects list (0x44 bytes) with a sprite of its own.
+* **Launching (0x10067acc):**
+  * The shot starts at the muzzle of the firing unit's current frame: the muzzle table (0x1988) is indexed by the facing and the frame, and mirrored sprites use the right side's frames for the left. Turrets add their mount offset (0x1964).
+  * It aims at a point or at a target unit.
+  * It gets a box around the aim point that counts as arrived: half the firer's accuracy radius, or twice the weapon's speed.
+  * Its flight time is three times the distance divided by the speed. Its heading comes from the firer's facing, through the tables at 0x10140578 and 0x10140588.
+  * The firer's cooldown and ammunition fields are updated, and the weapon's sound plays.
+* **Flying (0x10068286):**
+  * **Arriving:** if the target unit is still within 16 pixels of its box, it is hit, through its type's handler (table 0x101545c8). A random spread is passed with the hit: from the firer's accuracy, or from the weapon's spread when the firer has none. The random numbers are seeded from the firer's or the shot's serial number. Otherwise the ground is marked.
+  * **Running out:** when the shot's range or time runs out, the ground is marked as well.
+  * **Ending:** either way, the effect kind's end handler (0x10157158) runs.
+  * **On the way:** the shot speeds up to full speed, and guided kinds turn towards the aim point by at most their turn rate per step (3600 units to a circle). With trails on, every few steps a trail sprite is left.
+* **Faithfully kept:** unit and effect ids passed on carry the upper half of a pointer, as the original's registers did.
+* Left original: the empty 0x10067abc (16 bytes, too short to hook).
+* Checked: the trace shows both run in the unit state log run. Unit state log (952-1002, twice), Human mission 1, the orders test (fights; identical to one of the original runs in all four shots), Alt+F4.
+
+### Part 69: beams and explosions (`projectile.c`, 4 functions, 0x10068ba2-0x1006a268)
+* **Launching a beam (0x100692fe):**
+  * Like `projectile_launch`, the start is at the firing unit's muzzle; this code is shared as `muzzle_point`.
+  * There is no flight: the beam runs in a straight line from the muzzle to the aim point.
+  * Weapons without frames have no sprite.
+  * A firer hidden from view (unit +0x3e, bit 16) fires invisibly to players who are not its allies.
+* **The beam's step (0x10069be4):** the beam moves along its line with `SpriteLinePoint` (added to the engine imports), and a hidden firer moves with it. At the end, for kind 2, the target is hit if it is still within the weapon's spread of the aim point (measured along the axes). The kind's end handler then runs.
+* **Explosions (0x10069010, and 0x10069f63, which first notes the target's report kind):** the explosion sprite starts where the shot is, flipped by the firer's facing. It is noted in the target's attachment slot when the target has a free one, and its sound plays. The shot's entry is then cleared and freed.
+* Left original, not reached in the tests: 0x10068ba2, 0x10068c89, 0x10068e16 and 0x1006a268 (another shot end, with a callback).
+* Checked: the trace shows all four run in the unit state log run. Unit state log (952-1002, twice), Human mission 1, the orders test (identical to one of the original runs in all four shots), Alt+F4.
+
+### Part 70: instant hits, area damage, attack checks, effect sprites (`weapons.c`, 6 functions, 0x1006ab64-0x1006be2a)
+* **`effect_slot_take` (0x1006bbee):** takes a free effect sprite, one not in use or not visible. The search starts where the last one ended (0x1ac1) and wraps around once. The sprite is hidden, unflipped and emptied, and gets its owner's id.
+* **`weapon_hit_instant` (0x1006ab64):** a bullet, with no flight.
+  * The impact animation plays; on a turret it is at a random point of its box (0x1006bb01).
+  * The sound plays.
+  * The target is hit through its type's handler, with a spread from the firer's accuracy.
+* **`effect_area_hit` (0x1006b00a):** area damage. Every unit in the effect's sector and its eight neighbours that is within the weapon's spread is hit. Excluded are the firer, optionally the target, turrets raised above a height (float 0x101130b8; a NaN counts as low, as the x87 test does) and units flagged 0x10e bit 15. The hit goes through a given function or the unit type's handler. The random numbers are seeded from the firer's id AND the victim's.
+* **`unit_can_attack` (0x1006b6d3):** whether a unit may attack another.
+  * The medic (type 0x21) may only treat friendly men.
+  * Otherwise: not a unit under repair (+0x84 = 1), not a flagged or hidden target, not structures or units of types 0x40-0x43 as attackers, and allies only when asked. Units of kind 0x10-0x13 may only attack structures.
+  * Weapon kind 5 hits only enemy ground units that are not turrets; kind 4 hits ground units that are not turrets and carry nothing, or units of type 0x40-0x4f.
+  * **`selection_can_attack` (0x1006b633)** asks this for each of the local player's selected units.
+* **Faithfully kept, with one exception:** the original passed unit ids with upper bits left over on its stack; ours pass 0 there.
+* Checked: the trace shows all six run in the unit state log run. Unit state log (970 and 847, see `TESTING.md` section 3), Human mission 1, the orders, popup and hover tests (identical to one of the original runs in every shot), Alt+F4.
+
+### Part 71: the weapon table and firing (`weapons.c`, 8 functions, 0x1006be2a-0x1006c6f6)
+* **`IsoInitWeaponTable` and `IsoFreeWeaponTable`:** load the weapons' sprite resource and make the requested number of effect sprites, copies of the template at 0xc33b. Each table entry is 0xe bytes: an owner id, the sprite and its flags.
+* **Firing (0x1006c18a at a unit, 0x1006c375 at a point; stdcall with the state first):**
+  * The firing animation starts.
+  * One effect is made for each of the weapon's shots (+0x54) and launched by its kind's launcher (table 0x10157148). The launchers are `projectile_launch`, `projectile_launch_beam` and `weapon_hit_instant` from parts 68-70.
+  * Outside network games, a player that cannot see the attacker is warned (0x10090223).
+  * The upper bits of the weapon id passed on are the attacker pointer's upper half, as the original's registers did.
+* **`IsoWeaponMovementLoop`:**
+  * Unless the game is paused, every effect in play takes as many steps (table 0x1015714c) as game ticks have passed; trails are left only when at most 2 have.
+  * The `IsoKaboom` flag (0xe020, part 46) makes it crash on purpose, as in the original.
+* **Also:** `IsoInitWeaponProcess` (trail sprites last 30 frames), `IsoStopWeaponProcess`, and `IsoSetWeaponDelay`, which does nothing.
+* Checked: the trace shows all except firing at a point and `IsoSetWeaponDelay` run. Unit state log (951-990, twice), Human mission 1, the orders, popup and hover tests (identical to one of the original runs in every shot), Alt+F4.
+
+### Part 72: attachment slots, clearing effects, starting an animation (`weapons.c`, 4 functions, 0x1006c6f6-0x1006dbc6)
+* **Attachment slots (0x1006cc29, 0x1006cdc0):** a unit has two slots (+0x1bf) for explosions on it and a third (+0x1c3). A slot is free when it is empty, or when its effect sprite has stopped playing or now belongs to another unit; such a stale slot is cleared.
+* **`unit_effects_clear` (0x1006d516):** stops a unit's weapon effects (+0x1b5, one per frame of its weapon) and notes its report kind.
+* **`effect_start` (0x1006d9bd):** starts an effect animation from a cell range of the weapons' sprite resource. It sets the level, position, flip, blit procedure and delay, then posts the play message (its speed halved in network games).
+  * It is skipped while the game is minimised (0x181).
+  * It also depends on the detail setting (0xbeda): below 5 there are no effects, and below 10 half of them are left out (`rand()`).
+  * The messages go through the original's global buffers (0x10157324, 0x10157348, 0x101572c0), as the original did, since the flip value stays in them for later effects.
+* Left original, not reached in the tests: 0x1006c6f6-0x1006cc29, 0x1006ceec, 0x1006cff3, 0x1006d672.
+* Checked: the trace shows all four run. Unit state log (980-990; a second run took the known tick-847 path, see `TESTING.md` section 3), Human mission 1, the orders, popup and hover tests (identical to one of the original runs in every shot), Alt+F4.
+
+### Part 73: the AI scripts' condition helpers (`aiconds.c`, 6 functions, 0x1006f4d0-0x1006fd69)
+* **`ai_compare` (0x1006f4d0):** a OP b for the operators 0-5 (<, <=, >, >=, ==, !=).
+* **Conditions (0x1006f601, 0x1006f781):** a condition record holds:
+  * how it is evaluated (every time, once, or never: a stored value);
+  * its value;
+  * the number of arguments (0-4) and the function.
+* **`ai_squad_attacked` (0x1006f7e5):** whether a unit of the player's squad of a kind, or of any squad (-10), is under attack.
+* **Also:** "difficulty OP value" (0x1006fd43) and a condition that is always true (0x1006f7be).
+* Left original: 0x1006f7d3 (18 bytes, "always false": too short to hook) and the unreached condition functions between 0x1006f7a4 and 0x10070380.
+* Checked: the trace shows all six run. Unit state log (980-990, twice), Human mission 1, the orders test, Alt+F4.
+
+### Part 74: angles, sine and cosine, the colour map (`trig.c`, 7 functions, 0x1006fd69-0x10070c3b)
+Angles are in tenths of a degree (0-3599).
+* **`iso_angle` (0x1007042c, stdcall):** the direction of a vector, as the sprites face.
+  * It starts from the C library's `atan2` (called in the original) times 1800/π (double 0x101130c0), truncated as `__ftol` does.
+  * The result is turned by 90 degrees and mirrored.
+  * It is then bent in eight pieces with steps of 1.5 and 0.75, so that the eight main directions fall on the isometric view's. These products are exact in double precision.
+* **`iso_sin` and `iso_cos` (0x10070757, 0x10070380):** sine and cosine times 10000, from a quarter-wave table (0x10140760) after the engine's `NormalizeAngle` (added to the engine imports).
+* **`colormap_load` (0x10070b60):** reads `COLORMAP.DAT` (0xc6000 bytes of player colour tables) and the hidden setting `[Dominion] NetColorMode` (see `HIDDEN_AND_UNUSED.md`).
+* **Also:** three bit-field setters (0x100708b6, 0x10070a36, 0x10070a64).
+* Left original: about 40 other bit-field helpers in 0x10070800-0x10070b44, many of them under 20 bytes and not reached.
+* Checked: the trace shows all seven run. Unit state log (980-990, twice), Human mission 1, the orders test, Alt+F4.
+
+### Part 75: the AI's target record fields (`targets.c`, 18 functions, 0x100721b0-0x10072550)
+Getters and setters for the AI's target records (0x120 bytes each, G(0x1018b610)). Each record has its own links (+0x28 next, +0x2c previous) and per-player arrays of 8 (+0x30, +0x50, +0x70, +0xb0, +0xd0, +0xf0). The free list's head is the first int of the AI player block (G(0x1018b604)). The setters return the value they stored.
+* Checked: the trace shows all 18 run. Unit state log (980-990, twice), Human mission 1, the orders test, Alt+F4.
+
+### Part 76: making targets (`targets.c`, 2 functions, 0x10072550-0x10072aa5)
+* **`target_new` (0x10072550):** a unit's target record, taken from the free list. It records the unit, its owner and its kind (0x1009dd57), and adds it to the owner's list.
+  * The per-player links are reset for every active AI player (0x100e2db2), then linked into the owner's own list or the others' (0x10072b35, 0x10072c45).
+  * The unit is told its record (0x1009f0a3), and the highest record in use (AI block +0xa40) is kept up to date.
+* **`target_new_transport` (0x100728c9):** the same for transports: unit types 0x90-0x93 and 0x9c-0x9f, and with 0xdaae set also 0x8c-0x8f and 0x98-0x9b. The record has kind 2 and also notes the vehicle the unit is loaded in, or, if it is the topmost, the last of its cargo.
+* Checked: the trace shows `target_new` run (transports: not in the tests). Unit state log (980-990, twice), Human mission 1, the orders test (the first shot differs from the originals by 85 pixels, all in the beacon's and the water's animation), Alt+F4.
+
+### Part 77: linking, unlinking and freeing targets (`targets.c`, 10 functions, 0x10072aa5-0x10073750)
+* **The two lists per AI player:** its own targets (list 0, links +0x30 and +0xb0) and the others' (list 1, links +0x50 and +0xd0). A target is appended with 0x10072b35 or 0x10072c45 and taken out with 0x1007307b or 0x10073175. The list heads and tails are kept by 0x100e2e62-0x100e2f15.
+* **`target_free` (0x10072d31):** a target leaves the squads, tasks and lists, and is counted out of its owner's strength. Optionally the owner hears of the loss (AI event 5). The record then goes back to the free list. `unit_target_free` (0x10072aa5) does this for a unit's record.
+* **`target_unlink_all` (0x10072eea):** clears a target from every active AI player's tasks (+0x44, +0x48) and squads (+0x2c), optionally not its owner's.
+* **`player_targets_add` (0x1007326f):** counts a unit into or out of an AI player's strength: its value, its count per kind, and the value and count per class (men, light units, transports, the rest).
+* **Also:** a squad's count of units (0x10073598) and whether two units are in the same or neighbouring sectors (0x1007364c).
+* Left original, not reached: 0x100734df, and the drone exports `IsoCreateDrone`, `IsoDestroyDrone` and `IsoSetDroneType` (a unit sent along one of eight fixed paths; probably a developer feature).
+* Checked: the trace shows all ten run. Unit state log (980-990, twice), Human mission 1, the orders test (the same animation-only differences as in part 76), Alt+F4.
+
+### Part 78: selection modes, moving to a point, patrols, build-up, structure animation (`selmode.c`, `orders2.c`, 8 functions, 0x10073acc-0x10076f60)
+* **`IsoActivateSelectionMode`:** a selection mode installs a handler for the next map click (0xc303, with the mode's two arguments). The window handler calls it on a left click (part 62).
+  * Modes 1000-1100 (in steps of 10) select the handlers 0x10073f47-0x100758b9, through a two-level jump table checked case by case.
+  * A handler gets message 2000 when it is installed (not for 1000 and 1050) and 3000 when it is replaced.
+  * Any other mode switches the modes off and gives the map back its normal clicks.
+  * The handlers themselves were not reached in the tests and stay original.
+* **`unit_move_to` (0x1007618a):** sends a unit to a point: action 0x1f, the snapped target tile, a new path if it is not already there, and the point as a waypoint. Turrets, structures and units flagged +0x3e bit 25 are left alone.
+* **`unit_patrol` (0x100764b2):** a patrol over up to 6 points with a delay at each. Mode 2000 ("LINEAR") comes back the same way, otherwise ("CIRCULAR") it starts over. The owner's AI hears of it (event 0xd).
+  * **Original quirk kept:** the debug line prints the point count where the point's number was meant.
+* **Build-up (0x10076af2, 0x10076ca3, 0x10076d00):** a unit's counter +0x88 under the state +0x84 (0 none, 1 done, 2 counting down, 3 counting up). It counts every other tick, up to 5 for the local player's allies and 9 for others; at the top the unit counts as built (0x1005c899).
+* **Structure animation (0x10076de9, 0x10076e53):** the state +0x3a of types 0x40-0x87, moved on every other tick through a table (0x10146ac8) when the sprite has nothing queued.
+  * With nothing to do it returns -1, and the drawing loop then draws the structure plainly; 0 and up select a shaded blit. The decompile hid the -1, and ours returned 0 until a two-player test showed the joiner's idle structures drawn tinted red (fixed after part 224, found by bisecting with `DOMINION_ISO_ORIGINAL=@lo-hi`). The state logs could not show it, as it changes only the picture.
+* Checked: the trace shows all eight run. Unit state log (980-999, twice), Human mission 1, the orders, popup and groups tests (within their known noise), Alt+F4.
+
+### Part 79: clear lines of fire (`lineofsight.c`, 8 functions, 0x100772d9-0x10078453)
+* **`unit_fire_line_clear` (0x10077c54):** whether a unit has a clear straight line to its target, walking map cells in one of the eight directions (step table 0x1013b468: dx, dy for even and odd rows) for at most 20 cells. It returns 1 only if the target is reached after at least one step.
+  * **Along an axis:** no cell may be blocked (cell bits 14 and 0), nor have a structure on either side (0x1007818a). A line that squeezes between two blocked cells counts as closed (0x100781e6, 0x1007831e).
+  * **Diagonally:** raised cells (bit 15) are stepped over. A unit that is not a wall skips its first cell.
+  * A unit whose route record in that direction is of kind 1 has no line at all.
+* **Also:** route record kinds (0x100778fb, 0x10077aa1), walls (types 0x40-0x43, 0x10077303) and whether a cell is on the map (0x10077784).
+* **`line_visit` (0x100772d9):** an empty hook called with every cell visited, left from debugging.
+* Left original: 0x1007818a (19 bytes, too short to hook) and the unreached functions in 0x1007735c-0x10077b2b.
+* Checked: the trace shows all eight run. Unit state log (970-990, twice), Human mission 1, the orders test, Alt+F4.
+
+### Part 80: wall segments (`walls.c`, 5 functions, 0x100787e3-0x10079568)
+A wall runs between two of a player's wall posts. Its segment record is 0x86 bytes, in a table at 0xe123 with 0xe11f entries. It holds:
+* the two posts and the direction;
+* up to 20 cells with their wall pieces;
+* each post's route record per direction (+0x372) pointing back to it.
+* **`walls_connect` (0x10078dd5):** connects two posts of the same player. Both need walls (+0x42) and must not be flagged +0x3e bit 12; with the check flag, they must not be too close (0x100d1e0f). The units standing in between take 50% damage (0x10078f1e). In mission state 4 the player hears message 0x26.
+* **`wall_segment_build` (0x10078fa5):** builds a segment along a clear straight line (part 79).
+  * It first splits the posts' existing segments in that direction, and reuses a matching segment or takes a free record.
+  * It then fills in the cells with their wall pieces (0x10079669) until the second post.
+  * An empty segment is cleared again.
+* **`wall_segment_alloc` (0x10079430):** a free record, or the table grows by 50 (`winrealloc`, added to the engine imports).
+* **Also:** whether a unit is a post (types 0x40-0x4f, 0x100787e3).
+* **Faithfully kept:** the owner passed to the wall pieces carries the upper half of the post's pointer, as the original's registers did. One argument the original passed with leftover upper bits (to 0x10079c6c) is passed zero-extended.
+* Checked: the trace shows all five run. Unit state log (980-1001, twice), Human mission 1, the orders test, Alt+F4.
+
+### Part 81: wall pieces (`walls.c`, 5 functions, 0x10079669-0x10079c6c)
+A wall piece is a sprite record (0xe bytes, at 0x1b13, 0xe11b of them; flags at +10: bit 0 in use, bits 1-8 the player, bits 9-11 the direction).
+* **`wall_piece_at` (0x10079669):** places a piece at a cell.
+  * The cell is walled (0x1007999f: blocked, bits 0 and 14).
+  * The sprite is placed on the map and mirrored for directions 1 and 5, and its frame is set (0x1007c1d5).
+  * For even directions, the free cells beside it are blocked and raised (0x10079a13, 0x10079bd6).
+  * **Original quirk kept:** when no piece is free it returns 0, a valid piece number, rather than -1.
+  * The original also walked the segment table in an empty loop here, with no effect; ours leaves it out.
+* **`wall_piece_alloc` (0x100798c3):** a free piece, or 50 more (0x1007735c).
+* Checked: the trace shows all five run. Unit state log (980-1001, twice), Human mission 1, the orders test, Alt+F4.
+
+### Part 82: new wall posts, wall piece frames, `IsoInitEnergyWalls` (`walls.c`, 5 functions, 0x1007aa2b-0x1007cbde)
+* **`walls_connect_new` (0x1007aa2b):** like `walls_connect`, for posts being built.
+  * No new wall is made where a wall already runs that way (route kind 1).
+  * When the posts are too close, a post standing between them splits the old segment instead (0x10079c6c), and nothing is connected.
+* **Wall piece frames (0x1007c1d5, 0x1007c35e):** a piece shows the still frame for its direction (cel dir*9+4). With 0x11c set it plays its animation instead (cels dir*10 to +9, through the original's message buffers). 0x1007c35e redraws every piece in use.
+* **`IsoInitEnergyWalls` (stdcall, 5 arguments):** makes the sprites, as copies of the given resources:
+  * 100 wall pieces and 100 segment records;
+  * the 16 beacon direction arrows;
+  * 8 "umbDiamond" and 128 "umbNop" sprites.
+  * It reports the ones that failed to load, as the original did. It does nothing in the map editor (no sprites shown).
+* **`IsoHideBeaconDirections`:** hides the 16 arrows.
+* Left original, not reached: 0x1007abf1-0x1007bd4c and the free function 0x1007cbde.
+* Checked: the trace shows all five run. Unit state log (980-990, twice), menu tour, Human mission 1, the orders test, Alt+F4.
+
+### Part 83: a new post's walls (`walls.c`, 4 functions, 0x1007d144-0x1007d592)
+* **`post_new` (0x1007d144):** a placed post updates its walls, then 0x100f223a runs.
+* **`post_update_walls` (0x1007d16c):** when a post's walls are due (+0x3e bit 5), its power state (`power_check`, part 2) decides what happens, and the flag is cleared:
+  * powered (1) or state -0x7ffe: it is connected to its neighbours (0x1007d228);
+  * state -0x7ffd: its walls are dropped (0x1007a8ab).
+* **`post_connect_all` (0x1007d228):** connects the post to the posts its route records point at (ids 1-1999). In network games each new wall is sent to the other players (0x1003527c).
+* **`post_find_walls` (0x1007d323):** looks in each direction, from the second cell and for up to 19 cells on the map, for the first post. It builds a wall to it if that post belongs to the same player, has walls and is not too close.
+* Checked: the trace shows all four run. Unit state log (970-1001, twice), Human mission 1, the orders test, Alt+F4.
+
+### Part 84: float vectors and score counters (`vecscore.c`, 9 functions, 0x1007e720-0x1007eb13)
+* **Vectors (0x1007e720-0x1007e830):** a difference, the C library's `sqrt` of a float, and normalising (the unit vector from one point to another). The normaliser keeps the original's x87 rounding:
+  * the squared length is summed in extended precision and stored as a float;
+  * x is divided by the length at full precision, y by the length rounded to float.
+  * The generated code was checked to round through memory where the original did (the build uses `-std=gnu99`).
+* **Score counters (per player, at 0x1461 bytes):**
+  * a destroyed unit counts as a loss for its owner and a kill for the attacker, per type (+0x2e59, +0x2ead) and in total (0x1007e870);
+  * a built unit counts per type and in total (0x1007e943);
+  * men and materials totals (0x1007e9ff, 0x1007eadf).
+  * The per-type slot is the byte offset `(type & ~2) >> 1`, as in the original.
+* Left original, not reached: the score functions 0x1007e9a1 and 0x1007ea33, `IsoUpdateScoreTable` and 0x1007f45e-0x100812c9 (the score screen).
+* Checked: the trace shows all nine run. Unit state log (952-990, twice), Human mission 1, the orders test, Alt+F4.
+
+### Part 85: turret aiming math (`aim.c`, 17 functions, 0x1008c755-0x1008cdf0)
+* **`vec_angle` (0x1008c990):** the angle from one vector to another in degrees (0-360, counterclockwise): `acos` of the normalised dot product, mirrored when the cross product is negative. It is ported from the asm, since the decompiler's float casts were unreliable:
+  * the lengths are rounded to float, the dot product is divided by their product in extended precision;
+  * a quotient of -1 or below (or NaN) gives 180, and 1 or above gives 0;
+  * the constants 180, π (as a float) and 360 come from the original's data.
+* **`aim_round` (0x1008cc80):** rounds half up, with `floor` below .5 and `ceil` above.
+* **`vec_dot` and `vec_cross` (0x1008caf0, 0x1008cb20).**
+* **Wrappers:** each takes a float and calls the C library's `acos`, `sin`, `cos`, `floor`, `ceil` or `fabs`, returning on the x87 stack.
+* **`aim_turrets` (0x1008c755):** points every turret (types 0x30-0x37) at the nearest unit of types 0x60-0x63 (0x1008c879, by `sqrt` distance) and resets its aiming state.
+* Left original, not reached: the vector rotation 0x1008cb50 and the `fabs` wrapper pair 0x1008cd80/0x1008cda0.
+* Checked: the trace shows all except the nearest-target search run (the mission has no such units). Unit state log (952-1001; one run agreed with an original up to tick 1749), Human mission 1, the orders test, Alt+F4.
+
+### Part 86: the movement process and the game tick (`movement.c`, 5 functions, 0x1008ceac-0x1008dc1b)
+* **`IsoMovementLoop`:** runs the game ticks that are due (0x17e5 - 0x17e1), unless the game is paused. Each tick:
+  * the network and the tick's game logic (`net_pump`, part 46) run, with their time averaged (0xbee2);
+  * the network status is checked every 5th tick, and the due timers fire;
+  * the tick counter moves on, then the AI runs (0x100cc1be, unless switched off);
+  * every unit gets its turn:
+    * **its type's tick handler** (table 0x101545f0). Before it, a unit at rest looks for targets (0x100da072, nearer or farther by its weapon's range).
+    * **its reload step** (0x1008dd2b, part 87; turrets 0x1008c643). Powered units (kind 0x48, 0x4c) reload more slowly as their power drops: not at all below 24%, every other tick up to 49%, three ticks in four up to 74%.
+    * the power ring, and its type's after-move handler (0x101545bc);
+  * then power and structures are updated, and in network games the host sends its sync messages.
+  * The unit's type is read again after its tick handler, as the original does, since the handler can change it.
+  * The `IsoKaboom` crash is kept.
+* **The state log:** it used to redirect the tick call inside the original `IsoMovementLoop` (0x1008d375). Ours calls it through `statelog_tick` when the log is on; the call-site patch still serves runs that keep the original loop.
+* **Also:**
+  * `IsoSetMoveDelay`: milliseconds per tick. In network games only the host may set it, to at least 40 ms, and all players are told; a check for less than 6 below that test is dead code in the original.
+  * `IsoInitMoveProcess`: 60 ms per tick, the tick counters reset.
+  * `IsoStopMoveProcess`, and `IsoPauseGame` (single player, after the first frames).
+* **Original quirk dropped:** the original read the unit's sprite before checking the unit for null.
+* Checked: the trace shows all five run. Unit state log (980-990, twice, through the new hook), menu tour, Human mission 1, the orders and groups tests (the groups shots differ only in idle poses and the water), Alt+F4.
+
+### Part 87: the reload step (`movement.c`, 2 functions, 0x1008dd2b-0x1008de6e)
+* **`unit_reload_step` (0x1008dd2b):** a unit's weapon timer (+0xdc) rises by its rate (+0xe0) up to its type's full time (+0x28), and the type's pause (+0xfc) starts (+0xef). The game tick (part 86) calls it while the timer is below the full time.
+* **`move_buffer_alloc` (0x1008de00):** allocates the 4000-byte buffer at 0x1014946c, once.
+* Left original, not reached: `IsoGetPause` and 0x1008de6e-0x1008f31e.
+* Checked: the trace shows both run. Unit state log (980-990, twice), Human mission 1, the orders test, Alt+F4.
+
+### Part 88: path smoothing (`pathsmooth.c`, 1 function, 0x1008f31e-0x1008fa3f)
+* **`path_smooth` (0x1008f31e):** finds a path across sectors (0x1008deb1), then moves each corner. The path record holds the number of points (+0), the sector of each point (+2 + k*2) and the points (+0x64 + k*4).
+  * **Inside one sector:** the path is just the end point.
+  * **Sharp bend** (the turn between the incoming and outgoing directions is 25 or less, 0x101131b0): the corner moves onto the sector's edge path, at its point for the corner's map cell or the nearest one.
+  * **Almost straight:** the corner moves to where the line from the previous point to the next crosses the sector's gate (0x10090030), snapped to the edge path.
+  * **The line misses the gate:** the corner goes to the gate's start or end, depending on which side it misses.
+  * Either way, the edge path is walked forwards and, if that fails, backwards (0x1008fa3f).
+* It is ported from the asm, because the decompiler lost the arguments of its twelve `__ftol` calls. The float steps keep the original's rounding, and a NaN takes the same branches as the x87 tests.
+* Checked: the trace shows it run during the moves. Unit state log (980-990, twice), Human mission 1, the orders test (identical to one of the original runs in all four shots), Alt+F4.
+
+### Part 89: building a unit's path, the turn angle, the gate crossing (`pathsmooth.c`, 3 functions, 0x1008fc3d-0x10090120)
+* **`unit_path_build` (0x1008fc3d):** gives a unit a smoothed path (part 88) in its path cells (0x1984, 0x12 bytes each). Each point gets a cell (0x100e98de) with the point and flags:
+  * bit 1: the caller's "last" flag, on every cell, or with unit +0x193 bit 2 only on the last;
+  * bits 6 and 8: the caller's other two flags;
+  * bit 0: set on every cell but the last.
+  * The cells are linked in order (0x100d4450, which takes three arguments where the decompiler showed two), and the first is returned.
+  * Infantry types (0-7, 0xc-0x17) path without the edge flag.
+* **`vec_turn_angle` (0x1008ff50):** the angle between two directions, 0-180 degrees (like `vec_angle` without the mirroring, with its own operand order).
+* **`segment_cross` (0x10090030):** where two lines cross, as fractions along each. It returns 0 when they are nearly parallel: |det| below 0.001, a double at 0x101131a8 that reads as a nonsense float.
+* Checked: the trace shows the path building and the crossing run (the turn angle is not reached: no path in the tests has more than two points). Human mission 1, the orders test (identical to the originals within the usual noise), Alt+F4.
+  * The unit state log was run seven times: 980 once, and splits at 159, 656 and 847 in the others.
+  * Three runs with these three functions kept original split even earlier (368-491), and an all-original run made at the same time split at 656. The machine was busy (load about 4), and that alone moves the split points, as noted under "Checking the game logic".
+
+### Part 90: a unit's sight and the fog (`vision.c`, 1 function, 0x10090223-0x10091400)
+* **`iso_reveal` (0x10090223):** stamps a view shape onto the map around a point: round (by radius, table 0x10149634), or a cone facing one of eight directions (0x101494d8). The shape is walked row by row with the step table (0x1013b468).
+  * **The radius:** for a unit it comes from its type's sight (`/ 64 + 2`, limited to 2-11). Turrets (types 0x30-0x37) see nothing of their own.
+  * **Seen marks:** every cell in the shape is marked seen by the player (bits 24-31 of the map cell), and also by the local player when it shares its allies' sight (0xd9d2).
+  * **Fog** (a byte per cell, 0x1960 +0x10): for the local player, its allies with shared sight, or when forced:
+    * cells inside the shape (value 1) lose their fog;
+    * cells on its edge (2) are collected, and get the fog tile (table 0x1014e9f0) that fits which of their eight neighbours are clear or lightly fogged.
+  * **Redraw:** the screen area of the shape (by its direction) is redrawn, and the radar's fog updated.
+* **Original quirks kept:** a neighbour off the map counts by the last value read, as in the original; and the debug lines for an unexpected tile (0x1e), through the debug log (0x10095f64).
+* **Original limits not copied:**
+  * the original kept up to 128 edge cells on its stack without a check, and counted them with a byte (more than 255 would never end); ours has room for 1024;
+  * the original's first argument unit check reads the unit without a null check, as ours does.
+* Left original, not reached: 0x10091400 ("Uncovering Allied Fog").
+* Checked: the trace shows it run. Unit state log (980-1001 twice; an all-original run at the same time 980-990), menu tour, Human mission 1, the orders test (all identical to the original runs within the usual noise), Alt+F4.
+  * The first two state checks after a reboot left empty logs: Wine's first starts after a reboot stall.
+
+### Part 91: shade levels, the default ini, directions (`shade.c`, 4 functions, 0x10091550-0x10091a00)
+* **`IsoSetShadeLevel` (stdcall):** loads one of 14 shade levels into the engine's shadow table (as ints, tables at 0x1014eb78) or its highlight table (as bytes, 0x1014f978).
+* **0x10091790:** writes the game's default `Dominion.ini` into the Windows folder when there is none. The template's comments are in `HIDDEN_AND_UNUSED.md`.
+* **0x1009188a:** the direction (0-7) from one point to another, by the engine's `GetAngle` (added to the engine imports, with `RtGetShadowTable` and `RtGetHiliteTable`), in 45-degree sectors.
+* **Also:** an 8-byte table lookup (0x10091860).
+* Left original, not reached: 0x1009167e.
+* Checked: the trace shows all four run. Unit state log (980-990 twice, the same as an all-original run at the same time), menu tour, Human mission 1, the orders test, Alt+F4.
+
+### Part 92: AI squads and the base's building list (`aibase.c`, 5 functions, 0x10092060-0x1009350e)
+* **Squads:** the player's squad of a kind (0x10092060: -0x1e its base squad, -0x14 its first squad), and a new squad of a kind with a second squad of its own (0x10092102).
+* **`ai_build_list_step` (0x10092c44):** steps through the base's building list, 18 steps of {kind, count} per race (0x10152418), one step per call.
+  * If the player can afford it, has fewer of that kind than the count, and the task is not the one already building, it asks for one (0x1005d140).
+  * It first reserves the costs plus 10 (0x1005e1c0) when they are at least its minimums.
+  * A first power plant (kind 0x17) sets +0x14b.
+  * The decompiler's offsets here were 0xc too low: the code addresses the AI block plus 0xc.
+* **`ai_rebuild_lost` (0x10092ade):** while the player has lost buildings, gives a rebuild task (0x100616d4) for each of its squad's targets that its race can rebuild, is not being built and is not flagged.
+* **0x100933da**, the squad review, has nothing left but its timing call.
+* Left original, not reached: 0x100921f5-0x10092ade, 0x10092dfc-0x100933da (base repairs, sending units back to base).
+* Checked: the trace shows all five run. Unit state log (980-990 twice, the same as an all-original run at the same time), Human mission 1, the orders test, Alt+F4.
+
+### Part 93: colour lookup tables and numbered groups (`clut.c`, `groups.c`, 7 functions, 0x100945da-0x10095d80)
+* **`IsoLoadClut` and `IsoLoadBlut`** (C++ names `?IsoLoadClut@@YAHPAXI@Z`, `?IsoLoadBlut@@YAHPAX@Z`): load the blitter's lookup tables through MMIO and hand them to the engine (`RtSetBlitLookupTable`, added to the engine imports).
+  * `clutNN.dat`: 64 KB, table 2.
+  * `blut.dat`: 1280 bytes, widened to ints, table 1. As in the original, when only one of its two allocations fails, the other is not freed.
+* **Numbered groups:** a unit's group is at +0x15; the members of player p's groups are at 0x1017c8a0 + p*0x28.
+  * The unit's group entry (0x100950c0), taking it out of the group slots (0x1009528d), and its slot (0x1009530a, units of kind 0xc).
+  * **`group_attack` (0x10095c3b):** the decompiler took it for fastcall; it is cdecl (unit, target). The group's members (same player, kind 0-7, not flagged +0x10e bits 23, 17 or 3) that can attack the target are ordered to.
+* **Also:** a record table of 0x26 bytes each (0x10094d90).
+* Left original, not reached: `IsoFreeColorLookUpTables`.
+* Checked: the trace shows all except the group slot run. Unit state log (980-990, and once identical to an original run up to tick 1677; an all-original run at the same time 980-989), menu tour, Human mission 1, the orders and groups tests, Alt+F4.
+
+### Part 94: debug output and AI timing (`debugtime.c`, 5 functions, 0x10095e98-0x100962f0)
+* **The debug print (0x10095e98), the debug log (0x10095f64) and `IsoDebugFile`:** switched off before release. Each returns 0 at once; their bodies are still in the original but never run. They printed by level through the flags at iso+0xe09b and wrote debug files.
+* **AI timing:** the start of an AI step is noted (0x10096250, at 0x1017c9e4). At its end (0x1009626b) its time is printed when timing output is on (0x1017c9e0), and the slowest is kept (0x10152b58).
+* Checked: the trace shows all five run. Unit state log (980-1002; an all-original run at the same time 980-989), menu tour, Human mission 1, the orders test, Alt+F4.
+
+### Part 95: the path table (`pathtable.c`, 5 functions, 0x100983ee-0x100989da)
+* **The path table** (iso+0xe113, 0x20 bytes): +0x14 the number of cells, +0x18 rows, +0x1a columns, +0x1c a byte per cell (0xff blocked, 0xfe open); +4/+8 the sectors, +0x10 a second list.
+  * `path_table_fill` (0x100983ee): blocked cells (map bit 0) count as open unless what stands there is of kind 0x88-0x9f.
+  * `path_table_init` (0x10098542): (re)makes and fills it at the map's size; in the map editor also the editor's path buffer.
+* **Lookups:** the table's value for the cell under a point, or 0xff (0x100987c8); whether a point is on the map (0x10098865).
+* **0x10098970** walks a path's 20 sector slots without any effect; ours does nothing.
+* Checked: the trace shows all five run. Unit state log (948 once, then 980-989 and two more runs 980-1677; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders and hover tests, Alt+F4.
+
+### Part 96: the path sector overlay and the AI's records (`pathtable.c`, `aislots.c`, 6 functions, 0x1009a526-0x1009c8a9)
+* **`path_sectors_draw` (0x1009a526):** a debug overlay of the path sectors, drawn when iso+0xeeb bit 2 is set. For each sector it draws its box's diagonal, lines from its centre to its up to 20 linked sectors' centres, and its number.
+* **`EDITPATH_GetEditMode`:** the path editor's mode (0x1017c9e8).
+* **The AI's global conditions:** 29 of 0x18 bytes at 0x101534f0. `ai_records_init` (0x1009c5c0) updates those of type 2.
+* **The AI's records:** 60 records of 400 bytes (0x1017df44).
+  * `ai_records_init` (0x1009c5c0) makes the empty table.
+  * `ai_record_add` (0x1009c76a) copies a record into the next slot, keeping the slot's number. It counts the record for all players (AI +0xa26) and for its own player (+0x6e).
+  * Lookups: 0x1009c86a and 0x1009c887.
+* Checked: the trace shows all six run. Unit state log (970 once, 980-1002; an all-original run at the same time 980-1001), menu tour, Human mission 1, the orders test, Alt+F4.
+
+### Part 97: a unit's order, state and action (`unitorder.c`, 4 functions, 0x1009cc60-0x1009d1ff)
+* **Orders** (+0x148, a character code) with a lock (+0x147, set by 0x1009cc60): 'L' and ' ' block new orders, '!' lets only 'L' through. A busy unit (+0x3e bit 22) takes none.
+* **`unit_order` (0x1009cc91):** in a network game, for the local player's units, with a handler (0x10136610, 8 bytes per order) and `send` set:
+  * the order's time (+0x149) is set if none yet: now + the network delay + `delay`;
+  * a changed order is passed to its handler.
+* **`unit_set_state` (0x1009ce9f):** leaving state 0x1e calls the unit type's leave handler (0x10118d90), except for kinds 0x40-0x9f.
+* **`unit_set_action` (0x1009cf5b):** works the same way with its own handlers (0x101368a8, 9 arguments).
+  * In a network game, actions 0xb and 0x18 that are still waiting for their time (+0x199) are not replaced.
+  * A unit leaving state '#' (being built) counts as built for its player.
+* Checked: the trace shows all four run. Unit state log (970 once, 980-981; an all-original run at the same time 980-1002), Human mission 1, the orders, groups and hover tests, Alt+F4.
+
+### Part 98: unit lookups and the AI's debug names (`unitinfo.c`, 13 functions, 0x1009da08-0x1009f8ec)
+* **Lookups by unit id** (0 for none): the type's first table value (0x1009da08); one of four type record values (0x1009dbc2); the kind divided by 4 (0x1009dd57); whether it is being built (state '#', 0x1009ebb9); whether a player may order it (0x1009efda: its mask +0x2f, not busy, +0x84 not 1). Also a setter for +0x1b1 (0x1009f0a3), and a stop (0x1009f861: a move to where it stands).
+* **`unit_valid_target` (0x1009e5d8):** the unit's attack target (+0x18b) if it can still attack it. Only the low 16 bits count; the upper ones come from the check's result, as in the original.
+* **Names**, copied out, each returning the destination (callers use the result):
+  * the unit type names (0x1009ddd0, 0x1013bee8);
+  * the AI's debug names for task types, task states, attitudes and squad kinds (0x1009de5b, 0x1009e0e3, 0x1009e26a, 0x1009e31a). The jump tables were decoded to check each case.
+* Checked: the trace shows all 13 run. Unit state log (970 and 998; the 970 fork is shared with all-original runs, see TESTING.md), Human mission 1, the orders, hover and popup tests, Alt+F4.
+
+### Part 99: player counts, unit health and `IsoBlastText` (`playerinfo.c`, 8 functions, 0x100a0285-0x100a2550)
+* **Lookups:** a player's men (+0x1b97, 0x100a02b6) and materials (+0x1b9b, 0x100a0285); the percentage of the map it has not seen (0x100a04d3); the difficulty (0x100a04f4).
+* **0x100a2200:** sets a unit's +0x2a flag. Clearing it calls its type's leave handler, as `unit_set_state` does for state 0x1e.
+* **`IsoBlastText`:** draws a script string with a font resource through BmpFont's `BF_BlastText`, in colour set 1 or 2. Not seen in the in-game trace.
+* **A unit's maximum health** at an upgrade level (0x100a23e0): the type's base, plus a bonus from level 2. Only the low 16 bits count at levels 0-1; the upper ones are the type pointer's, as in the original.
+  * The type's percentage of it (0x100a24d0) is computed in x87 order.
+* Checked: the trace shows all except `IsoBlastText` run. Unit state log (980-1001; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders and hover tests, Alt+F4.
+
+### Part 100: the counters, build levels and men production (`buildinfo.c`, 4 functions, 0x100a25d0-0x100a3036)
+* **`counters_update` (0x100a25d0):** writes the local player's men and materials into the interface's counter strings, draws them with BmpFont's `BFDrawTextShadow`, and has both counter sprites redrawn.
+* **`build_level_update` (0x100a27f1):** a player's build level per unit kind (iso+0x182 + player*0x29 + kind/4), the best upgrade level of that kind it has. Afterwards `IsoUpdateIntfOptions` updates the interface.
+  * Mode 0 sets the level, mode 1 raises it, and mode 2 recounts it from the player's units.
+  * Kind 0x7c is also counted at +0x2e01, which raises the men limit.
+  * For the local player, losing the last unit of kind 0x54 hides the radar.
+* **0x100a2ab0:** sends script message 4 to the interface.
+* **`building_produce_men` (0x100a2d71):** when a building's time has come, it adds its output (0x100a36d6; four times as much from upgrade level 2) to its player's men, up to the player's limit and at most 9999, and scores it.
+* Checked: the trace shows all four run. Unit state log (951 once, the timing branch first seen in part 71's run, then 980-1002 in three runs; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders and hover tests, Alt+F4.
+
+### Part 101: mining (`mining.c`, 3 functions, 0x100a3036-0x100a37fa)
+* **Energy wells** (iso+0x1097, 0x2b bytes each): +0 the sprite, +0xc what is left, +0x10 what it had, +0x14 the state (2 being mined, 3 empty), +0x16 the fill frame, +0x1f/+0x23 an extra sprite and its object, +0x27 the owner.
+* **`building_output` (0x100a36d6):** a building's output is its maximum scaled by its health (rounded to a double, as in the original) and by its grid's spare power, plus 1, at most the maximum. It is 0 while the building is not working.
+* **`refinery_mine` (0x100a3036):** when its time has come, a refinery adds its output to its player's materials (at most 99999), or half each (at least 1) to its player and the partner at +0x2deb.
+  * The well loses what was taken; `well_fill_frame` (0x100a35ab, 4 frames by what is left) updates its sprite.
+  * An empty well is marked, announced to its owner (wave 0x50), stopped, plotted on the radar and reported to the AI. Its refinery is set idle.
+* Checked: the trace shows all three run. The x87 sequences were compared with our build's disassembly. Unit state log (980-990 twice; an all-original run at the same time 980-1002), menu tour, Human mission 1, the orders test, Alt+F4.
+
+### Part 102: the build buttons (`buildinfo.c`, `IsoUpdateIntfOptions`)
+* **`IsoUpdateIntfOptions`** (stdcall) decides which of the 40 build buttons a player may use.
+  * A button (table iso+0x18dc: -0x29a for none, +8 its unit kind) is on when:
+    * the kind is allowed for the player's side (table 0x1968);
+    * the player has fewer than 250 units;
+    * every technology it needs (table 0x18e4, up to 10; kind + 1000 for upgrade level 2) is at the needed build level.
+  * Exceptions:
+    * kind index 0x14 is on without its needs while the player has none;
+    * kinds 0x30-0x37 are off unless 0x1008bd1f finds something for the player;
+    * transports are off while +0x2dd6 is set.
+  * For the local player, each button's state (5 off, 10 on) is set and newly available buildings (wave 40) and units (41) are announced. At 250 units it says so.
+  * Buttons turned off cancel their build slot (0x100a3ef9).
+  * As in the original, the unit count is read through the previous `g_iso` before the passed one is set.
+* **Fix to part 100:** 0x100a2ab0 returns `RtRunMsg`'s result, which `IsoUpdateIntfOptions` passes on.
+* Checked: the trace shows both run. Unit state log (980-1715, one run identical to an original to the end; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders, popup and hover tests, Alt+F4.
+
+### Part 103: cancelling a build slot and the counters' setup (`buildqueue.c`, 3 functions, 0x100a3ef9-0x100a43cd)
+* **Build slots:** four per player at iso+0x2ca + player*0xc4 + slot*0x31. +0 holds the unit kind (-1 for empty); see part 104 for the rest.
+* **`build_slot_cancel` (0x100a3ef9):** cancels the player's slot building a unit kind index (slots 2-3 only once started). The interface (local player) or the AI is told, then the slot is cleared.
+* **`IsoUpdateMMString` and `IsoInitMenMatStrings`** (both stdcall) redraw the men and materials counters and set up their script variables, sprites and positions.
+* Checked: the trace shows all three run. Unit state log (847 once, the known frame-timing split, and 1677, identical to an original to the end; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders and popup tests, Alt+F4.
+
+### Part 104: build progress and the interface's build tables (`buildtick.c`, 7 functions, 0x100a4a14-0x100a5c00)
+* **The rest of a build slot:**
+  * +4 its total time (0 when idle), +8 its progress;
+  * +0xc/+0x10 the men and materials it costs, +0x14/+0x18 what has been paid so far;
+  * +0x1c set when the interface finishes it;
+  * +0x20/+0x24 the tab and bar light sprites, +0x28 the light frame.
+* **`build_slots_tick` (0x100a4a14):** each started slot pays this tick's share of its cost (cost * progress / time, less what was paid) and moves on.
+  * A player short of men or materials stops all building for this tick, and the whole step ends there (returning 0). The local player is told once (waves 0x24 and 0x23).
+  * For the local player the lights show the progress in 32 frames. When the tab light is missing, the bar light gets the previous message, as in the original.
+  * A finished slot places its unit (0x1009f6e0) or starts its building (0x10092379), or is left to the interface. The step ends at the first finished slot, so later players wait a tick.
+* **Exports:** `IsoSetTabset`, `IsoInitIntfOptions`, `IsoRecalcBuildInfo` (recounts the build levels from the map, then `IsoUpdateIntfOptions`), `IsoInitEconomyTable`, `IsoInitTechDependTables` (all stdcall) and `IsoUnitIsBuilt` (cdecl).
+* Checked: the trace shows all seven run. Unit state log (980-1001; an all-original run at the same time 980-1001), menu tour, Human mission 1, the orders, popup and hover tests, Alt+F4.
+
+### Part 105: energy wells appearing and finding a well (`wells.c`, 2 functions, 0x100a621e-0x100a655f)
+* **`wells_appear_tick` (0x100a621e):** a well that is appearing (state 1) steps through frames 1-5, one each time its timer (+0x17, interval +0x1b) runs out.
+  * After frame 5 it shows its fill frames and becomes active (state 2).
+  * It is plotted on the radar (except in the map editor) and loses its extra sprite.
+* **`IsoFindActiveEnergyWell`** (cdecl): the well at a position and its state. In the map editor any well counts, otherwise only placed ones.
+* Checked: the trace shows both run. Unit state log (952 once, the branch reference run 4 takes, then 980-990; an all-original run at the same time 980-1001), menu tour, Human mission 1, the orders test, Alt+F4.
+
+### Part 106: the flip timer and the sector tables (`sectors.c`, 2 functions, 0x100a6df0-0x100a73ce)
+* **`IsoInitFlipProcess`** (stdcall): starts the frame flip timer (iso+0xd83f/+0xd843).
+* **`sectors_init` (0x100a6e82):** builds two tables for the map.
+  * The sector table (iso+0xc2eb, 0x1e bytes per sector, one sector per 16 rows by 4 columns of cells): each sector's eight neighbours (-1 off the map, checked edge by edge from the decoded jump table), and a flag when its corner cell is blocked.
+  * A byte table at iso+0x17a7, one byte per block of 2 rows by 1/2 column.
+* Checked: the trace shows both run. Unit state log (980-1002; an all-original run at the same time 980-990), menu tour, Human mission 1, the orders and groups tests, Alt+F4.
+
+### Part 107: free ids and the unit and object lists (`unitlists.c`, 7 functions, 0x100a7447-0x100a78fe)
+* **`unit_id_free` (0x100a7447):** a free unit id (1-2000). The search starts 250 past the last id used (iso+0xd67e), so freed ids are not reused at once.
+* **`object_slot_free` (0x100a751c):** the first free object slot. Slot 0 and "none" both return 0, as in the original.
+* **The lists:** units on the map (iso+0xd67a, at most 2000) and active objects (iso+0xd6e3, at most 256).
+  * Adding and removing: 0x100a7587/0x100a75e6 and 0x100a76e3/0x100a7742.
+  * A removal moves the rest down through the original's copy routine, one entry past the end, as the original does.
+* **0x100a783d:** scrolls the view to the player's first start marker.
+* Checked: the trace shows all seven run. Unit state log (980-1000; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders and groups tests, Alt+F4.
+
+### Part 108: log2 and the sprite setup (`spriteinit.c`, 3 functions, 0x100a78fe-0x100a7f17)
+* **0x100a78fe:** the integer log2 (stdcall).
+* **`IsoInitSprites`** (stdcall, 10 arguments): sets up the cursor, the main sprite and its first five frames' data. With sprites shown, it also sets four interface values and loads two resources.
+* **`IsoInitRendezvousSprites`** (stdcall, 11 arguments): the two command point sprites and eight colour bytes. The local player's command points that are already set are placed again.
+* Checked: the trace shows all three run. Unit state log (980-1001; an all-original run at the same time 980-989), menu tour, Human mission 1, the orders test, Alt+F4.
+
+### Part 109: `IsoInitEngine` (`engineinit.c`, 0x100a7f17-0x100a9195)
+* **`IsoInitEngine`** (stdcall, 12 arguments) starts a game:
+  * reads `DebuggingOn`, `RadarUpdateTime`, `AutoSaveTime`, `KeyboardScrolling` and (with sprites) `BrightnessEffects` from dominion.ini;
+  * clears the game and player state;
+  * gets the engine's shadow and highlight tables;
+  * seeds the random numbers with 1. This goes through the original's C library (`_srand`), whose `rand()` the game logic still uses.
+* **Tables it allocates:** units (8000 bytes), objects, active objects, the unit list, markers (0x800), timers (0x20), vectors (0x1000, chained), the per-player selections and the 0x200 slots (chained both ways), and the build slots. It also loads the colour tables and the unit type, object and other resources.
+* **Return value:** 1, or a negative code naming the table that could not be allocated, as in the original.
+* **Engine imports added:** `SpriteSetBkgTransparent`, `SpriteSetSpotColor`.
+* Checked: the trace shows it run. Unit state log (980-1002; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 110: small engine exports (`engineexp.c`, 6 functions, 0x100a9c54-0x100aa238)
+* **Exports (all stdcall):** `IsoInitReconnectAndPauseWindow`; `IsoFindUnit` (the first unit whose sprite bounds, kept at +0xc6, hold a point); `IsoSetPlayerId`; `IsoEnableAmbients`.
+* **`IsoSetDebugMode`** sets the debug mode, except for the value 666: that toggles a flag that shows or hides every building's map-marker sprite (see HIDDEN_AND_UNUSED.md).
+* **`IsoAddUnit`** takes the next unit id (iso+0x1ad1), counts the unit as built for its player (a transport under construction as kind 0x8c) and creates it (0x100aa238).
+  * The original passes the id with a stack leftover in its upper half, which the callee masks. Ours passes 0 there.
+* Checked: the trace shows all six run. Unit state log (970 twice: one run identical to part 98's 970-branch run for the whole game; an all-original run at the same time 980-990), menu tour, Human mission 1, the orders and hover tests, Alt+F4.
+
+### Part 111: creating a unit (`unitcreate.c`, 0x100aa238-0x100ab4aa)
+* **Transports** (kinds 0x88-0x9f) are made by 0x100b0837. Built ones get their time, and the kind is adjusted for parts.
+  * When loading a game (a10 set), the two halves of a two-part transport are linked (+0xf6/+0xf8, through iso+0xd9de).
+* **Other units:**
+  * Units built by the player (flags bit 0) come out of the player's main plant (iso+0xd6cb, replaced first if it has been sold).
+    * Without one, the message "Main Plant destroyed" is shown and nothing is built.
+    * A plant of kind 0x50 puts its units halfway down its sprite.
+  * The record (0x3a9 bytes) is allocated or cleared, the next free id chosen, and `IsoAddUnitType` sets the unit up.
+  * In a network game, while the game is running, the unit is sent first (0x100332af) and made when the message comes back. A building whose footprint is blocked is dropped.
+* **After setup:**
+  * the wall cell under a wall post is marked;
+  * a local refinery shows its well;
+  * the AI is told, and the counts and build levels go up;
+  * power is marked for buildings;
+  * the map editor gets its extra record.
+  * Building in a damaged plant (+0x3e bit 12) costs the plant a third of its health plus 1, and can destroy it.
+* **Upper bits:** a few calls pass values whose upper bits were stack leftovers or pointer bits. The callees read only the low bits; ours passes 0 there.
+* **Coverage:** the all-original trace shows the main plant branches run in the state check (0x1005ab95, 0x100eb80a), and our state logs match through them. Transports are not created in the tests.
+* Checked: the trace shows it run. Unit state log (970 and 980-1001; an all-original run at the same time took the 970 fork too), menu tour, Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 112: `IsoDeleteUnit` (`unitdelete.c`, 0x100ab4aa-0x100ac51d)
+* **`IsoDeleteUnit`** (stdcall: iso, id, mark) removes a unit. In order:
+  * Its passengers are ejected, and its player is noted as having lost a building of a kind it had (0x1017df88).
+  * A damaged-plant flag is handled, and the AI is told.
+  * Its links are cleared: the paired unit, units targeting or following it, groups, main plant, and power icons.
+* **Effects and cleanup:**
+  * Units of types with a death blast make their sound and blast (a turret's raised by its height), plus a second brightness blast for kinds 0x18-0x3f.
+  * Its refinery's well is released.
+  * Its sprites, turret, extra offsets and map marker are freed. The marker's screen area is redrawn afterwards.
+  * Its sector is updated, and its footprint or ground mark left.
+  * Its kind's two handlers (0x101545e0, 0x101545ec) are called, and it is taken out of the lists, selection and radar.
+  * Transports are unpaired, the build levels recounted, and its records freed.
+* **Counts:** the events are counted, the player's counts updated, and the player checked for defeat.
+* As before, a byte the original passes with a stack leftover above it (0x100b1e2c) is passed zero-extended.
+* Checked: the trace shows it run, with the ejection, blasts, ground marks and footprints (0x10059be0, 0x1006d9bd, 0x10056837, 0x100ef91a). Unit state log (980-1749, one run identical to an original to the end; an all-original run at the same time 980-990), menu tour, Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 113: `IsoDeleteAllUnits` (`unitdelete.c`)
+* **`IsoDeleteAllUnits`** (stdcall) frees every unit's sprites, turret, offsets and memory, without IsoDeleteUnit's effects and counts.
+  * It clears the selections and the unit list.
+  * Every map marker is sent its last message and deleted.
+* Checked: the trace shows it run (at the start of a game). Unit state log (970 and 980-1002; an all-original run at the same time 980-1001), menu tour, Human mission 1, the orders test, Alt+F4.
+
+### Part 114: `IsoAddObject` (`objects.c`, 0x100aca6e-0x100ad1d9)
+* **Map objects** (iso+0x192c, 0x800 slots of 0x12 bytes) hold a sprite object, a position, type, flags and slot number. The object types table is at iso+0x1930 (resource, frames, frame delay).
+* **`IsoAddObject`** (stdcall, 7 arguments) copies the type's resource (objects 0xb4-0x103 in the map's variant) and sets its level and position.
+  * Objects 0xaa-0xb1 are offset by a building kind's footprint.
+  * Each object is shown in a way that fits its type: last frame, or a message when the editor's flag 8 is set. Animated ones (flags bit 4) loop.
+  * The object marks its map cells (0x100ad5f2) and goes on the radar.
+* **Beacons:** a beacon (0x122/0x123) at a place that already has one returns that one; a 0x123 replaces a 0x122.
+* **Linked objects:** object 0x10b gets a 0x118 above it.
+* **Network:** in a network game, objects are shown only once the game runs.
+* Checked: the trace shows it run. Unit state log (980-1000; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders, popup and hover tests, Alt+F4.
+
+### Part 115: energy wells and the object cells (`objects.c`, 2 functions, 0x100ad1d9-0x100ad985)
+* **0x100ad5f2:** marks the map cells an object covers (objects with flags bit 0 only). The cell is blocked; with footprint 1 (type table +0x10) its four neighbours are too.
+  * Energy wells mark their cells as wells: bit 29 for the centre, bit 30 for the others, and bit 1 cleared.
+  * With the editor's grid on, the cells are coloured.
+* **`IsoAddEnergyWell`** (stdcall, 8 arguments) places a well's object and fills its record: materials (at least 1 at the start) and an appearing interval (200 by default).
+  * In the map editor, or with an interval below 2, the well is active at once.
+  * Otherwise it appears frame by frame (part 105), with a glow sprite unless `quiet` is set.
+* Checked: the trace shows both run. Unit state log (980-1001; an all-original run at the same time 980-1001), menu tour, Human mission 1, the orders and hover tests, Alt+F4.
+
+### Part 116: showing the map objects (`objshow.c`, 2 functions)
+* **`IsoInitObjectDestructionInfo`** (stdcall): the objects' destruction table (iso+0xd9e2).
+* **`IsoShowObjects`** (stdcall): hides all map objects, or shows them as `IsoAddObject` does.
+  * When showing, animated objects restart, and appearing wells and their glows are shown again.
+* Checked: the trace shows both run. Unit state log (970 and 980-981; an all-original run at the same time 980-989), menu tour, Human mission 1, the orders and popup tests, Alt+F4.
+
+### Part 117: scrolling, scenario and display exports (`dispexp.c`, 6 functions, 0x100ae68b-0x100aed6a)
+* **Exports (all stdcall):** `IsoSetScrollRate`, `IsoGetScenarioInfo` (the map's size in cells and pixels, its variant, and the numbers of units and objects), `IsoGetDisplayMode`, `IsoGetScreenPos`.
+* **`IsoSetScreenRes` and `IsoSetDisplayMode`** set the view's size (the screen less its offsets) and the display mode.
+  * `IsoSetDisplayMode` takes nine arguments; the last is unused.
+  * After setting the mode, `IsoSetScreenRes` reads the DirectDraw stats (`RtGetDirectDrawStats`, added to the engine imports). In the original, the rest only builds a debug description of the buffers.
+* Checked: the trace shows all six run. Unit state log (970 and 980-981; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders test, Alt+F4.
+
+### Part 118: screen points to map cells (`tilepos.c`, 3 functions, 0x100aed6a-0x100af179)
+* **The map is isometric:** cells are 64x32 pixels and odd rows are shifted by 32.
+* **The three exports** (stdcall) share one formula:
+  * `IsoVTilePos` works on a point on the view;
+  * `IsoSnapTilePos` works on a cell corner;
+  * `IsoTilePos` works on a screen point (the view position added), and gives the cell's centre.
+* Each puts the cell's column and row back into its inputs, writes the cell's corner on the screen, and returns the cell's index. The outputs are written in the original's order, which matters when callers pass the same variables for input and output.
+* Checked: the trace shows all three run. Unit state log (980-990; an all-original run at the same time took the 970 fork), menu tour, Human mission 1 (one shot showed a hover label a moment earlier; two reruns were normal), the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 119: the main loop (`mainloop.c`, 0x100af179-0x100b0837)
+* **The main loop** (stdcall) is the engine's game callback, registered by `plugin_setup`. On each call it:
+  * services the engine;
+  * sends a script message at an interval (iso+0xd936);
+  * advances the game clock in 5 ms steps (at most 200 at a time).
+* **While the game runs**, it counts the movement and weapon ticks due (by iso+0xd863/0xd897) and runs the network pump, the movement, weapon and AI loops, and the display and page flips, each at its rate. It also autosaves (`AutoSaveTime`).
+* **In a network game** it also counts down the time-outs of players who have stopped answering, and pings and syncs.
+* **As in the original:** when time owed (iso+0xd8c3) is less than a step, it is cleared before being subtracted, so the whole step counts.
+* **Debug FPS display:** with iso+0xeeb bit 5 set, it is shown once a second (see HIDDEN_AND_UNUSED.md).
+* **Engine imports added:** `RtDominionService`, `RtFlipPages`, `SpriteAnimate`.
+* Checked: the trace shows it run. Unit state log (980-1001; an all-original run at the same time 980-1002), menu tour, Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 120: unit counts, defeat and objects in the sector table (`playerstate.c`, 5 functions, 0x100b1dcb-0x100b2953)
+* **A player's unit count** (+0x1b93) leaves out kinds 0x84-0x87 and transports. 0x100b1dcb adds to it, 0x100b1e2c takes away.
+* **`player_check_lost` (0x100b2340):** a player without units (or, with iso+0x158, without any at all) is defeated.
+  * In a single player game, the game ends: lost for the local player, won for the others.
+  * In a network game, the host shows "has been defeated", frees the player's units and tells the others.
+* **Objects in the sector table:** 0x100b2623 finds an object's sector and links it in (0x100b2883, at the front) or out (0x100b2715).
+* Checked: the trace shows all five run. Unit state log (980-1738, one run identical to an original to the end; an all-original run at the same time 980-1000), menu tour, Human mission 1, the orders test, Alt+F4.
+
+### Part 121: `IsoAddUnitType` (`unittype.c`, 0x100b2d8c-0x100b31e0)
+* **`IsoAddUnitType`** (stdcall, 13 arguments) sets a unit record up as its type:
+  * its type record (+0x32, from the types table);
+  * its sprite: a copy of the unit sprite at +0, its object at +4, and the type's animation at +8;
+  * the network owner (0x100b1a78);
+  * the unit list and per-player count;
+  * its type's setup handler (0x101545b8, 8 arguments);
+  * for buildings, the footprint (0x100f3c43).
+* **Re-applying a type:** with its second argument 0, it re-applies the unit's type and keeps its place, look and level.
+* **Main plant:** a unit built in the main plant is paired with it (+0x9a) while it comes out.
+* **Return value:** 0 on success; on failure 0x20 (no record) or a negative code, with the reason in 0x1017df58, as in the original.
+* Checked: the trace shows it run. Unit state log (980-989; an all-original run at the same time 980-1738), menu tour, Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 122: unit events for the AI and sorting by distance (`unitai.c`, 2 functions, 0x100b3760-0x100b39aa)
+* **0x100b3760:** for a computer player's unit (+0x1b69 == 2) it returns 1, and passes event 0xb (attacked) on to the AI.
+* **0x100b38d4:** a qsort comparison of two unit ids by their distance (+0xc2). Used by the group move, which sorts with the original's `qsort`.
+* Checked: the trace shows both run. Unit state log (998-999; an all-original run at the same time 980-981), Human mission 1, the orders test, Alt+F4.
+
+### Part 123: the group move (`groupmove.c`, 0x100b39aa-0x100b4683)
+* **The group move** (cdecl, 7 arguments) sends the selection to a point. Both the mouse orders and the state log's scripted orders use it.
+* **Placement:**
+  * The units keep their places relative to a leader, the first suitable unit, at most 240 pixels each way.
+  * They are sorted by distance with the original's `qsort`, so equal distances keep the original's order.
+  * Each unit gets its move (0x100b4ba4) with a spread from the original's `rand()`, clamped to the map.
+* **Special cases:** units that were following or carrying something drop it first; turrets turn to the point instead (0x1008a000, sent over the network when local).
+* **Which units:** only units that can move go: not busy or held, turrets only onto open seen ground, kind 0x22 only where it can stand.
+* **As in the original:** the units are read from the local player's selection, while the count and the sorting use the player passed.
+* Checked: the trace shows it run. Unit state log with its scripted move orders (970 and 980-1002; an all-original run at the same time took the 970 fork too), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 124: suspending a unit's waypoint path (`waypoints.c`, 0x100b4683-0x100b4ba4)
+* **Waypoints** are vectors at iso+0x1984. A unit's path is kept at +0x119 (first waypoint), +0x11b (current) and +0x11d/+0x11f (saved), with +0x10e bit 1 meaning suspended.
+* **Suspending (0x100b4683)** saves the path and sends the unit along a one-point path to its current waypoint.
+* **Resuming** restores the saved path and moves on to the current waypoint.
+* In a network game this only happens for the local player's units, unless forced.
+* Checked: the trace shows it run. Unit state log (980-981 and 970; an all-original run at the same time 980-999), Human mission 1, the orders and groups tests, Alt+F4.
+
+### Part 125: a unit's move order (`unitmove.c`, 0x100b4ba4-0x100b54c7)
+* **The move order** (cdecl, 10 arguments) makes the target point a new waypoint and links it into the unit's path. `how` decides where:
+  * 0 replaces the path;
+  * 1 adds the point after the current waypoint, copying its flags;
+  * 2 starts a patrol;
+  * 3 queues the point at the end of the path.
+* **Patrols:** units with a patrol get the order through 0x100b7a66 instead.
+* **Starting:** when the path is new and there is no spread, the unit starts along it (0x100b5897).
+* **Who may order:** turrets and busy or held units take no orders. In a network game only the local player's units do, unless forced.
+* **Arguments:** `how` and the spread are compared as 16-bit values but passed on whole, as the original does.
+* Checked: the trace shows it run, with the path insertion, start and patrol branches. Unit state log with scripted moves (980-981 and 970; an all-original run at the same time took the 970 fork too), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 126: new waypoints in a path, dropping a saved path (`waypath.c`, 2 functions, 0x100b54c7-0x100b5897)
+* **`path_insert` (0x100b54c7):** builds the waypoints from a point to another waypoint's point (0x1008fc3d) and puts them into the unit's path. `how` 1 puts them after a given waypoint (0x100d51bb); otherwise they go at the path's end (0x100d4e05), and `how` 0 finds that end itself. `how` 3 marks every new waypoint "last". The first new waypoint takes the spread. It returns the first new waypoint, 0 when none was made, or -1 without a map.
+* **A walk with no effect:** the original walks to the new stretch's last waypoint and does nothing with it; we keep the walk.
+* **`saved_path_drop` (0x100b56aa):** drops the waypoints of a unit's saved path (+0x11f) up to the first one without a count. Kept waypoints (bit 1) go only when `all` is set. Each dropped waypoint gives back its map cell's mark, unless it is flagged bit 9. With nothing left, +0x11d becomes -1.
+* Checked: the trace shows both run. Unit state log with scripted moves (970, and 952 with an all-original run at the same time also at 952), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 127: moving a unit on to its next waypoint (`pathstart.c`, 0x100b5897-0x100b6e66)
+* **`path_start`** (cdecl, 4 arguments) moves a unit on to its next waypoint and sets it going there. The original's debug strings name the fields: +0x119 `m_firstWayPoint`, +0x11b `m_curWayPoint`, +0x177 `pCrashCount`, a waypoint's +0 `dwTimeStamp`, and iso+0x17dd `GameClock`.
+* **Stepping on:**
+  * The waypoint reached is dropped and its map cell's mark given back, unless it is kept (flag bit 1), for example on a patrol.
+  * When the last one is reached, the path ends.
+* **Arrival:** a unit already within 16 x 8 of the waypoint counts as there.
+* **Waiting:** a waypoint with a wait (+0xc) holds the unit until the clock reaches it.
+* **Going there:** a turn-on-the-spot waypoint (flag bit 7) becomes a one-point vector with the direction to face. Otherwise the path finder runs (0x100b72e6).
+* **No way found:**
+  * A computer unit (+0x1cd bit 5) gives up at once and tells the AI (0x100daa82).
+  * Other units try again 50 ticks later, counting down from 4. Then they skip the waypoint once, or give up the path.
+  * A unit on auto recon or guard that gives up shows "No Available Route. Terminating Auto Recon." / "... Guard Mode." to the player.
+* **Retry timer:** retries are spaced by `timeGetTime` (at least 50 ms).
+* **Debug output:** the debug lines ("Freeing Path %d", "Decrementing Crash Count ...") go to the compiled-out debug print and are left out.
+* Checked: the trace shows it run. Unit state log with scripted moves: both runs took the known 847 path, which matches earlier runs up to tick 948. An all-original run at the same time went to 952. Two reruns: 970 and 952, the usual forks. Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 128: turning a unit, and finding its way (`unitface.c`, `unitfind.c`, 0x100b6e66-0x100b7a66)
+* **`unit_face` (0x100b6e66):** the facing command. It turns a unit to a direction by putting a one-point vector with the direction in front of its path, then joining a waypoint where the unit stands.
+  * Types that cannot turn on their own (+0xb4) turn only when the caller allows it (the command does for everything but vehicles).
+  * In a network game, the other players are told (0x100331ab).
+* **`unit_find_path` (0x100b72e6):** finds a unit's way to a point (0x100c70bc) and sets it going.
+  * It can use a path found ahead of time (+0x115); otherwise that path is dropped.
+  * A digging unit's own building footprint is lifted while the way is found.
+  * Each waypoint is put in the middle of its map cell. Formation types (+0xb0) are moved to their slot in the cell.
+  * With no way (-0x32), a formation type still turns to face the point.
+  * Patrolling units hand the path to their patrol (0x100eaa98).
+* Checked: the trace shows both run. Unit state log with scripted moves (980-1002; an all-original run at the same time 980-990), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 129: a unit's patrol order (`patrol.c`, 0x100b7a66-0x100b95dd)
+* **`patrol_order`** (cdecl, 8 arguments) gives a unit its patrol order.
+* **Patrol step:** a unit on patrol (+0x113) that is not set up yet (+0x10e bit 26) takes its next patrol step (0x100e663c), then counts as set up. The step gives where to go, how long it takes, and whether the unit only turns.
+  * A step that only turns updates the unit's facing and animation.
+  * Otherwise the unit's formation slot moves to the new map cell.
+  * The patrol point moves to the step's end. The old point is kept as a path for later (+0x115) or dropped.
+* **The waypoint:** it then goes into the unit's path:
+  * as a new patrol starting where the unit stands;
+  * joined after the current waypoint;
+  * or at the path's start.
+* **Network game:** the step is sent to the other players (0x10032cd4).
+* **Stack leftovers:** the original reads two locals it never sets (see `HIDDEN_AND_UNUSED.md`):
+  * the step's direction, which 0x100e663c never fills in;
+  * when the patrol was already set up, the step's time.
+* **The entry stub:** an assembly stub at the entry reads both from the same stack slots (`esp-0x3c` and `esp-0x58` on entry) before the C code runs, so the values are the ones the original would have used.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 130: a free map cell near a point (`spot.c`, 0x100ba61f-0x100bb1cf)
+* **`formation_spot`** (cdecl, 9 arguments) finds the map cell for a unit at or near a point. Move orders, group moves and units making room all use it.
+* **Which cell:**
+  * Its own cell, when it is free, passable and not taken.
+  * Otherwise the first free one of its 8 neighbours, tried from a given direction on.
+  * In "rings" mode it tries cells further out (table 0x10158290). Otherwise each direction goes on from the last cell tried.
+* **Formation types (+0xb0):** a cell has four slots (bits 4-7 | 8-11). A formation type takes one; its slot moves to a free one when its own is in use.
+* **The list of taken cells:** the cells taken in one order are listed in the original's globals (0x1017dfc0-0x1017e3f0), and `how` 2 frees them all again. `how` 3 also makes the cell the unit's own (+0x5a).
+* Checked: the trace shows it run, tested together with part 131. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 131: carried units and claimed destinations (`carry.c`, 3 functions, 0x100bdbeb-0x100beeea)
+* **`carried_follow` (0x100bdbeb):** moves the units a carrier holds (the chain +0xf6) to its point. It counts the room each takes (type +0xe4) against what the carrier holds (+0xf3). A carried unit that no longer exists ends the chain.
+* **Claimed destinations:** units claim the map cell they are heading for. These are 11-byte records at iso+0x18e8, in a doubly linked list (0x1066/0x1068, free ones from 0x1acb), and a unit's own record is +0x15d.
+* **`dest_claim` (0x100be084):** claims a cell, or only tells whether it is free.
+  * Only the ground units' type handler (0x1000a86b) claims cells.
+  * Another unit's cell counts as free only for a formation type in another slot.
+* **`dest_release` (0x100be4d2):** gives the claim up. On request, it also sends this side's idle units that claimed the same cell to a free cell nearby (0x100ba61f, then the move order).
+* **An unused value:** the original also works out each moved unit's speed there and never uses it.
+* Checked: the trace shows all three run, tested together with part 130. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 132: the AI's squad list (`squadlist.c`, 7 functions, 0x100c0350-0x100c07c0)
+* **The records:** squads are 0x130-byte records at G(0x1018b608), linked by +4 (next) and +8 (previous). The first free one is at +8 of the AI block G(0x1018b604).
+* **Six accessors:** get and set the free list's head and a squad's links. 0x100c03f7 is not listed as live but sits in the same run.
+* **`squad_new` (0x100c0462):** makes a squad of a given kind for a computer player, with a task and up to 16 unit types. It takes the squad from the free list (0x100c0d5a), counts it (+0x72 of the player's block) and hands it to the player (0x100e487c).
+  * The debug line "CREATING GROUP: player %i group# %i, record %i, type %i, task %s" is compiled out, so the task name it would need is not looked up.
+* Checked: the trace shows all seven run. Unit state log with scripted moves (951, a known fork, and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 133: a computer player's new targets and squads (`squadnote.c`, 2 functions, 0x100c07c0-0x100c0eab)
+* **`target_note_new` (0x100c07c0):** a computer player takes note of a new unit of its own.
+  * **A waiting task:** unless told not to (or the player's +0x106 is set), a task waiting for that kind of unit takes it, by type: soldiers +0x13b, vehicles +0x133, structures +0x137 or +0x12f.
+  * **Otherwise a squad:**
+    * structures go to the base squad, which is made when there is none;
+    * the other units go to the squad for their type (+0x121, +0x125, +0x11d), else to a new one;
+    * before the first tick, they go to the first one (+0x119).
+  * **Kinds 0x10-0x13** are then taken off the map (0x10001f74, 0x1007d323).
+  * The debug lines are compiled out.
+* **`squad_link` (0x100c0d5a):** takes a squad off the free list and appends it to the player's list of squads of its kind.
+  * When that list is empty, the original resets the links of the free list's first squad (the same squad, as `squad_new` calls it).
+* Checked: the trace shows both run. Unit state log with scripted moves (970, and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 134: a squad's units and totals (`squadtarget.c`, 4 functions, 0x100c0eab-0x100c16c7)
+* **The totals:** a squad keeps totals of the units it holds:
+  * +0x34, the count;
+  * +0x38, the count per kind;
+  * +0x118, their health;
+  * +0x114, their value (0x1004d14f; the player's own total is kept too, +0x76);
+  * +0x11c and +0x120, two type values (0x1009da08, and 0x1009dbc2 by the player's difficulty).
+* **`squad_target_changed` (0x100c0eab):** adds a unit to the totals or takes it off. The kind is used whole as an index, as in the original.
+* **`squad_health_total` (0x100c11d6):** adds up the health anew.
+  * Squads of kinds 2-3 walk their own units' list; kinds 4-5 walk the enemy list.
+  * For any other kind the original never steps on and would loop forever. It is only called for kinds 2-5.
+* **`squad_add_unit` (0x100c1344) and `squad_remove_target` (0x100c154a):** link a unit into the squad's list (+0x24/+0x28; the unit's squad at +0x110, for kind 3 also +0x114) or take it out, and update the totals.
+* Checked: the first test of this part ran the previous build, because the name `squad_add_target` was already taken (`aisquads.c`, 0x1004c9b9) and the link failed. After the rename it was tested together with part 135: unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 135: the AI's defence squads and detached squads (`squaddefend.c`, 3 functions)
+* **`squad_setup_defense` (0x100c25d2):** a squad's guarding units (+0x196 0x1e) guard the squad's target (0x1009f71f), or stop when it has none. The squad's state becomes 6 (with a target) or 7.
+* **The two reviews:** both walk the player's list 2 for squads without a task record:
+  * `ai_player_review` (0x100c2d66) handles the detached attack squads ("Handle Detatched Attack Groups");
+  * `ai_player_plan` (0x100c2f86) handles the detached defence squads ("Handle Detatched Defense Groups").
+* **What they do with a squad:**
+  * An empty squad is let go (0x100c197b).
+  * A squad without an enemy squad looks for a target near its first unit (attack) or sets up its defence.
+  * A squad with an enemy squad but no target picks one of its units (0x1004db61) and attacks it.
+  * Otherwise it keeps attacking its target.
+* **Timing log:** the time each takes goes to the AI's timing log, which is compiled out.
+* Checked: the trace shows all three run, tested together with part 134. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 136: a vehicle's tick (`unitthink.c`, 0x100c3240-0x100c561e)
+* **`unit_think`** (9 KB) is the type handler of unit types 0x22, 0x28-0x2f and 0x38-0x3f (vehicles), called each tick through the type table at 0x101545bc. It has the same shape as the ground units' handler (0x1000a86b, `action.c`).
+* **The order of a tick:**
+  * deleting a unit marked for it;
+  * reaching the end of the path (handler +0x3c), boarding or entering;
+  * starting the next waypoint (0x100b5897);
+  * waiting (+0x149);
+  * turning;
+  * choosing the next action;
+  * then one step of the action.
+* **Choosing the next action:** a 29-case switch on the action, decoded from its jump table: standing, the turns (tables 0x1015b5a0/5e0/620), patrol steps, dying (0x26/0x27), deploying and packing up (0x40-0x48, 0x51/0x52), and others.
+* **One step:** the step moves by the animation's offsets (tables 0x1015b568-0x1015b598, or 0x101589d8 for turning on the spot). The vector is kept in the original's globals 0x10118b20/24. A turret (+0xb4) turns towards its target.
+* **Debug output:** the debug lines (0xeea bit 0) go to the compiled-out debug print. The two that use the engine's `DebugStr` are kept.
+* Checked: the trace shows it run. Unit state log with scripted moves (952, a known fork, and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests (one vehicle), Alt+F4.
+
+### Part 137: the CD check stub and the path finder's buffers (`pathinit.c`, 2 functions, 0x100c6d20-0x100c701f)
+* **`cd_check` (0x100c6d20):** always passes (returns 1).
+* **`pathfinder_init` (0x100c6d50):** allocates the path finder's buffers for a map, through the engine's `winmalloc`, and reports each on the debug output ("Allocated [%ld] bytes for Pathfinder aGrid data." and so on). The buffers are:
+  * the grid (2 bytes a cell);
+  * the open list (0x4e20 bytes) and its costs (0xfa0);
+  * the vectors (0x8ca0).
+* **A small leak:** only the grid and the vectors are freed before a new map. The other two leak each time a map is loaded again, as in the original.
+* Checked: the trace shows both run. Unit state log with scripted moves (980-990, the same as an all-original run at the same time), Human mission 1, the orders test, the menu tour, Alt+F4.
+
+### Part 138: the path finder (`pathfind.c`, 0x100c70bc-0x100c8773)
+* **`path_find`** (cdecl, 8 arguments) finds a way between two points. All movement uses it.
+* **The search:** it searches the map cells in a rotated grid, from the goal outwards, until it reaches the start.
+  * Each step goes to one of the 8 neighbours; 0x100c9a00 steps round them.
+  * Each step adds 1 (table 0x10158ce8) plus the cell's occupancy (0x100672b3) as the estimate's tie-breaker.
+  * The open list is searched linearly for the lowest cost and holds at most 2000 cells.
+* **Building the way:** it walks back down the costs from the start to the goal, notes each step's direction, and makes a waypoint vector at every change of direction.
+* **The working data:** the original's globals, kept as they are: the grid 0x1017e414, the open list 0x1017e3f8 and its costs 0x1017e3fc, the step list 0x1017e400, the directions 0x1017e418, and the current cell 0x1017e408/40c.
+* **Return value:** the number of waypoints, or an error code, also kept at iso+0x1b59:
+  * -10, no buffers;
+  * -0x32, both points on the same cell;
+  * -0x1e, the goal is blocked or there is no way;
+  * -0x14, the search or the way is too long, or no vector is free;
+  * -0x28, no head pointer;
+  * -0x3c, a cell out of range.
+* **The debug lines:** the messages to the debug output ("++++ Maximum Path Reached #1 - Unit [%d] ++++" and so on) are kept, through `OutputDebugStringA` as in the original.
+* **Without a map (+0xe113 == 0):** the original then also measures how far the unit gets along the way on its range (+0x1d3, a float, rounded through memory as in the original), and finds the first corner it cannot cut, into +0x370.
+* **The goal pair:** 0x100c883f is handed the start and goal cells as {column, row} pairs, so they are kept as arrays.
+* Checked: the trace shows it run. Unit state log with scripted moves (1002, and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 139: the path finder's helpers (`pfhelp.c`, 4 functions, 0x100c9a00-0x100c9cf0)
+* **`pf_step` (0x100c9a00):** steps round the current cell's 8 neighbours. Tables 0x10158d08 hold the step and 0x10158d48 the next direction.
+* **`pf_cost` (0x100c9a50):** the estimate, |dx| + |dy| in the rotated grid.
+* **`pf_rotate` (0x100c9aa0):** a cell's column in the rotated grid.
+* **`pf_blocked` (0x100c9ae0):** whether a cell is closed to a unit. A cell is closed when it is:
+  * off the map;
+  * blocked (bit 0, though hovercraft 0x30-0x37 may cross it; bit 1);
+  * taken by another object, unless that is a wall piece (types 0x88-0x9c).
+  * Cells with bit 12 are always open, and cells with bit 14 are open to all but computer units (+0x1cd bit 5).
+* Checked: the trace shows all four run. Unit state log with scripted moves: 980-990, the same as an all-original run at the same time. A first run split at 949, a tick no earlier run had split at; two reruns gave 980-990. Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 140: the linked list library and the AI process exports (`dlist.c`, 19 functions, 0x100c9cf0-0x100ca41e)
+* **The list library:** a doubly linked list used by the terrain analysis and the AI. A list is {count, first, last}; a node is {next, prev, free function} followed by its data, and the functions hand out pointers to the data (node + 0xc). Memory comes from `GlobalAlloc(GPTR)`.
+* **The functions:** add (at the front, at the back, or after a node), link, unlink, remove, clear, visit, contains, first, last, next, prev, move, count, new and free.
+* **Callbacks:** the original calls the free and visit functions without cleaning the stack after them, so they may be cdecl or stdcall. Ours calls them through a small assembly frame that restores the stack either way.
+* **Left original:** two empty functions (0x100ca299, 0x100ca2a9).
+* **The AI process exports:**
+  * `IsoInitAIProcess` (the AI runs every 30 ticks, start time from `timeGetTime`);
+  * `IsoStopAIProcess`;
+  * `IsoSetAIDelay`;
+  * `IsoAILoop` (one AI turn, 0x100e3077, unless the game is paused or minimised).
+* Checked: the trace shows all but each, contains, last, move, prev and count run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders test, the menu tour, the popup, groups and hover tests, Alt+F4.
+
+### Part 141: the cell a unit stands on, and running over soldiers (`unitcell.c`, 2 functions, 0x100ca4c6-0x100caa96)
+* **`unit_cell_update` (0x100ca4c6):** notes the map cell a unit stands on (+0x56; the cell's bit 2) and its terrain byte (+0x2f, from 0x1904).
+  * `how` 2 takes the unit off the map: it gives up its cell and formation slots and, in the editor, its claimed destination.
+  * With the debug flag (0xeea bit 0) the cells are drawn in a debug map. On leaving the map, the original restores the debug map at the cell it has just cleared to 0.
+* **`unit_run_over` (0x100ca80b):** a unit runs over the enemy soldiers on its cell. They must be of players it is not allied with and not lying down. They are killed and scored, and a unit that builds up counts up. In a network game this happens only on the host.
+* Checked: the trace shows both run. Unit state log with scripted moves (980-990, the same as an all-original run at the same time; the first run split at 949, see `TESTING.md` section 3), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 142: the cell a vehicle stands on (`unitcell.c`, 0x100caa96-0x100caf39)
+* **`unit_cell_update2`** does the same as `unit_cell_update` for the other units (vehicles).
+* **Taking the cell:** a type with +0x74 == 3 (except while packing up, action 0x45) also takes its cell (bit 3) and runs over the soldiers on it (0x100ca80b).
+* **The row:** +0x3e bit 19 notes an odd row.
+* **Off the map:** in a network game, a unit off the map (except hovercraft) is deleted on the host, with a message box ("Unit off map.  Deleting!" / "Proximity Error").
+* Checked: the trace shows it run, tested together with part 143. Unit state log with scripted moves (1001-1715 and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 143: a unit setting off, and its patrol legs (`patrolstep.c`, 2 functions, 0x100cb2b2-0x100cb9d8)
+* **`unit_moved` (0x100cb2b2):** a unit has set off. A unit on patrol starts its patrol state over (+0x1cd, +0x360/362) and plans its legs.
+  * The original indexes the unit table with the whole argument, not its low 16 bits.
+* **`patrol_reset` (0x100cb37a):** plans the straight legs (up to 15 at +0x1e9, 25 bytes each) of the unit's patrol along its waypoints.
+  * The plan reaches as far as the unit's range (0x100cb9d8, kept at +0x1d3) plus 80.
+  * Each waypoint further than 0 away becomes a leg. The last leg ends part of the way to its waypoint, along the leg's unit vector (0x100cba36).
+  * A leg ending off the map stops the plan.
+  * With no leg, a unit on patrol gets one straight to its first waypoint.
+* **Float precision:** all float values are kept as floats in memory between the steps (`volatile`). The comparisons are written so that an unordered (NaN) result goes the way the x87 compare goes.
+* Checked: the trace shows both run, tested together with part 142. Unit state log with scripted moves (1001-1715 and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 144: the patrol legs' range, unit vectors and direction (`patrollegs.c`, 3 functions, 0x100cb9d8-0x100cbcea)
+* **`patrol_range` (0x100cb9d8):** how far a unit patrols. It is the length of the vector 0x100e5a4d gives for its patrol (+0x1cb, passed with the record pointer's upper half above it), through the float square root 0x1007e780.
+* **`leg_vector` (0x100cba36):** the unit vector of a direction: east (1, 0), then in eighths of a turn on the isometric map, the diagonals (0.894, 0.447). The values come from a jump table.
+* **`leg_direction` (0x100cbb54):** the direction (1-7, else 0) from one point to another, by the angle against (1, 0) in the sectors of table 0x10113280.
+  * The first test uses the angle as the x87 holds it; the others use it rounded to a float, as in the original.
+* Checked: the trace shows all three run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 145: finishing a patrol plan (`legbox.c`, 2 functions, 0x100cbcea-0x100cc145)
+* **`legs_start` (0x100cbcea):** trims a unit's patrol legs at both ends:
+  * the first leg starts a quarter step back;
+  * the last ends 5 further on (3 for soldiers).
+* **Then:** it works out the lengths and the starts along the way again, and keeps the box around the legs (half its size at +0x1d7/+0x1db, its middle at +0x1df/+0x1e3).
+* **Float precision:** all floats go through memory as floats between the steps, as in the original.
+* **`leg_step` (0x100cc0b9):** how far one step goes in a direction: 64 east and west, 32 north and south, 36 on the diagonals.
+* **Left original:** 0x100cc145 (a wait for a key) and 0x100cc17e (a busy wait for some milliseconds) are not reached.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 146: the patrolling units' tick (`patroltick.c`, 0x100cc1be-0x100cc55c)
+* **`units_patrol_tick`** runs every tick. It draws the sector debug view and calls 0x100d1afa. Every 3rd tick it also handles the patrols, after 0x100d601d and 0x100ce8a6.
+* **Soldiers** (+0x28 == 1) plan again (0x100cc9ca) when their patrol is blocked (0x100ce277, unless +0x1cd bit 9) or 0x100d0e81 says so.
+* **Vehicles** (+0x28 == 3, not hovercraft) plan again the same way, with 0x100cc55c.
+  * A vehicle whose patrol is fine checks the vehicles after it in the list for crossing patrols (0x100ccb6d).
+* **Which units take part:** only units on patrol (+0x1cd bit 0) that are not entering or leaving anything.
+* **Its old name:** `movement.c` called it `ai_tick`.
+* Checked: the trace shows it run. Unit state log with scripted moves (952, a known fork, and 1001-1002), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 147: whether a vehicle's patrol still ends somewhere it can go (`patrolend.c`, 2 functions, 0x100cc55c-0x100cc9ca)
+* **`vehicle_patrol_check` (0x100cc55c):** whether a vehicle has to plan its patrol again.
+  * Without legs (or with more than 15) it has to.
+  * Otherwise it asks 0x100cc696 about the last leg's end, and if that says 0, tries one step back.
+  * The floats become ints by truncation (the original's `_ftol`).
+* **`patrol_end_free` (0x100cc696):** whether the cell at a point blocks the end of the patrol.
+  * It never blocks when it is the vehicle's own cell or a cell with bits 12-14.
+  * A cell with an impassable object (0x100d27d8) blocks unless the next cell in the leg's direction is open. A patrolling unit standing on that cell also sets the vehicle's +0x1cd bit 8.
+  * A passable object blocks on a taken cell (bit 3).
+  * A blocked cell without an object (bit 0, unless +0x10e bit 9) blocks unless the next cell is open.
+* Checked: the trace shows both run. Unit state log with scripted moves (1001-1002, and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 148: walls that cut across patrols (`wallcross.c`, 3 functions, 0x100cdc9f-0x100ce277)
+* **`walls_check_patrols` (0x100cdc9f):** checks every wall segment between two existing posts. The segments are 0x86-byte records at iso+0xe123.
+* **`wall_cuts_patrols` (0x100cddcd):** asks whether the wall between two posts cuts across a patrol.
+  * It looks at the units of allied players near either post.
+  * For each, it checks the next 128 of the patrol (86 for soldiers) with the segment test 0x10090030.
+  * Such a unit is marked (+0x1cd bit 11) and 1 is returned. The original also calls 0x1007abf1 and ignores what it returns.
+  * Otherwise the two posts are connected (0x1007aa2b).
+* **`sectors_near` (0x100ce197):** whether a unit's sector is another's or one of its 8 neighbours.
+* **Arguments and floats:** the posts' +0x1cb are passed with the record pointer's upper half above them, as in the original. All floats go through memory as floats between the steps.
+* Checked: the trace shows all three run. Unit state log with scripted moves (951, a known fork, and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 149: enemy wall posts on a patrol way (`patrolblock.c`, 3 functions, 0x100ce277-0x100ce796)
+* **`patrol_blocked` (0x100ce277):** walks a unit's patrol as far as 3 times its range plus 80, cell by cell (0x100ce796, steps from table 0x101590c8). It looks for a cell marked bit 14 (not its own) that holds a wall post (0x100d26a4) of a player it is not allied with.
+  * On finding one it calls 0x100ce61d (not reached in the tests, left original) and returns 1.
+  * Units marked +0x1cd bit 5, units that ignore marks, and units without legs are skipped.
+* **Packed points:** points are passed as two shorts packed in a dword, as in the original.
+* **A harmless leftover:** the post's id goes on with two stack-leftover bytes above it. No callee reads them.
+* **`unit_set_hold` (0x100ce71f):** sets or clears +0x1cd bit 12.
+* **`cell_of` (0x100ce756):** the map cell at a point.
+* Checked: the trace shows all three run (`unit_set_hold` through 0x100ce8a6). Unit state log with scripted moves (980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 150: how many cells a straight leg crosses (`patrolcells.c`, 0x100ce796-0x100ce8a6)
+* **`cells_between`** counts the cells between two points (two shorts packed in a dword each) along a direction. It measures:
+  * east and west, the x distance over 64;
+  * on the diagonals, the x distance over 32;
+  * north and south, the y distance over 32.
+* **Rounding:** each count is rounded by 0x1008cc80 from the quotient rounded to a float, as in the original.
+* Checked: the trace shows it run, tested together with part 151. Unit state log with scripted moves (both 980-990; an all-original run at the same time took the 970 fork), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 151: the patrolling vehicles' cells (`patrolveh.c`, 0x100ce8a6-0x100cef5d)
+* **`vehicles_patrol_update`** runs every 3rd tick for each vehicle (not hovercraft, not inside anything). A vehicle on patrol holds a map cell (+0x368, marked with its id and bit 3), and remembers where it stood the time before (+0x36c/+0x36e).
+* **While its patrol runs (0x100cef5d):** it plans its legs again and moves its held cell along (0x100cf5a1). Near its stop it also takes the cell it stands on.
+* **Otherwise:**
+  * it stops patrolling (0x100cf9df);
+  * at its goal it either backs out of a cell another object holds (0x100caf40) or stops and gives up its legs;
+  * it then gives up its held cell and holds its own.
+* **Standing still:** +0x1cd bit 1 notes that the vehicle stood still at its stop.
+* **An unused value:** the original also works out the cell it stands on and does not use it.
+* Checked: the trace shows it run, tested together with part 150. Unit state log with scripted moves (both 980-990; an all-original run at the same time took the 970 fork), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 152: whether a vehicle's patrol is still under way (`patrolactive.c`, 0x100cef5d-0x100cf1d3)
+* **`patrol_active`** tells whether a unit's patrol is under way. It is not when the unit:
+  * stands at its stop (with +0x1cd bit 3), or else at its goal;
+  * has stood still for more than 150 (counted at +0x364 in steps of 3; it then stops there and sets bit 3);
+  * has +0x1cd bit 1 set;
+  * stands on the patrol's only waypoint.
+* **The stop:** whenever it stops, the unit notes where it stands (+0x360/+0x362).
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 153: a patrolling vehicle's held cell and stopping a patrol (`patrolcell.c`, 2 functions, 0x100cf5a1-0x100cfb0d)
+* **`patrol_cell_taken` (0x100cf5a1):** checks the cell a vehicle holds. The vehicle is hit by the wall, once, when the cell:
+  * is marked bit 14;
+  * holds a wall post of a player it is not allied with;
+  * has a live post next to it along the wall (0x10077b2b);
+  * and the wall lies ahead (0x100cf7cf, not reached in the tests).
+* **Being hit:** the hit is 0x1000d4c2 with 50, plus a sound, once (+0x1cd bit 10). Off such cells the marks (+0x1cd bits 9, 10) are cleared.
+* **`patrol_stop` (0x100cf9df):** a vehicle stops patrolling. When it is boxed in on a blocked cell (its cell and all 8 neighbours blocked), it is marked (+0x3e bit 23) and gets action 0x14.
+* **Harmless leftovers:** the post and direction words go on with stack-leftover bytes above them. Their callees read only the low word.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 154: the patrolling soldiers (`patrolsoldier.c`, 0x100cfb0d-0x100cff4a)
+* **`soldiers_patrol_update`** runs every 3rd tick for each soldier:
+  * while its patrol runs it plans its legs again and moves its held cell along;
+  * otherwise it stops at its goal, and +0x1cd bit 1 notes that it stood still at its stop.
+* **Stuck soldiers:** up to 30 soldiers that stood still and are stuck (0x100ccb2b) are listed at 0x10180358. They are sorted with the original's `qsort` and comparator 0x100cb254. The first whose way is not clear (0x100d0270) is helped out (0x100cff4a).
+* **The sort key:** it sits next to each entry in that list and is never written here. Earlier writes to the same global decide the order, the same in ours as in the original, since we use the same global.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 155: a computer unit's patrol fields, and patrols that meet (`soldierway.c`, 2 functions, 0x100d01d7-0x100d0622)
+* **`ai_patrol_clear` (0x100d01d7):** clears a unit's computer patrol (+0x1cd bit 5, +0x382-+0x388).
+* **`patrols_collide` (0x100d0270):** whether a unit's patrol meets that of another patrolling unit near it (not a soldier) whose patrol box (+0x1d7-+0x1e3, grown by 8) overlaps its own.
+  * It does at once when that unit stands at its stop (+0x1cd bit 3).
+  * Otherwise each pair of their legs is tested (0x100d0622).
+* **Floats:** the floats go through memory as floats between the steps, and the comparisons follow the x87 compares.
+* Checked: the trace shows both run. Unit state log with scripted moves: both runs took the known 970 fork and match an all-original run on that fork up to ticks 1000-1002. Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 156: whether a soldier's patrol ends somewhere it can stand (`soldiercheck.c`, 3 functions, 0x100d0e81-0x100d1afa)
+* **`soldier_patrol_check` (0x100d0e81):** whether a soldier has to plan its patrol again because its last leg ends on a cell it cannot stand on. Such a cell is:
+  * one taken by an impassable unit that is not of kind 3 (a patrolling unit there also sets +0x1cd bit 8);
+  * one with a passable object on a taken cell (bit 3);
+  * or a blocked cell boxed in ahead and on both sides.
+* **A second look:** such an end may still do when the cell next to it for the soldier's formation slot (+0x10e bits 10-11) is open. That cell comes from the tables at 0x1017c538-0x1017c570, or lies 32 / 16 further along.
+* **Truncation:** floats become ints by truncation, as with the original's `_ftol`.
+* **`unit_kind_of` (0x100d1aaa) and `unit_kind` (0x100d1adf):** a unit's kind (+0x28).
+* Checked: the trace shows all three run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 157: the debug view of the patrol legs (`patroldraw.c`, 2 functions, 0x100d1afa-0x100d1dbc)
+* **`patrols_draw` (0x100d1afa):** runs each tick and calls `patrol_draw` for every soldier and vehicle not inside anything.
+* **`patrol_draw` (0x100d1bec):** with debug flag 0xeeb bit 2 set, draws a unit's legs as a GDI line on the debug DC (iso+0xd7b3): white while it patrols, black otherwise. The points go through the original's global 0x10180448.
+* **Not tested:** the tests run both functions, but none sets the debug flag, so the drawing itself has not run.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 158: the units on the line of a planned wall (`wallunits.c`, 2 functions, 0x100d1e0f-0x100d2319)
+* **The test:** each unit counts as a short segment across the wall, half a step each way at right angles to it, and is tested against the line between the two posts (0x10090030).
+* **`posts_too_close` (0x100d1e0f):** whether a unit allied with the first post's player, near either post, stands on that line.
+* **`units_between` (0x100d2083):** lists (at most 20) the soldiers and vehicles not allied with that player, near either post, that stand on the line.
+* **Floats:** the floats go through memory as floats, as in the original.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 159: whether a unit with a new path has to wait (`unitblocked.c`, 1 function, 0x100d2319-0x100d2552)
+* **`unit_blocked` (0x100d2319):** plans a unit's legs along its new path; returns 0 when the unit is already at the path's only point.
+* **Held back:** a soldier when a wall post stands in its way (unless +0x1cd bit 9) or its way ends where it cannot stand; a vehicle when its patrol meets another's or a post stands in its way.
+* **A held unit** stops at its place (+0x1cd bit 3, +0x360/+0x362) and waits (0x100e97ca); the function returns 1.
+* Checked: the trace shows it run. Unit state log with scripted moves (one run 980-990, the same as an all-original run at the same time; the other took the 949 split, see `TESTING.md` section 3), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 160: two small unit tests (`unitrel.c`, 2 functions, 0x100d25a3 and 0x100d26fb)
+* **`players_allied` (0x100d25a3):** whether two players are the same or, in a network game only, allied (the first player's alliance bits, +0x1ba0 of the player block, 0x1461 bytes each).
+* **`ignores_marks` (0x100d26fb):** whether a unit is a hovercraft: its class (+0x10, the type number times 4) is 0x30-0x37, the Hover Bomber or Hover APC.
+* **Left original, not reached:** 0x100d2624, 0x100d2664, 0x100d26a4, 0x100d273b, 0x100d2792 and 0x100d27d8.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1052-1054), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 161: the map margin test and loading the popup menu's graphics (`popupinit.c`, 2 functions, 0x100d2a70 and 0x100d2b10)
+* **`on_map_px` (0x100d2a70):** whether a pixel lies inside the map's half sizes (+0xd709 / +0xd71e), less a margin of 32 / 16.
+* **`IsoInitPopupMenu` (0x100d2b10):** loads the menu's resource and takes the first word of seven more resources (+0xdad0-+0xdae8).
+* **Left original, not reached:** `IsoDeInitPopupMenu` (0x100d2ca0).
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,748 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 162: the popup menu's settings (`popupconf.c`, 1 function, 0x100d2d70)
+* **`popup_read_settings` (0x100d2d70):** reads three values from the `[Dominion]` section of `dominion.ini`: `PopupEnabled` (default 1), `PopupShowDisabling` (default 1) and `PopupClickLength` (default 400, kept within 200-800).
+* Checked: the trace shows it run. Unit state log with scripted moves (runs at 980-1000, known forks, with an all-original run at 980-990 at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 163: building and showing the popup menu (`popupshow.c`, 1 function, 0x100d2e41-0x100d3c1e)
+* **`IsoShowPopupMenu` (0x100d2e41):** builds the menu into its DIB from three 64-bit item masks (shown, usable, ticked):
+  * the title (the unit's name, "Multiple Units", "SC Plant", "General Actions" or "Command Points");
+  * items 0-0x1f, with the prices on items 0x10 ("Sell") and 0x12 ("Upgrade");
+  * after a divider, items 0x20-0x2f ("%d to %s", one per player);
+  * after a divider, the tick-box items 0x30-0x3f;
+  * for a single unit, its health, coloured by how much is left.
+* **Placement:** the menu moves left or up when it would leave the screen, and its item rectangles move with it.
+* **Not tested:** the tests open the menu on the ground, a unit and a selected unit. The several-units title, the Sell and Upgrade prices and the per-player items have not run.
+* Checked: the popup test (both menus drawn correctly, differences from the original runs no larger than between those runs). Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, groups and hover tests, Alt+F4.
+
+### Part 164: the pointer over the popup menu, hiding it, and its items (`popupitem.c`, 3 functions, 0x100d3c1e-0x100d4450)
+* **`IsoBrowsePopupMenu` (0x100d3c1e):** moves the highlight to the item under the pointer. With a click it returns that item, or -2 when the item is not usable or there is none; without a click, -1. With +0xd79f set, a pointer over no item also clears the highlight.
+* **`IsoHidePopupMenu` (0x100d4263):** hides the menu.
+* **`popup_item_draw` (0x100d42ea):** draws one item's text, grey when not usable, highlighted when asked, indented by the local player's side.
+* Checked: a one-off run that hovers over items of the ground and unit menus and clicks a tick-box item, on ours and twice on the original: all five new screenshots pixel-identical to one original run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 165: the linked lists of path nodes (`pathlink.c`, 3 functions, 0x100d4450, 0x100d4947, 0x100d4bfa)
+* **`vector_link` (0x100d4450):** sets a node's next node (+0xe of the 18-byte nodes at iso+0x1984). Its third argument has no effect.
+* **`path_stop` (0x100d4947):** frees a unit's path after a given node, or from its start (+0x113), up to a node with +8 <= 0. While +0xe113 is set, each node's cell gives up a mark, unless the node's +0xa bit 9 is set.
+* **`unit_path_join` (0x100d4bfa):** joins a list of nodes into a unit's second path (+0x119), before or after a given node, or at the end.
+* **Left original, not reached:** 0x100d44ba, 0x100d45f7, 0x100d46fd, 0x100d4af8 and 0x100d4b87.
+* Checked: the trace shows all three run. Unit state log with scripted moves (runs at 980-1002, known forks, with an all-original run at 980-990 at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 166: adding a list of path nodes to a unit's path (`pathappend.c`, 1 function, 0x100d4e05)
+* **`path_append` (0x100d4e05):** appends a node list to the end of a unit's second path (+0x119). The list's last node takes over what the path's last node led to.
+* **Left original, not reached:** 0x100d4f51 and 0x100d51bb.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 167: freeing the nodes of a unit's second path (`pathrelease.c`, 1 function, 0x100d559a-0x100d59e4)
+* **`path_release` (0x100d559a):** frees a unit's second path (+0x119) after a given node, or all of it, up to a node with +8 <= 0.
+  * Nodes with +0xa bit 1 stay and are relinked, unless all are to go.
+  * A node that links to itself is cut off.
+  * The path's cursor (+0x11b) moves on to the next kept node.
+  * While +0xe113 is set, a freed node's cell gives up a mark, unless the node's +0xa bit 9 is set.
+* **Left original, not reached:** 0x100d59e4-0x100d5c0c.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 168: the debug view's crosses on the map (`debugmarks.c`, 3 functions, 0x100d5e5c, 0x100d6003, 0x100d601d)
+* **`debug_mark` (0x100d5e5c):** adds a cross at a point unless one is already there (at most 128, 12 bytes each at 0x101806e8); returns their number.
+* **`marks_clear` (0x100d6003):** removes all crosses.
+* **`marks_draw` (0x100d601d):** with debug flag 0xeeb bit 2 set, draws the crosses on the debug DC, black or white.
+* **Not tested:** the tests run all three, but none sets the debug flag, so the drawing itself has not run.
+* **Left original, not reached:** 0x100d5c0c, 0x100d5f2e and 0x100d6250.
+* Checked: the trace shows all three run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 169: one step of a unit's action state machine (`unitstate.c`, 1 function, 0x100d62a0-0x100d7b3d)
+* **`unit_ai_state` (0x100d62a0):** runs the state in +0x197 (copied to +0x196). A delay at +0x199 holds the unit until that tick. Leaving the idle state 0x1e calls the handler of the unit's type (table 0x10118d90).
+* **The states** include moving (0xa, 0xf, 0x17), attacking (0xb, 0xc), aiming (0x14), firing (0x18), idle (0x1e), guarding and following (0x1f), boarding (0x32-0x34) and the repair-type orders (0x41-0x43). An unknown state logs "Undefined AI State" and goes idle.
+* **Word arguments:** where the original pushes a 16-bit field with the high half of the unit's address and the callee passes it on, ours does the same.
+* **Not tested:** the tests are single-player, so the network branches have not run, and not every state is reached.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same fork range as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 170: the second unit state machine (`vehstate.c`, 1 function, 0x100d7b3d-0x100d96f6)
+* **`unit_ai_state2` (0x100d7b3d):** the same frame as `unit_ai_state` (the delay, the handler on leaving idle), with its own states:
+  * walking to a repair spot and turning to it (0x11);
+  * the recon double click (0x28, 0x29);
+  * a carrier's load and unload poses (0x38-0x3b);
+  * aiming and firing with the weapon's arc (+0xb4), bursts (+0x58) and the ammunition check for attack type 5.
+* **Shared code:** the guard and follow step of state 0x1f moved out of `unit_ai_state` into `unit_guard_step`, used by both.
+* **Not tested:** the tests are single-player, so the network branches have not run, and not every state is reached.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1003), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 171: distances to a point or a unit (`unitrange.c`, 2 functions, 0x100d979f and 0x100d9855)
+* **`unit_near` (0x100d979f):** whether a unit is within a range, times a factor, of a point.
+* **`unit_in_range` (0x100d9855):** whether a target is in range of the unit's weapon (500 without a range, 24 more for attack type 1), with y counting double on the isometric map. With +0x3e bit 23 the unit reaches only 150.
+* Both store the distance in the unit's +0xc2.
+* **Left original, not reached:** 0x100d96f6 and 0x100d99ca.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1002-1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 172: weapon reach and facing the target (`unitfacing.c`, 3 functions, 0x100d9b26-0x100d9ead)
+* **`unit_weapon_reach` (0x100d9b26):** whether a unit is within the weapon's range (500 without one), with y counting double. The distance goes to +0xc2.
+* **`unit_faces_unit` (0x100d9cb5):** the direction (0-7) from one unit to another, from `GetAngle`, and whether the unit already faces it (+0x79).
+* **`unit_faces_target` (0x100d9c57):** the same for the unit's target (+0x17d).
+* **Left original, not reached:** 0x100d9ead and 0x100d9fa9.
+* Checked: the trace shows all three run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,679 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 173: a unit looking for a target around it (`unitscan.c`, 1 function, 0x100da072-0x100da582)
+* **`unit_scan_targets` (0x100da072):** looks through the 9 sectors around a unit, or with count 0x11 also those one further out (table 0x10159248), and targets the first unit it may attack.
+  * The other unit must not be allied, must be visible to the player and in weapon range, and not in state 0x23.
+  * Structures count only for a player of kind 2 (+0x1b69).
+  * With a target already, it looks only when asked (flag bit 0), and then only swaps an unarmed target for an armed one.
+  * Grouped units and types 0x44-0x47 use 0x100da582 instead.
+  * A mobile unit that finds nothing waits 2 ticks (+0x198).
+* **Left original, not reached:** 0x100da582 and 0x100daa82.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,678 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 174: a unit going for its target (`unitattack.c`, 1 function, 0x100dafc3-0x100db772)
+* **`unit_attack_move` (0x100dafc3):** one attack step.
+  * **In range:** the unit suspends its path, finishes the current step, turns to the target and goes to the aiming state (0x14).
+  * **Out of range:** it plans a new path towards the target, but keeps a running one unless the target has moved more than 256 further away and is itself on the move.
+  * **Flag bit 12** makes it drop the target and go idle.
+* **Left original, not reached:** 0x100db772.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1054-1055), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 175: a unit ending its attack (`unitstand.c`, 1 function, 0x100db98e-0x100dbcbb)
+* **`unit_end_attack` (0x100db98e):** resets the aim, the burst count and the attack flags, resumes the unit's path, and sends it idle, or back to following (+0x193 bit 2).
+  * Hovercraft use 0x1008a1e1 instead.
+  * A structure of types 0x50-0x87 that this unit was attacking forgets its attacker (+0x18b).
+  * With the second argument set, the target is cleared too.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 176: a soldier in its resting pose getting health back (`unitheal.c`, 1 function, 0x100dbdae)
+* **`unit_rest_heal` (0x100dbdae):** a unit of types 0-7 in the pose for its direction (0x2a + 3 * +0x79) that is below full health gains 1 point every 8th tick; its health bar is redrawn, and in a network game the change is sent.
+* **Not confirmed:** the trace shows the function called, but not that a test reached the healing itself.
+* **Left original, not reached:** 0x100dbcbb and 0x100dbe86.
+* Checked: Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 177: whether a unit goes on attacking its target (`unitkeep.c`, 1 function, 0x100dc1e7-0x100dc3ca)
+* **`unit_keeps_target` (0x100dc1e7):** normally yes, except a hovercraft target out of range when +0x193 bit 8 is set. While following (bit 2): yes with bit 5, otherwise while the unit stays within twice its leash of the guard point (bit 3) or of the followed unit.
+* **Left original, not reached:** 0x100dc3ca.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1054-1055), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 178: a unit being given a target (`unittarget.c`, 1 function, 0x100dc75c-0x100dcabd)
+* **`unit_attack_target` (0x100dc75c):** drops an old target, stores the new one and starts the attack state (0xb) after a delay, plus the network delay in a network game.
+  * Types 0x10-0x13 work on structures instead (state 0x41), with +0x3e bit 12 set for an enemy's structure.
+  * It does nothing while the unit is in state 0x10.
+* Checked: the trace shows it run. Unit state log with scripted moves: one run 980-990; the other split at 981, a branch that earlier all-original runs also took (equal to them up to tick 1004). Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 179: changing a unit's target (`unitsettarget.c`, 1 function, 0x100dcabd-0x100dcda0)
+* **`unit_set_target` (0x100dcabd):** stores a unit's new target (+0x17d); nothing happens in state 0x10 or when the target stays the same.
+  * Leaving a friendly unit with seats (+0xfa) gives up the place there (0x10071766). In a network game this is sent, unless the new target is the local player's carrier.
+  * Otherwise the old target forgets this unit (+0x9a).
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,677 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 180: setting up the rings of cells around a cell (`ringinit.c`, 2 functions, 0x100dcda0 and 0x100dced2)
+* **`rings_init` (0x100dcda0):** clears the 13 ring records (16 bytes each at 0x10181328) and builds rings 1-12 for both kinds of map row with 0x100dcf34.
+* **`tile_corner` (0x100dced2):** moves a point to its tile's corner plus (32, 16), and gives the tile's row and cell.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1003-1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 181: building one ring of cells around a tile (`ringbuild.c`, 1 function, 0x100dcf34-0x100dd34c)
+* **`ring_build` (0x100dcf34):** walks a circle of a given radius in tiles (64 pixels each, y at half scale) in half-degree steps around a tile, and keeps each new cell as an offset from that tile, in a table for even rows (+8) or odd rows (+0xc).
+* **Floats:** the angle goes through memory as a float, as in the original.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 182: the helpers of the ring builder (`ringcell.c`, 3 functions, 0x100dd34c-0x100dd546)
+* **`ring_add` (0x100dd34c):** the cell of a point, moved to its tile, or 0 when that cell is already in the ring.
+* **`ring_clear` (0x100dd3b3):** whether a point is within a distance of another, measured along the axes.
+* **`ring_fix` (0x100dd404):** moves a point towards the centre in steps until its tile is within the distance.
+* **Left original, not reached:** 0x100dd546.
+* Checked: the trace shows all three run. Unit state log with scripted moves (both 980-990, with an all-original run at the same time at 980-1001, all known forks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 183: a unit's map mark and where to start on a ring (`ringstart.c`, 2 functions, 0x100dd5db and 0x100dd662)
+* **`unit_free_links` (0x100dd5db):** clears bit 28 of the map cell in the unit's +0x3a5, if that is on the map, and the field.
+* **`ring_start` (0x100dd662):** the index on a ring in the direction of a point, by quadrant, with y counting double. The ratio goes through memory as a float, as in the original.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1050-1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 184: finding a free cell on a ring around a point (`ringfind.c`, 1 function, 0x100dd9d1-0x100dde66)
+* **`ring_find_cell` (0x100dd9d1):** a free cell on a ring around a point, for a unit coming from a given place: the entry facing the unit, else the nearest to it either way round the ring, else the next smaller ring (down to 2).
+  * The point moves to the cell. When a smaller ring found it, the point still comes from this ring's last entry, as in the original.
+  * With mode 3 the cell is marked as the unit's (+0x3a5, map bit 28).
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,679 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. The briefing screenshot caught a neighbouring frame of the pre-rendered video, which is timing.
+
+### Part 185: the two tests of a ring entry (`ringtest.c`, 2 functions, 0x100dde66 and 0x100ddeda)
+* **`ring_point_free` (0x100dde66):** whether a point, relative to the map's centre, lies inside the map.
+* **`ring_cell_taken` (0x100ddeda):** whether a map cell is blocked (bits 0, 2, 3), holds an object (bits 16-27) or is marked by a unit (bit 28).
+* **Left original, not reached:** 0x100ddf63-0x100e1059, including the 10 KB function at 0x100de7f4.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time up to tick 1732), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 186: the commands of the mission script to the AI (`aicommand.c`, 1 function, 0x100e1073-0x100e12af)
+* **`ai_command` (0x100e1073):** one AI command with variable arguments; nothing happens in a network game.
+  * 2 selects a player's new base, 3 ends it, 4 makes a squad, 5-8 handle the rule records, 10 and 13 load and save the databases, 14 calls 0x100e315a. Unknown commands return 0.
+* **A bug kept:** command 3 always acts on player 0 (see `docs/HIDDEN_AND_UNUSED.md`).
+* **Left original, not reached:** 0x100e12af.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. Only a comment changed after the test.
+
+### Part 187: starting the computer player's data for a map (`aidata.c`, 2 functions, 0x100e1e48 and 0x100e1e80)
+* **`ai_ready` (0x100e1e48):** whether the AI's block exists.
+* **`ai_map_loaded` (0x100e1e80):** reads the optional `AITiming` setting from `Dominion.ini` and `AISTRUCT.BLD` (up to 0xa200 bytes), allocates the AI's block, notes the map's sector table in it, sets up its tables and the 8 players, and logs the scenario with the build date.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1054), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 188: the computer player's three record tables (`aitables.c`, 1 function, 0x100e2095-0x100e24f7)
+* **`ai_tables_init` (0x100e2095):** allocates 2000 each of the AI's records of 0x120, 0x130 and 0x74 bytes, links them as free lists, and sets up its other records.
+* **A bug kept:** a failed allocation of the second table is not caught (see `docs/HIDDEN_AND_UNUSED.md`).
+* **Left original, not reached:** 0x100e24f7-0x100e25a5.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1051-1054), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 189: setting up one computer player (`aiplayer.c`, 2 functions, 0x100e25ba and 0x100e2832)
+* **`ai_current_value` (0x100e25ba):** the AI block's +0xa28.
+* **`ai_player_init` (0x100e2832):** resets one player's record (0x143 bytes each, from +0xc of the AI block). The field +0xfe is written twice, 500 and then 20, as in the original.
+* **Left original, not reached:** 0x100e25d5 and 0x100e2727.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1003-1005), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 190: turning a player over to the computer (`aiactivate.c`, 4 functions, 0x100e2a64-0x100e2df0)
+* **`ai_player_reset` (0x100e2a64):** marks a player as set up, with its race, standing squads and standing tasks.
+* **`ai_player_race` (0x100e2bf6):** sets the player's race.
+* **`ai_player_computer` (0x100e2c82):** makes the player a computer player of a difficulty level; levels 0, 2 and up, and 3 and up set further script values.
+* **`ai_player_active` (0x100e2db2):** whether the player has been set up.
+* **Left original, not reached:** 0x100e2c3c.
+* Checked: the trace shows all four run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,678 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 191: a computer player's flags and its 9 lists (`ailists.c`, 5 functions, 0x100e2df0-0x100e2f68)
+* **`player_is_ai` (0x100e2df0):** whether a player is set up and run by the computer.
+* **`ai_list_first`, `ai_list_set_first`, `ai_list_last`, `ai_list_set_last` (0x100e2ee5, 0x100e2f15, 0x100e2e62, 0x100e2e92):** the first and last record of each of a player's 9 lists (+0x16 and +0x3a of its record).
+* Checked: the trace shows all five run. Unit state log with scripted moves (both 980-990, and both equal to an all-original run at the same time up to tick 1715), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. The briefing screenshot caught a neighbouring frame of the pre-rendered video, which is timing.
+
+### Part 192: the computer players' main tick (`aitick.c`, 2 functions, 0x100e2f68 and 0x100e3077)
+* **`ai_tick` (0x100e3077):** one AI tick for every computer player: on game tick 0 its first state, then its rules and tasks. It logs its timing.
+* **`ai_player_rules` (0x100e2f68):** counts the player's ticks (+0xe); every +0x12th tick (8 by default) it evaluates that player's active rules.
+* **Left original, not reached:** 0x100e315a.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,681 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 193: the AI log's list of a player's tasks (`aitasklog.c`, 1 function, 0x100e3174-0x100e38bf)
+* **`ai_log_tasks` (0x100e3174):** writes a player's tasks (list 7) to the AI log, with extra details for task types 1, 7, 8, 0xf, 0x10, 0x13, 0x14 and 0x15.
+* **Not compared:** the text it writes to the AI log has not been compared with the original's.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time up to tick 1738), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 194: the AI log's lists of a player's records (`ailogstate.c`, 2 functions, 0x100e38bf and 0x100e3a44)
+* **`ai_log_state` (0x100e38bf):** writes a player's active rules, own targets (list 0), the records of list 8, and its tasks to the AI log.
+* **`ai_log_enemies` (0x100e3a44):** writes the targets of the player's list 1 (the others' units).
+* **Not compared:** the text they write to the AI log has not been compared with the original's.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 195: the AI log's entry for one squad (`aigrouplog.c`, 1 function, 0x100e3abf-0x100e3f0d)
+* **`ai_log_group` (0x100e3abf):** writes a squad to the AI log: its kind (friendly or threat, group or base), its figures and its member targets.
+* **The log is off:** the shipped game's debug print (0x10095e98) does nothing, so parts 193-195 have no visible output; they still walk the same records and call the same helpers.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1001), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 196: the AI log's report on one computer player (`ailogplayer.c`, 1 function, 0x100e3f0d-0x100e42a6)
+* **`ai_log_player` (0x100e3f0d):** writes a player's attitude, counters, build slots, records and squads of kinds 2-5 to the AI log. It runs on game tick 0. The log is switched off in the shipped game, so it has no visible output.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1049-1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 197: events and alerts for the computer players (`aievent.c`, 1 function, 0x100e42a6-0x100e487c)
+* **`ai_event` (0x100e42a6):** one event about a unit; nothing in a network game.
+  * For every game: a new unit (0), a unit gone (1), a unit going cloaked (0x10).
+  * For a computer player once the game runs: a task type done (2), squad counts (3), a digger unloaded (4), a structure lost (5), a structure virused or cleared (11, 12), a unit placed in a patrol group (13), a refinery run dry (14), a target out of reach (15). Low men (9) and "power grid needs extending" (10) are only logged; 6-8 do nothing.
+* **Not confirmed:** the trace shows the function called, but not which events the tests reach.
+* Checked: Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1003-1055), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 198: a computer player's current squad (`aigroup.c`, 5 functions, 0x100e487c-0x100e4a9b)
+* **`ai_group_take` (0x100e487c):** makes a squad the player's current one (+0x119, the old one kept in +0x11b) and the player the AI's current player.
+* **`ai_player_hold` (0x100e48de):** makes the player's holding squad (+0x129, created when missing) the current one.
+* **`ai_group_done` (0x100e4969):** goes back to the previous squad.
+* **`ai_adding` (0x100e4a10):** sets the player's "adding units" value (+0x106).
+* **`ai_unit_noted` (0x100e4a43):** stores a value in a unit's target record (+0x10).
+* Checked: the trace shows all five run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,680 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 199: where a unit aims at a node of its path (`pathoffset.c`, 1 function, 0x100e4aa0-0x100e4c70)
+* **`path_point_offset` (0x100e4aa0):** most units take the node less an offset. Types 0x28-0x3f stop at the node when it is the last or there is no offset; otherwise they aim short of it along their line to it.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 200: the animation a unit plays for its action (`unitpose.c`, 1 function, 0x100e4c70-0x100e5814)
+* **`unit_pose` (0x100e4c70):** picks the animation for a unit's action (0-0x4c) from four tables: stopped, standing, turning and moving. It also gives the direction to face next, whether a sidestep is drawn mirrored, and whether the unit is on the move.
+* **Return value:** the original sets only AL, and some callers hand the whole register on to the network code (0x100335da reads 16 bits of it). Ours returns the same upper bits on each path.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. The upper bits only matter in a network game, which the tests do not run.
+
+### Part 201: how far a unit moves in a number of animation steps (`unitdelta.c`, 1 function, 0x100e5814-0x100e59db)
+* **`unit_step_delta` (0x100e5814):** adds up a unit's movement over a number of steps. Vehicles of types 0x28-0x3f in their first two phases use a table by direction, phase and frame; all others read the unit's step data, alternating between two columns.
+* **Left original, not reached:** 0x100e59db.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,678 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 202: how far a unit gets in its turn time (`unitlead.c`, 1 function, 0x100e5a4d-0x100e5c00)
+* **`unit_step_reach` (0x100e5a4d):** a unit's movement in one direction over its turn time (type +0xc8) or the network delay, whichever is longer, in whole walking cycles.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1001-1050), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 203: the animation steps to a unit's next path node (`unitstepto.c`, 1 function, 0x100e5c00-0x100e6328)
+* **`path_steps_to` (0x100e5c00):** works out where the unit's next turn must start, walks whole animation cycles up to there, and gives what remains, the frames used and the number of cycles that count as steps. A last cycle that overshoots by more than half is taken back.
+* **A bug kept:** that rollback leaves the cycle's frames counted (see `docs/HIDDEN_AND_UNUSED.md`).
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,678 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 204: spreading a remaining distance over a walk (`unitstepmove.c`, 2 functions, 0x100e6328 and 0x100e64f3)
+* **`path_step` (0x100e6328):** spreads the remaining distance on each axis over the walk's frames: a step every so many frames.
+* **`path_move` (0x100e64f3):** one frame of that walk: an axis whose count has run down moves by its step, and its last step is cut to what remains.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 205: where a unit will be after a number of frames (`unitwalk.c`, 1 function, 0x100e663c-0x100e761b)
+* **`unit_walk` (0x100e663c):** plays a unit's walk forward on copies of its state: its animation cycles, turns, sidesteps and path nodes. It gives the position, direction, nodes passed and cell after at least the given frames. A position past the end snaps to the tile grid along the unit's direction. Each step is marked for the debug view.
+* **Unset locals:** for a unit without a path the original reads two locals it never set (the direction it hands back and a node). An entry stub copies those stack slots, as for `patrol_order`.
+* **Left original, not reached:** 0x100e761b, 0x100e7b9b, 0x100e80fa and 0x100e83f5.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1050), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. Only a comment in `patrol.c` changed after the test.
+
+### Part 206: a unit being replaced by another in place (`unitbusy.c`, 1 function, 0x100e8836-0x100e8d86)
+* **`unit_busy` (0x100e8836):** with order 0x4d the unit hides, leaves its cell and hands over to its partner (+0x9a). While the countdown (+0x1a3) runs the unit is busy. When it ends the unit comes back at its partner's place, or dies when the partner is gone.
+* **Not confirmed:** the trace shows the function called every tick, but not that a test reached the swap (order or pose 0x4d).
+* **Left original, not reached:** 0x100e8d86, 0x100e8f48 and 0x100e90da.
+* Checked: Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1052-1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 207: a unit setting off along a new path (`unitfollow.c`, 1 function, 0x100e9260-0x100e97ca)
+* **`unit_path_follow` (0x100e9260):** a unit takes a node list as its path. The first leg runs from where it stands to the first node. Every node gets a use count, the unit's formation slot and a flag; the list ends in -3; a destination path (+0x11b) moves to the last node.
+* **Left original, not reached:** 0x100e97ca.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1003-1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 208: the free list of path nodes (`pathnodes.c`, 2 functions, 0x100e98de and 0x100e9bbc)
+* **`vector_new` (0x100e98de):** takes a node off the free list, cleared, with its owner in the top bits of +0x10 and +0xa bit 9 set for actions 0-7 and 0xc-0x17. The last free node is never handed out (-1).
+* **`vector_free` (0x100e9bbc):** puts a node in use back on the list.
+* Checked: the trace shows both run. Unit state log with scripted moves (980-999; the 999 branch is one earlier all-original runs also took), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 209: dropping a unit's whole path (`pathclear.c`, 1 function, 0x100e9c85-0x100e9e85)
+* **`unit_path_clear` (0x100e9c85):** frees all of a unit's path nodes (+0x113). While +0xe113 is set, a freed node's cell gives up a mark, unless the node's +0xa bit 9 is set. The unit keeps facing its current step.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1000-1054), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 210: dropping a unit's saved path (`pathclear.c`, 1 more function, 0x100e9e85)
+* **`unit_saved_path_clear` (0x100e9e85):** frees a unit's saved path (+0x115) like `unit_path_clear`, except that every node's cell gives up its mark, also a node not in use.
+* **Left original, not reached:** 0x100ea050.
+* Checked: the trace shows it run. Unit state log with scripted moves (980-990; a split at 989 is one all-original runs have shown too), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 211: a unit moving on to the next node of its path (`pathadvance.c`, 1 function, 0x100ea41f-0x100ea9f5)
+* **`unit_next_node` (0x100ea41f):** the unit has reached its current node, whose cell gives up a mark. At the end of the path it plays the stopping animation for its pose and sets flag bit 27. Otherwise the next node becomes current, optionally with the leg's ends, direction and time.
+* **Left original, not reached:** 0x100ea9f5-0x100eb80a, including `IsoMap2Bitmap`.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1003-1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 212: one tick of a structure (`structtick.c`, 1 function, 0x100ebb44-0x100ed14a)
+* **`structure_tick` (0x100ebb44):** runs a structure's pose:
+  * being built, a frame at a time (0);
+  * running, with its top object and production (1);
+  * upgrade stages (2, 3);
+  * destroyed or sold, a frame at a time backwards (0x14, 0x16);
+  * gone, after a countdown its objects and the unit are deleted (0x20, 0x21, 0x4c, 0x4f).
+* **Repair:** a damaged structure repairs itself step by step, paying in proportion as far as the player can afford.
+* **Debug text:** the original's calls to the switched-off debug print are left out.
+* **Not confirmed:** the tests run the function for every structure, but the trace does not show which poses they reach. Selling, upgrading and repairing are not part of the scripted runs.
+* Checked: Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,678 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 213: the animation of a structure's top object (`structshow.c`, 1 function, 0x100ed2ba-0x100ed6fc)
+* **`structure_show` (0x100ed2ba):** sets a structure's top object going, winding down (slower each round, stopping at its last frame) or stopped. It only turns while the structure's health is above its share, and a refinery's only while its slot is in state 2.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,680 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. The briefing screenshot caught a neighbouring frame of the pre-rendered video, which is timing.
+
+### Part 214: a structure's overlay animation (`structshow.c`, 1 more function, 0x100ed6fc)
+* **`structure_overlay` (0x100ed6fc):** a structure of more than one level shows or hides its overlay object (+0x24). Shown, it plays through once, holds for the time from the structure type's table (iso+0x1980), and repeats.
+* **Left original, not reached:** 0x100ed918-0x100eea00.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1053-1054), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 215: a structure put on the map (`structplace.c`, 1 function, 0x100eeb92-0x100ef91a)
+* **`structure_place` (0x100eeb92):** sets up a structure at a map position in a starting pose: frame and health for the pose, combat values from its type, sprite, map reveal, footprint and power. A wall clears the ground under it, at once while a map loads and otherwise by a timer. A refinery takes the energy well under it.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1003 and 1050), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 216: a structure's footprint on the map cells (`footprint.c`, 1 function, 0x100ef91a-0x100f00bf)
+* **`IsoUpdateFootprintC` (0x100ef91a):** marks a structure's footprint on the map cells or frees it. The cells are placed relative to the footprint's last anchor value (2, 4, 6 or 8). Freeing can leave burnt ground at random, from a generator seeded with the structure's type, so the marks repeat. A freed refinery marks its centre and the cells beside it.
+* **Difference, only if the data had it:** for a footprint with no anchor value, the original compares a refinery's cells with two unset stack values. Ours uses 0. This needs a refinery footprint without an anchor, which was not checked in the data.
+* **Not confirmed:** the trace shows it run, but freeing a footprint (selling or losing a structure) is not part of the scripted runs.
+* Checked: Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1051), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 217: one tick of a wall post (`posttick.c`, 1 function, 0x100f223a-0x100f306f)
+* **`post_tick` (0x100f223a):** the tick for the structures that `walls.c` and `relay.c` hand it: the same poses as `structure_tick` in a smaller form, a gun that turns towards its target (48 directions), and repair, which now shares `repair_step` with `structure_tick`.
+* **Debug text:** the original's calls to the switched-off debug print are left out.
+* **Not confirmed:** the trace shows it run, but which poses the scripted runs reach is not known. Selling, destroying and repairing a post are not part of them.
+* Checked: Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1003), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 218: a unit's power tick and its icon (`powericon.c`, 2 functions, 0x100f306f-0x100f33a0)
+* **`power_tick_of` (0x100f306f):** passes on to `power_unit_tick`.
+* **`unit_power_icon` (0x100f308b):** keeps the blinking icon over a unit in step with its flag 0x1000 at +0x3e: it takes an icon from the pool and starts it when the flag is set, and gives it back when the flag clears.
+* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the known fork at tick 989), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 219: which ground tiles take no burnt marks (`tilemarks.c`, 1 function, 0x100f34a5-0x100f365b)
+* **`tile_takes_no_marks` (0x100f34a5):** for each of the four tile sets, a tile takes no marks if it is in the set's first range with a nonzero record, or in its second range (the third set has none).
+* **Open item seen again:** one run differed from the all-original run for ticks 1715-1717 and 1738-1745, then matched again. The state at tick 1715 is in logs from part 75 onward and in the saved 949-split log, and in no all-original run, so it belongs to the open 949 item and was not introduced by this part.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to a stored all-original run for all 1,747 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 220: the ground object under a structure (`groundobj.c`, 1 function, 0x100f3c43-0x100f3e10)
+* **`structure_ground_object` (0x100f3c43):** adds the ground object of a structure's type, replacing an existing one only when asked. Mirrored wall pieces (classes 0x94-0x9c) mirror it if it is a sprite.
+* **Debug text:** the original's call to the switched-off debug print is left out.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1051), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 221: whether a unit can be selected (`unitselectable.c`, 1 function, 0x100f4167-0x100f4301)
+* **`unit_selectable` (0x100f4167):** a mobile unit always can be, a structure once it stands (poses 1-3). A wall piece must be linked, and every piece of its chain must stand.
+* **Testing note:** callers must keep going through the original address. Pointing them straight at the C function skips the trace hook, so the test cannot show that the function ran.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1052-1054), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 222: an order record for the computer player (`aiorder.c`, 3 functions, 0x100f4430-0x100f4599)
+* **`ai_order_begin` (0x100f4430):** starts a record for a player, with its 16 entries empty. For -1 it does this for each computer player in turn, so only the last one's number stays in the record.
+* **`ai_order_add` (0x100f44db):** adds an entry of six values, refused when all 16 are taken.
+* **`ai_order_send` (0x100f457c):** hands the finished record to the AI's list.
+* Checked: the trace shows all three run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1051), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 223: running one rule of the computer player (`airule.c`, 1 function, 0x100f4599-0x100f46f4)
+* **`ai_rule_run` (0x100f4599):** runs a rule's up to 16 steps in order: an action, a condition that ends the rule when it fails, or the end mark. A rule switched off does nothing. It returns whether any action was done.
+* **Debug text:** the original's call to the switched-off debug print is left out.
+* **Milestone:** this was the last function on the list of game code the tests reach. 894 functions are ours. Of the 1,993 below the library stubs, 1,099 remain, and none of them has been run by a test.
+* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1052-1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
+
+### Part 224: both players checking their map files (`mapsync.c`, 5 functions, 0x10031996-0x1003254f)
+* **`map_send_info` (0x10032169):** the host describes its map's two files to a player: the first 128 bytes of the .wxp, the times and sizes of both files, and whether scenarios are text.
+* **`map_receive_name` (0x10031996):** a player keeps the map's name and answers which of the two files it has.
+* **`map_receive_info` (0x10031c81):** a player compares its files with the host's description and answers. The .wxp must have the same header and size, the scenario the same size and write time.
+* **`map_note_exists`, `map_note_valid` (0x100324ba, 0x10032503):** the answers, only noted in the debug output.
+* **Debug text:** the time conversions that only fed the switched-off debug print are left out.
+* **New test method:** this code only runs in multiplayer, so `tools/mp_test.sh` can now run one player on the original (`MP_HOST_ORIGINAL=all` or `MP_JOIN_ORIGINAL=all`).
+* Checked: a match starts with no crash with ours hosting an original player, an original hosting ours, and ours on both sides. The answer for files that differ or are missing was not tested. Unit state log (970-990, 952), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. The exact base test, repeated four times: the original's runs split from each other as early as tick 736 and ours no earlier.
 
 ### Part 225: the host's heartbeat in a network game (`netticks.c`, 2 functions, 0x10033be1-0x10034aef)
 * **`net_send_ticks` (0x10033cc8):** run by the main loop. On the host it sends each player a 27-byte message (type 0xc30): the ticks counted since the last turn, the turn length and rate (a new pair once, when one was asked for), the paused and waiting flags, and the player the game waits for, which is the one with the least time left before being dropped. It also works out the time owed when the turn came late. A send that fails five times in a row drops that player. On a player that is not the host it only notes the time, and starts waiting the first time.
@@ -2132,1748 +3851,3 @@ The original keeps a sender and a receiver per order (table 0x10136610) and per 
   * the palette handling selects the view DC's old palette everywhere and deletes it at the end;
   * neither the new palette nor the buffers are freed;
   * `DeleteDC` is called on the screen DC.
-
-### Every needed ISO function is ported (as of part 460)
-* `tools/iso/needed.py` lists one function left: 0x10060cfd. It stores the module handle (0x1017c580) and is called by the original DLL's C start-up code, which runs before our hooks are installed, so a hook cannot replace it. It goes away with step 3a, when the globals move into our binary.
-* The other 180 unported functions are dead: nothing calls them, no table points to them and nothing exports them.
-
-### Open items (as of part 223)
-* **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.
-* **Next step:** every game function the tests reach is now ours, except 0x10060cfd (runs before the hooks) and 0x1006f7d3 (too short to hook). The 1,099 game functions left were never reached by a test, so porting them needs new test scenarios first. Earlier list note: from 0x100f4599 (list the live ones with `work/tmp/iso/live.txt`). Left original, not reached: 0x1008d1b1 ("Host migrated"), `IsoGetPause`, 0x1008de6e-0x1008f31e, 0x10091400, 0x1009167e, 0x100921f5-0x10092ade, 0x10092dfc-0x100933da, `IsoFreeColorLookUpTables`, the AI record file functions (0x1009c6bb-0x1009c755, 0x1009c84d), 0x1009d1ff, 0x100a2b0a, `IsoColonySpaceAvail`, 0x100a4161, `IsoSetMenMat`, `IsoInitBuildStart`, `IsoCancelBuild`, `IsoGetTabset`, `IsoInitIntfFXTable`, `IsoSetTechLevel`, `IsoBuildingOnTabset`, `IsoDisplayRefineryInfo`, 0x100a6e30, 0x100a6e59, 0x100b0837 (transport creation), 0x100b2715, 0x100b2953, 0x100b31e0 (reached only without a map), 0x100c8773 and 0x100c883f (the path finder's range check and its search for a free cell near a blocked goal), 0x100caf39 and 0x100cb194 (a vehicle backing out of a blocked cell), 0x100ce61d (a patrol meeting an enemy wall post), 0x100cf7cf (whether an enemy wall lies ahead), 0x100b380a, `IsoFindObject`, `IsoGetPlayerId`, `IsoGetScrollRate`, and everything between 0x1007eb13 and 0x1008c755. Parts go on in address order. Run the state checks when the machine is idle, with an all-original run alongside. Watch for a split at tick 949 (seen twice, parts 139 and 141, both the first run after an install, and a third time at part 230, again the first run after an install, where the two reruns reached 980-990; the two runs were identical to the end, about 1 run in 15 then; not reproduced in 14 targeted runs; never in 7 all-original runs): if it comes back more often, bisect it with `DOMINION_ISO_ORIGINAL`.
-* **A second path at tick 847 in the unit state log (explained):** since parts 63-67, three of thirteen state checks of ours left the originals at tick 847, all the same way. A run logged with the unit fields for ticks 840-850 shows why. A structure (unit 4, type 0x74) takes a 16-point hit at tick 847 that the original's run shows at tick 848; everything after follows from that. Shots are stepped by `IsoWeaponMovementLoop` once per displayed frame, as many steps as game ticks have passed, so a hit can land a tick earlier or later depending on frame timing. This is the frame-driven variation that also limits the originals' agreement to about tick 950, not a logic difference. It may show up more often with our display code than with the original's.
-* **Not reached, left original in 0x1006a268-0x1006ab64:** seven effect functions (0x1006a268-0x1006aaad).
-* **Not reached, left original in the AI:** the task handlers and their creators from 0x10062b12 to 0x10066fac (types 7, 8, 0xd, 0xf, 0x10-0x15), and 0x100616d4-0x10062630 (type 0xd and type 7). Probably reached later in a mission than the tests run, or in other missions.
-* **Not reached, left original (developer info, tools, network):** `IsoParseSessionName`, `IsoDisplayMapInfo`, `IsoDisplaySpriteUsage`, 0x1005878b, 0x100589a9, 0x10058bf5, `IsoDetonateSelection`, `IsoSendUnitCommand`, 0x1005a56d, `IsoPreloadUnits`, `IsoAddReinforcement`, 0x1005ae71-0x1005b314, `IsoGetUnitStringAndBuildResults`, `IsoSetSpriteColorMap`, `IsoDisplayObstructInfo`, 0x1005bbe7, `IsoIsAllied`, `IsoFillProgressBar`, 0x1005c073-0x1005c1a8, `IsoCheckForCD`, 0x1005c515 (a message box).
-* **Not reached, left original (developer info and tools):** 0x10054b89, `IsoShowSelectedUnitInfo`, `IsoShowComputerPlayerInfo`, `IsoShowAllMenMaterial`, `IsoShowAllPlayerInfo`, `IsoShiftChars`, `IsoSetFollowUnit`, `IsoEnableCaptureMode`, `IsoCaptureScreen`, 0x100562e2 (the game's end, reached through the timer callback), `IsoGetPlayerInfo`, `IsoSetPlayerName`, `IsoShowSelectedSectorInfo`; the alliance toggles `IsoToggleAllied`, 0x1005797d, `IsoSetAlliance` (network games).
-* **Not reached, left original:** `IsoCheckCheatCodes` (0x10052df4, 3 KB: no test enters a code) and 0x10053a65 (the fog-of-war command it and others use); `IsoHostSetStartLocations` and `IsoPlaceEggStartsRemote` (network).
-* **The radar's drawing is not checked on screen:** the tests' radar stays empty (mission 1 has none, the two-player match has no radar station yet). A test in a mission or match with a radar is needed; the radar code ported so far (parts 52-54) is checked by the state log and the trace only.
-* **Not reached, left original:** the tile tools `IsoBuildSuperTile` and `IsoBuildTileHistogramFile` (0x1004f45a-0x1004f90d), the developer cheat 0x1004fbc4 (see `HIDDEN_AND_UNUSED.md`) with its helper 0x1004f90d, 0x1004fbaf, 0x100508bc, 0x10050d3e, 0x10050e74 (a debug display, flag iso+300), 0x100516f9 (a second radar background builder) and 0x10051f0d.
-* **The AI's terrain analysis, 0x10048270-0x1004baf0** (`ta_run` and about 45 helpers: corridors, key terrain, areas of approach, base locations): left original except the parts every game runs (part 47). The shipped missions give their areas of approach and key terrain in the scenario, and in the tests `ta_run` is not called at all. 0x1004b905 (`pickSafeRendezvous`) is also called by the AI, but not reached in the tests either. A skirmish or random-map game might reach this code; check with a trace before porting it. The `dominion.ini` setting `EnableTerrainAnalysis` does not switch it on: it is read and handed to the network module, but nothing reads it back (part 64).
-* **Not reached, left original in the AI:** 0x1004c1bf (finishing a task, 1.4 KB); 0x1004d392-0x1004e360 (8 functions, the base integrity checks: "Check base integrity compromised/perimeter").
-* **The network code, from 0x100313e0 on** (about 130 functions up to `IsoReceiveMsg` 0x10043435, then more mixed with other code up to about 0x10048000: building, sending (`DPSendMsg`) and receiving the network messages, `IsoReceiveSysMsg`, the `IsoSend*`/`IsoRequest*` exports, the net process and windows): the functions only network games reach are left original; the ones every game runs are ported in address order (part 45 on). Port the rest once a two-player state log exists (see the next item).
-* **The map editor:** its code is in the game and the script imports it (see `HIDDEN_AND_UNUSED.md`), but whether it can still be started is not known. To find out: locate the script code that calls `IsoMapEditDisplayLoop` and see whether a menu, key or command line switch leads there.
-* **Left original until the editor question is answered** (no test can reach them): the editor's saving, 0x10020bea `IsoSaveScenario`, 0x10026aac-0x10028603 (writing the description as text) and 0x1002cbfa with `IsoSaveSDCFile` (writing compiled `.sdc` files).
-* **The two-player chat test** (`tests/game/chat.sh`): either player's screenshot often comes out as garbage, also with the original. A more reliable check is needed, for example a two-player state log or reading the chat lines from the game's state. In part 45 the first shots were garbage in three runs in a row, including one with the changed functions kept original; the later shots showed both players in the match.
-* **Coverage:** the code no test reaches is listed in `TESTING.md` section 4.
-
-### Checking the game logic: the unit state log
-Screenshots can't tell a logic change from a frame of timing (idle animations differ between runs), so the game logic is checked on its state instead. `DOMINION_ISO_STATELOG=<Windows path>` (`statelog.c`) writes a hash of every unit's state (position, facing, health, action, flags; not the fields the display changes every frame) once per game tick, from the call that runs the tick's logic in `IsoMovementLoop` (0x1008d375). `DOMINION_ISO_STATELOG_UNITS=1` (or `=from-to` for a few ticks, which disturbs the timing less) adds each unit's fields.
-* Input: with `DOMINION_ISO_STATELOG_ORDERS=1` the local player's units get move orders at fixed ticks (Human mission 1: into the enemy at tick 40, on at tick 500) and stances (kneel at 60, crawl at 120, stand at 200, through `IsoSetSelectedUnitState`). Clicks would land a tick early or late.
-* Time: the game paces its ticks by the real clock (`FUN_100af179`) and also reads it elsewhere (99 calls), so a faster or slower build changes when things happen. `DOMINION_ISO_STATELOG_CLOCK=15` gives ISO (the original and ours) a virtual `timeGetTime` that advances 15 ms per displayed frame from the mission's first frame; our display loop drives it. Original runs used `DOMINION_ISO_ORIGINAL=all,-IsoDisplayLoop` until step 3a; since then an entry stub on the original display loop drives it, and they use `all` (`TESTING.md`).
-* With both, original runs agree up to about tick 950-1000 (the engine's own timers still run on real time; where exactly varies from run to run), by which time units have moved and fought. `tests/game/statecheck.sh` runs ours and compares it with four saved original runs; ours must agree at least as far as they agree with each other. `DOMINION_ISO_ORIGINAL=all,-name` keeps everything original except the named functions.
-
-### Part 1: power grids (`power.c`, 10 functions)
-Structures that give power (an energy well, a relay) mark the map cells within their radius with their player's bit (bits 16-23 of a cell, the radius per unit type from a table, the shape from a mask per radius); each player keeps a list of up to 128 power grids with an icon sprite each. Placing or removing a structure marks or clears its cells and remarks the neighbours within 1,400 pixels.
-* Checked: menu tour, Human mission 1 (no change), and Alt+F4 at the main menu.
-### Part 2: power use and the "no power" icons (`power.c`, 16 functions, 0x10001f74-0x10003fd4)
-A grid is rebuilt by a flood fill from its energy well over the cells marked with the player's bit (the original's own 24,000-entry stack; when it is full, the fill just stops going deeper), then what its structures give and use is summed (power plants give half when damaged, less at levels 2 and 3; upgraded structures use a quarter more). A structure has power when its grid gives at least what it uses; below 50% left it gets a warning icon (up to 128, shown for the local player only), without a grid the "no power" icon, with the spoken hints once each. Also the search whether a cell reaches a grid with power to spare, allied grids in reach, and `IsoDisplayPowerInfo`, a debug box with the selected structure's figures.
-* Original quirk: with the "all powered" cheat on, the icon choice reads an uninitialized variable; ours shows no icon.
-* Checked: menu tour, Human mission 1 (no change), and Alt+F4 at the main menu.
-### Part 3: the power bar, scrolling and selections (`view.c`, 11 functions, 0x10003fd4-0x10005bb1)
-The power bar (its frame and the "<n>% total power" text), the scroll box for the screen size, scrolling the map: with the mouse outside the scroll box, with the keys when `KeyboardScrolling` is on (three times as fast with the fast-scroll flag), gliding to a stop over five frames, and the screen shake; the radar's view box; centring on a unit; clearing a player's selection or taking one unit out of it.
-* Original quirks kept: the radar check compares the box's new y with the stored one before negating it, so it reports a move nearly every time; the scroll box is left unset for screen widths other than 640, 800, 1024 and 1280 (ours takes 640's).
-* The radar box divides with the x87 at the precision the game sets, as the original did (`long double` in our code), and truncates the way `__ftol` does.
-* Checked: menu tour, Human mission 1 (no change), Alt+F4 at the main menu, and a key-scrolling run with `KeyboardScrolling=1` (identical to the original).
-### Part 4: debug sprites, straight lines, chat lines, display timing (`display.c`, 10 functions, 0x10005bb1-0x100065c3)
-The debug sprites (show, hide; set by `IsoSetDebugSprite`), the direction from one unit to another when it lies on one of the eight straight lines, and whether the way along it is clear (it gives up after 20 empty cells). The multiplayer chat lines: up to five of the newest at the top left, drawn with BmpFont in the sender's colours, dropped when they expire. A lookup in the game's 2D tables, and the display process's frame delay.
-* `BF_BlastText` is still called through the original's import (which reaches our BmpFont); the text is copied into the engine's buffer of a string resource first, as the original does.
-* Checked: menu tour, Human mission 1 (no change), Alt+F4 at the main menu, and a two-player match with two chat lines (`tests/game/chat.sh`): the lines look the same as the original's and disappear.
-### Part 5: the display loop and groups (`loop.c`, 5 functions, 0x100065c3-0x10008772)
-`IsoDisplayLoop`, one frame of the game: on the first frame the briefing makes way for the map; then every unit is drawn (through its type's handler) or hidden depending on the view, with its shading, the unit under the mouse found and the cursor set, its name and figures drawn into the popup; the effects list drawn or hidden the same way; the radar, frame capture, following a unit, chat lines, the network and objectives windows. Also the map editor's loop, `IsoSetDebugSprite`, `IsoFindNextUnit` (the player's next unit of a kind, e.g. damaged or an energy well) and `IsoSelectGroup` (select all, those in view, by type, by the last one's class; numbered groups).
-* Original quirks kept: the unit popup's extra step depends on the last unit of the list rather than the one under the mouse; `IsoFindNextUnit` keeps the previous unit's answer for unknown kinds; making a group counts the given player's selection but takes the local player's.
-* Checked: menu tour, Human mission 1 (no change), Alt+F4 at the main menu, and a group run (`tests/game/groups.sh`: drag-select, Ctrl+1, deselect, 1): identical to the original. `IsoFindNextUnit` has not been run by a test.
-### Part 6: screen refresh, radar clicks, popups, countdown (`screen.c`, 9 functions, 0x10008772-0x100090e0)
-`IsoGetProfilerValue`, `IsoRefreshScreen`, `IsoRefreshRect`, `IsoRadarClickPos` (a click on the radar moves the view there, or sends the selected units), `IsoSetDirectDrawMode`, `IsoHideUnitNamePopup`, switching the radar on and off, a unit's screen bounds, and the countdown clock some missions show.
-* The radar click's scaling uses the x87 and `__ftol` truncation like the radar box (part 3).
-* `IsoGetProfilerValue` takes two arguments (it is stdcall and removes 8 bytes); the second is unused.
-* Checked: menu tour, Human mission 1 (no change), Alt+F4 at the main menu. The radar is off in mission 1 (no radar building yet), so `tests/game/radar.sh` could not exercise radar clicks; the countdown has not been seen in a test either.
-### Part 7: placing a unit (`unit.c`, 3 functions, 0x100090e0-0x1000a86b)
-Setting up a unit when it is put on the map (about 120 fields: its cell and one of four places on it, facing, health and weapon from its type's record, the player's upgrade, being built or ready, its sprite cells, depth, bounds, a turret on top for the turret types), the player's upgrades for its kind, and keeping track of its square in the fog grid (32 pixels) and its sector (256 pixels).
-* `IsoVTilePos` returns the cell index (now in its declaration).
-* Original quirk kept: an upgrade halves the 0xd6 field of non-infantry and adds one.
-* Checked: menu tour, Human mission 1 (no change), Alt+F4 at the main menu, the group run (unit positions and selections the same; idle animation poses differ by a frame from run to run, also between two runs of ours).
-### Part 8: a unit's action each tick (`action.c`, 1 function of 8 KB, 0x1000a86b-0x1000c898)
-Once per game tick for every unit: when its action's steps are used up it is removed if it was dying, waits for its order or delay, finishes arriving (its place on the cell, boarding a vehicle, entering a building), takes the next waypoint, and starts the next action (81 actions in a two-level jump table: standing, walking, turning, attacking, building, dying, the unit kind's own); then one step of the action is taken (movement from the action's animation record by facing, its sprite cell, mirrored for three facings) and its sector updated.
-* Original quirks kept: two calls pass on more than the byte they mean (the whole register of a callee's byte result; a byte with the upper bytes of the unit's address), and ids are passed with the upper half of the unit's address. Our code works on the same unit memory, so it passes exactly the same values.
-* Checked: the unit state log (ours equal to an original run over the whole run of 1,690 ticks, and to the others as far as they agree with each other), menu tour, Human mission 1, Alt+F4 at the main menu.
-### Part 9: sprites, script values, damage (`unit.c`, `items.c`, `damage.c`, 10 functions, 0x1000c898-0x1000d96c)
-A unit's sprite following its state every frame (depth, mirroring, cell, position, the selection marker's colour and health bar) and making room where a structure is put down; `IsoSetUnitItem`, `IsoGetUnitItem`, `IsoSetObjectItem`, `IsoGetObjectItem` (single values for the engine's scripts); the damage an effect does at a distance from its centre (x87 like the original, `__ftol` truncation), taking damage, and whether a weapon gets through armour (also for a unit inside a vehicle).
-* Original quirks kept: `IsoSetUnitItem` items 0x3ef and 0x3f0 do their work but report failure (a missing `break`).
-* Two more calls Ghidra marks fastcall are plain cdecl with one argument (`FUN_1000e7e2`); the "register" arguments it shows don't exist.
-* Checked: the unit state log (as far as the original runs agree), menu tour, Human mission 1, Alt+F4. In the test fight the sprite update and armour checks run; effect damage, taking damage and the item functions are not called there.
-### Part 10: hits and kills (`combat.c`, 5 functions, 0x1000d96c-0x1000f85e)
-A unit hit by a weapon or an effect: the damage (direct, or falling off with distance; weapons reach twice their radius here), its armour, the "under attack" announcement, death with its score, the team and the revealed area, the host's network message when a unit falls below half or a quarter of its health (multiplayer); then fighting back or, for an enemy's unarmed unit that can't reach the attacker, running. Also the hit's reaction (ducking; vehicles and structures turning to their hurt states) and sprite, calling the units of the sector for help (at most once a second per unit), and killing a unit (structures are wrecked).
-* The decompile left out part of the weapon damage: the attacker's health counts. A unit above half its health does half again as much damage, one at a quarter or less half as much (`HIDDEN_AND_UNUSED.md`).
-* Ghidra's fastcall functions with 64-bit results here (`FUN_100a2550`, `FUN_100a24d0`, `FUN_1006b6d3`) are plain cdecl with a 32-bit result.
-* Our earlier parts now call `unit_kill` and `unit_hit` directly.
-* Checked: the unit state log (as far as the original runs agree; all five functions run in the test fight), menu tour, Human mission 1, Alt+F4.
-### Part 11: commands, destroyed structures, sectors (`commands.c`, `combat.c`, `sector.c`, 15 functions, 0x1000ec9e-0x10010ca9)
-Stances for the selected units (`IsoSetSelectedUnitState`: stand, kneel, crawl, through the stance between when needed; a vehicle's behaviour), a unit's fire button; a destroyed structure's dying and the units inside and on top of it killed or sent out one after another (scheduled 8 or 16 ticks apart), the units under a destroyed bridge or a new building killed and the map objects under a building removed; the sectors' unit lists (leave, join, which players have units and structures there); small tests and a player's slots.
-* Original quirk: `IsoSetSelectedUnitState` passes a value whose upper 24 bits are left over on the stack; ours passes the low byte only (the vehicle behaviour 0-7, all the callee is given).
-* Our earlier parts call these directly now.
-* Checked: the unit state log, with the stances added to the scripted input (new baselines), as far as the original runs agree (ticks 949-981 in three runs, the same spread as the originals); menu tour, Human mission 1, Alt+F4. Destroyed structures and bridges are not reached in the test.
-### Part 12: power relays (`relay.c`, 10 functions, 0x10010ca9-0x100118ad)
-Putting a relay ("umbilical") on the map and taking it off (a slot of its player's, its cell marked), the ring of eight sprites circling a relay to show its reach (growing to the relay's radius, then staying five seconds or for ever), the nearest relay to a point (`IsoShowClosestUmbilical`).
-* Original quirk: the ring's size comes from an 11-entry table indexed by the relay's power radius without a check; ours takes 0 outside it.
-* `power.c` calls `relay_add` and `relay_remove` directly now.
-* Checked: the unit state log (equal to one original run over all 1,681 ticks), menu tour, Human mission 1, Alt+F4. Mission 1 has no relays, so the relay functions themselves have not run in a test.
-### Part 13: idle infantry, the mouse cursor (`idle.c`, `cursor.c`, 13 functions, 0x100118ad-0x10012852)
-Infantry at ease play one of two idle animations every 21-35 periods of 16 ticks; a group's leader stirs its group (their own idle animation; the most hurt member sets how long until the next time). The random choices come from the original's own C library `rand()`, reseeded from the unit's facing and id each time, so ours calls the original's `srand`/`rand` (0x100f4d60, 0x100f4d80) to get the same numbers. Also the in-game mouse cursor (loading its animation table and sprite, enabling it, its state and operation) and `IsoInitInGameFont`.
-* Original quirk: the idle animation number is passed with leftover stack bytes above it; ours passes the byte.
-* Checked: the unit state log (as far as the original runs agree; all five idle functions and the cursor run in it), menu tour, Human mission 1, Alt+F4.
-### Part 14: the mouse over the map (`mouse.c`, 3 functions, 0x10012852-0x10014160)
-The mouse each frame (anything selected, over the map, the cursor for the current operation, whether the operation stands alone), whether a cell can take a move or a structure (free, and seen by the local player), and the cursor over a unit: move, attack, enter, load, repair, capture, the waypoint and building cursors, about 30 cases from the unit's owner, kind and state and the option keys. After the mouse rests on a unit for 30 ticks, its name popup: own units with their figures (a carrier's load in percent, a power plant's output), allies and enemies by player name.
-* The names I gave `mouse_state`'s outputs in part 5 were guesses; they are now named for what they are (`selected_any`, `over_map`, `fixed`), and `loop.c` calls these functions directly.
-* Checked: a hover run (`tests/game/hover.sh`: a unit's name popup, the move cursor over ground with units selected, a vehicle's popup): ours pixel-identical or within two pixels of the original's; the unit state log; menu tour, Human mission 1, Alt+F4.
-### Part 15: selection abilities, popup and scroll cursor, scouting (`mouse.c`, `recon.c`, 5 functions, 0x10014160-0x10014d9e)
-What the local player's selection can do, as a set of bits worked out from the selected units' classes each frame (the cursors of part 14 and the command buttons depend on it); placing the unit name popup under a unit; the scroll cursor's arrow for the scroll direction; the cursor sprite following the mouse. And where a scouting unit goes next: the corner of the map, of the three other quarters, its player has seen least of, by a sector on the way it can reach.
-* The word at 0xe099 is this ability set, not "option keys" as part 14 called it; renamed in `mouse.c`.
-* The scouting function has a second mode that was never finished (it returns -1 in every case).
-* Checked: the hover run (pixel-identical), the unit state log, menu tour, Human mission 1, Alt+F4. The scouting function is not reached in the tests.
-### Part 16: the Recon unit's double click (`recon.c`, 9 functions, 0x10014d9e-0x10015efc)
-A double click on a Recon unit standing still sends it to a sector still in fog: a random neighbouring sector its side has not seen and it can reach in a straight line (a line of cells drawn Bresenham-style), else the nearest such sector in its area, else (once) anywhere on the map. Its goal is the sector's middle or a free spot near it; a sector it cannot reach is marked so its player's scouts skip it. Also whether a player or its allies have seen a sector, and the share of sectors a player has not seen.
-* The random choice uses the original's C library `rand()`, seeded with `time(NULL)`, the wall clock in seconds: ours calls the original's `time`, `srand` and `rand`, so it draws the same numbers in the same second. Runs differ from each other, the original's too.
-* Distances are the original C library's `sqrt` (called, kept in extended precision as the original compares them against a stored `float`).
-* Original quirks kept: a range check on the sector number never fires (it tests a 16-bit value for being negative); one check reads the order at +0x11b after testing +0x119.
-* Ghidra lost `FUN_10015b7e`'s body (the two tile positions and its result); written from the assembly.
-* Checked: `tests/game/recon.sh` (double click on the Recon unit in mission 1: in two runs each of the original and ours, the unit once drives off and once stays, as the seed decides), the unit state log, menu tour, Human mission 1, Alt+F4.
-### Part 17: scouting areas, a record table, unit categories (`recon.c`, `records.c`, 14 functions, 0x10015efc-0x10016aa0)
-The share of a quarter of the map a player has not seen (what `recon_next_sector` of part 15 compares), a scout ordered to the sectors around one (its area for later double clicks), and the local player's scouts forgetting their marked sectors. A table of 200 records of 0x4c bytes (allocate, add, remove, look up, search with a test callback, and save and load it whole in saved games). And a unit's category for the interface (infantry, special infantry, the vehicle kinds, armed and unarmed structures).
-* Original quirks: the quarter share gives 0 for a quarter number over 3; the category function leaves other bits in the register for three categories, but every caller uses the low byte only, so ours returns a byte.
-* Checked: the unit state log, the hover run, menu tour, Human mission 1, Alt+F4. Saving and loading the record table (saved games) and the scout orders are not reached in the tests.
-
-### Part 18: the action buttons (`buttons.c`, 3 functions, 0x10016aa0-0x1001782a)
-`IsoProcessAction`, what the engine calls for a button of the interface: actions 0-0x27 for the local player's selection (stances, detonate, the selection modes for move, attack and the like, the rendezvous and withdrawal points, automatic retreat, repair, sell, each unit type's special action, and eight actions for the unit the interface shows), and 0x30-0x37 the toggle buttons, whose check state the interface also asks for without toggling (automatic repair, the commander's thumper, two per-player unit choices, two unit flags, player colours). And the fire button of one unit: a relay shows its ring, another unit its weapon's range.
-* The original writes two lines to its debug log when the automatic repair button is toggled; the log function returns at once in the shipped build, so ours leaves the calls out.
-* The decompile drops the second argument (1) of the sell and the 0x1005b314 calls; the assembly has it.
-* Checked: the unit state log (its scripted stances now go through `IsoProcessAction`, actions 9, 8, 10, which call the same function as before), menu tour, Human mission 1, Alt+F4. The other actions and the toggle buttons are not reached in the tests.
-
-### Part 19: the popup menu, the mouse over a unit, click or drag (`popup.c`, 5 functions, 0x1001782a-0x10018711)
-The right-click popup menu (on by default, `PopupEnabled` in `Dominion.ini`): which items it has and which are available, for one unit or for the whole selection, from a table of two 64-bit item sets per unit category (one unit, several units) adjusted per unit (allies to give a structure to, entering, repair, the toggle buttons' states), then shown by the original's `IsoShowPopupMenu`. Also the test whether the mouse is over a unit (every frame, from the display loop: the box for infantry and relays, the sprite's pixels otherwise) and whether a mouse press was a click or a drag (10 pixels).
-* The decompile gets the 64-bit item sets wrong in places (it puts the per-player bits 32-39 in the low word, and shows two 64-bit locals as four mixed ones); ours follows the assembly.
-* Original quirk: more than 15 items are not shown, only reported through `DebugStr`.
-* Checked: new `tests/game/popup.sh` (the menu without a unit, "Command Points", which needs a long right click on the ground: set, locate and remove the rendezvous and withdrawal points, the last two greyed while none is set; the Commander's menu; the selection's menu; all equal to the original's), the hover run, the unit state log, menu tour, Human mission 1, Alt+F4.
-
-### Part 20: a click or drag on the map (`click.c`, 7 functions, 0x10018711-0x10018edb and 0x10019b52-0x1001a434)
-What a left click or drag on the map does when the mouse button comes up: a drag selects the local player's units in the box (added to the selection with the add modifier); a click on the ground moves the selection there (with the marker effect; the order modifier places a structure instead where the selection can build); a click on a unit sells, repairs or upgrades it when the cursor is in that mode, adds it to or removes it from the selection, uses a single selected unit's special action on itself, links two structures of the same owner, has the selection guard it or detonate at it (order modifier), or hands it to each selected unit's order for that unit (part 21), and otherwise selects it alone (another player's unit goes into its owner's selection list).
-* A debug option (bit 2 of byte 0xeea) paints the clicked tile with a random ground tile; ours keeps it, with the original's `rand`.
-* The decompile drops the second argument (0) of the sell, repair and 0x1005b314 calls, and invents register arguments for two calls; ours follows the assembly.
-* Checked: the unit state log, Human mission 1 (its move click), the groups run (drag select; the poses of idle units differ from the original runs by about 250 pixels, as much as with this part kept original), the popup and hover runs, menu tour, Alt+F4. Not reached: clicks on structures, other players' units, the modifiers, structure links.
-
-### Part 21: a selected unit's order for a clicked unit (`orders.c`, 5 functions, 0x10018edb-0x10019b52)
-What each selected unit does with the unit the player clicked (called from `map_click` of part 20): board a vehicle or enter a structure with room (where the vehicle waits moves to the boarders' middle), go into a building of class 100 or make it the owner's choice (0xd6f9), the type 0x21 unit's order, an engineer's repair or capture of a structure, and attacking (also an own unit with Ctrl). Units ordered together start their action 2 ticks apart.
-* The decompile shows the attack order as fastcall with two invented register arguments, and leaves out an argument of the attack call (the callee reads only four, so ours passes four).
-* Checked: new `tests/game/orders.sh` (Ctrl+click: the infantry shoot the Recon to pieces; Alt+click on a soldier: "Guarding specified unit/structure"; equal to two original runs apart from the animated pool), the unit state log, menu tour, Human mission 1, Alt+F4. Not reached: boarding (no transport at the start of mission 1), entering buildings, engineers, the type 0x21 unit.
-
-### Part 22: the modifier keys, the random map generator (`mapgen.c`, 13 functions, 0x1001a434-0x1001b380)
-`IsoGetKeyModifiers` (the script asks which of Shift, Ctrl, Alt and the right button are down) and the unfinished random map generator `IsoGenerateMap` (see `HIDDEN_AND_UNUSED.md`): a new map, a ring of numbered object areas on a grid of 9x9-cell blocks, clusters of objects from per-terrain tables on the free cells, with the original's `srand`/`rand`.
-* Most of its functions are stdcall with more arguments than the decompile shows (it drops the seed, the block grid and the area count); ours follows the assembly. Four steps of the original that only return 1 or loop over nothing (0x1001aa18, 0x1001adbd, 0x1001ae15, 0x1001b050) and the debug print of the block grid are not hooked: all their callers are ours.
-* Checked: the unit state log, menu tour, Human mission 1, the orders run (Ctrl, Alt), Alt+F4. The generator itself is not reached (nothing in the tests calls `IsoGenerateMap`).
-
-### Part 23: sounds on the map, unit voices (`sound.c`, 7 functions, 0x1001b380-0x1001bd92)
-A sound placed on the map: full volume in the middle of the view, 3 per pixel quieter beyond half the view's width or height, panned by 6 per pixel from the view's left edge, and not played at all below 7500 (9000 in multiplayer); it goes to `WAVEPLAY.R32`'s `rdfPlayWave` through the original's import thunk. On top of it: a unit's voice (attack, selected, dying, moving and two more; a wounded soldier speaks its next recording; the file number comes from the unit type's table), general sounds (`gen800xx.wav`), and a weapon's firing and hit sounds by projectile or by weapon number. And `IsoGetSectorCoordinates`.
-* The function earlier parts called `tutorial_event` is the unit voice (`unit_voice`): an order makes only the first unit speak. Renamed in `action.c`, `combat.c`, `click.c` and `orders.c`.
-* The original reports missing waves through its debug printf, which returns at once in the shipped build; left out.
-* Checked: the orders run with the new `DOMINION_WAVE_LOG`: the same 59 waves with the same volume and pan as the original (voices, 24 weapon sounds with panning, interface sounds); the unit state log, menu tour, Human mission 1, Alt+F4.
-
-### Part 24: sector paths (`paths.c`, 7 functions, 0x1001bd92-0x1001c7c0)
-Helpers on top of the path finder (0x100c70bc) between sectors' middles: releasing a found path's nodes (reference counted, back to a free list), its length (the sum of the straight pieces, with the original's `hypot` and truncation), whether a path exists from a sector or a point to a sector, how far a straight run of sectors goes in one direction (recursive), and a flag bit of the map cell in a sector's middle.
-* The run in one direction also works out the slope between the two sectors as a float and never uses it; left out.
-* Checked: the unit state log, the Recon run, menu tour, Human mission 1, Alt+F4. None of the seven ran in those (a trace of the Recon run, and the earlier trace of the menus and mission 1): probably the AI of later missions.
-
-### Part 25: tile background and tile library, map editor helpers (`mapedit.c`, 7 functions, 0x1001c7c0-0x1001d92f)
-Making the engine's tile background from the map's cells, freeing the map arrays, loading a tile library (`.TL2`: an 18-byte "TLX" header with the tile count, then the tiles; all of it or only listed tiles) and freeing it, `IsoUnloadMaskSubSystem`, and two map editor functions: `IsoCompileTileLibrary` (writes a tile list resource's tiles into a library file) and `IsoAutofillMap` (random tiles from a range, none equal to its upper or left neighbours, seeded from the clock; it uses the map width as the row stride for the neighbours, also where the map's rows are wider).
-* `IsoClearScreen` (it only returns 0) is too short to hook and stays original.
-* Checked: menu tour, Human mission 1, Alt+F4, the unit state log. A trace of the mission run shows none of the seven running (the scenario loader of part 26 loads tiles its own way).
-
-### Part 26: a new map (`createmap.c`, 1 function, 0x1001d92f-0x1001e25a)
-`IsoCreateMap`, run for every mission: the view's size in cells for the screen width (tables for 640, 800, 1024 and 1280) and the map size (32-256 by 64-512 cells), the row shifts, the cell size (64 x 32 pixels) and its logarithms, the map's pixel size and middle, clearing objects, units and the old map, the map and object arrays, the scenario's tiles (or the editor's autofill), the path finder and the AI.
-* The decompile drops the fourth argument of the tile read (the tile count, 0xcda2); ours follows the assembly.
-* Checked: the unit state log (one run equal to an original run to its end, tick 1681), menu tour, Human mission 1, Alt+F4. Only the 640-pixel table and mission 1's map size are reached.
-
-### Part 27: loading a scenario (`scenario.c`, 2 functions, 0x1001e25a-0x10020b81)
-`IsoLoadScenario` and the 10 KB loader behind it, run for every mission. A `.wxm` or `.wxp` file: a 0x80-byte header ("WXM"/"WXP", version, map size, tile set, offsets and sizes of the parts), the map's cells, the tiles (from the tile set's library, or embedded in the file), the objects (record layouts for versions 0, 1 and 2-5), and the AI's choke points (versions 3-5: points with their cells, the links between them, and a grid). Afterwards the cells' temporary bits are cleared, and in the editor (the engine started without sprites) tiles over 22000 are repaired ("Repairing corrupted map...").
-* All 105 shipped maps are version 1.5. Versions 3 and 4 differ only in how points and links are stored (version 3 points have 6-byte cells; versions 3 and 4 links have 10 points, version 5 links 20).
-* Original quirks kept: version 1 objects are counted as 12-byte records but stepped through 48 bytes apart (reading past the buffer); version 3 recomputes the points' cells when the previous map's grid was 0x8000 bytes or more; two arguments carry the header's address in their high halves.
-* The loader calls several helpers of the original that are still original: the tile set's library (0x10023657, 0x10023b04, 0x10023559), the choke point set-up (0x10098542, 0x10098970, 0x1008de00, 0x10098dd4).
-* Checked: the unit state log (equal to an all-original run made at the same time, both 847 on a busy machine), Human mission 1 (4_moved pixel-identical), the orders run, menu tour, Alt+F4.
-
-### Part 28: map cells and tiles for the scripts (`maptiles.c`, 7 functions, 0x10020b81-0x10020bea, 0x10021667-0x10021c65)
-`IsoRescanMap` (run by the scenario loader: clears the cells' top byte and marks which cells block, the edge and cells of blocking tiles), `IsoGetTile`, `IsoSetTile` and `IsoSetTileSet` (only in the editor or without sprites; otherwise they return 1 and do nothing), `IsoSetTileLib`, clearing the object map's marks, and `IsoMessageBox`.
-* Original quirk kept: the cell checks allow x equal to the map width and y equal to its height (one past the end).
-* Checked: the unit state log (980/990), Human mission 1, Alt+F4.
-
-### Part 29: the tile background's view, obstructions (`maptiles.c`, 3 functions, 0x10021c65-0x100221d9)
-`IsoResetTileSet` (in the game it only sets the tile background's flags: show blocking cells, or the local player's view; in the editor it fills the background with the cells' tiles and, as debug colours, their marks), `IsoGetObstruction` and `IsoSetObstruction` (a cell's object-map word; whether it blocks).
-* Checked: the unit state log (950), Human mission 1, Alt+F4.
-
-### Part 30: the map file list (`filelist.c`, 3 functions, 0x100221d9-0x100229d0)
-`IsoBuildFileList` (all files matching a pattern) and `IsoBuildFileListIni` (only those an ini file lists as "<key>1".."<key>n"), for the menus' map and mission lists: 0x104-byte names, sorted with the original's `qsort` and comparison (0x1004e9d2), so the order stays the same. A multiplayer client keeps the list it has.
-* Checked: menu tour, the unit state log (970), Human mission 1, Alt+F4.
-
-### Part 31: map file info (`filelist.c`, 4 functions, 0x100229d0-0x10023185)
-`IsoGetWXPInfo` (for the map lists: a map's header, its title, tile set, number of players and size, whether it is a .wxm; a multiplayer client compares the host's map with the header it got, and returns 0 only when it lacks the file), `IsoGetSDLFilenameIndex` (the current scenario's place in the list), `IsoFreeFileList`, and a map file's info by path.
-* Checked: menu tour, Human mission 1, the two-player chat run (both players reach the match; the joining player's screenshot is garbage in that test also with the original), Alt+F4.
-
-### Part 32: the mask and tile libraries (`tilelib.c`, 4 functions, 0x10023185-0x10023ee6)
-`IsoLoadMaskLibrary` (the fog masks, a "TLX" file; a mask of odd size is followed by a padding byte, moved in with the original's `memmove`), loading the scenario's tile library (a "TL2" file of 0x444-byte tiles: all, or the ones the map uses), freeing it, and the tile background the engine draws (tile numbers, mask list, map and object map). All run for every mission; the scenario loader and `IsoCreateMap` now call ours.
-* Original quirk kept: when the mask list cannot be allocated, the file stays open.
-* Checked: the unit state log (970), Human mission 1 (fog and tiles), menu tour, Alt+F4.
-
-### Part 33: script file commands, small AI callbacks (`filelist.c`, `aiglue.c`, 7 functions, 0x10023ee6-0x100241a0)
-`IsoRenameFile`, `IsoDeleteFile` (optionally in the save folder) and `IsoGetMapFilename` for the scripts (the first two take the state from the global, not from their first argument, as the original does), and four functions of the AI's callback tables: calling a callback with 0-4 more arguments, a debug log line (silent in the shipped build), setting an AI player's value at 0x6a, and passing a unit order on.
-* Checked: the unit state log (970), Human mission 1, Alt+F4.
-
-### Part 34: AI script commands (`aiglue.c`, 10 functions, 0x100241a0-0x10024acc)
-Ten commands of the AI's scripts: they find an AI player's group or task (tasks are 0x74-byte records at 0x1018b600, players 0x143-byte records at 0x1018b604), add tasks, hand groups orders, and mark tasks done. They only glue the AI's own functions together, which stay original; their names are by address until the AI is worked out. The debug log lines between them are silent in the shipped build; the name lookups for those lines are kept.
-* Checked: the unit state log (970, with an all-original run at the same time 980), Human mission 1, Alt+F4. None of the ten ran in the earlier trace.
-
-### Part 35: more AI script commands (`aiglue.c`, 10 functions, 0x10024acc-0x1002511b)
-Ten more: marking an AI unit record, setting values of an AI player's first task of a type, orders with a value to an AI player's squads (0x130-byte records at 0x1018b608: the main one, the first, all, or those of a type), and setting the squads' mode (1-4 as 3, 4, 5, 2). 0x10024b57 runs in mission 1.
-* Checked: the unit state log (ours 847 with an all-original run at the same time at 656: a busy machine), Human mission 1, Alt+F4.
-
-### Part 36: AI script commands, the editor's AI temp files (`aiglue.c`, 10 functions, 0x1002511b-0x10025747)
-Six more AI script commands (an AI player's group leader of type 0x14 or 0x19, an idle unit of a type, and orders passed on), the map editor's AI temp files ("_AITemp<n>.txt") and `IsoInitMapEditAITempFiles` (the editor's AI defaults per player), and sorting the AI's table of 201 names (with the original's `qsort`).
-* Checked: the unit state log (952, one run equal to an original to its end), Human mission 1, Alt+F4.
-
-### Part 37: the scenario description in text form (`sdl.c`, 2 functions, 0x10025747-0x10026aac)
-`IsoLoadSDLFile` and its parser: a scenario description as text (`.sdl`, the form the map editor writes). The shipped missions come as compiled `.sdc` files, which `IsoLoadSDCFile` (0x1002d4de, with 0x1002cf1c) reads instead, so this parser does not run in the game. The text file is read twice (the first pass counts the command lines and allocates 0x5a-byte records, the second parses them). A line loses its blanks (not inside quotes or text), quotes and comments (`/`, `;`); its first word is looked up among 64 commands (type, subtype, number of values, how many are required), the values are numbers, names from the AI's sorted table of 201 (binary search), or strings; commands of type 0x32 and 0x3c start a block of text lines (the briefing, collected at 0x1860). With `check` each record is checked as it is read (0x10028603) and the mission is then started (0x10048270). The map editor also copies the AI rule sets (`DEFRULESET`) to its temp files. A multiplayer client loads the host's description with another loader (0x1002cf1c, still original).
-* All C runtime calls are the original's (the files are the original runtime's FILE objects, and `strtok` keeps its state there).
-* Original quirks kept: the record before the first is read for a text line's type; an empty line takes no record; in the editor the AI temp file is closed again on every line of the second pass.
-* Checked: the unit state log, Human mission 1, menu tour, the two-player chat run, Alt+F4, all unchanged; but none of them runs this parser (an earlier note here said otherwise: a trace shows only the `.sdc` loader running).
-
-### Left for later: the map editor's saving (0x10020bea `IsoSaveScenario`, 0x10026aac-0x10028603)
-Saving a map from the editor: the map file (`IsoSaveScenario`) and its scenario description, written as text (build info, briefing, players with race, colour, tech level and resources, terrain analysis, energy wells, the units grouped into bases and groups; 0x10026aac with a sort comparison 0x10028308 and 0x10028549). Nothing in the tests can reach the editor, so these stay original until it is known whether the editor can still be started (see `HIDDEN_AND_UNUSED.md`).
-
-### Part 38, step 1: the scenario record executor, main records (`sdlexec.c`, 0x10028603)
-The executor (16.7 KB) carries out one record of the scenario description; `IsoLoadSDCFile`'s loader runs it for every timer, hot spot and settings record of a mission. Ported a part at a time: our function handles the subtypes rewritten so far and hands the others to the original's code through a trampoline (its 9-byte prologue, then a jump past the hook). Step 1: the main records (subtype 0): timers (`TIMER_EVENT`), hot spots (sector flags per player), the briefing's line count, the cinematics, the briefing's wave, designer, version and date.
-* Checked: the unit state log (970), Human mission 1, Alt+F4. Mission 1 has one timer-free set of main records (types 0x28-0x50).
-* Step 2: `ADD_UNIT` (subtype 10, 45 of mission 1's records): player, type, direction, mode, damage (1000 a flag, 2000 half health, 3000 a quarter), position, count, difficulty (0-2: from that difficulty on, 3-5: only at difficulty 0-2) and two values for the unit; in multiplayer the host sends the units instead; the wall pieces placed one after another are linked; the editor keeps the difficulty and mode with the unit. Subtype 5 does nothing. Checked: the unit state log (970, as an all-original run at the same time), Human mission 1, Alt+F4.
-* Step 3: subtypes 20-130: `ADD_APC_UNIT` (a unit with fewer settings), `ADD_OBJECT`, game won and game lost (a timer 0x30 ticks later calls the original's end-of-game handler), `LOAD_MAP` (our scenario loader), `SET_TECH_LEVEL` (21 and up mean 13), `PLAYWAVE` (one of the local player's announcements), showing a text, and three that only write to the debug log (transport link, load description, maximum game time). Mission 1 uses `LOAD_MAP` and `SET_TECH_LEVEL`. Checked: the unit state log (951), Human mission 1, Alt+F4.
-* Step 4: subtypes 120-200: `SET_OBJECTIVE` (values for the unit at a place), `SET_COMPUTER_PLAYER` (with its posture), `SET_PLAYER_RACE` (also the player's name, "Human (AI)" and so on for computer players, and its alliance with itself), `SET_PLAYER_COLOR`, `SET_MAX_PLAYERS`, `SET_MEN_MATERIAL` (set, none or add; per difficulty when given; the editor keeps all six values), `SET_NEXT_SCENARIO`, `SET_DEBUG_LEVEL` (the debug bits at 0xeea). Mission 1 uses the player settings. Checked: the unit state log (950 and 857; an all-original run at the same time 970), Human mission 1, Alt+F4.
-* Step 5: subtypes 210-310: the AI's records (`DEFRULE`, the rule's settings, its end, `DEFGROUP` with the player's next group number, the group's end; they go to the AI's set-up function 0x100e1073, which needs the AI started first), linking energy walls, enabling, disabling and destroying (timers, a unit), and two more records handed to 0x1004b03a and 0x1004b119. Mission 1 uses all but the timers and destroying. Checked: the unit state log (847 twice, with all-original runs at the same time at 491 and 656: a busy machine), Human mission 1, Alt+F4.
-* Step 6, the last: subtypes 320-660: convoys and patrol paths (way points from the record), following a unit, `DEFBASE` with the player's next base number and the base's end, default objectives (164 pairs), changing a unit's owner or objective values (by objective number or place), uncovering fog (around a place or the units of an objective; the player argument's high half is the unit's address, as in the original), `ADD_ENERGYWELL` (a bad one only warns), alliances, entry points, the game's end condition, and the countdown display (shown for n seconds, hidden). An unknown subtype gives the original's "UNDEFINED SUBREC" message. The trampoline to the original is gone: the whole executor is ours. Checked: the unit state log (867, with an all-original run at the same time at 847), Human mission 1 (it uses the patrol path, energy wells and the end condition), the two-player chat run (the joining player in the match), Alt+F4.
-
-### Part 39: the description's getters, energy wall links (`sdcget.c`, 5 functions, 0x1002c74e-0x1002cbfa)
-For the scripts: a briefing line, the briefing's wave, a cinematic (appended to a variable) and the next scenario's name; and linking two energy wall towers by their places (the `ENERGYWALL_LINK` record: the towers must be aligned and the line free; both towers' power is checked first). The first three run in mission 1 (briefing).
-* Checked: the unit state log (867), Human mission 1 (briefing and pause screens), Alt+F4.
-
-### Part 40: loading the compiled scenario description (`sdcget.c`, 2 functions, 0x1002cf1c-0x1002d589)
-`IsoLoadSDCFile` and its loader, run for every mission: the `.sdc` file (a 0x18-byte header with the record count, then 0x5a-byte records), read whole; the timers, hot spots and settings records are carried out by the executor of part 38, the lines after the briefing record are collected as the briefing, and the mission is started (0x10048270). A multiplayer client without the host's file reads its text form (part 37) instead. The editor's writing of `.sdc` files (0x1002cbfa, `IsoSaveSDCFile`) stays original with the rest of the editor's saving.
-* Checked: the unit state log (one run equal to an original run to its end, tick 1677), Human mission 1 (4_moved pixel-identical), Alt+F4.
-
-### Part 41: the scenario's timers and events (`events.c`, 11 functions, 0x1002d589-0x1002e6f7)
-The mission's events: timers (32 slots of 0x1a bytes, kept sorted by time with the original's `qsort`; a due timer runs its callback, such as the end of the game or units leaving a destroyed building, or the records after its `TIMER_EVENT` record, with the AI players held meanwhile, and is set again when it repeats), hot spots (a unit entering a flagged sector runs the records after the first matching `HOTSPOT_EVENT` record, clearing its sectors when it fires once), event counters (type 0x1e records counting down, for example when a group's leader dies), enabling and disabling timers, destroying the units of an objective, and the map information of `.sdc` files for the menus (`IsoGetSDCInfo`). The records "after" an event are those up to the next record of the same type and subtype.
-* Original quirks kept: a repeating callback timer is set again with its arguments read from its slot after the slots were cleared and sorted; `IsoGetSDCInfo` returns the stack's contents as the map information when a multiplayer client lacks the file.
-* Checked: the unit state log (867, with an all-original run at the same time at 847; a trace shows the event counter and the timers running in its fight), Human mission 1, Alt+F4.
-
-### Part 42: `IsoProcessSDCRecord` (`sdcget.c`, 1 function, 0x1002e6f7)
-For the menus: looks through the description's records of a type for player 0's race, the next scenario or the cinematics.
-* Checked: the unit state log (858, with an all-original run at the same time at 656: the machine had just started), menu tour, Human mission 1 (normal after the start-up load was over), Alt+F4.
-
-### Part 43: `unit_action_tick2` (`step.c`, 1 function, 0x1002e8e0)
-The second variant of a unit's action each tick, a sibling of `unit_action_tick` (part 5): it chooses the next action when the current one's steps are used up, then takes one step. Unlike the first variant, its units keep no place on their cell. It has timers at 0x1b3/0x1c9 and turns with the 0x13/0x14 turning animations, using three [to][from] direction tables (0x1015b5a0, 0x1015b5e0, 0x1015b620). Types 0x24 and 0x27 only move on even ticks. Added `SpriteHitDetect@20` to the engine imports.
-* Checked: the trace shows the unit state log run reaches it. Unit state log at 847, with an all-original run at the same time at 656. Human mission 1 and Alt+F4 also checked.
-
-### Part 44: `unit_path_next`, `unit_action_done` (`step.c`, 2 functions, 0x10030760-0x100313d0)
-* **`unit_path_next`:** moves the unit on to its next path point, using the order records at I(0x1984). The next record is at +0xe; -1, -2, -3 and 0 end the path, and then the unit stops with the fitting animation. With `set`, it also takes the point's position (+4/+6), facing (+9) and waiting time (+0), turns towards the point and, in multiplayer, sends the new path for the local player's units.
-* **`unit_action_done`:** chooses the action that follows a finished one in `unit_action_tick2`. When there is still turning to do, it picks a turn on the spot (0x13/0x14, or 0xd-0x10 when the animation record allows the long way round).
-* Checked: the trace shows the unit state log run reaches both. Unit state log at 950 and 950, the full range two original runs share. Human mission 1 and Alt+F4 also checked.
-
-### Part 45: the network flags (`netflags.c`, 5 functions)
-From the network code (from 0x100313e0 on), only the parts every game runs: `net_delay` (0x1003f390: the two counters 0xd857 + 0xd86b, read under the network lock while the network thread runs; the due tick for a path point sent to the others) and `IsoSetServerFlag`, `IsoGetServerFlag`, `IsoSetNetworkPlay`, `IsoGetNetworkPlay` (stdcall). The rest of that range is left original for now (see Open items).
-* Checked: unit state log (847), Human mission 1, Alt+F4, and a two-player match (`tests/game/chat.sh`: both players in the match; the chat shots came out as garbage, the same as with these functions original).
-
-### Part 46: more of the network code every game runs (`netflags.c`, 6 functions, 0x10045c72-0x10047322)
-* **`net_pump` (0x10045c72):** hands up to 256 received network messages a call from the ring buffer at I(0x1ac7) to the message handler 0x100443d3 (still original), under its lock. When starting or joining a game failed, it says so in a message box and leaves the game with an engine message. With the `IsoKaboom` flag (0xe020) set, it crashes on purpose by copying from address 0, as the original does.
-* **`IsoInitCRCCheck`:** the CRC32 (WAVEPLAY's ordinal 48, `calc_crc32`) of five tile and mask libraries, which the players compare before a network game.
-* **Small ones:** `IsoInitSDLShowText`, `IsoGetWXPInvalid`, `IsoDebugScriptMessageProc`, `IsoInitNetworkSprites`.
-* Checked: unit state log (867), menu tour, Human mission 1, Alt+F4. Also a two-player match: the host shows both chat lines, the joiner's first shot came out as garbage (as often), and both later shots show the match.
-
-### Part 47: the terrain analysis' set-up and the scenario's AOAs and key terrain (`terrain.c`, 10 functions)
-The AI's terrain analysis (0x10048270-0x1004b181) finds corridors, key terrain ("KT"), areas of approach ("AOA") and base locations on the sector grid. The shipped missions give their AOAs and key terrain as scenario records instead (`sdl_exec` hands them to `sdl_aoa` 0x1004b03a and `sdl_kt` 0x1004b119). Ported: those two; the set-up and teardown (`ta_init`: the corridor width and nearness limits from the grid size; `ta_free`; and 0x10049720, which clears a 0x800-byte table and which Ghidra misnamed `AfxResetMsgCache`); AOAs (`aoa_new`, `aoa_add_sector`, `aoa_free`); and key terrain (`kt_add`, which does nothing when one of the same type lies within `ta_near` sectors, and `kt_find`). The analysis' state stays in the original's data (0x10139e60-0x10139e84), and its lists use the original's list library (0x100c9cf0-0x100ca30a).
-* Checked: the trace shows the unit state log run reaches all of them except `ta_run`. Unit state log at 952/953, the full range. Human mission 1 and Alt+F4 also checked.
-
-### Part 48: the AI's task pool (`aitasks.c`, 12 functions, 0x1004baf0-0x1004c950)
-Tasks are 0x74-byte records (G(0x1018b600)). Each AI player (G(0x1018b604), 0x143 bytes each) keeps its tasks in a doubly linked list (list 7, through the original's player-list helpers 0x100e2e62-0x100e2f15); the free tasks are linked from the players' block +4. `ai_run_tasks` (0x1004be3b) is one AI turn: each of the player's tasks takes a step (`task_step`), and when a task's steps are used up its handler runs (`task_run`, by type: 16 handlers, still original). A task without the repeat flag (+0x20) then finishes (0x1004c1bf, still original). The turn's time goes to the AI's timing log. Also `task_new` and `task_link`, and the getters and setters.
-* Checked: the trace shows the unit state log run reaches `ai_run_tasks`, `task_new`, `task_link`, `task_step` and `task_run`. Unit state log at 858 and 951. Human mission 1 and Alt+F4 also checked.
-
-### Part 49: the AI's targets and squads (`aisquads.c`, 10 functions, 0x1004c950-0x1004d392)
-Squads are 0x130-byte records (G(0x1018b608)), targets 0x120-byte records (G(0x1018b610): +0x1c the owner, +0x20 the unit, +0x90 + player * 4 each player's squad that attacks it). Each squad keeps its targets in a list (+0x24 first, +0x28 last), through the original's per-player list helpers 0x1007225e-0x10072505.
-* **The functions:** `ai_assign_targets` gives each target the player knows a squad (`target_assign`). It skips targets of allies and dead units, and, with the AI's fog flag (+0xa2c), unspotted ones. It takes the first squad of list 4 (units) or 5 (structures) that can hit the target (`squad_find_for`, `squad_can_attack`), or a new squad. Also `squad_add_target`, `squad_drop_target`, `target_tell_players`, `unit_attacked_by`, and `unit_tile_value`.
-* **`ai_set_lethality`:** the summed squad strength scaled by the difficulty: none, x1.2 on the x87 truncated as `__ftol` does, x2, or x3.
-* Checked: the trace shows the unit state log run reaches all of them except `unit_attacked_by`. Unit state log at 952-1002, the full range. Human mission 1 and Alt+F4 also checked.
-
-### Part 50: neighbour offsets, external tables, cel offsets (`tables.c`, 6 functions, 0x1004e360-0x1004ea01)
-* **`map_neighbour_offsets`** (0x1004e360, formerly `map_reset_objects` in `createmap.c`): the cell offsets of the eight neighbours for the map's row length, in the original's tables at 0x1017c4f8-0x1017c574.
-* **`IsoLoadExternalTable`** (stdcall): loads a text file of comma-separated numbers into an engine resource's array (layers x rows x columns of ints). Spaces are dropped, `;` or `/` starts a comment, empty lines are skipped, and values starting with a letter leave the entry as it was. It reads line by line with `mmioSeek`/`mmioRead` and needs CR LF line ends.
-* **Small ones:** `IsoSetCelOffset` (stdcall, moves two cels' offsets), `IsoFileExists`, `IsoGetShortUnitTypeString` (15-character names per race from a table at 0x1013b548), and the file list's comparator 0x1004e9d2 (`strcmpi`).
-* Checked: unit state log (952-970), menu tour, Human mission 1, Alt+F4. Coverage from `live.txt` (map offsets, the external tables and the comparator run; `IsoFileExists`, `IsoGetShortUnitTypeString` and `IsoSetCelOffset` are not reached).
-
-### Part 51: health bars (`healthbar.c`, 3 functions, 0x1004ea01-0x1004f45a)
-Each unit has two small 8-bit DIBs (+0x90/+0x94) appended to its sprite as cels (+0x8c/+0x8e; for types 0x30-0x37 to the turret's sprite). They hold the health bar and, for the local player's units that have them, a row of pips above it (6x8 pictures, full or empty: the counts come from the type at +0xe0 and +0xf3, or for class 0x30 from the type's +0x28 and +0xdc divided by the tile record's +0x1c).
-* **`unit_health_bar` (0x1004ebe6):** draws the bar. Network games use the palette's last four entries; single player uses 10, 0x4f, 0x77 and 0xdd, with the missing part in the high colour above half health and the low one below. With `hit` set, a unit at half health or less reports the damage, once every 500 ticks (+0x1b3). It was named `unit_selected` in five files and has been renamed.
-* **`unit_health_bar_init` (0x1004ea01):** creates the two DIBs. It was named `unit_set_frame` in `unit.c` and has been renamed.
-* **`unit_set_report_kind` (0x1004f34e):** sets the report kind +0x1bd (0x46 for structures, 0x40 for types 0x28-0x2f). It was named `unit_clear_path` in `unit.c` and has been renamed.
-* Added `SpriteDibCreate`, `SpriteAppendBitmap` and `SpriteGetNumCels` to the engine imports.
-* Checked: unit state log (952-990), Human mission 1, Alt+F4, and the orders test (`orders.sh`), whose shots came out pixel-identical to an original run.
-
-### Parts 52-54: the radar, and small script exports (`radarmap.c`, `exports.c`, 15 functions, 0x1005077d-0x10052df4)
-The radar has a sprite (I(0xbf1e)), a background DIB (I(0xbefe)), a fog DIB (I(0xbf02)) and a third DIB (I(0xbf06)) whose size sets the centre. The pitch is I(0xbf22); the scale is I(0xd70d)/I(0xd732), map pixels per radar pixel; the aspect ratio I(0xd733) is a float.
-* **Dots:** `radar_plot` (2x2, formerly `unit_sound_stop` in `loop.c`) and `radar_plot_object` (4x4 framed: own player 0xdd, allied 0xbe, enemy 0x77; network games use each player's colour).
-* **Scale:** `radar_set_scale` (formerly `map_reset_view` in `createmap.c` and `scenario.c`). An aspect ratio between -1.15 and 1.15 counts as 1. The original tests the aspect with the x87's "equal" flag, which a NaN also sets, and ours keeps that.
-* **The background:** `IsoCreateRadarBgndBitmap`. Each radar pixel takes the colour of its map cell's tile from the scenario's `.TLH` file (the `.TL2` name with H), and the fog DIB keeps the cells already cleared. Also `IsoSetRadarBitmap`, and `IsoUpdateRadarFogBitmap`, which clears the fog where the map cells carry a player's seen bit.
-* **The view box:** `IsoCreateRadarScreenArea`. Its size comes from the screen and the map on the x87, truncated as `__ftol` does, and divided by `fabs` of the aspect. Its corner colour is 0x5b for scenarios 0-3; the original leaves it unset for others.
-* **Exports** (`exports.c`, all stdcall): `IsoGetUnitString`, `IsoCalcSliderPosition` and `IsoCalcSliderStartItem` (x87, 64-bit loads of the unsigned values), `IsoGetDibDimensions`, `IsoSetRace`, `IsoGetRace`, `IsoCampaignInfo`.
-* Checked: the trace shows the unit state log run reaches all of them except `IsoGetUnitString` and the sliders. Unit state log 847-990 (an all-original run at the same time: 952-990), menu tour, Human mission 1, Alt+F4. In the two-player match the radar looks like the original's, but empty (see Open items).
-
-### Part 55: the status line, scrolling the view, small exports (`status.c`, 6 functions, 0x10053e3b-0x10054b89)
-* **`status_text` (0x10053ef5):** the status line at the bottom of the screen. It is drawn into the status DIB with BmpFont's `BFDrawTextShadow` (through the original's import, as in part 4) from a script variable, then the status sprite gets the redraw message (0x101572c0). The text is shown for `ms` milliseconds; with NULL the DIB is cleared. The callers in four files used it through `ORIG`.
-* **`view_scroll_to` (0x100549b0, formerly `view_follow` in `loop.c`):** sets the engine's scroll position for a map point, offset by half the view, with an odd x made even. It also sets the view's edges and updates the radar's view box.
-* **Small ones:** `IsoMouseInScrollRegion`, `IsoDebugStrIntf`, `IsoMemUsed` (`MemMgrSize`, added to the engine imports), `IsoSetGameState`.
-* Checked: unit state log (952-990), Human mission 1, Alt+F4, and the orders test, whose status line ("Guarding specified unit/structure") matches the original. The only difference is the crater's animation, which varies between runs. The trace shows the state log run reaches `IsoMemUsed`, `IsoSetGameState` and `view_scroll_to`.
-
-### Part 56: players, alliances, ground marks (`players.c`, 10 functions, 0x10055def-0x10056feb)
-* **`ground_mark` (0x10056837):** puts a crater on a free map cell, picked with `srand(seed)` and `rand() % 5`: 0x3d-0x41 for big ones, 0x37-0x3b for small ones. Cells whose tile takes no marks (0x100f34a5) are skipped. Afterwards the screen is redrawn there.
-* **Exports:** `IsoSetSpriteMerge` (`SpriteSetMergeDefault`, added to the engine imports), `IsoSetMissionEndCallback`, `IsoSetDifficulty` (0-2, otherwise 1), `IsoSetNumPlayers`, `IsoGetNumPlayers`, `IsoEnableAlliances` (when off in a network game, every player is allied with itself only).
-* **Callbacks:** the two unit-kill callbacks 0x10056276 and 0x1005629c, and the game-over timer callback 0x100562c2.
-* Checked: the trace shows the unit state log run reaches six of them, including the game-over timer and the ground marks. Unit state log (952-990), menu tour, Human mission 1, Alt+F4, orders test (only the crater animation differs).
-
-### Part 57: the interface's spoken messages (`intfwave.c`, 5 functions, 0x10057deb-0x1005833c)
-The interface speaks waves "int_%04d.wav" (0-99), one at a time from a queue of four kept in the original's data (0x1017c518: the wave, and the wave playing; -1 when empty).
-* **`player_announce` (0x1005810f):** speaks a message to the local player, at once or queued. A message already waiting is not queued twice. Six files called it through `ORIG`.
-* **`IsoIntfWaveQueueDone`:** when a message is done, the queue moves up and its next message starts.
-* **Also:** `IsoAddIntfWaveToQueue`, `IsoJustPlayTheDamnWaveFile`, and the queue's reset 0x10057f48.
-* Checked: unit state log (952-981), Human mission 1, Alt+F4. The orders test with `DOMINION_WAVE_LOG` played 59 waves, as did an all-original run, and the 20 interface messages are identical, volume and pan included. One weapon wave differed: the orders test runs on real time, so its fight varies a little between runs.
-
-### Part 58: text sprites, preloading, special units, random numbers (`misc.c`, 8 functions, 0x10058a73-0x1005c073)
-* **`IsoHideTextSprites`:** hides the scenario's "show text" sprites and, in network games, the five chat sprites.
-* **`player_preload_units` (0x1005a67b, formerly `player_tech_changed` in `sdlexec.c`):** loads the resources of the units the player's race can build at its tech level.
-* **`player_replace_d6cb` and `player_replace_d6f9` (formerly `player_unset_*` in `buttons.c`):** a player's special unit (types 0x50-0x53, or types 0x38-0x3a in action 'E') is replaced by another that fits, or cleared, when it goes.
-* **`path_unescape` (0x1005bfc2, formerly `path_fix` in `filelist.c`):** turns "\\" into "\".
-* **Small exports:** `IsoRand` (lo + `rand()` mod the range), `IsoBriefingScreen` (`RtSetBriefingScreenStatus`, added to the engine imports), `IsoInBriefingScreen`.
-* Checked: the trace shows the unit state log run reaches all of them except `IsoRand`. Unit state log (952-990), menu tour, Human mission 1, Alt+F4, and the orders test, identical to one of the original runs in three of four shots.
-
-### Part 59: what comes out of a destroyed unit (`eject.c`, 1 function, 0x10059be0)
-`unit_eject`, called from `IsoDeleteUnit`.
-* **A vehicle with seats** (type +0xe0, passengers at +0xf3, linked through +0xf6): its passengers are put out around it in turning directions and attack the unit that killed it (+0x18b) unless allied. A passenger dies if the vehicle's cell is taken, and passengers in a turret (types 0x30-0x37) die with it.
-* **A structure** (types 0x40-0x83, not class 0x5c): leaves survivors from its type's list of up to four kinds and counts (a nibble each, in +0x2c or +0xc of the type by its level). They are added through `IsoAddUnit`, or `IsoRequestAddUnit` in network games, and face away from the killer or in a random direction.
-* **Faithfully kept:** the original tests a second argument without effect. Unit ids passed on carry the upper half of a unit's address, as the original's registers did.
-* Checked: the trace shows the unit state log run reaches it (which branch is not known). Unit state log 952-1001, Human mission 1, Alt+F4, and the orders test (the Recon destroyed): identical to one of the original runs in two shots, and in the other two only the crater animation differs.
-
-### Part 60: races, tab sets, graphics quality, the copy protection (`prefs.c`, 8 functions, 0x1005c5b7-0x1005d140)
-* **`IsoResetPlayerRace`:** changes all of a player's units to another race's types (type = class + offset).
-* **`IsoGetTabsetParms` and `IsoSetTabsetParms`:** two banks of 0x1c-byte records at iso+0x8ea, each a value and five parameters; value -0x29a clears both banks.
-* **`IsoSetGraphicsQuality`:** levels 1-3, giving the engine's two switches 1/1, 1/0 or 0/0 (`SpriteSetGraphicsQuality`, added to the engine imports).
-* **`IsoCopyProtection`:** switched off; see `HIDDEN_AND_UNUSED.md`. The `rand()` call it makes is kept, since it moves the random numbers.
-* **Also:** `IsoSetTextEntryFlag`, and the two `fabs` helpers 0x1005d110/0x1005d0f0, which return on the x87 stack (ours return `long double`).
-* Checked: the trace shows the unit state log run reaches the tab sets, graphics quality, copy protection and `fabs`. Unit state log (952-990), menu tour, Human mission 1, Alt+F4.
-
-### Part 61: the AI's building turn (`aibuild.c`, 2 functions, 0x1005d7c1-0x1005e5e0)
-* **`ai_build_turn` (0x1005d7c1):** a computer player's building turn. Its four build slots (+0x13f, +0x13b, +0x143, +0x147, for tab sets 3, 0, 1, 2) are freed (the task finished) when the tab set no longer has a building. Then its build tasks are tried by priority: 10, then 7-9, then 3-6; any that succeeds ends the turn. If tasks were found but none could start, it waits; otherwise it tries priorities 0-3.
-* **`ai_can_afford` (0x1005e4b6):** whether the player has the men (+0x10a) and materials (+0x10e) the next build asks for.
-* Left original: the task's own try 0x1005db67 (reached only through ours).
-* Checked: the trace shows the unit state log run reaches both. Unit state log (twice: 952-990), menu tour, Human mission 1, Alt+F4.
-
-### Part 62: the game window's message handler and the drag box (`wndproc.c`, 5 functions, 0x1005e5e0-0x100600b8)
-The plugin subclasses the engine's window; `iso_window_proc` (0x1005e5e0) sees every message first and passes on what it does not take.
-* **Keys:** Ctrl, Shift and Alt are read on every key and button message (0xd797, 0xd7af, 0xd79b). The script's keyboard hook (0xa1e) gets key presses as messages (kind 1); its text hook (0xa1a) gets typed characters; Alt+F4 goes to its exit hook (0xe094); F10 and Pause are swallowed. In a network game the host's Escape asks every player still in to leave.
-* **Mouse moves:** queued moves are merged into the last one. While Shift or Ctrl is held, waiting key presses other than digits, letters and 0x1b-0x2f are dropped. The cursor sprite follows the mouse, and an open popup menu follows it too.
-* **The right button:** a press notes the time. A release over the map selects the unit under the mouse and opens the popup menu for it (`popup_menu_open`), unless the click was shorter than `PopupClickLength` with nothing under the mouse, or the unit is another player's, or a selection mode is on. A release over an open popup chooses its item.
-* **The drag box** (0x1005f8c3, 0x1005fab2, 0x1005fb7f, 0x1005fe4b): starts on a left press inside the map's part of the screen, follows the mouse (kept inside that part), and moves as a whole while the right button is held. It is drawn with GDI by XOR (or by the engine under DirectDraw). On release it is ordered and handed to `map_click` and to the script's drag handler (a message of kind 6, with the box and Ctrl and Shift); Escape cancels it.
-* **Map editor:** with no sprites shown and a path being edited, mouse messages go to the editor's path handler.
-* Checked: the trace (popup test) shows all five are reached. Unit state log (952-953), Human mission 1, the orders, groups (drag box) and popup tests, menu tour, Alt+F4. In one groups run the right click deselected instead of opening the popup, like a later run of ours and an all-original run did not: which one happens depends on whether a frame (which sets the unit under the mouse, 0xd781) runs between the mouse move and the click.
-
-### Part 63: the drag box exports, paint hooks, keyboard hooks (`rubber.c`, 13 functions, 0x100600b8-0x10060700)
-* **`RubberBand`, `IsoRubberBand`, `RubberSetActiveBox`:** the script's drag handler, whether the map takes the mouse, and the part of the screen a drag is kept to. Switching off ends a drag going on; switching on hides the beacon directions and the power ring.
-* **The engine hooks:** 0x10060166 ends a drag when the engine switches the plugin off. 0x10060191 is the sprite paint hook: it redraws the drag box where the engine painted over it, then calls the hook that was there before. 0x1006025a is the map editor's paint hook.
-* **`IsoEditTextHook`, `IsoKeyboardHook`, `IsoExitGameHook`:** set the script's handlers. `IsoCtrlPressed` and `IsoShiftPressed` read the key state. `IsoSetIgnoreInputFlag` makes the window handler drop typed characters.
-* **0x10060521:** the map editor's path editing with the mouse: pick or add a point, drag it, drop it.
-* Checked (with parts 64-67): the trace shows the unit state log run reaches `RubberSetActiveBox`, `IsoRubberBand`, the paint hook, the keyboard and exit hooks and `IsoSetIgnoreInputFlag`. Unit state log (952-970, twice; one run 847), menu tour, Human mission 1, the orders, groups and popup tests, Alt+F4.
-
-### Part 64: the plugin's start and end (`plugin.c`, 4 functions, 0x10060700-0x10060d40)
-* **`RtLibInit`** (0x10060804) allocates the state block (0xe12f bytes). It then hands the engine the game-info hook (the tick function 0x100af179) and the paint hook. **0x100608c3** subclasses the window and looks up the other plugins (waveplay, netplay, bmpfont). It hands the network module the build's checksum and three `dominion.ini` settings (`SyncThreshold`, `NetworkPing`, `EnableTerrainAnalysis`; see `HIDDEN_AND_UNUSED.md`), seeds `rand()` from the clock and sets the window title to "Dominion".
-* **`RtLibFree`** (0x10060700 and 0x1006071d) undoes all of this.
-* The callbacks are passed at the original's addresses, so `DOMINION_ISO_ORIGINAL` still switches them.
-* Left original: the DLL entry's helper 0x10060cfd (it runs before the hooks are in place), and `WEP`.
-* A first version declared `SpriteSetPaintHook` cdecl; it is stdcall (the engine's `@16`), and the stack went wrong: a black screen from the start. Every call's stack fix-up in the original was then checked.
-* Checked: as part 63; the trace shows `RtLibInit` and the setup run.
-
-### Part 65: the first AI task handlers (`aitask1.c`, 10 functions, 0x10060d40-0x100616d4)
-Each handler is run by `task_run` for its task type; next to each is the function that creates that kind of task.
-* **Recon (type 1, 0x10060e41):** takes the player's recon squad, or makes one. It asks for recon units while the squad has fewer than wanted and the player has more men than the task's minimum, then sends the squad's units of types 0x1e and 0x23 out.
-* **Scanning for threats (type 0):** runs `ai_assign_targets`.
-* **Building (type 2):** runs `ai_build_turn`.
-* **Keeping up the base (type 0xb):** hands a target to the base squad and removes a unit of kind 0x10-0x13 there, then checks the base's buildings and repairs (0x10092c44, 0x10092ade).
-* **Type 0x16:** runs 0x100e3f0d between two debug prints.
-* Checked: as part 63; the trace shows all ten run in the unit state log run.
-
-### Part 66: building reserves (`aitask1.c`, 2 functions, 0x10062630-0x10062b12)
-* **Creating the task (0x10062630):** a reserves task (type 0xe) is made only if the player has none.
-* **The handler (0x100626bb):**
-  * At first it notes the player's men (at most 500) and takes the reserve squad.
-  * Later, a target it was given goes to the squad and is spread around the base (0x10093150, in turn over six places).
-  * When no building is under way and the player can afford one, it asks for the first unit kind from 0xe down to 0 (not 8) the player's race can build.
-  * Every tenth turn it reviews the squad (0x100933da).
-* Left original, not reached in the tests: the other task handlers from 0x10062b12 to 0x10066fac. These are types 7, 8, 0xd, 0xf and 0x10-0x15, with their creators (about 17 functions, 21 KB).
-* Checked: as part 63; the trace shows both run.
-
-### Part 67: the occupied-cells map, distances, unit boxes, effect frames (`threatmap.c`, 12 functions, 0x10066fac-0x10067abc)
-* **The occupied-cells map (0xe117):** a byte per map cell, 0-6, made when a scenario is loaded. Structures raise the cells they stand on (not unit types 0-7 and 0xc-0x17) and lower them when they go. Single cells can be raised (not cells flagged 1) and lowered. Reading a cell returns the upper bits the original's registers held, as the original did.
-* **Distances (0x10067620, 0x10067664):** `hypot` truncated, and the distance along the axes.
-* **`unit_screen_box` (0x10067690):** a unit's box on the screen, from its sprite's frame. Turrets are raised by their height.
-* **Effects:** a timer per effect (0x100677e6) runs its kind's step from a table at 0x10157154. 0x10067883 shows an effect's next frame, and its second sprite's.
-* Checked: as part 63; the trace shows all run except raising a single cell, lowering a unit's cells and the two distances.
-
-### Part 68: projectiles (`projectile.c`, 2 functions, 0x10067acc-0x10068ba2)
-A weapon's shot is an entry of the effects list (0x44 bytes) with a sprite of its own.
-* **Launching (0x10067acc):**
-  * The shot starts at the muzzle of the firing unit's current frame: the muzzle table (0x1988) is indexed by the facing and the frame, and mirrored sprites use the right side's frames for the left. Turrets add their mount offset (0x1964).
-  * It aims at a point or at a target unit.
-  * It gets a box around the aim point that counts as arrived: half the firer's accuracy radius, or twice the weapon's speed.
-  * Its flight time is three times the distance divided by the speed. Its heading comes from the firer's facing, through the tables at 0x10140578 and 0x10140588.
-  * The firer's cooldown and ammunition fields are updated, and the weapon's sound plays.
-* **Flying (0x10068286):**
-  * **Arriving:** if the target unit is still within 16 pixels of its box, it is hit, through its type's handler (table 0x101545c8). A random spread is passed with the hit: from the firer's accuracy, or from the weapon's spread when the firer has none. The random numbers are seeded from the firer's or the shot's serial number. Otherwise the ground is marked.
-  * **Running out:** when the shot's range or time runs out, the ground is marked as well.
-  * **Ending:** either way, the effect kind's end handler (0x10157158) runs.
-  * **On the way:** the shot speeds up to full speed, and guided kinds turn towards the aim point by at most their turn rate per step (3600 units to a circle). With trails on, every few steps a trail sprite is left.
-* **Faithfully kept:** unit and effect ids passed on carry the upper half of a pointer, as the original's registers did.
-* Left original: the empty 0x10067abc (16 bytes, too short to hook).
-* Checked: the trace shows both run in the unit state log run. Unit state log (952-1002, twice), Human mission 1, the orders test (fights; identical to one of the original runs in all four shots), Alt+F4.
-
-### Part 69: beams and explosions (`projectile.c`, 4 functions, 0x10068ba2-0x1006a268)
-* **Launching a beam (0x100692fe):**
-  * Like `projectile_launch`, the start is at the firing unit's muzzle; this code is shared as `muzzle_point`.
-  * There is no flight: the beam runs in a straight line from the muzzle to the aim point.
-  * Weapons without frames have no sprite.
-  * A firer hidden from view (unit +0x3e, bit 16) fires invisibly to players who are not its allies.
-* **The beam's step (0x10069be4):** the beam moves along its line with `SpriteLinePoint` (added to the engine imports), and a hidden firer moves with it. At the end, for kind 2, the target is hit if it is still within the weapon's spread of the aim point (measured along the axes). The kind's end handler then runs.
-* **Explosions (0x10069010, and 0x10069f63, which first notes the target's report kind):** the explosion sprite starts where the shot is, flipped by the firer's facing. It is noted in the target's attachment slot when the target has a free one, and its sound plays. The shot's entry is then cleared and freed.
-* Left original, not reached in the tests: 0x10068ba2, 0x10068c89, 0x10068e16 and 0x1006a268 (another shot end, with a callback).
-* Checked: the trace shows all four run in the unit state log run. Unit state log (952-1002, twice), Human mission 1, the orders test (identical to one of the original runs in all four shots), Alt+F4.
-
-### Part 70: instant hits, area damage, attack checks, effect sprites (`weapons.c`, 6 functions, 0x1006ab64-0x1006be2a)
-* **`effect_slot_take` (0x1006bbee):** takes a free effect sprite, one not in use or not visible. The search starts where the last one ended (0x1ac1) and wraps around once. The sprite is hidden, unflipped and emptied, and gets its owner's id.
-* **`weapon_hit_instant` (0x1006ab64):** a bullet, with no flight.
-  * The impact animation plays; on a turret it is at a random point of its box (0x1006bb01).
-  * The sound plays.
-  * The target is hit through its type's handler, with a spread from the firer's accuracy.
-* **`effect_area_hit` (0x1006b00a):** area damage. Every unit in the effect's sector and its eight neighbours that is within the weapon's spread is hit. Excluded are the firer, optionally the target, turrets raised above a height (float 0x101130b8; a NaN counts as low, as the x87 test does) and units flagged 0x10e bit 15. The hit goes through a given function or the unit type's handler. The random numbers are seeded from the firer's id AND the victim's.
-* **`unit_can_attack` (0x1006b6d3):** whether a unit may attack another.
-  * The medic (type 0x21) may only treat friendly men.
-  * Otherwise: not a unit under repair (+0x84 = 1), not a flagged or hidden target, not structures or units of types 0x40-0x43 as attackers, and allies only when asked. Units of kind 0x10-0x13 may only attack structures.
-  * Weapon kind 5 hits only enemy ground units that are not turrets; kind 4 hits ground units that are not turrets and carry nothing, or units of type 0x40-0x4f.
-  * **`selection_can_attack` (0x1006b633)** asks this for each of the local player's selected units.
-* **Faithfully kept, with one exception:** the original passed unit ids with upper bits left over on its stack; ours pass 0 there.
-* Checked: the trace shows all six run in the unit state log run. Unit state log (970 and 847, see Open items), Human mission 1, the orders, popup and hover tests (identical to one of the original runs in every shot), Alt+F4.
-
-### Part 71: the weapon table and firing (`weapons.c`, 8 functions, 0x1006be2a-0x1006c6f6)
-* **`IsoInitWeaponTable` and `IsoFreeWeaponTable`:** load the weapons' sprite resource and make the requested number of effect sprites, copies of the template at 0xc33b. Each table entry is 0xe bytes: an owner id, the sprite and its flags.
-* **Firing (0x1006c18a at a unit, 0x1006c375 at a point; stdcall with the state first):**
-  * The firing animation starts.
-  * One effect is made for each of the weapon's shots (+0x54) and launched by its kind's launcher (table 0x10157148). The launchers are `projectile_launch`, `projectile_launch_beam` and `weapon_hit_instant` from parts 68-70.
-  * Outside network games, a player that cannot see the attacker is warned (0x10090223).
-  * The upper bits of the weapon id passed on are the attacker pointer's upper half, as the original's registers did.
-* **`IsoWeaponMovementLoop`:**
-  * Unless the game is paused, every effect in play takes as many steps (table 0x1015714c) as game ticks have passed; trails are left only when at most 2 have.
-  * The `IsoKaboom` flag (0xe020, part 46) makes it crash on purpose, as in the original.
-* **Also:** `IsoInitWeaponProcess` (trail sprites last 30 frames), `IsoStopWeaponProcess`, and `IsoSetWeaponDelay`, which does nothing.
-* Checked: the trace shows all except firing at a point and `IsoSetWeaponDelay` run. Unit state log (951-990, twice), Human mission 1, the orders, popup and hover tests (identical to one of the original runs in every shot), Alt+F4.
-
-### Part 72: attachment slots, clearing effects, starting an animation (`weapons.c`, 4 functions, 0x1006c6f6-0x1006dbc6)
-* **Attachment slots (0x1006cc29, 0x1006cdc0):** a unit has two slots (+0x1bf) for explosions on it and a third (+0x1c3). A slot is free when it is empty, or when its effect sprite has stopped playing or now belongs to another unit; such a stale slot is cleared.
-* **`unit_effects_clear` (0x1006d516):** stops a unit's weapon effects (+0x1b5, one per frame of its weapon) and notes its report kind.
-* **`effect_start` (0x1006d9bd):** starts an effect animation from a cell range of the weapons' sprite resource. It sets the level, position, flip, blit procedure and delay, then posts the play message (its speed halved in network games).
-  * It is skipped while the game is minimised (0x181).
-  * It also depends on the detail setting (0xbeda): below 5 there are no effects, and below 10 half of them are left out (`rand()`).
-  * The messages go through the original's global buffers (0x10157324, 0x10157348, 0x101572c0), as the original did, since the flip value stays in them for later effects.
-* Left original, not reached in the tests: 0x1006c6f6-0x1006cc29, 0x1006ceec, 0x1006cff3, 0x1006d672.
-* Checked: the trace shows all four run. Unit state log (980-990; a second run took the known tick-847 path, see Open items), Human mission 1, the orders, popup and hover tests (identical to one of the original runs in every shot), Alt+F4.
-
-### Part 73: the AI scripts' condition helpers (`aiconds.c`, 6 functions, 0x1006f4d0-0x1006fd69)
-* **`ai_compare` (0x1006f4d0):** a OP b for the operators 0-5 (<, <=, >, >=, ==, !=).
-* **Conditions (0x1006f601, 0x1006f781):** a condition record holds:
-  * how it is evaluated (every time, once, or never: a stored value);
-  * its value;
-  * the number of arguments (0-4) and the function.
-* **`ai_squad_attacked` (0x1006f7e5):** whether a unit of the player's squad of a kind, or of any squad (-10), is under attack.
-* **Also:** "difficulty OP value" (0x1006fd43) and a condition that is always true (0x1006f7be).
-* Left original: 0x1006f7d3 (18 bytes, "always false": too short to hook) and the unreached condition functions between 0x1006f7a4 and 0x10070380.
-* Checked: the trace shows all six run. Unit state log (980-990, twice), Human mission 1, the orders test, Alt+F4.
-
-### Part 74: angles, sine and cosine, the colour map (`trig.c`, 7 functions, 0x1006fd69-0x10070c3b)
-Angles are in tenths of a degree (0-3599).
-* **`iso_angle` (0x1007042c, stdcall):** the direction of a vector, as the sprites face.
-  * It starts from the C library's `atan2` (called in the original) times 1800/π (double 0x101130c0), truncated as `__ftol` does.
-  * The result is turned by 90 degrees and mirrored.
-  * It is then bent in eight pieces with steps of 1.5 and 0.75, so that the eight main directions fall on the isometric view's. These products are exact in double precision.
-* **`iso_sin` and `iso_cos` (0x10070757, 0x10070380):** sine and cosine times 10000, from a quarter-wave table (0x10140760) after the engine's `NormalizeAngle` (added to the engine imports).
-* **`colormap_load` (0x10070b60):** reads `COLORMAP.DAT` (0xc6000 bytes of player colour tables) and the hidden setting `[Dominion] NetColorMode` (see `HIDDEN_AND_UNUSED.md`).
-* **Also:** three bit-field setters (0x100708b6, 0x10070a36, 0x10070a64).
-* Left original: about 40 other bit-field helpers in 0x10070800-0x10070b44, many of them under 20 bytes and not reached.
-* Checked: the trace shows all seven run. Unit state log (980-990, twice), Human mission 1, the orders test, Alt+F4.
-
-### Part 75: the AI's target record fields (`targets.c`, 18 functions, 0x100721b0-0x10072550)
-Getters and setters for the AI's target records (0x120 bytes each, G(0x1018b610)). Each record has its own links (+0x28 next, +0x2c previous) and per-player arrays of 8 (+0x30, +0x50, +0x70, +0xb0, +0xd0, +0xf0). The free list's head is the first int of the AI player block (G(0x1018b604)). The setters return the value they stored.
-* Checked: the trace shows all 18 run. Unit state log (980-990, twice), Human mission 1, the orders test, Alt+F4.
-
-### Part 76: making targets (`targets.c`, 2 functions, 0x10072550-0x10072aa5)
-* **`target_new` (0x10072550):** a unit's target record, taken from the free list. It records the unit, its owner and its kind (0x1009dd57), and adds it to the owner's list.
-  * The per-player links are reset for every active AI player (0x100e2db2), then linked into the owner's own list or the others' (0x10072b35, 0x10072c45).
-  * The unit is told its record (0x1009f0a3), and the highest record in use (AI block +0xa40) is kept up to date.
-* **`target_new_transport` (0x100728c9):** the same for transports: unit types 0x90-0x93 and 0x9c-0x9f, and with 0xdaae set also 0x8c-0x8f and 0x98-0x9b. The record has kind 2 and also notes the vehicle the unit is loaded in, or, if it is the topmost, the last of its cargo.
-* Checked: the trace shows `target_new` run (transports: not in the tests). Unit state log (980-990, twice), Human mission 1, the orders test (the first shot differs from the originals by 85 pixels, all in the beacon's and the water's animation), Alt+F4.
-
-### Part 77: linking, unlinking and freeing targets (`targets.c`, 10 functions, 0x10072aa5-0x10073750)
-* **The two lists per AI player:** its own targets (list 0, links +0x30 and +0xb0) and the others' (list 1, links +0x50 and +0xd0). A target is appended with 0x10072b35 or 0x10072c45 and taken out with 0x1007307b or 0x10073175. The list heads and tails are kept by 0x100e2e62-0x100e2f15.
-* **`target_free` (0x10072d31):** a target leaves the squads, tasks and lists, and is counted out of its owner's strength. Optionally the owner hears of the loss (AI event 5). The record then goes back to the free list. `unit_target_free` (0x10072aa5) does this for a unit's record.
-* **`target_unlink_all` (0x10072eea):** clears a target from every active AI player's tasks (+0x44, +0x48) and squads (+0x2c), optionally not its owner's.
-* **`player_targets_add` (0x1007326f):** counts a unit into or out of an AI player's strength: its value, its count per kind, and the value and count per class (men, light units, transports, the rest).
-* **Also:** a squad's count of units (0x10073598) and whether two units are in the same or neighbouring sectors (0x1007364c).
-* Left original, not reached: 0x100734df, and the drone exports `IsoCreateDrone`, `IsoDestroyDrone` and `IsoSetDroneType` (a unit sent along one of eight fixed paths; probably a developer feature).
-* Checked: the trace shows all ten run. Unit state log (980-990, twice), Human mission 1, the orders test (the same animation-only differences as in part 76), Alt+F4.
-
-### Part 78: selection modes, moving to a point, patrols, build-up, structure animation (`selmode.c`, `orders2.c`, 8 functions, 0x10073acc-0x10076f60)
-* **`IsoActivateSelectionMode`:** a selection mode installs a handler for the next map click (0xc303, with the mode's two arguments). The window handler calls it on a left click (part 62).
-  * Modes 1000-1100 (in steps of 10) select the handlers 0x10073f47-0x100758b9, through a two-level jump table checked case by case.
-  * A handler gets message 2000 when it is installed (not for 1000 and 1050) and 3000 when it is replaced.
-  * Any other mode switches the modes off and gives the map back its normal clicks.
-  * The handlers themselves were not reached in the tests and stay original.
-* **`unit_move_to` (0x1007618a):** sends a unit to a point: action 0x1f, the snapped target tile, a new path if it is not already there, and the point as a waypoint. Turrets, structures and units flagged +0x3e bit 25 are left alone.
-* **`unit_patrol` (0x100764b2):** a patrol over up to 6 points with a delay at each. Mode 2000 ("LINEAR") comes back the same way, otherwise ("CIRCULAR") it starts over. The owner's AI hears of it (event 0xd).
-  * **Original quirk kept:** the debug line prints the point count where the point's number was meant.
-* **Build-up (0x10076af2, 0x10076ca3, 0x10076d00):** a unit's counter +0x88 under the state +0x84 (0 none, 1 done, 2 counting down, 3 counting up). It counts every other tick, up to 5 for the local player's allies and 9 for others; at the top the unit counts as built (0x1005c899).
-* **Structure animation (0x10076de9, 0x10076e53):** the state +0x3a of types 0x40-0x87, moved on every other tick through a table (0x10146ac8) when the sprite has nothing queued.
-  * With nothing to do it returns -1, and the drawing loop then draws the structure plainly; 0 and up select a shaded blit. The decompile hid the -1, and ours returned 0 until a two-player test showed the joiner's idle structures drawn tinted red (fixed after part 224, found by bisecting with `DOMINION_ISO_ORIGINAL=@lo-hi`). The state logs could not show it, as it changes only the picture.
-* Checked: the trace shows all eight run. Unit state log (980-999, twice), Human mission 1, the orders, popup and groups tests (within their known noise), Alt+F4.
-
-### Part 79: clear lines of fire (`lineofsight.c`, 8 functions, 0x100772d9-0x10078453)
-* **`unit_fire_line_clear` (0x10077c54):** whether a unit has a clear straight line to its target, walking map cells in one of the eight directions (step table 0x1013b468: dx, dy for even and odd rows) for at most 20 cells. It returns 1 only if the target is reached after at least one step.
-  * **Along an axis:** no cell may be blocked (cell bits 14 and 0), nor have a structure on either side (0x1007818a). A line that squeezes between two blocked cells counts as closed (0x100781e6, 0x1007831e).
-  * **Diagonally:** raised cells (bit 15) are stepped over. A unit that is not a wall skips its first cell.
-  * A unit whose route record in that direction is of kind 1 has no line at all.
-* **Also:** route record kinds (0x100778fb, 0x10077aa1), walls (types 0x40-0x43, 0x10077303) and whether a cell is on the map (0x10077784).
-* **`line_visit` (0x100772d9):** an empty hook called with every cell visited, left from debugging.
-* Left original: 0x1007818a (19 bytes, too short to hook) and the unreached functions in 0x1007735c-0x10077b2b.
-* Checked: the trace shows all eight run. Unit state log (970-990, twice), Human mission 1, the orders test, Alt+F4.
-
-### Part 80: wall segments (`walls.c`, 5 functions, 0x100787e3-0x10079568)
-A wall runs between two of a player's wall posts. Its segment record is 0x86 bytes, in a table at 0xe123 with 0xe11f entries. It holds:
-* the two posts and the direction;
-* up to 20 cells with their wall pieces;
-* each post's route record per direction (+0x372) pointing back to it.
-* **`walls_connect` (0x10078dd5):** connects two posts of the same player. Both need walls (+0x42) and must not be flagged +0x3e bit 12; with the check flag, they must not be too close (0x100d1e0f). The units standing in between take 50% damage (0x10078f1e). In mission state 4 the player hears message 0x26.
-* **`wall_segment_build` (0x10078fa5):** builds a segment along a clear straight line (part 79).
-  * It first splits the posts' existing segments in that direction, and reuses a matching segment or takes a free record.
-  * It then fills in the cells with their wall pieces (0x10079669) until the second post.
-  * An empty segment is cleared again.
-* **`wall_segment_alloc` (0x10079430):** a free record, or the table grows by 50 (`winrealloc`, added to the engine imports).
-* **Also:** whether a unit is a post (types 0x40-0x4f, 0x100787e3).
-* **Faithfully kept:** the owner passed to the wall pieces carries the upper half of the post's pointer, as the original's registers did. One argument the original passed with leftover upper bits (to 0x10079c6c) is passed zero-extended.
-* Checked: the trace shows all five run. Unit state log (980-1001, twice), Human mission 1, the orders test, Alt+F4.
-
-### Part 81: wall pieces (`walls.c`, 5 functions, 0x10079669-0x10079c6c)
-A wall piece is a sprite record (0xe bytes, at 0x1b13, 0xe11b of them; flags at +10: bit 0 in use, bits 1-8 the player, bits 9-11 the direction).
-* **`wall_piece_at` (0x10079669):** places a piece at a cell.
-  * The cell is walled (0x1007999f: blocked, bits 0 and 14).
-  * The sprite is placed on the map and mirrored for directions 1 and 5, and its frame is set (0x1007c1d5).
-  * For even directions, the free cells beside it are blocked and raised (0x10079a13, 0x10079bd6).
-  * **Original quirk kept:** when no piece is free it returns 0, a valid piece number, rather than -1.
-  * The original also walked the segment table in an empty loop here, with no effect; ours leaves it out.
-* **`wall_piece_alloc` (0x100798c3):** a free piece, or 50 more (0x1007735c).
-* Checked: the trace shows all five run. Unit state log (980-1001, twice), Human mission 1, the orders test, Alt+F4.
-
-### Part 82: new wall posts, wall piece frames, `IsoInitEnergyWalls` (`walls.c`, 5 functions, 0x1007aa2b-0x1007cbde)
-* **`walls_connect_new` (0x1007aa2b):** like `walls_connect`, for posts being built.
-  * No new wall is made where a wall already runs that way (route kind 1).
-  * When the posts are too close, a post standing between them splits the old segment instead (0x10079c6c), and nothing is connected.
-* **Wall piece frames (0x1007c1d5, 0x1007c35e):** a piece shows the still frame for its direction (cel dir*9+4). With 0x11c set it plays its animation instead (cels dir*10 to +9, through the original's message buffers). 0x1007c35e redraws every piece in use.
-* **`IsoInitEnergyWalls` (stdcall, 5 arguments):** makes the sprites, as copies of the given resources:
-  * 100 wall pieces and 100 segment records;
-  * the 16 beacon direction arrows;
-  * 8 "umbDiamond" and 128 "umbNop" sprites.
-  * It reports the ones that failed to load, as the original did. It does nothing in the map editor (no sprites shown).
-* **`IsoHideBeaconDirections`:** hides the 16 arrows.
-* Left original, not reached: 0x1007abf1-0x1007bd4c and the free function 0x1007cbde.
-* Checked: the trace shows all five run. Unit state log (980-990, twice), menu tour, Human mission 1, the orders test, Alt+F4.
-
-### Part 83: a new post's walls (`walls.c`, 4 functions, 0x1007d144-0x1007d592)
-* **`post_new` (0x1007d144):** a placed post updates its walls, then 0x100f223a runs.
-* **`post_update_walls` (0x1007d16c):** when a post's walls are due (+0x3e bit 5), its power state (`power_check`, part 2) decides what happens, and the flag is cleared:
-  * powered (1) or state -0x7ffe: it is connected to its neighbours (0x1007d228);
-  * state -0x7ffd: its walls are dropped (0x1007a8ab).
-* **`post_connect_all` (0x1007d228):** connects the post to the posts its route records point at (ids 1-1999). In network games each new wall is sent to the other players (0x1003527c).
-* **`post_find_walls` (0x1007d323):** looks in each direction, from the second cell and for up to 19 cells on the map, for the first post. It builds a wall to it if that post belongs to the same player, has walls and is not too close.
-* Checked: the trace shows all four run. Unit state log (970-1001, twice), Human mission 1, the orders test, Alt+F4.
-
-### Part 84: float vectors and score counters (`vecscore.c`, 9 functions, 0x1007e720-0x1007eb13)
-* **Vectors (0x1007e720-0x1007e830):** a difference, the C library's `sqrt` of a float, and normalising (the unit vector from one point to another). The normaliser keeps the original's x87 rounding:
-  * the squared length is summed in extended precision and stored as a float;
-  * x is divided by the length at full precision, y by the length rounded to float.
-  * The generated code was checked to round through memory where the original did (the build uses `-std=gnu99`).
-* **Score counters (per player, at 0x1461 bytes):**
-  * a destroyed unit counts as a loss for its owner and a kill for the attacker, per type (+0x2e59, +0x2ead) and in total (0x1007e870);
-  * a built unit counts per type and in total (0x1007e943);
-  * men and materials totals (0x1007e9ff, 0x1007eadf).
-  * The per-type slot is the byte offset `(type & ~2) >> 1`, as in the original.
-* Left original, not reached: the score functions 0x1007e9a1 and 0x1007ea33, `IsoUpdateScoreTable` and 0x1007f45e-0x100812c9 (the score screen).
-* Checked: the trace shows all nine run. Unit state log (952-990, twice), Human mission 1, the orders test, Alt+F4.
-
-### Part 85: turret aiming math (`aim.c`, 17 functions, 0x1008c755-0x1008cdf0)
-* **`vec_angle` (0x1008c990):** the angle from one vector to another in degrees (0-360, counterclockwise): `acos` of the normalised dot product, mirrored when the cross product is negative. It is ported from the asm, since the decompiler's float casts were unreliable:
-  * the lengths are rounded to float, the dot product is divided by their product in extended precision;
-  * a quotient of -1 or below (or NaN) gives 180, and 1 or above gives 0;
-  * the constants 180, π (as a float) and 360 come from the original's data.
-* **`aim_round` (0x1008cc80):** rounds half up, with `floor` below .5 and `ceil` above.
-* **`vec_dot` and `vec_cross` (0x1008caf0, 0x1008cb20).**
-* **Wrappers:** each takes a float and calls the C library's `acos`, `sin`, `cos`, `floor`, `ceil` or `fabs`, returning on the x87 stack.
-* **`aim_turrets` (0x1008c755):** points every turret (types 0x30-0x37) at the nearest unit of types 0x60-0x63 (0x1008c879, by `sqrt` distance) and resets its aiming state.
-* Left original, not reached: the vector rotation 0x1008cb50 and the `fabs` wrapper pair 0x1008cd80/0x1008cda0.
-* Checked: the trace shows all except the nearest-target search run (the mission has no such units). Unit state log (952-1001; one run agreed with an original up to tick 1749), Human mission 1, the orders test, Alt+F4.
-
-### Part 86: the movement process and the game tick (`movement.c`, 5 functions, 0x1008ceac-0x1008dc1b)
-* **`IsoMovementLoop`:** runs the game ticks that are due (0x17e5 - 0x17e1), unless the game is paused. Each tick:
-  * the network and the tick's game logic (`net_pump`, part 46) run, with their time averaged (0xbee2);
-  * the network status is checked every 5th tick, and the due timers fire;
-  * the tick counter moves on, then the AI runs (0x100cc1be, unless switched off);
-  * every unit gets its turn:
-    * **its type's tick handler** (table 0x101545f0). Before it, a unit at rest looks for targets (0x100da072, nearer or farther by its weapon's range).
-    * **its reload step** (0x1008dd2b, part 87; turrets 0x1008c643). Powered units (kind 0x48, 0x4c) reload more slowly as their power drops: not at all below 24%, every other tick up to 49%, three ticks in four up to 74%.
-    * the power ring, and its type's after-move handler (0x101545bc);
-  * then power and structures are updated, and in network games the host sends its sync messages.
-  * The unit's type is read again after its tick handler, as the original does, since the handler can change it.
-  * The `IsoKaboom` crash is kept.
-* **The state log:** it used to redirect the tick call inside the original `IsoMovementLoop` (0x1008d375). Ours calls it through `statelog_tick` when the log is on; the call-site patch still serves runs that keep the original loop.
-* **Also:**
-  * `IsoSetMoveDelay`: milliseconds per tick. In network games only the host may set it, to at least 40 ms, and all players are told; a check for less than 6 below that test is dead code in the original.
-  * `IsoInitMoveProcess`: 60 ms per tick, the tick counters reset.
-  * `IsoStopMoveProcess`, and `IsoPauseGame` (single player, after the first frames).
-* **Original quirk dropped:** the original read the unit's sprite before checking the unit for null.
-* Checked: the trace shows all five run. Unit state log (980-990, twice, through the new hook), menu tour, Human mission 1, the orders and groups tests (the groups shots differ only in idle poses and the water), Alt+F4.
-
-### Part 87: the reload step (`movement.c`, 2 functions, 0x1008dd2b-0x1008de6e)
-* **`unit_reload_step` (0x1008dd2b):** a unit's weapon timer (+0xdc) rises by its rate (+0xe0) up to its type's full time (+0x28), and the type's pause (+0xfc) starts (+0xef). The game tick (part 86) calls it while the timer is below the full time.
-* **`move_buffer_alloc` (0x1008de00):** allocates the 4000-byte buffer at 0x1014946c, once.
-* Left original, not reached: `IsoGetPause` and 0x1008de6e-0x1008f31e.
-* Checked: the trace shows both run. Unit state log (980-990, twice), Human mission 1, the orders test, Alt+F4.
-
-### Part 88: path smoothing (`pathsmooth.c`, 1 function, 0x1008f31e-0x1008fa3f)
-* **`path_smooth` (0x1008f31e):** finds a path across sectors (0x1008deb1), then moves each corner. The path record holds the number of points (+0), the sector of each point (+2 + k*2) and the points (+0x64 + k*4).
-  * **Inside one sector:** the path is just the end point.
-  * **Sharp bend** (the turn between the incoming and outgoing directions is 25 or less, 0x101131b0): the corner moves onto the sector's edge path, at its point for the corner's map cell or the nearest one.
-  * **Almost straight:** the corner moves to where the line from the previous point to the next crosses the sector's gate (0x10090030), snapped to the edge path.
-  * **The line misses the gate:** the corner goes to the gate's start or end, depending on which side it misses.
-  * Either way, the edge path is walked forwards and, if that fails, backwards (0x1008fa3f).
-* It is ported from the asm, because the decompiler lost the arguments of its twelve `__ftol` calls. The float steps keep the original's rounding, and a NaN takes the same branches as the x87 tests.
-* Checked: the trace shows it run during the moves. Unit state log (980-990, twice), Human mission 1, the orders test (identical to one of the original runs in all four shots), Alt+F4.
-
-### Part 89: building a unit's path, the turn angle, the gate crossing (`pathsmooth.c`, 3 functions, 0x1008fc3d-0x10090120)
-* **`unit_path_build` (0x1008fc3d):** gives a unit a smoothed path (part 88) in its path cells (0x1984, 0x12 bytes each). Each point gets a cell (0x100e98de) with the point and flags:
-  * bit 1: the caller's "last" flag, on every cell, or with unit +0x193 bit 2 only on the last;
-  * bits 6 and 8: the caller's other two flags;
-  * bit 0: set on every cell but the last.
-  * The cells are linked in order (0x100d4450, which takes three arguments where the decompiler showed two), and the first is returned.
-  * Infantry types (0-7, 0xc-0x17) path without the edge flag.
-* **`vec_turn_angle` (0x1008ff50):** the angle between two directions, 0-180 degrees (like `vec_angle` without the mirroring, with its own operand order).
-* **`segment_cross` (0x10090030):** where two lines cross, as fractions along each. It returns 0 when they are nearly parallel: |det| below 0.001, a double at 0x101131a8 that reads as a nonsense float.
-* Checked: the trace shows the path building and the crossing run (the turn angle is not reached: no path in the tests has more than two points). Human mission 1, the orders test (identical to the originals within the usual noise), Alt+F4.
-  * The unit state log was run seven times: 980 once, and splits at 159, 656 and 847 in the others.
-  * Three runs with these three functions kept original split even earlier (368-491), and an all-original run made at the same time split at 656. The machine was busy (load about 4), and that alone moves the split points, as noted under "Checking the game logic".
-
-### Part 90: a unit's sight and the fog (`vision.c`, 1 function, 0x10090223-0x10091400)
-* **`iso_reveal` (0x10090223):** stamps a view shape onto the map around a point: round (by radius, table 0x10149634), or a cone facing one of eight directions (0x101494d8). The shape is walked row by row with the step table (0x1013b468).
-  * **The radius:** for a unit it comes from its type's sight (`/ 64 + 2`, limited to 2-11). Turrets (types 0x30-0x37) see nothing of their own.
-  * **Seen marks:** every cell in the shape is marked seen by the player (bits 24-31 of the map cell), and also by the local player when it shares its allies' sight (0xd9d2).
-  * **Fog** (a byte per cell, 0x1960 +0x10): for the local player, its allies with shared sight, or when forced:
-    * cells inside the shape (value 1) lose their fog;
-    * cells on its edge (2) are collected, and get the fog tile (table 0x1014e9f0) that fits which of their eight neighbours are clear or lightly fogged.
-  * **Redraw:** the screen area of the shape (by its direction) is redrawn, and the radar's fog updated.
-* **Original quirks kept:** a neighbour off the map counts by the last value read, as in the original; and the debug lines for an unexpected tile (0x1e), through the debug log (0x10095f64).
-* **Original limits not copied:**
-  * the original kept up to 128 edge cells on its stack without a check, and counted them with a byte (more than 255 would never end); ours has room for 1024;
-  * the original's first argument unit check reads the unit without a null check, as ours does.
-* Left original, not reached: 0x10091400 ("Uncovering Allied Fog").
-* Checked: the trace shows it run. Unit state log (980-1001 twice; an all-original run at the same time 980-990), menu tour, Human mission 1, the orders test (all identical to the original runs within the usual noise), Alt+F4.
-  * The first two state checks after a reboot left empty logs: Wine's first starts after a reboot stall.
-
-### Part 91: shade levels, the default ini, directions (`shade.c`, 4 functions, 0x10091550-0x10091a00)
-* **`IsoSetShadeLevel` (stdcall):** loads one of 14 shade levels into the engine's shadow table (as ints, tables at 0x1014eb78) or its highlight table (as bytes, 0x1014f978).
-* **0x10091790:** writes the game's default `Dominion.ini` into the Windows folder when there is none. The template's comments are in `HIDDEN_AND_UNUSED.md`.
-* **0x1009188a:** the direction (0-7) from one point to another, by the engine's `GetAngle` (added to the engine imports, with `RtGetShadowTable` and `RtGetHiliteTable`), in 45-degree sectors.
-* **Also:** an 8-byte table lookup (0x10091860).
-* Left original, not reached: 0x1009167e.
-* Checked: the trace shows all four run. Unit state log (980-990 twice, the same as an all-original run at the same time), menu tour, Human mission 1, the orders test, Alt+F4.
-
-### Part 92: AI squads and the base's building list (`aibase.c`, 5 functions, 0x10092060-0x1009350e)
-* **Squads:** the player's squad of a kind (0x10092060: -0x1e its base squad, -0x14 its first squad), and a new squad of a kind with a second squad of its own (0x10092102).
-* **`ai_build_list_step` (0x10092c44):** steps through the base's building list, 18 steps of {kind, count} per race (0x10152418), one step per call.
-  * If the player can afford it, has fewer of that kind than the count, and the task is not the one already building, it asks for one (0x1005d140).
-  * It first reserves the costs plus 10 (0x1005e1c0) when they are at least its minimums.
-  * A first power plant (kind 0x17) sets +0x14b.
-  * The decompiler's offsets here were 0xc too low: the code addresses the AI block plus 0xc.
-* **`ai_rebuild_lost` (0x10092ade):** while the player has lost buildings, gives a rebuild task (0x100616d4) for each of its squad's targets that its race can rebuild, is not being built and is not flagged.
-* **0x100933da**, the squad review, has nothing left but its timing call.
-* Left original, not reached: 0x100921f5-0x10092ade, 0x10092dfc-0x100933da (base repairs, sending units back to base).
-* Checked: the trace shows all five run. Unit state log (980-990 twice, the same as an all-original run at the same time), Human mission 1, the orders test, Alt+F4.
-
-### Part 93: colour lookup tables and numbered groups (`clut.c`, `groups.c`, 7 functions, 0x100945da-0x10095d80)
-* **`IsoLoadClut` and `IsoLoadBlut`** (C++ names `?IsoLoadClut@@YAHPAXI@Z`, `?IsoLoadBlut@@YAHPAX@Z`): load the blitter's lookup tables through MMIO and hand them to the engine (`RtSetBlitLookupTable`, added to the engine imports).
-  * `clutNN.dat`: 64 KB, table 2.
-  * `blut.dat`: 1280 bytes, widened to ints, table 1. As in the original, when only one of its two allocations fails, the other is not freed.
-* **Numbered groups:** a unit's group is at +0x15; the members of player p's groups are at 0x1017c8a0 + p*0x28.
-  * The unit's group entry (0x100950c0), taking it out of the group slots (0x1009528d), and its slot (0x1009530a, units of kind 0xc).
-  * **`group_attack` (0x10095c3b):** the decompiler took it for fastcall; it is cdecl (unit, target). The group's members (same player, kind 0-7, not flagged +0x10e bits 23, 17 or 3) that can attack the target are ordered to.
-* **Also:** a record table of 0x26 bytes each (0x10094d90).
-* Left original, not reached: `IsoFreeColorLookUpTables`.
-* Checked: the trace shows all except the group slot run. Unit state log (980-990, and once identical to an original run up to tick 1677; an all-original run at the same time 980-989), menu tour, Human mission 1, the orders and groups tests, Alt+F4.
-
-### Part 94: debug output and AI timing (`debugtime.c`, 5 functions, 0x10095e98-0x100962f0)
-* **The debug print (0x10095e98), the debug log (0x10095f64) and `IsoDebugFile`:** switched off before release. Each returns 0 at once; their bodies are still in the original but never run. They printed by level through the flags at iso+0xe09b and wrote debug files.
-* **AI timing:** the start of an AI step is noted (0x10096250, at 0x1017c9e4). At its end (0x1009626b) its time is printed when timing output is on (0x1017c9e0), and the slowest is kept (0x10152b58).
-* Checked: the trace shows all five run. Unit state log (980-1002; an all-original run at the same time 980-989), menu tour, Human mission 1, the orders test, Alt+F4.
-
-### Part 95: the path table (`pathtable.c`, 5 functions, 0x100983ee-0x100989da)
-* **The path table** (iso+0xe113, 0x20 bytes): +0x14 the number of cells, +0x18 rows, +0x1a columns, +0x1c a byte per cell (0xff blocked, 0xfe open); +4/+8 the sectors, +0x10 a second list.
-  * `path_table_fill` (0x100983ee): blocked cells (map bit 0) count as open unless what stands there is of kind 0x88-0x9f.
-  * `path_table_init` (0x10098542): (re)makes and fills it at the map's size; in the map editor also the editor's path buffer.
-* **Lookups:** the table's value for the cell under a point, or 0xff (0x100987c8); whether a point is on the map (0x10098865).
-* **0x10098970** walks a path's 20 sector slots without any effect; ours does nothing.
-* Checked: the trace shows all five run. Unit state log (948 once, then 980-989 and two more runs 980-1677; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders and hover tests, Alt+F4.
-
-### Part 96: the path sector overlay and the AI's records (`pathtable.c`, `aislots.c`, 6 functions, 0x1009a526-0x1009c8a9)
-* **`path_sectors_draw` (0x1009a526):** a debug overlay of the path sectors, drawn when iso+0xeeb bit 2 is set. For each sector it draws its box's diagonal, lines from its centre to its up to 20 linked sectors' centres, and its number.
-* **`EDITPATH_GetEditMode`:** the path editor's mode (0x1017c9e8).
-* **The AI's global conditions:** 29 of 0x18 bytes at 0x101534f0. `ai_records_init` (0x1009c5c0) updates those of type 2.
-* **The AI's records:** 60 records of 400 bytes (0x1017df44).
-  * `ai_records_init` (0x1009c5c0) makes the empty table.
-  * `ai_record_add` (0x1009c76a) copies a record into the next slot, keeping the slot's number. It counts the record for all players (AI +0xa26) and for its own player (+0x6e).
-  * Lookups: 0x1009c86a and 0x1009c887.
-* Checked: the trace shows all six run. Unit state log (970 once, 980-1002; an all-original run at the same time 980-1001), menu tour, Human mission 1, the orders test, Alt+F4.
-
-### Part 97: a unit's order, state and action (`unitorder.c`, 4 functions, 0x1009cc60-0x1009d1ff)
-* **Orders** (+0x148, a character code) with a lock (+0x147, set by 0x1009cc60): 'L' and ' ' block new orders, '!' lets only 'L' through. A busy unit (+0x3e bit 22) takes none.
-* **`unit_order` (0x1009cc91):** in a network game, for the local player's units, with a handler (0x10136610, 8 bytes per order) and `send` set:
-  * the order's time (+0x149) is set if none yet: now + the network delay + `delay`;
-  * a changed order is passed to its handler.
-* **`unit_set_state` (0x1009ce9f):** leaving state 0x1e calls the unit type's leave handler (0x10118d90), except for kinds 0x40-0x9f.
-* **`unit_set_action` (0x1009cf5b):** works the same way with its own handlers (0x101368a8, 9 arguments).
-  * In a network game, actions 0xb and 0x18 that are still waiting for their time (+0x199) are not replaced.
-  * A unit leaving state '#' (being built) counts as built for its player.
-* Checked: the trace shows all four run. Unit state log (970 once, 980-981; an all-original run at the same time 980-1002), Human mission 1, the orders, groups and hover tests, Alt+F4.
-
-### Part 98: unit lookups and the AI's debug names (`unitinfo.c`, 13 functions, 0x1009da08-0x1009f8ec)
-* **Lookups by unit id** (0 for none): the type's first table value (0x1009da08); one of four type record values (0x1009dbc2); the kind divided by 4 (0x1009dd57); whether it is being built (state '#', 0x1009ebb9); whether a player may order it (0x1009efda: its mask +0x2f, not busy, +0x84 not 1). Also a setter for +0x1b1 (0x1009f0a3), and a stop (0x1009f861: a move to where it stands).
-* **`unit_valid_target` (0x1009e5d8):** the unit's attack target (+0x18b) if it can still attack it. Only the low 16 bits count; the upper ones come from the check's result, as in the original.
-* **Names**, copied out, each returning the destination (callers use the result):
-  * the unit type names (0x1009ddd0, 0x1013bee8);
-  * the AI's debug names for task types, task states, attitudes and squad kinds (0x1009de5b, 0x1009e0e3, 0x1009e26a, 0x1009e31a). The jump tables were decoded to check each case.
-* Checked: the trace shows all 13 run. Unit state log (970 and 998; the 970 fork is shared with all-original runs, see TESTING.md), Human mission 1, the orders, hover and popup tests, Alt+F4.
-
-### Part 99: player counts, unit health and `IsoBlastText` (`playerinfo.c`, 8 functions, 0x100a0285-0x100a2550)
-* **Lookups:** a player's men (+0x1b97, 0x100a02b6) and materials (+0x1b9b, 0x100a0285); the percentage of the map it has not seen (0x100a04d3); the difficulty (0x100a04f4).
-* **0x100a2200:** sets a unit's +0x2a flag. Clearing it calls its type's leave handler, as `unit_set_state` does for state 0x1e.
-* **`IsoBlastText`:** draws a script string with a font resource through BmpFont's `BF_BlastText`, in colour set 1 or 2. Not seen in the in-game trace.
-* **A unit's maximum health** at an upgrade level (0x100a23e0): the type's base, plus a bonus from level 2. Only the low 16 bits count at levels 0-1; the upper ones are the type pointer's, as in the original.
-  * The type's percentage of it (0x100a24d0) is computed in x87 order.
-* Checked: the trace shows all except `IsoBlastText` run. Unit state log (980-1001; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders and hover tests, Alt+F4.
-
-### Part 100: the counters, build levels and men production (`buildinfo.c`, 4 functions, 0x100a25d0-0x100a3036)
-* **`counters_update` (0x100a25d0):** writes the local player's men and materials into the interface's counter strings, draws them with BmpFont's `BFDrawTextShadow`, and has both counter sprites redrawn.
-* **`build_level_update` (0x100a27f1):** a player's build level per unit kind (iso+0x182 + player*0x29 + kind/4), the best upgrade level of that kind it has. Afterwards `IsoUpdateIntfOptions` updates the interface.
-  * Mode 0 sets the level, mode 1 raises it, and mode 2 recounts it from the player's units.
-  * Kind 0x7c is also counted at +0x2e01, which raises the men limit.
-  * For the local player, losing the last unit of kind 0x54 hides the radar.
-* **0x100a2ab0:** sends script message 4 to the interface.
-* **`building_produce_men` (0x100a2d71):** when a building's time has come, it adds its output (0x100a36d6; four times as much from upgrade level 2) to its player's men, up to the player's limit and at most 9999, and scores it.
-* Checked: the trace shows all four run. Unit state log (951 once, the timing branch first seen in part 71's run, then 980-1002 in three runs; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders and hover tests, Alt+F4.
-
-### Part 101: mining (`mining.c`, 3 functions, 0x100a3036-0x100a37fa)
-* **Energy wells** (iso+0x1097, 0x2b bytes each): +0 the sprite, +0xc what is left, +0x10 what it had, +0x14 the state (2 being mined, 3 empty), +0x16 the fill frame, +0x1f/+0x23 an extra sprite and its object, +0x27 the owner.
-* **`building_output` (0x100a36d6):** a building's output is its maximum scaled by its health (rounded to a double, as in the original) and by its grid's spare power, plus 1, at most the maximum. It is 0 while the building is not working.
-* **`refinery_mine` (0x100a3036):** when its time has come, a refinery adds its output to its player's materials (at most 99999), or half each (at least 1) to its player and the partner at +0x2deb.
-  * The well loses what was taken; `well_fill_frame` (0x100a35ab, 4 frames by what is left) updates its sprite.
-  * An empty well is marked, announced to its owner (wave 0x50), stopped, plotted on the radar and reported to the AI. Its refinery is set idle.
-* Checked: the trace shows all three run. The x87 sequences were compared with our build's disassembly. Unit state log (980-990 twice; an all-original run at the same time 980-1002), menu tour, Human mission 1, the orders test, Alt+F4.
-
-### Part 102: the build buttons (`buildinfo.c`, `IsoUpdateIntfOptions`)
-* **`IsoUpdateIntfOptions`** (stdcall) decides which of the 40 build buttons a player may use.
-  * A button (table iso+0x18dc: -0x29a for none, +8 its unit kind) is on when:
-    * the kind is allowed for the player's side (table 0x1968);
-    * the player has fewer than 250 units;
-    * every technology it needs (table 0x18e4, up to 10; kind + 1000 for upgrade level 2) is at the needed build level.
-  * Exceptions:
-    * kind index 0x14 is on without its needs while the player has none;
-    * kinds 0x30-0x37 are off unless 0x1008bd1f finds something for the player;
-    * transports are off while +0x2dd6 is set.
-  * For the local player, each button's state (5 off, 10 on) is set and newly available buildings (wave 40) and units (41) are announced. At 250 units it says so.
-  * Buttons turned off cancel their build slot (0x100a3ef9).
-  * As in the original, the unit count is read through the previous `g_iso` before the passed one is set.
-* **Fix to part 100:** 0x100a2ab0 returns `RtRunMsg`'s result, which `IsoUpdateIntfOptions` passes on.
-* Checked: the trace shows both run. Unit state log (980-1715, one run identical to an original to the end; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders, popup and hover tests, Alt+F4.
-
-### Part 103: cancelling a build slot and the counters' setup (`buildqueue.c`, 3 functions, 0x100a3ef9-0x100a43cd)
-* **Build slots:** four per player at iso+0x2ca + player*0xc4 + slot*0x31. +0 holds the unit kind (-1 for empty); see part 104 for the rest.
-* **`build_slot_cancel` (0x100a3ef9):** cancels the player's slot building a unit kind index (slots 2-3 only once started). The interface (local player) or the AI is told, then the slot is cleared.
-* **`IsoUpdateMMString` and `IsoInitMenMatStrings`** (both stdcall) redraw the men and materials counters and set up their script variables, sprites and positions.
-* Checked: the trace shows all three run. Unit state log (847 once, the known frame-timing split, and 1677, identical to an original to the end; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders and popup tests, Alt+F4.
-
-### Part 104: build progress and the interface's build tables (`buildtick.c`, 7 functions, 0x100a4a14-0x100a5c00)
-* **The rest of a build slot:**
-  * +4 its total time (0 when idle), +8 its progress;
-  * +0xc/+0x10 the men and materials it costs, +0x14/+0x18 what has been paid so far;
-  * +0x1c set when the interface finishes it;
-  * +0x20/+0x24 the tab and bar light sprites, +0x28 the light frame.
-* **`build_slots_tick` (0x100a4a14):** each started slot pays this tick's share of its cost (cost * progress / time, less what was paid) and moves on.
-  * A player short of men or materials stops all building for this tick, and the whole step ends there (returning 0). The local player is told once (waves 0x24 and 0x23).
-  * For the local player the lights show the progress in 32 frames. When the tab light is missing, the bar light gets the previous message, as in the original.
-  * A finished slot places its unit (0x1009f6e0) or starts its building (0x10092379), or is left to the interface. The step ends at the first finished slot, so later players wait a tick.
-* **Exports:** `IsoSetTabset`, `IsoInitIntfOptions`, `IsoRecalcBuildInfo` (recounts the build levels from the map, then `IsoUpdateIntfOptions`), `IsoInitEconomyTable`, `IsoInitTechDependTables` (all stdcall) and `IsoUnitIsBuilt` (cdecl).
-* Checked: the trace shows all seven run. Unit state log (980-1001; an all-original run at the same time 980-1001), menu tour, Human mission 1, the orders, popup and hover tests, Alt+F4.
-
-### Part 105: energy wells appearing and finding a well (`wells.c`, 2 functions, 0x100a621e-0x100a655f)
-* **`wells_appear_tick` (0x100a621e):** a well that is appearing (state 1) steps through frames 1-5, one each time its timer (+0x17, interval +0x1b) runs out.
-  * After frame 5 it shows its fill frames and becomes active (state 2).
-  * It is plotted on the radar (except in the map editor) and loses its extra sprite.
-* **`IsoFindActiveEnergyWell`** (cdecl): the well at a position and its state. In the map editor any well counts, otherwise only placed ones.
-* Checked: the trace shows both run. Unit state log (952 once, the branch reference run 4 takes, then 980-990; an all-original run at the same time 980-1001), menu tour, Human mission 1, the orders test, Alt+F4.
-
-### Part 106: the flip timer and the sector tables (`sectors.c`, 2 functions, 0x100a6df0-0x100a73ce)
-* **`IsoInitFlipProcess`** (stdcall): starts the frame flip timer (iso+0xd83f/+0xd843).
-* **`sectors_init` (0x100a6e82):** builds two tables for the map.
-  * The sector table (iso+0xc2eb, 0x1e bytes per sector, one sector per 16 rows by 4 columns of cells): each sector's eight neighbours (-1 off the map, checked edge by edge from the decoded jump table), and a flag when its corner cell is blocked.
-  * A byte table at iso+0x17a7, one byte per block of 2 rows by 1/2 column.
-* Checked: the trace shows both run. Unit state log (980-1002; an all-original run at the same time 980-990), menu tour, Human mission 1, the orders and groups tests, Alt+F4.
-
-### Part 107: free ids and the unit and object lists (`unitlists.c`, 7 functions, 0x100a7447-0x100a78fe)
-* **`unit_id_free` (0x100a7447):** a free unit id (1-2000). The search starts 250 past the last id used (iso+0xd67e), so freed ids are not reused at once.
-* **`object_slot_free` (0x100a751c):** the first free object slot. Slot 0 and "none" both return 0, as in the original.
-* **The lists:** units on the map (iso+0xd67a, at most 2000) and active objects (iso+0xd6e3, at most 256).
-  * Adding and removing: 0x100a7587/0x100a75e6 and 0x100a76e3/0x100a7742.
-  * A removal moves the rest down through the original's copy routine, one entry past the end, as the original does.
-* **0x100a783d:** scrolls the view to the player's first start marker.
-* Checked: the trace shows all seven run. Unit state log (980-1000; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders and groups tests, Alt+F4.
-
-### Part 108: log2 and the sprite setup (`spriteinit.c`, 3 functions, 0x100a78fe-0x100a7f17)
-* **0x100a78fe:** the integer log2 (stdcall).
-* **`IsoInitSprites`** (stdcall, 10 arguments): sets up the cursor, the main sprite and its first five frames' data. With sprites shown, it also sets four interface values and loads two resources.
-* **`IsoInitRendezvousSprites`** (stdcall, 11 arguments): the two command point sprites and eight colour bytes. The local player's command points that are already set are placed again.
-* Checked: the trace shows all three run. Unit state log (980-1001; an all-original run at the same time 980-989), menu tour, Human mission 1, the orders test, Alt+F4.
-
-### Part 109: `IsoInitEngine` (`engineinit.c`, 0x100a7f17-0x100a9195)
-* **`IsoInitEngine`** (stdcall, 12 arguments) starts a game:
-  * reads `DebuggingOn`, `RadarUpdateTime`, `AutoSaveTime`, `KeyboardScrolling` and (with sprites) `BrightnessEffects` from dominion.ini;
-  * clears the game and player state;
-  * gets the engine's shadow and highlight tables;
-  * seeds the random numbers with 1. This goes through the original's C library (`_srand`), whose `rand()` the game logic still uses.
-* **Tables it allocates:** units (8000 bytes), objects, active objects, the unit list, markers (0x800), timers (0x20), vectors (0x1000, chained), the per-player selections and the 0x200 slots (chained both ways), and the build slots. It also loads the colour tables and the unit type, object and other resources.
-* **Return value:** 1, or a negative code naming the table that could not be allocated, as in the original.
-* **Engine imports added:** `SpriteSetBkgTransparent`, `SpriteSetSpotColor`.
-* Checked: the trace shows it run. Unit state log (980-1002; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 110: small engine exports (`engineexp.c`, 6 functions, 0x100a9c54-0x100aa238)
-* **Exports (all stdcall):** `IsoInitReconnectAndPauseWindow`; `IsoFindUnit` (the first unit whose sprite bounds, kept at +0xc6, hold a point); `IsoSetPlayerId`; `IsoEnableAmbients`.
-* **`IsoSetDebugMode`** sets the debug mode, except for the value 666: that toggles a flag that shows or hides every building's map-marker sprite (see HIDDEN_AND_UNUSED.md).
-* **`IsoAddUnit`** takes the next unit id (iso+0x1ad1), counts the unit as built for its player (a transport under construction as kind 0x8c) and creates it (0x100aa238).
-  * The original passes the id with a stack leftover in its upper half, which the callee masks. Ours passes 0 there.
-* Checked: the trace shows all six run. Unit state log (970 twice: one run identical to part 98's 970-branch run for the whole game; an all-original run at the same time 980-990), menu tour, Human mission 1, the orders and hover tests, Alt+F4.
-
-### Part 111: creating a unit (`unitcreate.c`, 0x100aa238-0x100ab4aa)
-* **Transports** (kinds 0x88-0x9f) are made by 0x100b0837. Built ones get their time, and the kind is adjusted for parts.
-  * When loading a game (a10 set), the two halves of a two-part transport are linked (+0xf6/+0xf8, through iso+0xd9de).
-* **Other units:**
-  * Units built by the player (flags bit 0) come out of the player's main plant (iso+0xd6cb, replaced first if it has been sold).
-    * Without one, the message "Main Plant destroyed" is shown and nothing is built.
-    * A plant of kind 0x50 puts its units halfway down its sprite.
-  * The record (0x3a9 bytes) is allocated or cleared, the next free id chosen, and `IsoAddUnitType` sets the unit up.
-  * In a network game, while the game is running, the unit is sent first (0x100332af) and made when the message comes back. A building whose footprint is blocked is dropped.
-* **After setup:**
-  * the wall cell under a wall post is marked;
-  * a local refinery shows its well;
-  * the AI is told, and the counts and build levels go up;
-  * power is marked for buildings;
-  * the map editor gets its extra record.
-  * Building in a damaged plant (+0x3e bit 12) costs the plant a third of its health plus 1, and can destroy it.
-* **Upper bits:** a few calls pass values whose upper bits were stack leftovers or pointer bits. The callees read only the low bits; ours passes 0 there.
-* **Coverage:** the all-original trace shows the main plant branches run in the state check (0x1005ab95, 0x100eb80a), and our state logs match through them. Transports are not created in the tests.
-* Checked: the trace shows it run. Unit state log (970 and 980-1001; an all-original run at the same time took the 970 fork too), menu tour, Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 112: `IsoDeleteUnit` (`unitdelete.c`, 0x100ab4aa-0x100ac51d)
-* **`IsoDeleteUnit`** (stdcall: iso, id, mark) removes a unit. In order:
-  * Its passengers are ejected, and its player is noted as having lost a building of a kind it had (0x1017df88).
-  * A damaged-plant flag is handled, and the AI is told.
-  * Its links are cleared: the paired unit, units targeting or following it, groups, main plant, and power icons.
-* **Effects and cleanup:**
-  * Units of types with a death blast make their sound and blast (a turret's raised by its height), plus a second brightness blast for kinds 0x18-0x3f.
-  * Its refinery's well is released.
-  * Its sprites, turret, extra offsets and map marker are freed. The marker's screen area is redrawn afterwards.
-  * Its sector is updated, and its footprint or ground mark left.
-  * Its kind's two handlers (0x101545e0, 0x101545ec) are called, and it is taken out of the lists, selection and radar.
-  * Transports are unpaired, the build levels recounted, and its records freed.
-* **Counts:** the events are counted, the player's counts updated, and the player checked for defeat.
-* As before, a byte the original passes with a stack leftover above it (0x100b1e2c) is passed zero-extended.
-* Checked: the trace shows it run, with the ejection, blasts, ground marks and footprints (0x10059be0, 0x1006d9bd, 0x10056837, 0x100ef91a). Unit state log (980-1749, one run identical to an original to the end; an all-original run at the same time 980-990), menu tour, Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 113: `IsoDeleteAllUnits` (`unitdelete.c`)
-* **`IsoDeleteAllUnits`** (stdcall) frees every unit's sprites, turret, offsets and memory, without IsoDeleteUnit's effects and counts.
-  * It clears the selections and the unit list.
-  * Every map marker is sent its last message and deleted.
-* Checked: the trace shows it run (at the start of a game). Unit state log (970 and 980-1002; an all-original run at the same time 980-1001), menu tour, Human mission 1, the orders test, Alt+F4.
-
-### Part 114: `IsoAddObject` (`objects.c`, 0x100aca6e-0x100ad1d9)
-* **Map objects** (iso+0x192c, 0x800 slots of 0x12 bytes) hold a sprite object, a position, type, flags and slot number. The object types table is at iso+0x1930 (resource, frames, frame delay).
-* **`IsoAddObject`** (stdcall, 7 arguments) copies the type's resource (objects 0xb4-0x103 in the map's variant) and sets its level and position.
-  * Objects 0xaa-0xb1 are offset by a building kind's footprint.
-  * Each object is shown in a way that fits its type: last frame, or a message when the editor's flag 8 is set. Animated ones (flags bit 4) loop.
-  * The object marks its map cells (0x100ad5f2) and goes on the radar.
-* **Beacons:** a beacon (0x122/0x123) at a place that already has one returns that one; a 0x123 replaces a 0x122.
-* **Linked objects:** object 0x10b gets a 0x118 above it.
-* **Network:** in a network game, objects are shown only once the game runs.
-* Checked: the trace shows it run. Unit state log (980-1000; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders, popup and hover tests, Alt+F4.
-
-### Part 115: energy wells and the object cells (`objects.c`, 2 functions, 0x100ad1d9-0x100ad985)
-* **0x100ad5f2:** marks the map cells an object covers (objects with flags bit 0 only). The cell is blocked; with footprint 1 (type table +0x10) its four neighbours are too.
-  * Energy wells mark their cells as wells: bit 29 for the centre, bit 30 for the others, and bit 1 cleared.
-  * With the editor's grid on, the cells are coloured.
-* **`IsoAddEnergyWell`** (stdcall, 8 arguments) places a well's object and fills its record: materials (at least 1 at the start) and an appearing interval (200 by default).
-  * In the map editor, or with an interval below 2, the well is active at once.
-  * Otherwise it appears frame by frame (part 105), with a glow sprite unless `quiet` is set.
-* Checked: the trace shows both run. Unit state log (980-1001; an all-original run at the same time 980-1001), menu tour, Human mission 1, the orders and hover tests, Alt+F4.
-
-### Part 116: showing the map objects (`objshow.c`, 2 functions)
-* **`IsoInitObjectDestructionInfo`** (stdcall): the objects' destruction table (iso+0xd9e2).
-* **`IsoShowObjects`** (stdcall): hides all map objects, or shows them as `IsoAddObject` does.
-  * When showing, animated objects restart, and appearing wells and their glows are shown again.
-* Checked: the trace shows both run. Unit state log (970 and 980-981; an all-original run at the same time 980-989), menu tour, Human mission 1, the orders and popup tests, Alt+F4.
-
-### Part 117: scrolling, scenario and display exports (`dispexp.c`, 6 functions, 0x100ae68b-0x100aed6a)
-* **Exports (all stdcall):** `IsoSetScrollRate`, `IsoGetScenarioInfo` (the map's size in cells and pixels, its variant, and the numbers of units and objects), `IsoGetDisplayMode`, `IsoGetScreenPos`.
-* **`IsoSetScreenRes` and `IsoSetDisplayMode`** set the view's size (the screen less its offsets) and the display mode.
-  * `IsoSetDisplayMode` takes nine arguments; the last is unused.
-  * After setting the mode, `IsoSetScreenRes` reads the DirectDraw stats (`RtGetDirectDrawStats`, added to the engine imports). In the original, the rest only builds a debug description of the buffers.
-* Checked: the trace shows all six run. Unit state log (970 and 980-981; an all-original run at the same time 980-981), menu tour, Human mission 1, the orders test, Alt+F4.
-
-### Part 118: screen points to map cells (`tilepos.c`, 3 functions, 0x100aed6a-0x100af179)
-* **The map is isometric:** cells are 64x32 pixels and odd rows are shifted by 32.
-* **The three exports** (stdcall) share one formula:
-  * `IsoVTilePos` works on a point on the view;
-  * `IsoSnapTilePos` works on a cell corner;
-  * `IsoTilePos` works on a screen point (the view position added), and gives the cell's centre.
-* Each puts the cell's column and row back into its inputs, writes the cell's corner on the screen, and returns the cell's index. The outputs are written in the original's order, which matters when callers pass the same variables for input and output.
-* Checked: the trace shows all three run. Unit state log (980-990; an all-original run at the same time took the 970 fork), menu tour, Human mission 1 (one shot showed a hover label a moment earlier; two reruns were normal), the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 119: the main loop (`mainloop.c`, 0x100af179-0x100b0837)
-* **The main loop** (stdcall) is the engine's game callback, registered by `plugin_setup`. On each call it:
-  * services the engine;
-  * sends a script message at an interval (iso+0xd936);
-  * advances the game clock in 5 ms steps (at most 200 at a time).
-* **While the game runs**, it counts the movement and weapon ticks due (by iso+0xd863/0xd897) and runs the network pump, the movement, weapon and AI loops, and the display and page flips, each at its rate. It also autosaves (`AutoSaveTime`).
-* **In a network game** it also counts down the time-outs of players who have stopped answering, and pings and syncs.
-* **As in the original:** when time owed (iso+0xd8c3) is less than a step, it is cleared before being subtracted, so the whole step counts.
-* **Debug FPS display:** with iso+0xeeb bit 5 set, it is shown once a second (see HIDDEN_AND_UNUSED.md).
-* **Engine imports added:** `RtDominionService`, `RtFlipPages`, `SpriteAnimate`.
-* Checked: the trace shows it run. Unit state log (980-1001; an all-original run at the same time 980-1002), menu tour, Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 120: unit counts, defeat and objects in the sector table (`playerstate.c`, 5 functions, 0x100b1dcb-0x100b2953)
-* **A player's unit count** (+0x1b93) leaves out kinds 0x84-0x87 and transports. 0x100b1dcb adds to it, 0x100b1e2c takes away.
-* **`player_check_lost` (0x100b2340):** a player without units (or, with iso+0x158, without any at all) is defeated.
-  * In a single player game, the game ends: lost for the local player, won for the others.
-  * In a network game, the host shows "has been defeated", frees the player's units and tells the others.
-* **Objects in the sector table:** 0x100b2623 finds an object's sector and links it in (0x100b2883, at the front) or out (0x100b2715).
-* Checked: the trace shows all five run. Unit state log (980-1738, one run identical to an original to the end; an all-original run at the same time 980-1000), menu tour, Human mission 1, the orders test, Alt+F4.
-
-### Part 121: `IsoAddUnitType` (`unittype.c`, 0x100b2d8c-0x100b31e0)
-* **`IsoAddUnitType`** (stdcall, 13 arguments) sets a unit record up as its type:
-  * its type record (+0x32, from the types table);
-  * its sprite: a copy of the unit sprite at +0, its object at +4, and the type's animation at +8;
-  * the network owner (0x100b1a78);
-  * the unit list and per-player count;
-  * its type's setup handler (0x101545b8, 8 arguments);
-  * for buildings, the footprint (0x100f3c43).
-* **Re-applying a type:** with its second argument 0, it re-applies the unit's type and keeps its place, look and level.
-* **Main plant:** a unit built in the main plant is paired with it (+0x9a) while it comes out.
-* **Return value:** 0 on success; on failure 0x20 (no record) or a negative code, with the reason in 0x1017df58, as in the original.
-* Checked: the trace shows it run. Unit state log (980-989; an all-original run at the same time 980-1738), menu tour, Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 122: unit events for the AI and sorting by distance (`unitai.c`, 2 functions, 0x100b3760-0x100b39aa)
-* **0x100b3760:** for a computer player's unit (+0x1b69 == 2) it returns 1, and passes event 0xb (attacked) on to the AI.
-* **0x100b38d4:** a qsort comparison of two unit ids by their distance (+0xc2). Used by the group move, which sorts with the original's `qsort`.
-* Checked: the trace shows both run. Unit state log (998-999; an all-original run at the same time 980-981), Human mission 1, the orders test, Alt+F4.
-
-### Part 123: the group move (`groupmove.c`, 0x100b39aa-0x100b4683)
-* **The group move** (cdecl, 7 arguments) sends the selection to a point. Both the mouse orders and the state log's scripted orders use it.
-* **Placement:**
-  * The units keep their places relative to a leader, the first suitable unit, at most 240 pixels each way.
-  * They are sorted by distance with the original's `qsort`, so equal distances keep the original's order.
-  * Each unit gets its move (0x100b4ba4) with a spread from the original's `rand()`, clamped to the map.
-* **Special cases:** units that were following or carrying something drop it first; turrets turn to the point instead (0x1008a000, sent over the network when local).
-* **Which units:** only units that can move go: not busy or held, turrets only onto open seen ground, kind 0x22 only where it can stand.
-* **As in the original:** the units are read from the local player's selection, while the count and the sorting use the player passed.
-* Checked: the trace shows it run. Unit state log with its scripted move orders (970 and 980-1002; an all-original run at the same time took the 970 fork too), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 124: suspending a unit's waypoint path (`waypoints.c`, 0x100b4683-0x100b4ba4)
-* **Waypoints** are vectors at iso+0x1984. A unit's path is kept at +0x119 (first waypoint), +0x11b (current) and +0x11d/+0x11f (saved), with +0x10e bit 1 meaning suspended.
-* **Suspending (0x100b4683)** saves the path and sends the unit along a one-point path to its current waypoint.
-* **Resuming** restores the saved path and moves on to the current waypoint.
-* In a network game this only happens for the local player's units, unless forced.
-* Checked: the trace shows it run. Unit state log (980-981 and 970; an all-original run at the same time 980-999), Human mission 1, the orders and groups tests, Alt+F4.
-
-### Part 125: a unit's move order (`unitmove.c`, 0x100b4ba4-0x100b54c7)
-* **The move order** (cdecl, 10 arguments) makes the target point a new waypoint and links it into the unit's path. `how` decides where:
-  * 0 replaces the path;
-  * 1 adds the point after the current waypoint, copying its flags;
-  * 2 starts a patrol;
-  * 3 queues the point at the end of the path.
-* **Patrols:** units with a patrol get the order through 0x100b7a66 instead.
-* **Starting:** when the path is new and there is no spread, the unit starts along it (0x100b5897).
-* **Who may order:** turrets and busy or held units take no orders. In a network game only the local player's units do, unless forced.
-* **Arguments:** `how` and the spread are compared as 16-bit values but passed on whole, as the original does.
-* Checked: the trace shows it run, with the path insertion, start and patrol branches. Unit state log with scripted moves (980-981 and 970; an all-original run at the same time took the 970 fork too), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 126: new waypoints in a path, dropping a saved path (`waypath.c`, 2 functions, 0x100b54c7-0x100b5897)
-* **`path_insert` (0x100b54c7):** builds the waypoints from a point to another waypoint's point (0x1008fc3d) and puts them into the unit's path. `how` 1 puts them after a given waypoint (0x100d51bb); otherwise they go at the path's end (0x100d4e05), and `how` 0 finds that end itself. `how` 3 marks every new waypoint "last". The first new waypoint takes the spread. It returns the first new waypoint, 0 when none was made, or -1 without a map.
-* **A walk with no effect:** the original walks to the new stretch's last waypoint and does nothing with it; we keep the walk.
-* **`saved_path_drop` (0x100b56aa):** drops the waypoints of a unit's saved path (+0x11f) up to the first one without a count. Kept waypoints (bit 1) go only when `all` is set. Each dropped waypoint gives back its map cell's mark, unless it is flagged bit 9. With nothing left, +0x11d becomes -1.
-* Checked: the trace shows both run. Unit state log with scripted moves (970, and 952 with an all-original run at the same time also at 952), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 127: moving a unit on to its next waypoint (`pathstart.c`, 0x100b5897-0x100b6e66)
-* **`path_start`** (cdecl, 4 arguments) moves a unit on to its next waypoint and sets it going there. The original's debug strings name the fields: +0x119 `m_firstWayPoint`, +0x11b `m_curWayPoint`, +0x177 `pCrashCount`, a waypoint's +0 `dwTimeStamp`, and iso+0x17dd `GameClock`.
-* **Stepping on:**
-  * The waypoint reached is dropped and its map cell's mark given back, unless it is kept (flag bit 1), for example on a patrol.
-  * When the last one is reached, the path ends.
-* **Arrival:** a unit already within 16 x 8 of the waypoint counts as there.
-* **Waiting:** a waypoint with a wait (+0xc) holds the unit until the clock reaches it.
-* **Going there:** a turn-on-the-spot waypoint (flag bit 7) becomes a one-point vector with the direction to face. Otherwise the path finder runs (0x100b72e6).
-* **No way found:**
-  * A computer unit (+0x1cd bit 5) gives up at once and tells the AI (0x100daa82).
-  * Other units try again 50 ticks later, counting down from 4. Then they skip the waypoint once, or give up the path.
-  * A unit on auto recon or guard that gives up shows "No Available Route. Terminating Auto Recon." / "... Guard Mode." to the player.
-* **Retry timer:** retries are spaced by `timeGetTime` (at least 50 ms).
-* **Debug output:** the debug lines ("Freeing Path %d", "Decrementing Crash Count ...") go to the compiled-out debug print and are left out.
-* Checked: the trace shows it run. Unit state log with scripted moves: both runs took the known 847 path, which matches earlier runs up to tick 948. An all-original run at the same time went to 952. Two reruns: 970 and 952, the usual forks. Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 128: turning a unit, and finding its way (`unitface.c`, `unitfind.c`, 0x100b6e66-0x100b7a66)
-* **`unit_face` (0x100b6e66):** the facing command. It turns a unit to a direction by putting a one-point vector with the direction in front of its path, then joining a waypoint where the unit stands.
-  * Types that cannot turn on their own (+0xb4) turn only when the caller allows it (the command does for everything but vehicles).
-  * In a network game, the other players are told (0x100331ab).
-* **`unit_find_path` (0x100b72e6):** finds a unit's way to a point (0x100c70bc) and sets it going.
-  * It can use a path found ahead of time (+0x115); otherwise that path is dropped.
-  * A digging unit's own building footprint is lifted while the way is found.
-  * Each waypoint is put in the middle of its map cell. Formation types (+0xb0) are moved to their slot in the cell.
-  * With no way (-0x32), a formation type still turns to face the point.
-  * Patrolling units hand the path to their patrol (0x100eaa98).
-* Checked: the trace shows both run. Unit state log with scripted moves (980-1002; an all-original run at the same time 980-990), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 129: a unit's patrol order (`patrol.c`, 0x100b7a66-0x100b95dd)
-* **`patrol_order`** (cdecl, 8 arguments) gives a unit its patrol order.
-* **Patrol step:** a unit on patrol (+0x113) that is not set up yet (+0x10e bit 26) takes its next patrol step (0x100e663c), then counts as set up. The step gives where to go, how long it takes, and whether the unit only turns.
-  * A step that only turns updates the unit's facing and animation.
-  * Otherwise the unit's formation slot moves to the new map cell.
-  * The patrol point moves to the step's end. The old point is kept as a path for later (+0x115) or dropped.
-* **The waypoint:** it then goes into the unit's path:
-  * as a new patrol starting where the unit stands;
-  * joined after the current waypoint;
-  * or at the path's start.
-* **Network game:** the step is sent to the other players (0x10032cd4).
-* **Stack leftovers:** the original reads two locals it never sets (see `HIDDEN_AND_UNUSED.md`):
-  * the step's direction, which 0x100e663c never fills in;
-  * when the patrol was already set up, the step's time.
-* **The entry stub:** an assembly stub at the entry reads both from the same stack slots (`esp-0x3c` and `esp-0x58` on entry) before the C code runs, so the values are the ones the original would have used.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 130: a free map cell near a point (`spot.c`, 0x100ba61f-0x100bb1cf)
-* **`formation_spot`** (cdecl, 9 arguments) finds the map cell for a unit at or near a point. Move orders, group moves and units making room all use it.
-* **Which cell:**
-  * Its own cell, when it is free, passable and not taken.
-  * Otherwise the first free one of its 8 neighbours, tried from a given direction on.
-  * In "rings" mode it tries cells further out (table 0x10158290). Otherwise each direction goes on from the last cell tried.
-* **Formation types (+0xb0):** a cell has four slots (bits 4-7 | 8-11). A formation type takes one; its slot moves to a free one when its own is in use.
-* **The list of taken cells:** the cells taken in one order are listed in the original's globals (0x1017dfc0-0x1017e3f0), and `how` 2 frees them all again. `how` 3 also makes the cell the unit's own (+0x5a).
-* Checked: the trace shows it run, tested together with part 131. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 131: carried units and claimed destinations (`carry.c`, 3 functions, 0x100bdbeb-0x100beeea)
-* **`carried_follow` (0x100bdbeb):** moves the units a carrier holds (the chain +0xf6) to its point. It counts the room each takes (type +0xe4) against what the carrier holds (+0xf3). A carried unit that no longer exists ends the chain.
-* **Claimed destinations:** units claim the map cell they are heading for. These are 11-byte records at iso+0x18e8, in a doubly linked list (0x1066/0x1068, free ones from 0x1acb), and a unit's own record is +0x15d.
-* **`dest_claim` (0x100be084):** claims a cell, or only tells whether it is free.
-  * Only the ground units' type handler (0x1000a86b) claims cells.
-  * Another unit's cell counts as free only for a formation type in another slot.
-* **`dest_release` (0x100be4d2):** gives the claim up. On request, it also sends this side's idle units that claimed the same cell to a free cell nearby (0x100ba61f, then the move order).
-* **An unused value:** the original also works out each moved unit's speed there and never uses it.
-* Checked: the trace shows all three run, tested together with part 130. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 132: the AI's squad list (`squadlist.c`, 7 functions, 0x100c0350-0x100c07c0)
-* **The records:** squads are 0x130-byte records at G(0x1018b608), linked by +4 (next) and +8 (previous). The first free one is at +8 of the AI block G(0x1018b604).
-* **Six accessors:** get and set the free list's head and a squad's links. 0x100c03f7 is not listed as live but sits in the same run.
-* **`squad_new` (0x100c0462):** makes a squad of a given kind for a computer player, with a task and up to 16 unit types. It takes the squad from the free list (0x100c0d5a), counts it (+0x72 of the player's block) and hands it to the player (0x100e487c).
-  * The debug line "CREATING GROUP: player %i group# %i, record %i, type %i, task %s" is compiled out, so the task name it would need is not looked up.
-* Checked: the trace shows all seven run. Unit state log with scripted moves (951, a known fork, and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 133: a computer player's new targets and squads (`squadnote.c`, 2 functions, 0x100c07c0-0x100c0eab)
-* **`target_note_new` (0x100c07c0):** a computer player takes note of a new unit of its own.
-  * **A waiting task:** unless told not to (or the player's +0x106 is set), a task waiting for that kind of unit takes it, by type: soldiers +0x13b, vehicles +0x133, structures +0x137 or +0x12f.
-  * **Otherwise a squad:**
-    * structures go to the base squad, which is made when there is none;
-    * the other units go to the squad for their type (+0x121, +0x125, +0x11d), else to a new one;
-    * before the first tick, they go to the first one (+0x119).
-  * **Kinds 0x10-0x13** are then taken off the map (0x10001f74, 0x1007d323).
-  * The debug lines are compiled out.
-* **`squad_link` (0x100c0d5a):** takes a squad off the free list and appends it to the player's list of squads of its kind.
-  * When that list is empty, the original resets the links of the free list's first squad (the same squad, as `squad_new` calls it).
-* Checked: the trace shows both run. Unit state log with scripted moves (970, and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 134: a squad's units and totals (`squadtarget.c`, 4 functions, 0x100c0eab-0x100c16c7)
-* **The totals:** a squad keeps totals of the units it holds:
-  * +0x34, the count;
-  * +0x38, the count per kind;
-  * +0x118, their health;
-  * +0x114, their value (0x1004d14f; the player's own total is kept too, +0x76);
-  * +0x11c and +0x120, two type values (0x1009da08, and 0x1009dbc2 by the player's difficulty).
-* **`squad_target_changed` (0x100c0eab):** adds a unit to the totals or takes it off. The kind is used whole as an index, as in the original.
-* **`squad_health_total` (0x100c11d6):** adds up the health anew.
-  * Squads of kinds 2-3 walk their own units' list; kinds 4-5 walk the enemy list.
-  * For any other kind the original never steps on and would loop forever. It is only called for kinds 2-5.
-* **`squad_add_unit` (0x100c1344) and `squad_remove_target` (0x100c154a):** link a unit into the squad's list (+0x24/+0x28; the unit's squad at +0x110, for kind 3 also +0x114) or take it out, and update the totals.
-* Checked: the first test of this part ran the previous build, because the name `squad_add_target` was already taken (`aisquads.c`, 0x1004c9b9) and the link failed. After the rename it was tested together with part 135: unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 135: the AI's defence squads and detached squads (`squaddefend.c`, 3 functions)
-* **`squad_setup_defense` (0x100c25d2):** a squad's guarding units (+0x196 0x1e) guard the squad's target (0x1009f71f), or stop when it has none. The squad's state becomes 6 (with a target) or 7.
-* **The two reviews:** both walk the player's list 2 for squads without a task record:
-  * `ai_player_review` (0x100c2d66) handles the detached attack squads ("Handle Detatched Attack Groups");
-  * `ai_player_plan` (0x100c2f86) handles the detached defence squads ("Handle Detatched Defense Groups").
-* **What they do with a squad:**
-  * An empty squad is let go (0x100c197b).
-  * A squad without an enemy squad looks for a target near its first unit (attack) or sets up its defence.
-  * A squad with an enemy squad but no target picks one of its units (0x1004db61) and attacks it.
-  * Otherwise it keeps attacking its target.
-* **Timing log:** the time each takes goes to the AI's timing log, which is compiled out.
-* Checked: the trace shows all three run, tested together with part 134. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 136: a vehicle's tick (`unitthink.c`, 0x100c3240-0x100c561e)
-* **`unit_think`** (9 KB) is the type handler of unit types 0x22, 0x28-0x2f and 0x38-0x3f (vehicles), called each tick through the type table at 0x101545bc. It has the same shape as the ground units' handler (0x1000a86b, `action.c`).
-* **The order of a tick:**
-  * deleting a unit marked for it;
-  * reaching the end of the path (handler +0x3c), boarding or entering;
-  * starting the next waypoint (0x100b5897);
-  * waiting (+0x149);
-  * turning;
-  * choosing the next action;
-  * then one step of the action.
-* **Choosing the next action:** a 29-case switch on the action, decoded from its jump table: standing, the turns (tables 0x1015b5a0/5e0/620), patrol steps, dying (0x26/0x27), deploying and packing up (0x40-0x48, 0x51/0x52), and others.
-* **One step:** the step moves by the animation's offsets (tables 0x1015b568-0x1015b598, or 0x101589d8 for turning on the spot). The vector is kept in the original's globals 0x10118b20/24. A turret (+0xb4) turns towards its target.
-* **Debug output:** the debug lines (0xeea bit 0) go to the compiled-out debug print. The two that use the engine's `DebugStr` are kept.
-* Checked: the trace shows it run. Unit state log with scripted moves (952, a known fork, and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests (one vehicle), Alt+F4.
-
-### Part 137: the CD check stub and the path finder's buffers (`pathinit.c`, 2 functions, 0x100c6d20-0x100c701f)
-* **`cd_check` (0x100c6d20):** always passes (returns 1).
-* **`pathfinder_init` (0x100c6d50):** allocates the path finder's buffers for a map, through the engine's `winmalloc`, and reports each on the debug output ("Allocated [%ld] bytes for Pathfinder aGrid data." and so on). The buffers are:
-  * the grid (2 bytes a cell);
-  * the open list (0x4e20 bytes) and its costs (0xfa0);
-  * the vectors (0x8ca0).
-* **A small leak:** only the grid and the vectors are freed before a new map. The other two leak each time a map is loaded again, as in the original.
-* Checked: the trace shows both run. Unit state log with scripted moves (980-990, the same as an all-original run at the same time), Human mission 1, the orders test, the menu tour, Alt+F4.
-
-### Part 138: the path finder (`pathfind.c`, 0x100c70bc-0x100c8773)
-* **`path_find`** (cdecl, 8 arguments) finds a way between two points. All movement uses it.
-* **The search:** it searches the map cells in a rotated grid, from the goal outwards, until it reaches the start.
-  * Each step goes to one of the 8 neighbours; 0x100c9a00 steps round them.
-  * Each step adds 1 (table 0x10158ce8) plus the cell's occupancy (0x100672b3) as the estimate's tie-breaker.
-  * The open list is searched linearly for the lowest cost and holds at most 2000 cells.
-* **Building the way:** it walks back down the costs from the start to the goal, notes each step's direction, and makes a waypoint vector at every change of direction.
-* **The working data:** the original's globals, kept as they are: the grid 0x1017e414, the open list 0x1017e3f8 and its costs 0x1017e3fc, the step list 0x1017e400, the directions 0x1017e418, and the current cell 0x1017e408/40c.
-* **Return value:** the number of waypoints, or an error code, also kept at iso+0x1b59:
-  * -10, no buffers;
-  * -0x32, both points on the same cell;
-  * -0x1e, the goal is blocked or there is no way;
-  * -0x14, the search or the way is too long, or no vector is free;
-  * -0x28, no head pointer;
-  * -0x3c, a cell out of range.
-* **The debug lines:** the messages to the debug output ("++++ Maximum Path Reached #1 - Unit [%d] ++++" and so on) are kept, through `OutputDebugStringA` as in the original.
-* **Without a map (+0xe113 == 0):** the original then also measures how far the unit gets along the way on its range (+0x1d3, a float, rounded through memory as in the original), and finds the first corner it cannot cut, into +0x370.
-* **The goal pair:** 0x100c883f is handed the start and goal cells as {column, row} pairs, so they are kept as arrays.
-* Checked: the trace shows it run. Unit state log with scripted moves (1002, and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 139: the path finder's helpers (`pfhelp.c`, 4 functions, 0x100c9a00-0x100c9cf0)
-* **`pf_step` (0x100c9a00):** steps round the current cell's 8 neighbours. Tables 0x10158d08 hold the step and 0x10158d48 the next direction.
-* **`pf_cost` (0x100c9a50):** the estimate, |dx| + |dy| in the rotated grid.
-* **`pf_rotate` (0x100c9aa0):** a cell's column in the rotated grid.
-* **`pf_blocked` (0x100c9ae0):** whether a cell is closed to a unit. A cell is closed when it is:
-  * off the map;
-  * blocked (bit 0, though hovercraft 0x30-0x37 may cross it; bit 1);
-  * taken by another object, unless that is a wall piece (types 0x88-0x9c).
-  * Cells with bit 12 are always open, and cells with bit 14 are open to all but computer units (+0x1cd bit 5).
-* Checked: the trace shows all four run. Unit state log with scripted moves: 980-990, the same as an all-original run at the same time. A first run split at 949, a tick no earlier run had split at; two reruns gave 980-990. Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 140: the linked list library and the AI process exports (`dlist.c`, 19 functions, 0x100c9cf0-0x100ca41e)
-* **The list library:** a doubly linked list used by the terrain analysis and the AI. A list is {count, first, last}; a node is {next, prev, free function} followed by its data, and the functions hand out pointers to the data (node + 0xc). Memory comes from `GlobalAlloc(GPTR)`.
-* **The functions:** add (at the front, at the back, or after a node), link, unlink, remove, clear, visit, contains, first, last, next, prev, move, count, new and free.
-* **Callbacks:** the original calls the free and visit functions without cleaning the stack after them, so they may be cdecl or stdcall. Ours calls them through a small assembly frame that restores the stack either way.
-* **Left original:** two empty functions (0x100ca299, 0x100ca2a9).
-* **The AI process exports:**
-  * `IsoInitAIProcess` (the AI runs every 30 ticks, start time from `timeGetTime`);
-  * `IsoStopAIProcess`;
-  * `IsoSetAIDelay`;
-  * `IsoAILoop` (one AI turn, 0x100e3077, unless the game is paused or minimised).
-* Checked: the trace shows all but each, contains, last, move, prev and count run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders test, the menu tour, the popup, groups and hover tests, Alt+F4.
-
-### Part 141: the cell a unit stands on, and running over soldiers (`unitcell.c`, 2 functions, 0x100ca4c6-0x100caa96)
-* **`unit_cell_update` (0x100ca4c6):** notes the map cell a unit stands on (+0x56; the cell's bit 2) and its terrain byte (+0x2f, from 0x1904).
-  * `how` 2 takes the unit off the map: it gives up its cell and formation slots and, in the editor, its claimed destination.
-  * With the debug flag (0xeea bit 0) the cells are drawn in a debug map. On leaving the map, the original restores the debug map at the cell it has just cleared to 0.
-* **`unit_run_over` (0x100ca80b):** a unit runs over the enemy soldiers on its cell. They must be of players it is not allied with and not lying down. They are killed and scored, and a unit that builds up counts up. In a network game this happens only on the host.
-* Checked: the trace shows both run. Unit state log with scripted moves (980-990, the same as an all-original run at the same time; the first run split at 949, see Open items), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 142: the cell a vehicle stands on (`unitcell.c`, 0x100caa96-0x100caf39)
-* **`unit_cell_update2`** does the same as `unit_cell_update` for the other units (vehicles).
-* **Taking the cell:** a type with +0x74 == 3 (except while packing up, action 0x45) also takes its cell (bit 3) and runs over the soldiers on it (0x100ca80b).
-* **The row:** +0x3e bit 19 notes an odd row.
-* **Off the map:** in a network game, a unit off the map (except hovercraft) is deleted on the host, with a message box ("Unit off map.  Deleting!" / "Proximity Error").
-* Checked: the trace shows it run, tested together with part 143. Unit state log with scripted moves (1001-1715 and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 143: a unit setting off, and its patrol legs (`patrolstep.c`, 2 functions, 0x100cb2b2-0x100cb9d8)
-* **`unit_moved` (0x100cb2b2):** a unit has set off. A unit on patrol starts its patrol state over (+0x1cd, +0x360/362) and plans its legs.
-  * The original indexes the unit table with the whole argument, not its low 16 bits.
-* **`patrol_reset` (0x100cb37a):** plans the straight legs (up to 15 at +0x1e9, 25 bytes each) of the unit's patrol along its waypoints.
-  * The plan reaches as far as the unit's range (0x100cb9d8, kept at +0x1d3) plus 80.
-  * Each waypoint further than 0 away becomes a leg. The last leg ends part of the way to its waypoint, along the leg's unit vector (0x100cba36).
-  * A leg ending off the map stops the plan.
-  * With no leg, a unit on patrol gets one straight to its first waypoint.
-* **Float precision:** all float values are kept as floats in memory between the steps (`volatile`). The comparisons are written so that an unordered (NaN) result goes the way the x87 compare goes.
-* Checked: the trace shows both run, tested together with part 142. Unit state log with scripted moves (1001-1715 and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 144: the patrol legs' range, unit vectors and direction (`patrollegs.c`, 3 functions, 0x100cb9d8-0x100cbcea)
-* **`patrol_range` (0x100cb9d8):** how far a unit patrols. It is the length of the vector 0x100e5a4d gives for its patrol (+0x1cb, passed with the record pointer's upper half above it), through the float square root 0x1007e780.
-* **`leg_vector` (0x100cba36):** the unit vector of a direction: east (1, 0), then in eighths of a turn on the isometric map, the diagonals (0.894, 0.447). The values come from a jump table.
-* **`leg_direction` (0x100cbb54):** the direction (1-7, else 0) from one point to another, by the angle against (1, 0) in the sectors of table 0x10113280.
-  * The first test uses the angle as the x87 holds it; the others use it rounded to a float, as in the original.
-* Checked: the trace shows all three run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 145: finishing a patrol plan (`legbox.c`, 2 functions, 0x100cbcea-0x100cc145)
-* **`legs_start` (0x100cbcea):** trims a unit's patrol legs at both ends:
-  * the first leg starts a quarter step back;
-  * the last ends 5 further on (3 for soldiers).
-* **Then:** it works out the lengths and the starts along the way again, and keeps the box around the legs (half its size at +0x1d7/+0x1db, its middle at +0x1df/+0x1e3).
-* **Float precision:** all floats go through memory as floats between the steps, as in the original.
-* **`leg_step` (0x100cc0b9):** how far one step goes in a direction: 64 east and west, 32 north and south, 36 on the diagonals.
-* **Left original:** 0x100cc145 (a wait for a key) and 0x100cc17e (a busy wait for some milliseconds) are not reached.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 146: the patrolling units' tick (`patroltick.c`, 0x100cc1be-0x100cc55c)
-* **`units_patrol_tick`** runs every tick. It draws the sector debug view and calls 0x100d1afa. Every 3rd tick it also handles the patrols, after 0x100d601d and 0x100ce8a6.
-* **Soldiers** (+0x28 == 1) plan again (0x100cc9ca) when their patrol is blocked (0x100ce277, unless +0x1cd bit 9) or 0x100d0e81 says so.
-* **Vehicles** (+0x28 == 3, not hovercraft) plan again the same way, with 0x100cc55c.
-  * A vehicle whose patrol is fine checks the vehicles after it in the list for crossing patrols (0x100ccb6d).
-* **Which units take part:** only units on patrol (+0x1cd bit 0) that are not entering or leaving anything.
-* **Its old name:** `movement.c` called it `ai_tick`.
-* Checked: the trace shows it run. Unit state log with scripted moves (952, a known fork, and 1001-1002), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 147: whether a vehicle's patrol still ends somewhere it can go (`patrolend.c`, 2 functions, 0x100cc55c-0x100cc9ca)
-* **`vehicle_patrol_check` (0x100cc55c):** whether a vehicle has to plan its patrol again.
-  * Without legs (or with more than 15) it has to.
-  * Otherwise it asks 0x100cc696 about the last leg's end, and if that says 0, tries one step back.
-  * The floats become ints by truncation (the original's `_ftol`).
-* **`patrol_end_free` (0x100cc696):** whether the cell at a point blocks the end of the patrol.
-  * It never blocks when it is the vehicle's own cell or a cell with bits 12-14.
-  * A cell with an impassable object (0x100d27d8) blocks unless the next cell in the leg's direction is open. A patrolling unit standing on that cell also sets the vehicle's +0x1cd bit 8.
-  * A passable object blocks on a taken cell (bit 3).
-  * A blocked cell without an object (bit 0, unless +0x10e bit 9) blocks unless the next cell is open.
-* Checked: the trace shows both run. Unit state log with scripted moves (1001-1002, and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 148: walls that cut across patrols (`wallcross.c`, 3 functions, 0x100cdc9f-0x100ce277)
-* **`walls_check_patrols` (0x100cdc9f):** checks every wall segment between two existing posts. The segments are 0x86-byte records at iso+0xe123.
-* **`wall_cuts_patrols` (0x100cddcd):** asks whether the wall between two posts cuts across a patrol.
-  * It looks at the units of allied players near either post.
-  * For each, it checks the next 128 of the patrol (86 for soldiers) with the segment test 0x10090030.
-  * Such a unit is marked (+0x1cd bit 11) and 1 is returned. The original also calls 0x1007abf1 and ignores what it returns.
-  * Otherwise the two posts are connected (0x1007aa2b).
-* **`sectors_near` (0x100ce197):** whether a unit's sector is another's or one of its 8 neighbours.
-* **Arguments and floats:** the posts' +0x1cb are passed with the record pointer's upper half above them, as in the original. All floats go through memory as floats between the steps.
-* Checked: the trace shows all three run. Unit state log with scripted moves (951, a known fork, and 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 149: enemy wall posts on a patrol way (`patrolblock.c`, 3 functions, 0x100ce277-0x100ce796)
-* **`patrol_blocked` (0x100ce277):** walks a unit's patrol as far as 3 times its range plus 80, cell by cell (0x100ce796, steps from table 0x101590c8). It looks for a cell marked bit 14 (not its own) that holds a wall post (0x100d26a4) of a player it is not allied with.
-  * On finding one it calls 0x100ce61d (not reached in the tests, left original) and returns 1.
-  * Units marked +0x1cd bit 5, units that ignore marks, and units without legs are skipped.
-* **Packed points:** points are passed as two shorts packed in a dword, as in the original.
-* **A harmless leftover:** the post's id goes on with two stack-leftover bytes above it. No callee reads them.
-* **`unit_set_hold` (0x100ce71f):** sets or clears +0x1cd bit 12.
-* **`cell_of` (0x100ce756):** the map cell at a point.
-* Checked: the trace shows all three run (`unit_set_hold` through 0x100ce8a6). Unit state log with scripted moves (980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 150: how many cells a straight leg crosses (`patrolcells.c`, 0x100ce796-0x100ce8a6)
-* **`cells_between`** counts the cells between two points (two shorts packed in a dword each) along a direction. It measures:
-  * east and west, the x distance over 64;
-  * on the diagonals, the x distance over 32;
-  * north and south, the y distance over 32.
-* **Rounding:** each count is rounded by 0x1008cc80 from the quotient rounded to a float, as in the original.
-* Checked: the trace shows it run, tested together with part 151. Unit state log with scripted moves (both 980-990; an all-original run at the same time took the 970 fork), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 151: the patrolling vehicles' cells (`patrolveh.c`, 0x100ce8a6-0x100cef5d)
-* **`vehicles_patrol_update`** runs every 3rd tick for each vehicle (not hovercraft, not inside anything). A vehicle on patrol holds a map cell (+0x368, marked with its id and bit 3), and remembers where it stood the time before (+0x36c/+0x36e).
-* **While its patrol runs (0x100cef5d):** it plans its legs again and moves its held cell along (0x100cf5a1). Near its stop it also takes the cell it stands on.
-* **Otherwise:**
-  * it stops patrolling (0x100cf9df);
-  * at its goal it either backs out of a cell another object holds (0x100caf40) or stops and gives up its legs;
-  * it then gives up its held cell and holds its own.
-* **Standing still:** +0x1cd bit 1 notes that the vehicle stood still at its stop.
-* **An unused value:** the original also works out the cell it stands on and does not use it.
-* Checked: the trace shows it run, tested together with part 150. Unit state log with scripted moves (both 980-990; an all-original run at the same time took the 970 fork), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 152: whether a vehicle's patrol is still under way (`patrolactive.c`, 0x100cef5d-0x100cf1d3)
-* **`patrol_active`** tells whether a unit's patrol is under way. It is not when the unit:
-  * stands at its stop (with +0x1cd bit 3), or else at its goal;
-  * has stood still for more than 150 (counted at +0x364 in steps of 3; it then stops there and sets bit 3);
-  * has +0x1cd bit 1 set;
-  * stands on the patrol's only waypoint.
-* **The stop:** whenever it stops, the unit notes where it stands (+0x360/+0x362).
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 153: a patrolling vehicle's held cell and stopping a patrol (`patrolcell.c`, 2 functions, 0x100cf5a1-0x100cfb0d)
-* **`patrol_cell_taken` (0x100cf5a1):** checks the cell a vehicle holds. The vehicle is hit by the wall, once, when the cell:
-  * is marked bit 14;
-  * holds a wall post of a player it is not allied with;
-  * has a live post next to it along the wall (0x10077b2b);
-  * and the wall lies ahead (0x100cf7cf, not reached in the tests).
-* **Being hit:** the hit is 0x1000d4c2 with 50, plus a sound, once (+0x1cd bit 10). Off such cells the marks (+0x1cd bits 9, 10) are cleared.
-* **`patrol_stop` (0x100cf9df):** a vehicle stops patrolling. When it is boxed in on a blocked cell (its cell and all 8 neighbours blocked), it is marked (+0x3e bit 23) and gets action 0x14.
-* **Harmless leftovers:** the post and direction words go on with stack-leftover bytes above them. Their callees read only the low word.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 154: the patrolling soldiers (`patrolsoldier.c`, 0x100cfb0d-0x100cff4a)
-* **`soldiers_patrol_update`** runs every 3rd tick for each soldier:
-  * while its patrol runs it plans its legs again and moves its held cell along;
-  * otherwise it stops at its goal, and +0x1cd bit 1 notes that it stood still at its stop.
-* **Stuck soldiers:** up to 30 soldiers that stood still and are stuck (0x100ccb2b) are listed at 0x10180358. They are sorted with the original's `qsort` and comparator 0x100cb254. The first whose way is not clear (0x100d0270) is helped out (0x100cff4a).
-* **The sort key:** it sits next to each entry in that list and is never written here. Earlier writes to the same global decide the order, the same in ours as in the original, since we use the same global.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 155: a computer unit's patrol fields, and patrols that meet (`soldierway.c`, 2 functions, 0x100d01d7-0x100d0622)
-* **`ai_patrol_clear` (0x100d01d7):** clears a unit's computer patrol (+0x1cd bit 5, +0x382-+0x388).
-* **`patrols_collide` (0x100d0270):** whether a unit's patrol meets that of another patrolling unit near it (not a soldier) whose patrol box (+0x1d7-+0x1e3, grown by 8) overlaps its own.
-  * It does at once when that unit stands at its stop (+0x1cd bit 3).
-  * Otherwise each pair of their legs is tested (0x100d0622).
-* **Floats:** the floats go through memory as floats between the steps, and the comparisons follow the x87 compares.
-* Checked: the trace shows both run. Unit state log with scripted moves: both runs took the known 970 fork and match an all-original run on that fork up to ticks 1000-1002. Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 156: whether a soldier's patrol ends somewhere it can stand (`soldiercheck.c`, 3 functions, 0x100d0e81-0x100d1afa)
-* **`soldier_patrol_check` (0x100d0e81):** whether a soldier has to plan its patrol again because its last leg ends on a cell it cannot stand on. Such a cell is:
-  * one taken by an impassable unit that is not of kind 3 (a patrolling unit there also sets +0x1cd bit 8);
-  * one with a passable object on a taken cell (bit 3);
-  * or a blocked cell boxed in ahead and on both sides.
-* **A second look:** such an end may still do when the cell next to it for the soldier's formation slot (+0x10e bits 10-11) is open. That cell comes from the tables at 0x1017c538-0x1017c570, or lies 32 / 16 further along.
-* **Truncation:** floats become ints by truncation, as with the original's `_ftol`.
-* **`unit_kind_of` (0x100d1aaa) and `unit_kind` (0x100d1adf):** a unit's kind (+0x28).
-* Checked: the trace shows all three run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 157: the debug view of the patrol legs (`patroldraw.c`, 2 functions, 0x100d1afa-0x100d1dbc)
-* **`patrols_draw` (0x100d1afa):** runs each tick and calls `patrol_draw` for every soldier and vehicle not inside anything.
-* **`patrol_draw` (0x100d1bec):** with debug flag 0xeeb bit 2 set, draws a unit's legs as a GDI line on the debug DC (iso+0xd7b3): white while it patrols, black otherwise. The points go through the original's global 0x10180448.
-* **Not tested:** the tests run both functions, but none sets the debug flag, so the drawing itself has not run.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 158: the units on the line of a planned wall (`wallunits.c`, 2 functions, 0x100d1e0f-0x100d2319)
-* **The test:** each unit counts as a short segment across the wall, half a step each way at right angles to it, and is tested against the line between the two posts (0x10090030).
-* **`posts_too_close` (0x100d1e0f):** whether a unit allied with the first post's player, near either post, stands on that line.
-* **`units_between` (0x100d2083):** lists (at most 20) the soldiers and vehicles not allied with that player, near either post, that stand on the line.
-* **Floats:** the floats go through memory as floats, as in the original.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 159: whether a unit with a new path has to wait (`unitblocked.c`, 1 function, 0x100d2319-0x100d2552)
-* **`unit_blocked` (0x100d2319):** plans a unit's legs along its new path; returns 0 when the unit is already at the path's only point.
-* **Held back:** a soldier when a wall post stands in its way (unless +0x1cd bit 9) or its way ends where it cannot stand; a vehicle when its patrol meets another's or a post stands in its way.
-* **A held unit** stops at its place (+0x1cd bit 3, +0x360/+0x362) and waits (0x100e97ca); the function returns 1.
-* Checked: the trace shows it run. Unit state log with scripted moves (one run 980-990, the same as an all-original run at the same time; the other took the 949 split, see Open items), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 160: two small unit tests (`unitrel.c`, 2 functions, 0x100d25a3 and 0x100d26fb)
-* **`players_allied` (0x100d25a3):** whether two players are the same or, in a network game only, allied (the first player's alliance bits, +0x1ba0 of the player block, 0x1461 bytes each).
-* **`ignores_marks` (0x100d26fb):** whether a unit is a hovercraft: its class (+0x10, the type number times 4) is 0x30-0x37, the Hover Bomber or Hover APC.
-* **Left original, not reached:** 0x100d2624, 0x100d2664, 0x100d26a4, 0x100d273b, 0x100d2792 and 0x100d27d8.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1052-1054), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 161: the map margin test and loading the popup menu's graphics (`popupinit.c`, 2 functions, 0x100d2a70 and 0x100d2b10)
-* **`on_map_px` (0x100d2a70):** whether a pixel lies inside the map's half sizes (+0xd709 / +0xd71e), less a margin of 32 / 16.
-* **`IsoInitPopupMenu` (0x100d2b10):** loads the menu's resource and takes the first word of seven more resources (+0xdad0-+0xdae8).
-* **Left original, not reached:** `IsoDeInitPopupMenu` (0x100d2ca0).
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,748 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 162: the popup menu's settings (`popupconf.c`, 1 function, 0x100d2d70)
-* **`popup_read_settings` (0x100d2d70):** reads three values from the `[Dominion]` section of `dominion.ini`: `PopupEnabled` (default 1), `PopupShowDisabling` (default 1) and `PopupClickLength` (default 400, kept within 200-800).
-* Checked: the trace shows it run. Unit state log with scripted moves (runs at 980-1000, known forks, with an all-original run at 980-990 at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 163: building and showing the popup menu (`popupshow.c`, 1 function, 0x100d2e41-0x100d3c1e)
-* **`IsoShowPopupMenu` (0x100d2e41):** builds the menu into its DIB from three 64-bit item masks (shown, usable, ticked):
-  * the title (the unit's name, "Multiple Units", "SC Plant", "General Actions" or "Command Points");
-  * items 0-0x1f, with the prices on items 0x10 ("Sell") and 0x12 ("Upgrade");
-  * after a divider, items 0x20-0x2f ("%d to %s", one per player);
-  * after a divider, the tick-box items 0x30-0x3f;
-  * for a single unit, its health, coloured by how much is left.
-* **Placement:** the menu moves left or up when it would leave the screen, and its item rectangles move with it.
-* **Not tested:** the tests open the menu on the ground, a unit and a selected unit. The several-units title, the Sell and Upgrade prices and the per-player items have not run.
-* Checked: the popup test (both menus drawn correctly, differences from the original runs no larger than between those runs). Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, groups and hover tests, Alt+F4.
-
-### Part 164: the pointer over the popup menu, hiding it, and its items (`popupitem.c`, 3 functions, 0x100d3c1e-0x100d4450)
-* **`IsoBrowsePopupMenu` (0x100d3c1e):** moves the highlight to the item under the pointer. With a click it returns that item, or -2 when the item is not usable or there is none; without a click, -1. With +0xd79f set, a pointer over no item also clears the highlight.
-* **`IsoHidePopupMenu` (0x100d4263):** hides the menu.
-* **`popup_item_draw` (0x100d42ea):** draws one item's text, grey when not usable, highlighted when asked, indented by the local player's side.
-* Checked: a one-off run that hovers over items of the ground and unit menus and clicks a tick-box item, on ours and twice on the original: all five new screenshots pixel-identical to one original run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 165: the linked lists of path nodes (`pathlink.c`, 3 functions, 0x100d4450, 0x100d4947, 0x100d4bfa)
-* **`vector_link` (0x100d4450):** sets a node's next node (+0xe of the 18-byte nodes at iso+0x1984). Its third argument has no effect.
-* **`path_stop` (0x100d4947):** frees a unit's path after a given node, or from its start (+0x113), up to a node with +8 <= 0. While +0xe113 is set, each node's cell gives up a mark, unless the node's +0xa bit 9 is set.
-* **`unit_path_join` (0x100d4bfa):** joins a list of nodes into a unit's second path (+0x119), before or after a given node, or at the end.
-* **Left original, not reached:** 0x100d44ba, 0x100d45f7, 0x100d46fd, 0x100d4af8 and 0x100d4b87.
-* Checked: the trace shows all three run. Unit state log with scripted moves (runs at 980-1002, known forks, with an all-original run at 980-990 at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 166: adding a list of path nodes to a unit's path (`pathappend.c`, 1 function, 0x100d4e05)
-* **`path_append` (0x100d4e05):** appends a node list to the end of a unit's second path (+0x119). The list's last node takes over what the path's last node led to.
-* **Left original, not reached:** 0x100d4f51 and 0x100d51bb.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 167: freeing the nodes of a unit's second path (`pathrelease.c`, 1 function, 0x100d559a-0x100d59e4)
-* **`path_release` (0x100d559a):** frees a unit's second path (+0x119) after a given node, or all of it, up to a node with +8 <= 0.
-  * Nodes with +0xa bit 1 stay and are relinked, unless all are to go.
-  * A node that links to itself is cut off.
-  * The path's cursor (+0x11b) moves on to the next kept node.
-  * While +0xe113 is set, a freed node's cell gives up a mark, unless the node's +0xa bit 9 is set.
-* **Left original, not reached:** 0x100d59e4-0x100d5c0c.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 168: the debug view's crosses on the map (`debugmarks.c`, 3 functions, 0x100d5e5c, 0x100d6003, 0x100d601d)
-* **`debug_mark` (0x100d5e5c):** adds a cross at a point unless one is already there (at most 128, 12 bytes each at 0x101806e8); returns their number.
-* **`marks_clear` (0x100d6003):** removes all crosses.
-* **`marks_draw` (0x100d601d):** with debug flag 0xeeb bit 2 set, draws the crosses on the debug DC, black or white.
-* **Not tested:** the tests run all three, but none sets the debug flag, so the drawing itself has not run.
-* **Left original, not reached:** 0x100d5c0c, 0x100d5f2e and 0x100d6250.
-* Checked: the trace shows all three run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 169: one step of a unit's action state machine (`unitstate.c`, 1 function, 0x100d62a0-0x100d7b3d)
-* **`unit_ai_state` (0x100d62a0):** runs the state in +0x197 (copied to +0x196). A delay at +0x199 holds the unit until that tick. Leaving the idle state 0x1e calls the handler of the unit's type (table 0x10118d90).
-* **The states** include moving (0xa, 0xf, 0x17), attacking (0xb, 0xc), aiming (0x14), firing (0x18), idle (0x1e), guarding and following (0x1f), boarding (0x32-0x34) and the repair-type orders (0x41-0x43). An unknown state logs "Undefined AI State" and goes idle.
-* **Word arguments:** where the original pushes a 16-bit field with the high half of the unit's address and the callee passes it on, ours does the same.
-* **Not tested:** the tests are single-player, so the network branches have not run, and not every state is reached.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same fork range as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 170: the second unit state machine (`vehstate.c`, 1 function, 0x100d7b3d-0x100d96f6)
-* **`unit_ai_state2` (0x100d7b3d):** the same frame as `unit_ai_state` (the delay, the handler on leaving idle), with its own states:
-  * walking to a repair spot and turning to it (0x11);
-  * the recon double click (0x28, 0x29);
-  * a carrier's load and unload poses (0x38-0x3b);
-  * aiming and firing with the weapon's arc (+0xb4), bursts (+0x58) and the ammunition check for attack type 5.
-* **Shared code:** the guard and follow step of state 0x1f moved out of `unit_ai_state` into `unit_guard_step`, used by both.
-* **Not tested:** the tests are single-player, so the network branches have not run, and not every state is reached.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1003), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 171: distances to a point or a unit (`unitrange.c`, 2 functions, 0x100d979f and 0x100d9855)
-* **`unit_near` (0x100d979f):** whether a unit is within a range, times a factor, of a point.
-* **`unit_in_range` (0x100d9855):** whether a target is in range of the unit's weapon (500 without a range, 24 more for attack type 1), with y counting double on the isometric map. With +0x3e bit 23 the unit reaches only 150.
-* Both store the distance in the unit's +0xc2.
-* **Left original, not reached:** 0x100d96f6 and 0x100d99ca.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1002-1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 172: weapon reach and facing the target (`unitfacing.c`, 3 functions, 0x100d9b26-0x100d9ead)
-* **`unit_weapon_reach` (0x100d9b26):** whether a unit is within the weapon's range (500 without one), with y counting double. The distance goes to +0xc2.
-* **`unit_faces_unit` (0x100d9cb5):** the direction (0-7) from one unit to another, from `GetAngle`, and whether the unit already faces it (+0x79).
-* **`unit_faces_target` (0x100d9c57):** the same for the unit's target (+0x17d).
-* **Left original, not reached:** 0x100d9ead and 0x100d9fa9.
-* Checked: the trace shows all three run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,679 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 173: a unit looking for a target around it (`unitscan.c`, 1 function, 0x100da072-0x100da582)
-* **`unit_scan_targets` (0x100da072):** looks through the 9 sectors around a unit, or with count 0x11 also those one further out (table 0x10159248), and targets the first unit it may attack.
-  * The other unit must not be allied, must be visible to the player and in weapon range, and not in state 0x23.
-  * Structures count only for a player of kind 2 (+0x1b69).
-  * With a target already, it looks only when asked (flag bit 0), and then only swaps an unarmed target for an armed one.
-  * Grouped units and types 0x44-0x47 use 0x100da582 instead.
-  * A mobile unit that finds nothing waits 2 ticks (+0x198).
-* **Left original, not reached:** 0x100da582 and 0x100daa82.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,678 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 174: a unit going for its target (`unitattack.c`, 1 function, 0x100dafc3-0x100db772)
-* **`unit_attack_move` (0x100dafc3):** one attack step.
-  * **In range:** the unit suspends its path, finishes the current step, turns to the target and goes to the aiming state (0x14).
-  * **Out of range:** it plans a new path towards the target, but keeps a running one unless the target has moved more than 256 further away and is itself on the move.
-  * **Flag bit 12** makes it drop the target and go idle.
-* **Left original, not reached:** 0x100db772.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1054-1055), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 175: a unit ending its attack (`unitstand.c`, 1 function, 0x100db98e-0x100dbcbb)
-* **`unit_end_attack` (0x100db98e):** resets the aim, the burst count and the attack flags, resumes the unit's path, and sends it idle, or back to following (+0x193 bit 2).
-  * Hovercraft use 0x1008a1e1 instead.
-  * A structure of types 0x50-0x87 that this unit was attacking forgets its attacker (+0x18b).
-  * With the second argument set, the target is cleared too.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 176: a soldier in its resting pose getting health back (`unitheal.c`, 1 function, 0x100dbdae)
-* **`unit_rest_heal` (0x100dbdae):** a unit of types 0-7 in the pose for its direction (0x2a + 3 * +0x79) that is below full health gains 1 point every 8th tick; its health bar is redrawn, and in a network game the change is sent.
-* **Not confirmed:** the trace shows the function called, but not that a test reached the healing itself.
-* **Left original, not reached:** 0x100dbcbb and 0x100dbe86.
-* Checked: Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 177: whether a unit goes on attacking its target (`unitkeep.c`, 1 function, 0x100dc1e7-0x100dc3ca)
-* **`unit_keeps_target` (0x100dc1e7):** normally yes, except a hovercraft target out of range when +0x193 bit 8 is set. While following (bit 2): yes with bit 5, otherwise while the unit stays within twice its leash of the guard point (bit 3) or of the followed unit.
-* **Left original, not reached:** 0x100dc3ca.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1054-1055), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 178: a unit being given a target (`unittarget.c`, 1 function, 0x100dc75c-0x100dcabd)
-* **`unit_attack_target` (0x100dc75c):** drops an old target, stores the new one and starts the attack state (0xb) after a delay, plus the network delay in a network game.
-  * Types 0x10-0x13 work on structures instead (state 0x41), with +0x3e bit 12 set for an enemy's structure.
-  * It does nothing while the unit is in state 0x10.
-* Checked: the trace shows it run. Unit state log with scripted moves: one run 980-990; the other split at 981, a branch that earlier all-original runs also took (equal to them up to tick 1004). Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 179: changing a unit's target (`unitsettarget.c`, 1 function, 0x100dcabd-0x100dcda0)
-* **`unit_set_target` (0x100dcabd):** stores a unit's new target (+0x17d); nothing happens in state 0x10 or when the target stays the same.
-  * Leaving a friendly unit with seats (+0xfa) gives up the place there (0x10071766). In a network game this is sent, unless the new target is the local player's carrier.
-  * Otherwise the old target forgets this unit (+0x9a).
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,677 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 180: setting up the rings of cells around a cell (`ringinit.c`, 2 functions, 0x100dcda0 and 0x100dced2)
-* **`rings_init` (0x100dcda0):** clears the 13 ring records (16 bytes each at 0x10181328) and builds rings 1-12 for both kinds of map row with 0x100dcf34.
-* **`tile_corner` (0x100dced2):** moves a point to its tile's corner plus (32, 16), and gives the tile's row and cell.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1003-1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 181: building one ring of cells around a tile (`ringbuild.c`, 1 function, 0x100dcf34-0x100dd34c)
-* **`ring_build` (0x100dcf34):** walks a circle of a given radius in tiles (64 pixels each, y at half scale) in half-degree steps around a tile, and keeps each new cell as an offset from that tile, in a table for even rows (+8) or odd rows (+0xc).
-* **Floats:** the angle goes through memory as a float, as in the original.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 182: the helpers of the ring builder (`ringcell.c`, 3 functions, 0x100dd34c-0x100dd546)
-* **`ring_add` (0x100dd34c):** the cell of a point, moved to its tile, or 0 when that cell is already in the ring.
-* **`ring_clear` (0x100dd3b3):** whether a point is within a distance of another, measured along the axes.
-* **`ring_fix` (0x100dd404):** moves a point towards the centre in steps until its tile is within the distance.
-* **Left original, not reached:** 0x100dd546.
-* Checked: the trace shows all three run. Unit state log with scripted moves (both 980-990, with an all-original run at the same time at 980-1001, all known forks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 183: a unit's map mark and where to start on a ring (`ringstart.c`, 2 functions, 0x100dd5db and 0x100dd662)
-* **`unit_free_links` (0x100dd5db):** clears bit 28 of the map cell in the unit's +0x3a5, if that is on the map, and the field.
-* **`ring_start` (0x100dd662):** the index on a ring in the direction of a point, by quadrant, with y counting double. The ratio goes through memory as a float, as in the original.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1050-1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 184: finding a free cell on a ring around a point (`ringfind.c`, 1 function, 0x100dd9d1-0x100dde66)
-* **`ring_find_cell` (0x100dd9d1):** a free cell on a ring around a point, for a unit coming from a given place: the entry facing the unit, else the nearest to it either way round the ring, else the next smaller ring (down to 2).
-  * The point moves to the cell. When a smaller ring found it, the point still comes from this ring's last entry, as in the original.
-  * With mode 3 the cell is marked as the unit's (+0x3a5, map bit 28).
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,679 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. The briefing screenshot caught a neighbouring frame of the pre-rendered video, which is timing.
-
-### Part 185: the two tests of a ring entry (`ringtest.c`, 2 functions, 0x100dde66 and 0x100ddeda)
-* **`ring_point_free` (0x100dde66):** whether a point, relative to the map's centre, lies inside the map.
-* **`ring_cell_taken` (0x100ddeda):** whether a map cell is blocked (bits 0, 2, 3), holds an object (bits 16-27) or is marked by a unit (bit 28).
-* **Left original, not reached:** 0x100ddf63-0x100e1059, including the 10 KB function at 0x100de7f4.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time up to tick 1732), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 186: the commands of the mission script to the AI (`aicommand.c`, 1 function, 0x100e1073-0x100e12af)
-* **`ai_command` (0x100e1073):** one AI command with variable arguments; nothing happens in a network game.
-  * 2 selects a player's new base, 3 ends it, 4 makes a squad, 5-8 handle the rule records, 10 and 13 load and save the databases, 14 calls 0x100e315a. Unknown commands return 0.
-* **A bug kept:** command 3 always acts on player 0 (see `docs/HIDDEN_AND_UNUSED.md`).
-* **Left original, not reached:** 0x100e12af.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. Only a comment changed after the test.
-
-### Part 187: starting the computer player's data for a map (`aidata.c`, 2 functions, 0x100e1e48 and 0x100e1e80)
-* **`ai_ready` (0x100e1e48):** whether the AI's block exists.
-* **`ai_map_loaded` (0x100e1e80):** reads the optional `AITiming` setting from `Dominion.ini` and `AISTRUCT.BLD` (up to 0xa200 bytes), allocates the AI's block, notes the map's sector table in it, sets up its tables and the 8 players, and logs the scenario with the build date.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1054), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 188: the computer player's three record tables (`aitables.c`, 1 function, 0x100e2095-0x100e24f7)
-* **`ai_tables_init` (0x100e2095):** allocates 2000 each of the AI's records of 0x120, 0x130 and 0x74 bytes, links them as free lists, and sets up its other records.
-* **A bug kept:** a failed allocation of the second table is not caught (see `docs/HIDDEN_AND_UNUSED.md`).
-* **Left original, not reached:** 0x100e24f7-0x100e25a5.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1051-1054), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 189: setting up one computer player (`aiplayer.c`, 2 functions, 0x100e25ba and 0x100e2832)
-* **`ai_current_value` (0x100e25ba):** the AI block's +0xa28.
-* **`ai_player_init` (0x100e2832):** resets one player's record (0x143 bytes each, from +0xc of the AI block). The field +0xfe is written twice, 500 and then 20, as in the original.
-* **Left original, not reached:** 0x100e25d5 and 0x100e2727.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1003-1005), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 190: turning a player over to the computer (`aiactivate.c`, 4 functions, 0x100e2a64-0x100e2df0)
-* **`ai_player_reset` (0x100e2a64):** marks a player as set up, with its race, standing squads and standing tasks.
-* **`ai_player_race` (0x100e2bf6):** sets the player's race.
-* **`ai_player_computer` (0x100e2c82):** makes the player a computer player of a difficulty level; levels 0, 2 and up, and 3 and up set further script values.
-* **`ai_player_active` (0x100e2db2):** whether the player has been set up.
-* **Left original, not reached:** 0x100e2c3c.
-* Checked: the trace shows all four run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,678 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 191: a computer player's flags and its 9 lists (`ailists.c`, 5 functions, 0x100e2df0-0x100e2f68)
-* **`player_is_ai` (0x100e2df0):** whether a player is set up and run by the computer.
-* **`ai_list_first`, `ai_list_set_first`, `ai_list_last`, `ai_list_set_last` (0x100e2ee5, 0x100e2f15, 0x100e2e62, 0x100e2e92):** the first and last record of each of a player's 9 lists (+0x16 and +0x3a of its record).
-* Checked: the trace shows all five run. Unit state log with scripted moves (both 980-990, and both equal to an all-original run at the same time up to tick 1715), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. The briefing screenshot caught a neighbouring frame of the pre-rendered video, which is timing.
-
-### Part 192: the computer players' main tick (`aitick.c`, 2 functions, 0x100e2f68 and 0x100e3077)
-* **`ai_tick` (0x100e3077):** one AI tick for every computer player: on game tick 0 its first state, then its rules and tasks. It logs its timing.
-* **`ai_player_rules` (0x100e2f68):** counts the player's ticks (+0xe); every +0x12th tick (8 by default) it evaluates that player's active rules.
-* **Left original, not reached:** 0x100e315a.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,681 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 193: the AI log's list of a player's tasks (`aitasklog.c`, 1 function, 0x100e3174-0x100e38bf)
-* **`ai_log_tasks` (0x100e3174):** writes a player's tasks (list 7) to the AI log, with extra details for task types 1, 7, 8, 0xf, 0x10, 0x13, 0x14 and 0x15.
-* **Not compared:** the text it writes to the AI log has not been compared with the original's.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time up to tick 1738), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 194: the AI log's lists of a player's records (`ailogstate.c`, 2 functions, 0x100e38bf and 0x100e3a44)
-* **`ai_log_state` (0x100e38bf):** writes a player's active rules, own targets (list 0), the records of list 8, and its tasks to the AI log.
-* **`ai_log_enemies` (0x100e3a44):** writes the targets of the player's list 1 (the others' units).
-* **Not compared:** the text they write to the AI log has not been compared with the original's.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 195: the AI log's entry for one squad (`aigrouplog.c`, 1 function, 0x100e3abf-0x100e3f0d)
-* **`ai_log_group` (0x100e3abf):** writes a squad to the AI log: its kind (friendly or threat, group or base), its figures and its member targets.
-* **The log is off:** the shipped game's debug print (0x10095e98) does nothing, so parts 193-195 have no visible output; they still walk the same records and call the same helpers.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1001), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 196: the AI log's report on one computer player (`ailogplayer.c`, 1 function, 0x100e3f0d-0x100e42a6)
-* **`ai_log_player` (0x100e3f0d):** writes a player's attitude, counters, build slots, records and squads of kinds 2-5 to the AI log. It runs on game tick 0. The log is switched off in the shipped game, so it has no visible output.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1049-1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 197: events and alerts for the computer players (`aievent.c`, 1 function, 0x100e42a6-0x100e487c)
-* **`ai_event` (0x100e42a6):** one event about a unit; nothing in a network game.
-  * For every game: a new unit (0), a unit gone (1), a unit going cloaked (0x10).
-  * For a computer player once the game runs: a task type done (2), squad counts (3), a digger unloaded (4), a structure lost (5), a structure virused or cleared (11, 12), a unit placed in a patrol group (13), a refinery run dry (14), a target out of reach (15). Low men (9) and "power grid needs extending" (10) are only logged; 6-8 do nothing.
-* **Not confirmed:** the trace shows the function called, but not which events the tests reach.
-* Checked: Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1003-1055), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 198: a computer player's current squad (`aigroup.c`, 5 functions, 0x100e487c-0x100e4a9b)
-* **`ai_group_take` (0x100e487c):** makes a squad the player's current one (+0x119, the old one kept in +0x11b) and the player the AI's current player.
-* **`ai_player_hold` (0x100e48de):** makes the player's holding squad (+0x129, created when missing) the current one.
-* **`ai_group_done` (0x100e4969):** goes back to the previous squad.
-* **`ai_adding` (0x100e4a10):** sets the player's "adding units" value (+0x106).
-* **`ai_unit_noted` (0x100e4a43):** stores a value in a unit's target record (+0x10).
-* Checked: the trace shows all five run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,680 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 199: where a unit aims at a node of its path (`pathoffset.c`, 1 function, 0x100e4aa0-0x100e4c70)
-* **`path_point_offset` (0x100e4aa0):** most units take the node less an offset. Types 0x28-0x3f stop at the node when it is the last or there is no offset; otherwise they aim short of it along their line to it.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 200: the animation a unit plays for its action (`unitpose.c`, 1 function, 0x100e4c70-0x100e5814)
-* **`unit_pose` (0x100e4c70):** picks the animation for a unit's action (0-0x4c) from four tables: stopped, standing, turning and moving. It also gives the direction to face next, whether a sidestep is drawn mirrored, and whether the unit is on the move.
-* **Return value:** the original sets only AL, and some callers hand the whole register on to the network code (0x100335da reads 16 bits of it). Ours returns the same upper bits on each path.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. The upper bits only matter in a network game, which the tests do not run.
-
-### Part 201: how far a unit moves in a number of animation steps (`unitdelta.c`, 1 function, 0x100e5814-0x100e59db)
-* **`unit_step_delta` (0x100e5814):** adds up a unit's movement over a number of steps. Vehicles of types 0x28-0x3f in their first two phases use a table by direction, phase and frame; all others read the unit's step data, alternating between two columns.
-* **Left original, not reached:** 0x100e59db.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,678 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 202: how far a unit gets in its turn time (`unitlead.c`, 1 function, 0x100e5a4d-0x100e5c00)
-* **`unit_step_reach` (0x100e5a4d):** a unit's movement in one direction over its turn time (type +0xc8) or the network delay, whichever is longer, in whole walking cycles.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1001-1050), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 203: the animation steps to a unit's next path node (`unitstepto.c`, 1 function, 0x100e5c00-0x100e6328)
-* **`path_steps_to` (0x100e5c00):** works out where the unit's next turn must start, walks whole animation cycles up to there, and gives what remains, the frames used and the number of cycles that count as steps. A last cycle that overshoots by more than half is taken back.
-* **A bug kept:** that rollback leaves the cycle's frames counted (see `docs/HIDDEN_AND_UNUSED.md`).
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,678 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 204: spreading a remaining distance over a walk (`unitstepmove.c`, 2 functions, 0x100e6328 and 0x100e64f3)
-* **`path_step` (0x100e6328):** spreads the remaining distance on each axis over the walk's frames: a step every so many frames.
-* **`path_move` (0x100e64f3):** one frame of that walk: an axis whose count has run down moves by its step, and its last step is cut to what remains.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 205: where a unit will be after a number of frames (`unitwalk.c`, 1 function, 0x100e663c-0x100e761b)
-* **`unit_walk` (0x100e663c):** plays a unit's walk forward on copies of its state: its animation cycles, turns, sidesteps and path nodes. It gives the position, direction, nodes passed and cell after at least the given frames. A position past the end snaps to the tile grid along the unit's direction. Each step is marked for the debug view.
-* **Unset locals:** for a unit without a path the original reads two locals it never set (the direction it hands back and a node). An entry stub copies those stack slots, as for `patrol_order`.
-* **Left original, not reached:** 0x100e761b, 0x100e7b9b, 0x100e80fa and 0x100e83f5.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1050), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. Only a comment in `patrol.c` changed after the test.
-
-### Part 206: a unit being replaced by another in place (`unitbusy.c`, 1 function, 0x100e8836-0x100e8d86)
-* **`unit_busy` (0x100e8836):** with order 0x4d the unit hides, leaves its cell and hands over to its partner (+0x9a). While the countdown (+0x1a3) runs the unit is busy. When it ends the unit comes back at its partner's place, or dies when the partner is gone.
-* **Not confirmed:** the trace shows the function called every tick, but not that a test reached the swap (order or pose 0x4d).
-* **Left original, not reached:** 0x100e8d86, 0x100e8f48 and 0x100e90da.
-* Checked: Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1052-1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 207: a unit setting off along a new path (`unitfollow.c`, 1 function, 0x100e9260-0x100e97ca)
-* **`unit_path_follow` (0x100e9260):** a unit takes a node list as its path. The first leg runs from where it stands to the first node. Every node gets a use count, the unit's formation slot and a flag; the list ends in -3; a destination path (+0x11b) moves to the last node.
-* **Left original, not reached:** 0x100e97ca.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1003-1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 208: the free list of path nodes (`pathnodes.c`, 2 functions, 0x100e98de and 0x100e9bbc)
-* **`vector_new` (0x100e98de):** takes a node off the free list, cleared, with its owner in the top bits of +0x10 and +0xa bit 9 set for actions 0-7 and 0xc-0x17. The last free node is never handed out (-1).
-* **`vector_free` (0x100e9bbc):** puts a node in use back on the list.
-* Checked: the trace shows both run. Unit state log with scripted moves (980-999; the 999 branch is one earlier all-original runs also took), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 209: dropping a unit's whole path (`pathclear.c`, 1 function, 0x100e9c85-0x100e9e85)
-* **`unit_path_clear` (0x100e9c85):** frees all of a unit's path nodes (+0x113). While +0xe113 is set, a freed node's cell gives up a mark, unless the node's +0xa bit 9 is set. The unit keeps facing its current step.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1000-1054), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 210: dropping a unit's saved path (`pathclear.c`, 1 more function, 0x100e9e85)
-* **`unit_saved_path_clear` (0x100e9e85):** frees a unit's saved path (+0x115) like `unit_path_clear`, except that every node's cell gives up its mark, also a node not in use.
-* **Left original, not reached:** 0x100ea050.
-* Checked: the trace shows it run. Unit state log with scripted moves (980-990; a split at 989 is one all-original runs have shown too), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 211: a unit moving on to the next node of its path (`pathadvance.c`, 1 function, 0x100ea41f-0x100ea9f5)
-* **`unit_next_node` (0x100ea41f):** the unit has reached its current node, whose cell gives up a mark. At the end of the path it plays the stopping animation for its pose and sets flag bit 27. Otherwise the next node becomes current, optionally with the leg's ends, direction and time.
-* **Left original, not reached:** 0x100ea9f5-0x100eb80a, including `IsoMap2Bitmap`.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1003-1052), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 212: one tick of a structure (`structtick.c`, 1 function, 0x100ebb44-0x100ed14a)
-* **`structure_tick` (0x100ebb44):** runs a structure's pose:
-  * being built, a frame at a time (0);
-  * running, with its top object and production (1);
-  * upgrade stages (2, 3);
-  * destroyed or sold, a frame at a time backwards (0x14, 0x16);
-  * gone, after a countdown its objects and the unit are deleted (0x20, 0x21, 0x4c, 0x4f).
-* **Repair:** a damaged structure repairs itself step by step, paying in proportion as far as the player can afford.
-* **Debug text:** the original's calls to the switched-off debug print are left out.
-* **Not confirmed:** the tests run the function for every structure, but the trace does not show which poses they reach. Selling, upgrading and repairing are not part of the scripted runs.
-* Checked: Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,678 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 213: the animation of a structure's top object (`structshow.c`, 1 function, 0x100ed2ba-0x100ed6fc)
-* **`structure_show` (0x100ed2ba):** sets a structure's top object going, winding down (slower each round, stopping at its last frame) or stopped. It only turns while the structure's health is above its share, and a refinery's only while its slot is in state 2.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to an all-original run at the same time for all 1,680 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. The briefing screenshot caught a neighbouring frame of the pre-rendered video, which is timing.
-
-### Part 214: a structure's overlay animation (`structshow.c`, 1 more function, 0x100ed6fc)
-* **`structure_overlay` (0x100ed6fc):** a structure of more than one level shows or hides its overlay object (+0x24). Shown, it plays through once, holds for the time from the structure type's table (iso+0x1980), and repeats.
-* **Left original, not reached:** 0x100ed918-0x100eea00.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1053-1054), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 215: a structure put on the map (`structplace.c`, 1 function, 0x100eeb92-0x100ef91a)
-* **`structure_place` (0x100eeb92):** sets up a structure at a map position in a starting pose: frame and health for the pose, combat values from its type, sprite, map reveal, footprint and power. A wall clears the ground under it, at once while a map loads and otherwise by a timer. A refinery takes the energy well under it.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1003 and 1050), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 216: a structure's footprint on the map cells (`footprint.c`, 1 function, 0x100ef91a-0x100f00bf)
-* **`IsoUpdateFootprintC` (0x100ef91a):** marks a structure's footprint on the map cells or frees it. The cells are placed relative to the footprint's last anchor value (2, 4, 6 or 8). Freeing can leave burnt ground at random, from a generator seeded with the structure's type, so the marks repeat. A freed refinery marks its centre and the cells beside it.
-* **Difference, only if the data had it:** for a footprint with no anchor value, the original compares a refinery's cells with two unset stack values. Ours uses 0. This needs a refinery footprint without an anchor, which was not checked in the data.
-* **Not confirmed:** the trace shows it run, but freeing a footprint (selling or losing a structure) is not part of the scripted runs.
-* Checked: Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1051), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 217: one tick of a wall post (`posttick.c`, 1 function, 0x100f223a-0x100f306f)
-* **`post_tick` (0x100f223a):** the tick for the structures that `walls.c` and `relay.c` hand it: the same poses as `structure_tick` in a smaller form, a gun that turns towards its target (48 directions), and repair, which now shares `repair_step` with `structure_tick`.
-* **Debug text:** the original's calls to the switched-off debug print are left out.
-* **Not confirmed:** the trace shows it run, but which poses the scripted runs reach is not known. Selling, destroying and repairing a post are not part of them.
-* Checked: Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1003), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 218: a unit's power tick and its icon (`powericon.c`, 2 functions, 0x100f306f-0x100f33a0)
-* **`power_tick_of` (0x100f306f):** passes on to `power_unit_tick`.
-* **`unit_power_icon` (0x100f308b):** keeps the blinking icon over a unit in step with its flag 0x1000 at +0x3e: it takes an icon from the pool and starts it when the flag is set, and gives it back when the flag clears.
-* Checked: the trace shows both run. Unit state log with scripted moves (both 980-990, the known fork at tick 989), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 219: which ground tiles take no burnt marks (`tilemarks.c`, 1 function, 0x100f34a5-0x100f365b)
-* **`tile_takes_no_marks` (0x100f34a5):** for each of the four tile sets, a tile takes no marks if it is in the set's first range with a nonzero record, or in its second range (the third set has none).
-* **Open item seen again:** one run differed from the all-original run for ticks 1715-1717 and 1738-1745, then matched again. The state at tick 1715 is in logs from part 75 onward and in the saved 949-split log, and in no all-original run, so it belongs to the open 949 item and was not introduced by this part.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990; one run equal to a stored all-original run for all 1,747 ticks), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 220: the ground object under a structure (`groundobj.c`, 1 function, 0x100f3c43-0x100f3e10)
-* **`structure_ground_object` (0x100f3c43):** adds the ground object of a structure's type, replacing an existing one only when asked. Mirrored wall pieces (classes 0x94-0x9c) mirror it if it is a sprite.
-* **Debug text:** the original's call to the switched-off debug print is left out.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1051), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 221: whether a unit can be selected (`unitselectable.c`, 1 function, 0x100f4167-0x100f4301)
-* **`unit_selectable` (0x100f4167):** a mobile unit always can be, a structure once it stands (poses 1-3). A wall piece must be linked, and every piece of its chain must stand.
-* **Testing note:** callers must keep going through the original address. Pointing them straight at the C function skips the trace hook, so the test cannot show that the function ran.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1052-1054), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 222: an order record for the computer player (`aiorder.c`, 3 functions, 0x100f4430-0x100f4599)
-* **`ai_order_begin` (0x100f4430):** starts a record for a player, with its 16 entries empty. For -1 it does this for each computer player in turn, so only the last one's number stays in the record.
-* **`ai_order_add` (0x100f44db):** adds an entry of six values, refused when all 16 are taken.
-* **`ai_order_send` (0x100f457c):** hands the finished record to the AI's list.
-* Checked: the trace shows all three run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1051), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 223: running one rule of the computer player (`airule.c`, 1 function, 0x100f4599-0x100f46f4)
-* **`ai_rule_run` (0x100f4599):** runs a rule's up to 16 steps in order: an action, a condition that ends the rule when it fails, or the end mark. A rule switched off does nothing. It returns whether any action was done.
-* **Debug text:** the original's call to the switched-off debug print is left out.
-* **Milestone:** this was the last function on the list of game code the tests reach. 894 functions are ours. Of the 1,993 below the library stubs, 1,099 remain, and none of them has been run by a test.
-* Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to ticks 1052-1053), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
-
-### Part 224: both players checking their map files (`mapsync.c`, 5 functions, 0x10031996-0x1003254f)
-* **`map_send_info` (0x10032169):** the host describes its map's two files to a player: the first 128 bytes of the .wxp, the times and sizes of both files, and whether scenarios are text.
-* **`map_receive_name` (0x10031996):** a player keeps the map's name and answers which of the two files it has.
-* **`map_receive_info` (0x10031c81):** a player compares its files with the host's description and answers. The .wxp must have the same header and size, the scenario the same size and write time.
-* **`map_note_exists`, `map_note_valid` (0x100324ba, 0x10032503):** the answers, only noted in the debug output.
-* **Debug text:** the time conversions that only fed the switched-off debug print are left out.
-* **New test method:** this code only runs in multiplayer, so `tools/mp_test.sh` can now run one player on the original (`MP_HOST_ORIGINAL=all` or `MP_JOIN_ORIGINAL=all`).
-* Checked: a match starts with no crash with ours hosting an original player, an original hosting ours, and ours on both sides. The answer for files that differ or are missing was not tested. Unit state log (970-990, 952), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. The exact base test, repeated four times: the original's runs split from each other as early as tick 736 and ours no earlier.

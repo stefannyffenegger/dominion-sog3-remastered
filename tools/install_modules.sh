@@ -19,7 +19,7 @@ if [ "${1:-}" = --restore ]; then
         cp -p "$orig" "$GAME/$name"
         echo "restored $name"
     done
-    rm -f "$GAME/WAVEPLAY_orig.R32" "$GAME/Rtlib32_orig.dll" "$GAME/Rtlib32_orig.dll.orig" "$GAME/ISO_orig.dll"
+    rm -f "$GAME/WAVEPLAY_orig.R32" "$GAME/Rtlib32_orig.dll" "$GAME/Rtlib32_orig.dll.orig" "$GAME/ISO_orig.dll" "$GAME/ISO_shell.R32"
     # the original WAVEPLAY needs the no-CD patch again
     python3 -I "$HERE/patch_game.py" "$GAME" >/dev/null
     exit 0
@@ -48,10 +48,13 @@ if [ -f "$BUILD/src/rtlib/Rtlib32.dll" ]; then
     python3 -I "$HERE/patch_game.py" "$GAME" palette | grep -v "already patched" || true
 fi
 
-# The game logic: ours wraps the original, which it loads as ISO_orig.dll.
+# The game logic: ours maps the original as data (ISO_orig.dll: its globals, strings and
+# tables). ISO_shell.R32, test-only, runs the original's code for the reference runs
+# (DOMINION_ISO_ORIGINAL); its forwards need the .dll name too.
 if [ -f "$BUILD/src/iso/ISO.R32" ]; then
     install_one "$BUILD/src/iso/ISO.R32" ISO.R32
-    cp -p "$GAME/ISO.R32.orig" "$GAME/ISO_orig.dll" # a forward needs the .dll name
+    cp -p "$GAME/ISO.R32.orig" "$GAME/ISO_orig.dll"
+    [ -f "$BUILD/src/iso/ISO_shell.R32" ] && cp -p "$BUILD/src/iso/ISO_shell.R32" "$GAME/ISO_shell.R32"
 fi
 
 if [ -f "$BUILD/src/waveplay/WAVEPLAY.R32" ]; then

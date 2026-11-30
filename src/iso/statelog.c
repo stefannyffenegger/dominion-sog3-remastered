@@ -325,6 +325,8 @@ void statelog_install(void)
     GetEnvironmentVariableA("DOMINION_ISO_STATELOG_ORDERS", units, sizeof units);
     g_orders = units[0] == '1' ? 1 : units[0] == '2' ? 2 : units[0] == '5' ? 5 : units[0] == '6' ? 6 : units[0] == '7' ? 7 : 0;
     statelog_tick = tick_stub;
+    if (g_iso_native)
+        return; /* the original's own movement loop (patched below for reference runs) never runs */
     uint8_t *p = ORIG(uint8_t *, TICK_CALL);
     if (p[0] != 0xE8)
         return;
@@ -444,7 +446,9 @@ static void clock_install(void)
     HMODULE self;
     GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        (const char *)clock_install, &self);
-    patch_import(GetModuleHandleA("ISO_orig.dll"));
     patch_import(self);
-    clock_original_frames();
+    if (!g_iso_native) { /* the shell: the original's code runs too */
+        patch_import(GetModuleHandleA("ISO_orig.dll"));
+        clock_original_frames();
+    }
 }

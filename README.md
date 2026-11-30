@@ -17,10 +17,10 @@ The original game consists of `dominion.exe`, an engine (`Rtlib32.dll`, the "7th
 | `WAVEPLAY.R32` | sound effects and music | **ours** (plays the CD music from ripped files) |
 | `NETPLAY.R32` | multiplayer | **ours** (TCP/IP, no DirectPlay needed) |
 | `Rtlib32.dll` | the engine: scripts, sprites, display, input, sound | **ours**, completely |
-| `ISO.R32` | the game logic: units, AI, combat, interface | **in progress**: 1,811 of about 1,986 functions are ours |
+| `ISO.R32` | the game logic: units, AI, combat, interface | **ours**: none of the original's code runs; its data (the game's tables and texts) is read from the original file, as `ISO_orig.dll` |
 | `dominion.exe` | the launcher | original |
 
-Until everything is ported, the game runs under Wine (Linux) with our modules dropped into an installed copy. Next steps: finish `ISO.R32`, then our own executable on SDL3 (native on Windows and Linux, no Wine), then 64-bit. See `docs/PHASE0_ANALYSIS.md` for the full plan.
+Until our own executable exists, the game runs under Wine (Linux) with our modules dropped into an installed copy. Next steps: our own executable on SDL3 (native on Windows and Linux, no Wine), then 64-bit, and installers for both. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the status and the plans.
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
 
@@ -58,10 +58,11 @@ Windows is not supported yet: our modules are Windows DLLs and should work there
 
 ## For developers
 
-* `src/`: our modules, one folder each. The engine (`src/rtlib`) and the game logic (`src/iso`) are replaced function by function: our DLL forwards to the original and patches each rewritten function into a jump to ours, so every part can be tested on its own (`DOMINION_ISO_ORIGINAL=name,...` switches parts back to the original for comparison).
+* `src/`: our modules, one folder each. The engine (`src/rtlib`) and the game logic (`src/iso`) were rewritten function by function, each part tested against the original. They now run none of the original's code; the original files are read as data only. For comparison runs, `ISO_shell.R32` (test-only) still runs the original game logic with our rewrites patched in (`DOMINION_ISO_ORIGINAL=name,...` keeps parts original).
 * `tests/`: comparison tests against the original (byte-exact codec and blitter tests, scripted game sessions with screenshots, and a tick-by-tick log of every unit's state). See [`docs/TESTING.md`](docs/TESTING.md).
 * `tools/`: setup, install, patch and analysis scripts.
-* `docs/PHASE1B_MODULES.md`: how each module works, part by part, with the open items.
+* `docs/ROADMAP.md`: the status, the next steps and the plans for later phases, with a list of all documents.
+* `docs/PHASE1B_MODULES.md`: how each module works, part by part.
 
 Reverse-engineering material (disassemblies, decompiler output) is kept out of the repository.
 

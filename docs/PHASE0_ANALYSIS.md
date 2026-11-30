@@ -1,7 +1,7 @@
 # Dominion: Storm Over Gift 3 — Remaster Plan
 
 Phase 0 analysis of the original game files and feasibility of each phase.
-Date: 2026-11-09. Source: `Dominion_Storm_Over_Gift_3_Win_ISO_EN/Game Files/DOMINION1.iso` and `DOMINION2.iso` (Sold Out re-release, English).
+Date: 2026-11-09, with a plan check of 2026-11-15 (section 6). Kept as written then. **The current status and the next steps are in `ROADMAP.md`.** Source: `Dominion_Storm_Over_Gift_3_Win_ISO_EN/Game Files/DOMINION1.iso` and `DOMINION2.iso` (Sold Out re-release, English).
 
 ## 1. Summary
 
@@ -123,7 +123,7 @@ Feasibility: medium-low as a whole. The tech is straightforward once 1b is done;
 5. Start Phase 1b with the smallest modules (`BmpFont.r32`, `Smacker.r32`) to prove the drop-in-replacement approach.
 
 ## 6. Plan check, 2026-11-15
-Where the plan stands after six days, what holds and what it missed. Details per module are in `PHASE1B_MODULES.md`.
+Where the plan stood after six days, what held and what it missed (its numbers are those of that day; see `ROADMAP.md` for today's). Details per module are in `PHASE1B_MODULES.md`.
 
 | Step | Status |
 |---|---|
@@ -155,7 +155,7 @@ Where the plan stands after six days, what holds and what it missed. Details per
 * For comparison the engine was 1,384 functions in 26,800 lines of our C.
 
 ## Appendix
-* Other documents: `PHASE1A_WINE.md` (running under Wine), `PHASE1B_MODULES.md` (every rewritten module and part), `TESTING.md` (how the rewrite is checked, the working method, what the tests miss), `HIDDEN_AND_UNUSED.md` (finds for the community), `PHASE3_UPSCALING.md` (outlook on AI upscaling)
+* Other documents: `ROADMAP.md` (status and next steps), `STEP3A_ISO_DATA.md` (the game logic without the original's code), `PHASE1A_WINE.md` (running under Wine), `PHASE1B_MODULES.md` (every rewritten module and part), `TESTING.md` (how the rewrite is checked, the working method, what the tests miss), `HIDDEN_AND_UNUSED.md` (finds for the community), `PHASE3_UPSCALING.md` (outlook on AI upscaling)
 * `tools/is5x.py`: InstallShield 5 cabinet extractor (pure Python). Usage: `python3 tools/is5x.py <DATA1.CAB> <outdir> [--list]`
 * `docs/exports_ISO.R32.txt`, `docs/exports_Rtlib32.txt`: exported function names
 * `docs/data1_cab_filelist.txt`: full installer file list with sizes

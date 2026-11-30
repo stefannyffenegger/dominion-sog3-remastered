@@ -1,4 +1,6 @@
-/* Our ISO.R32, stage 1: a shell around the original game logic.
+/* ISO_shell.r32, test-only: our game logic as a shell around the original (stage 1).
+ * The engine loads it instead of ISO.R32 when DOMINION_ISO_ORIGINAL is set, for the
+ * reference runs (docs/STEP3A_ISO_DATA.md).
  *
  * All exports forward to ISO_orig.dll (iso.def). Each function we have rewritten
  * is listed in ported.h; at load time the original's copy of it is patched to jump to
@@ -14,79 +16,10 @@
 void crtcheck_run(void); /* crtcheck.c */
 #include <stdarg.h>
 
-uint8_t *g_orig;
-
 /* Makes ISO_orig.dll a load-time dependency, so it is loaded (and its C runtime
  * initialized) before our DllMain runs. */
 __declspec(dllimport) int __cdecl RtLibInit(void *, void *);
 void *volatile g_keep_orig_import;
-
-void rt_debug(const char *fmt, ...)
-{
-    char buf[400];
-    va_list ap;
-    va_start(ap, fmt);
-    wvsprintfA(buf, fmt, ap);
-    va_end(ap);
-    OutputDebugStringA(buf);
-}
-
-__attribute__((naked)) uint32_t __cdecl orig_call2_unsafe(void *fn, uint32_t a, uint32_t b)
-{
-    (void)fn, (void)a, (void)b;
-    __asm__ volatile("pushl %ebx\n\t"
-                     "pushl %esi\n\t"
-                     "pushl %edi\n\t"
-                     "pushl %ebp\n\t"
-                     "movl 20(%esp), %eax\n\t" /* fn */
-                     "pushl 28(%esp)\n\t"      /* b */
-                     "pushl 28(%esp)\n\t"      /* a */
-                     "call *%eax\n\t"           /* stdcall: pops a and b */
-                     "popl %ebp\n\t"
-                     "popl %edi\n\t"
-                     "popl %esi\n\t"
-                     "popl %ebx\n\t"
-                     "ret");
-}
-
-/* Same for any number of arguments: stdcall fn(args[0], ..., args[n-1]) */
-__attribute__((naked)) uint32_t __cdecl orig_stdcall_unsafe(void *fn, uint32_t n, const uint32_t *args)
-{
-    (void)fn, (void)n, (void)args;
-    __asm__ volatile("pushl %ebx\n\t"
-                     "pushl %esi\n\t"
-                     "pushl %edi\n\t"
-                     "pushl %ebp\n\t"
-                     "movl %esp, %ebp\n\t"   /* the stack is restored from here: some */
-                     "movl 20(%ebp), %eax\n\t" /* routines remove the wrong number of */
-                     "movl 24(%ebp), %ecx\n\t" /* arguments (0x10060c14 -> 0x1005fcec) */
-                     "movl 28(%ebp), %edx\n\t"
-                     "1: testl %ecx, %ecx\n\t"
-                     "jz 2f\n\t"
-                     "decl %ecx\n\t"
-                     "pushl (%edx,%ecx,4)\n\t"
-                     "jmp 1b\n\t"
-                     "2: call *%eax\n\t"
-                     "movl %ebp, %esp\n\t"
-                     "popl %ebp\n\t"
-                     "popl %edi\n\t"
-                     "popl %esi\n\t"
-                     "popl %ebx\n\t"
-                     "ret");
-}
-
-typedef struct Hook {
-    uint32_t addr;   /* original address */
-    void *func;      /* our rewrite */
-    const char *name;
-} Hook;
-
-static const Hook hooks[] = {
-#define PORTED(addr, name) {addr, (void *)name, #name},
-#include "ported.h"
-#undef PORTED
-    {0, NULL, NULL},
-};
 
 static uint32_t hex(const char **p)
 {
@@ -151,7 +84,7 @@ static void install_hooks(void)
     char keep[1024] = "";
     int installed = 0, skipped = 0;
     GetEnvironmentVariableA("DOMINION_ISO_ORIGINAL", keep, sizeof keep);
-    for (const Hook *h = hooks; h->func; h++) {
+    for (const Hook *h = g_ported; h->func; h++) {
         uint8_t *p = ORIG(uint8_t *, h->addr);
         DWORD old;
         int32_t rel;
@@ -286,3 +219,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     }
     return TRUE;
 }
+
+/* a function of the original as a value: its own address; its jump patch leads to ours */
+void *__cdecl iso_fn(uint32_t addr) { return ORIG_PTR(addr); }
+
+const int g_iso_native = 0;

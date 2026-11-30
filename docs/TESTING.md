@@ -4,13 +4,18 @@ How each rewritten part is checked, what the numbers mean, and what the tests do
 
 Everything here needs the player's own installed game in `work/` (never committed): `work/dh` (the main test install), `work/dh2` and `work/dh3` (640x480 installs whose `game/` folder links to `work/dh/game`), and reference output in `work/cmp/`.
 
-## 1. After every part of `ISO.R32`
+## 1. The test round
+After a change to the game logic or the engine, `tests/game/round.sh NAME` runs the full round: it installs the current build, then plays every whole-game check below, ours against the original, and prints one line per check (output in `work/cmp/round_NAME/`, about 3-4 hours, on an otherwise idle machine). A round passes when:
+* **single player** (section 3): the three runs of ours agree with the saved original runs at least as far as those agree with each other, and the all-original run does too;
+* **two players** (section 4): no faults in any match; the build chain differs between host and joiner only in the same short windows as the original's own match and agrees at the end; structures, the fight, the Recon, destroying a structure and boarding stay within the ranges the all-original matches show (the unit set, type, owner and health, position gaps);
+* **the base and save checks** (section 4) split no earlier than the original's runs split from each other.
+
+The rewrite was done in parts (`PHASE1B_MODULES.md`). Each part was checked with a round (since part 231; earlier with the state check and the screenshot tour below) and `python3 tools/iso/convcheck.py`, which compares the calling convention of every `ORIG` macro and ported function with the original's `ret`.
+
+**The original in tests (since step 3a):** `ISO.R32` runs none of the original's code. Runs with `DOMINION_ISO_ORIGINAL` set (the reference runs, the "o" side of a two-player pairing, bisecting) load the test-only `ISO_shell.R32` instead: our engine picks it when the variable is set and the file is in the game folder (`rt_plugin.c`). `tools/install_modules.sh` installs both. The shell is the old stage-1 module: the original's code, with our rewrites patched in for the functions not listed in the variable, and our state log and clock. `DOMINION_ISO_TRACE` and `DOMINION_ISO_CRTCHECK` (which compares our copies of the C library functions with the original's) only work in the shell.
+
+### The screenshot tour
 ```
-cmake --build build
-python3 tools/iso/retcheck.py N          # the last N entries of ported.h: same "ret" as the original?
-export DOMINION_HOME=$PWD/work/dh2
-tools/install_modules.sh $PWD/work/dh/game build
-tests/game/statecheck.sh                 # game logic, tick by tick (section 3)
 tests/game/shots.sh work/cmp/p_menu;  tools/xvfb_session.sh stop
 tests/game/mission.sh work/cmp/p_mis; tools/xvfb_session.sh stop
 ```
@@ -60,13 +65,13 @@ Screenshots cannot tell a logic change from timing. `statelog.c` in our `ISO.R32
 | `DOMINION_WAVE_LOG=<Windows path>` | our `WAVEPLAY.R32` writes "name volume pan" for each wave played by name; compare a run of ours with a `DOMINION_ISO_ORIGINAL=all` run (the orders run plays 59 waves) |
 | `DOMINION_ISO_TRACE=<Windows path>` | a list of original addresses; logs "first call" for each that runs (needs `DOMINION_ISO_ORIGINAL=all` and `WINEDEBUG=+debugstr`) |
 
-**Save check forks:** a single load can fork at about tick 974, like the single-player runs fork at 970-1002. Rounds 29 and 32 showed the original loading our save split from its load of its own save at 974. In round 32, two more loads of the same file agreed to the end (2,053), as did the original loading its second save. So a lone 974 there is a timing fork, not a save difference: rerun the load before looking further. `savecheck.sh` now also loads the second original save (`oo2`) as a control.
-
 `tests/game/statecheck.sh` runs ours with the scripted input and the virtual clock and compares it with four saved original runs, `work/cmp/state_o1.log` to `state_o4.log`. It prints up to which tick ours equals each of them and up to which tick they equal each other.
 
 * **Reading the result:** original runs agree with each other up to about tick 950-1000, varying from run to run. Ours must agree at least that far. One low value is not an error (single runs have come out as low as 857 with no code change). **A busy machine pulls this down a lot**: with another heavy process running, even all-original runs (`DOMINION_ISO_ORIGINAL=all,-IsoDisplayLoop` at the time) came out at 718, and runs of ours at 246 and 718. When values are low, run the all-original configuration at the same time to compare, or wait for an idle machine; three runs of ours all diverging earlier than any pair of originals is.
-* **Since 2026-11-29 the saved runs no longer match this machine:** every run, all-original included, now splits from them at tick 847 (three runs of ours at parts 322-337 and an all-original run alike; the base test's live original runs also split from each other at 843-847). Until the saved runs are recorded again, compare ours with an all-original run made the same day rather than with the 952 the saved runs agree to.
+* **The saved original runs** were recorded again on 2026-12-01, wholly original (`DOMINION_ISO_ORIGINAL=all`, through the shell; the earlier ones are in `work/cmp/state_o_pre3a/`). Three of them agree with the earlier ones up to ticks 970-989; the fourth took the tick-847 path (below), so the originals now agree with each other only up to 847. Read the values for the three others.
 * **Fork points:** all runs, original or ours, take the same path up to tick 970, then one of a few: some fork there, others at 980 or 1002. A run reported as 970 against all four reference runs (which happen to have taken another branch) is one of these forks: compare it with an all-original run made at the same time (`tools/iso/statecmp.py A.log B.log`), which usually took the same branch.
+* **The tick-847 path:** a structure (unit 4, type 0x74) takes a 16-point hit at tick 847 instead of 848, and everything after follows from that. Shots are stepped by `IsoWeaponMovementLoop` once per displayed frame, as many steps as game ticks have passed, so a hit can land a tick earlier or later depending on frame timing. Since 2026-11-29 it shows up on the original too (in the base test's original runs, and in one of the new saved runs), so it is timing, not a logic difference.
+* **A split at tick 949** was seen three times in runs of ours (parts 139, 141, 230, each the first run after an install; the reruns reached 980-990), never in an all-original run and not in 14 targeted runs. If it comes back more often, bisect it with `DOMINION_ISO_ORIGINAL`.
 * **One game at a time:** with a second game running on another display (its own `DOMINION_HOME` copy and `XVFB_DISPLAY`), every state check, the all-original one included, forked at tick 656, and the screenshots differed more (tested 2026-11-21 on 8 cores). The engine's timers run on real time, so the state checks need an otherwise idle machine. `exit.sh` counts only its own install's game processes, so it can run beside another install.
 * **When it diverges early:** `DOMINION_ISO_STATELOG_UNITS=from-to` around the tick on both builds, then `python3 tools/iso/statediff.py A.log B.log` shows the unit fields that differ; then bisect with `DOMINION_ISO_ORIGINAL`.
 * **Recording the original runs again** (after changing the scripted input; about 12 minutes, run it in the background):
@@ -77,31 +82,10 @@ Screenshots cannot tell a logic change from timing. `statelog.c` in our `ISO.R32
   done
   ```
   The game folder must have our current build installed (`tools/install_modules.sh`), because the virtual clock comes from it. Until 2026-12 the original runs kept our `IsoDisplayLoop` (`all,-IsoDisplayLoop`) because our display loop drove the virtual clock. With direct calls (step 3a), that loop would call our code instead of the original's, so the original's own `IsoDisplayLoop` now drives the clock through an entry stub (`clock_original_frames` in `statelog.c`), and the original runs are wholly original.
-  Our display loop stays in because it drives the virtual clock.
 * **Why only 950 ticks:** some game logic runs per displayed frame rather than per tick. What differs first is a power-state flag on all of one player's structures flipping a tick earlier or later, after which the enemy AI reacts differently. Giving the engine the virtual clock too did not change it. Open.
 * Fields left out of the hash because the display writes them every frame: 0x2d, bit 0x40 of 0x3e, bit 0x100 of 0x10e.
 
-## 4. What the tests do not reach
-Ported but never run by a test (as of part 34):
-* building and placing structures, power grids changing, relays and their ring;
-* vehicles: boarding, loading, entering buildings;
-* destroyed structures and bridges, units under a new building;
-* effect (splash) damage and `unit_take_damage`;
-* the radar (clicks, the view box moving), the countdown clock, `IsoDisplayPowerInfo`;
-* `IsoFindNextUnit`, `IsoSetUnitItem` and the other script-value functions, `unit_line_clear`, scouting (`recon_next_sector`);
-* the game logic in multiplayer (saved games: see `savecheck.sh` below);
-* scout orders (`recon_scout_area`, `recon_rescout`);
-* the action buttons other than the stances, and the toggle buttons (`iso_check_state`);
-* clicks on structures and on other players' units, Shift+click, structure links (`structure_link`);
-* the random map generator (`IsoGenerateMap`, `mapgen_*`);
-* the sector path helpers (`paths.c`), the tile library and the map editor helpers (`mapedit.c`);
-* most AI script commands (`aiglue.c`), the text scenario description parser (`sdl.c`; the game loads compiled `.sdc` files);
-* boarding vehicles, entering buildings, engineers' orders (`order_board`, `order_enter`, `order_engineer`);
-* the popup menu's items for structures, vehicles and other players' units (`menu_for_unit`).
-
-Needed to close this: boarding on exact ticks and a two-player state log.
-
-### Measuring what a scenario reaches
+## 4. Scenarios beyond mission 1
 `tests/game/scenario.sh SCENARIO OUTDIR [SECONDS]` plays any mission through the normal menu, from a throwaway install of symlinks (`work/dhs`) in which `Human01.sdc` is the chosen scenario, so no game file changes. It writes screenshots and `OUTDIR/reached.txt`, the functions not yet rewritten that ran. `python3 tools/iso/coverage.py report DIR...` adds these up. `DOMINION_ISO_ORIGINAL=all` runs the same scenario on the original code.
 
 `SCENARIO_ACTIONS=tests/game/actions/base.sh` also drives the interface on Darken 12: it builds and places a Power Plant, trains units, moves a group, and uses repair, upgrade and sell. These clicks land in real time, so such a run shows what is reached and whether it crashes, but it cannot be compared tick by tick: fights differ between two runs even on the original.
@@ -110,9 +94,11 @@ Needed to close this: boarding on exact ticks and a two-player state log.
 
 `tests/game/savecheck.sh OUTDIR` tests saved games on the same mission and orders. The game is saved at tick 600 by the original (twice) and by ours, then an original's save and our save are each loaded by both, through the menu, and the state is compared from tick 600 on. At part 223 our save differs from an original's by 2,654 of 2,048,045 bytes and two original saves differ from each other by 2,705. All four loads continue from tick 600. The loaded runs agree up to tick 2053 at least, and the run that splits there is one of the original's, so ours stays within the original's own variation. The virtual clock follows real time when no frame is shown for half a second, because loading waits on the clock with nothing displayed.
 
+**Save check forks:** a single load can fork at about tick 974, like the single-player runs fork at 970-1002. Rounds 29 and 32 showed the original loading our save split from its load of its own save at 974. In round 32, two more loads of the same file agreed to the end (2,053), as did the original loading its second save. So a lone 974 there is a timing fork, not a save difference: rerun the load before looking further. `savecheck.sh` now also loads the second original save (`oo2`) as a control.
+
 `tests/game/mpcoverage.sh OUTDIR [SECONDS]` measures a two-player match on one machine (2_2Prong, both players idle). It is for coverage only, with no state comparison yet. The multiplayer lobby and its options screen offer no computer players, so the AI is only exercised by the campaign missions.
 
-`tests/game/mpstate.sh OUTDIR PAIRING [SECONDS]` is the strongest check. In a two-player match both games compute the same battle, so one side can run the original and the other ours (`op`, `po`; also `oo`, `pp`), and their unit state must agree on every tick, with no run-to-run noise. Selection is left out of the hash in a match, because it is each player's own. So far it covers idle matches and selecting units (about 985 ticks, no difference in any pairing). Building and fighting through the interface are the next step. `MP_ACTIONS=<script>` runs interface clicks during the match.
+`tests/game/mpstate.sh OUTDIR PAIRING [SECONDS]` is the strongest check. In a two-player match both games compute the same battle, so one side can run the original and the other ours (`op`, `po`; also `oo`, `pp`), and their unit state must agree on every tick, with no run-to-run noise. Selection is left out of the hash in a match, because it is each player's own. It covers idle matches and selecting units (about 985 ticks, no difference in any pairing) and the scripted matches below. `MP_ACTIONS=<script>` runs interface clicks during the match.
 
 Multiplayer matches cannot be saved, so scenarios cannot start from a checkpoint. With `DOMINION_ISO_STATELOG_ORDERS=5` both games instead give every player full tech, plenty of men and materials, and every build prerequisite from tick 60. Only the Main Plant must still be built, because the first one is exempt from the power range only while the player has none; once it stands, all four build tabs are full. This is test code only. The real build order needs its own scenario. While a new structure goes up, the two sides differ on 9 ticks spread over about 14 and then agree again; the all-original match does the same.
 
@@ -134,15 +120,25 @@ Screen captures run under a 10-second timeout: once, a hung capture stalled the 
 
 `MP_TRACE=1` on `mpstate.sh` writes `OUTDIR/PAIRING_reached.txt`, the functions not yet rewritten that either side ran. Each scenario run that way, ours on both sides, after part 224 (of 1,092 left): the build chain 66, structures 113, the fight 112, the Recon 75, boarding 154, destroying a structure 100; with the idle match of earlier 246 together. Boarding alone adds 106 the others miss. To pick the tests for a part, `python3 tools/iso/coverage.py which LO-HI DIR...` lists the runs that reached a function in the range. The lists are kept in `work/cmp/mpcov/<scenario>/` and `work/cmp/scn/<name>/`; a function drops out of new lists once it is ported, so keep the old ones.
 
-Parts are tested in batches since part 231: several parts are ported, then one round runs every scenario `coverage.py which` lists for any of them (with ours both hosting and joining where a function runs on one side only), plus two single-player runs. Most of a round is the matches playing in real time (about 75 minutes for parts 231-237), so batching saves most of the waiting. When a round fails, `MP_HOST_KEEP`/`MP_JOIN_KEEP` with `@lo-hi` keeps parts of the batch original to find the culprit. Boarding's position gaps are large in every run (up to about 200, up to about 150 at the end): judge it by faults, the unit set, and type, owner and health.
+Parts were tested in batches from part 231 on (the round of section 1 grew out of this): several parts are ported, then one round runs every scenario `coverage.py which` lists for any of them (with ours both hosting and joining where a function runs on one side only), plus two single-player runs. Most of a round is the matches playing in real time (about 75 minutes for parts 231-237), so batching saves most of the waiting. When a round fails, `MP_HOST_KEEP`/`MP_JOIN_KEEP` with `@lo-hi` keeps parts of the batch original to find the culprit. Boarding's position gaps are large in every run (up to about 200, up to about 150 at the end): judge it by faults, the unit set, and type, owner and health.
 
-Reached without player input, 240 seconds each (Human 7 for 60), of 1,099 functions not yet rewritten at part 223: Human 7 84, Human 12 102, Scorpion 12 114, Mercenary 12 132, Darken 12 179, together 189 (19% of their bytes). With the scripted interface session on Darken 12: 210 (21%). With a two-player match as well: 262 (28%).
+At part 223, reached without player input, 240 seconds each (Human 7 for 60), of 1,099 functions not yet rewritten at part 223: Human 7 84, Human 12 102, Scorpion 12 114, Mercenary 12 132, Darken 12 179, together 189 (19% of their bytes). With the scripted interface session on Darken 12: 210 (21%). With a two-player match as well: 262 (28%).
 
-## 5. Working method for a part
+## 5. What the tests do not reach
+* **The code ported without a test (parts 330-460):** every part in `PHASE1B_MODULES.md` that says "Not reached by a test". These are mostly the map editor (tile tools, path editing, the path table, saving maps), developer and debug displays, network-only functions, AI task types and terrain analysis that the test missions don't use, and the random map generator.
+* **Seen on screen, not only in the state log:** the radar's drawing (the test missions have no radar station), the countdown clock some missions show.
+* **Game modes:** campaign missions other than Human 1 and Darken 12 (and the reach runs of Human 7 and 12, Scorpion 12, Mercenary 12); skirmish-like games, which the original only offers through mission scripts; matches with more than two players; matches over a real network.
+* **The two-player chat test** (`tests/game/chat.sh`) is unreliable: either player's screenshot often comes out as garbage, also with the original. A chat check through the game's state would be better.
+
+To find which test reaches a function: `python3 tools/iso/coverage.py which LO-HI DIR...` over the reach lists of section 4 (made in the shell, with `DOMINION_ISO_TRACE`).
+
+## 6. How the parts were ported
+The method used for parts 1-460 (`PHASE1B_MODULES.md`), kept for reference and for fixes.
+
 1. `python3 tools/iso/extract.py LO HI work/tmp/iso/pN.c` and read the decompile.
 2. `python3 tools/iso/retinfo.py work/dh/game/ISO.R32.orig ADDR...` for the part's functions **and every function they call**: many `Iso*` exports and some internals are stdcall. `tools/iso/proto.py ADDR...` prints the decompile's prototypes.
 3. Read the assembly (`work/tmp/iso/iso.asm`) wherever the decompile shows `__ftol`, `extraout_`, `CONCAT`, `fastcall` or a 64-bit return: Ghidra hides x87 arithmetic, invents register arguments for plain cdecl functions, and has dropped whole computations (the attacker's health in the damage formula).
-4. Write the C in `src/iso/`, add `PORTED(address, name)` lines to `ported.h`, test as in section 1, add the part to `PHASE1B_MODULES.md`, commit.
+4. Write the C in `src/iso/`, add `PORTED(address, name)` lines to `ported.h`, test as in section 1, add the part to `PHASE1B_MODULES.md`, commit. Since step 3a, our code calls our functions directly, code addresses used as values go through `FN()`, and the C library functions are ours (`crt.c`).
 5. Before claiming a test reaches a function, check `work/tmp/iso/live.txt` (or trace it with `DOMINION_ISO_TRACE`).
 6. A very large function can be ported a piece at a time: our function handles the cases rewritten so far and hands the rest to the original's body through a naked trampoline that replays the original's prologue (the bytes the hook overwrote) and jumps past it (see the history of `sdlexec.c`).
 
