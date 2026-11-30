@@ -26,6 +26,15 @@
 #include "unitorder.h"
 #include "vecscore.h"
 #include "weapons.h"
+#include "vehcargo.h"
+#include "netcargo.h"
+#include "netboard.h"
+#include "unitstand.h"
+#include "unitfacing.h"
+#include "unitrange.h"
+#include "unitkeep.h"
+#include "unitheal.h"
+#include "imports.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 #define NET I(int32_t, 0x175)
@@ -42,24 +51,16 @@
 #define ACT(a) unit_set_action(id, (a), 1, 0)
 #define IDLE_ACT 0x1e
 
-#define fn_100dcabd ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
-#define net_40c27 ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x10040c27)
-#define net_40706 ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x10040706)
-#define net_40ec1 ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, int32_t), 0x10040ec1)
-#define net_3e0eb ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t), 0x1003e0eb)
-#define fn_1006b343 ORIG(void(__cdecl *)(uint32_t), 0x1006b343)
-#define fn_10071766 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10071766)
-#define fn_10071d66 ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x10071d66)
-#define fn_10071f48 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10071f48)
-#define fn_100d979f ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, int32_t, int32_t), 0x100d979f)
-#define fn_100d9855 ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x100d9855)
-#define fn_100d9c57 ORIG(int32_t(__cdecl *)(uint32_t, int32_t *), 0x100d9c57)
-#define fn_100d9cb5 ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t *), 0x100d9cb5)
-#define fn_100dafc3 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dafc3)
-#define fn_100db98e ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100db98e)
-#define fn_100dbdae ORIG(void(__cdecl *)(uint8_t *), 0x100dbdae)
-#define fn_100dc1e7 ORIG(int32_t(__cdecl *)(uint32_t), 0x100dc1e7)
-#define debug_str ORIG(void(__cdecl *)(const char *, int32_t), 0x100f492e)
+#define fn_100dcabd ((void(__cdecl *)(uint32_t, uint32_t))(void *)&unit_set_target)
+#define fn_1006b343 ((void(__cdecl *)(uint32_t))(void *)&unit_blast)
+#define fn_10071d66 ((int32_t(__cdecl *)(uint32_t, uint32_t))(void *)&cargo_walk_to)
+#define fn_10071f48 ((void(__cdecl *)(uint32_t, uint32_t))(void *)&cargo_unload)
+#define fn_100d9855 ((int32_t(__cdecl *)(uint32_t, uint32_t))(void *)&unit_in_range)
+#define fn_100d9c57 ((int32_t(__cdecl *)(uint32_t, int32_t *))(void *)&unit_faces_target)
+#define fn_100db98e ((void(__cdecl *)(uint32_t, int32_t))(void *)&unit_end_attack)
+#define fn_100dbdae ((void(__cdecl *)(uint8_t *))(void *)&unit_rest_heal)
+#define fn_100dc1e7 ((int32_t(__cdecl *)(uint32_t))(void *)&unit_keeps_target)
+#define debug_str ((void(__cdecl *)(const char *, int32_t))imp_DebugStr)
 
 /* no path left, not turning (+0x195 bit 2), not bit 14 of the flags */
 static int finished(const uint8_t *u)
@@ -89,14 +90,14 @@ static void state_board(uint32_t id, uint8_t *u, uint8_t *target)
             if (PtInRect(&r, pt) || (!P(uint8_t, u, 0x147) && P(int16_t, u, 0x113) <= 0 &&
                                      P(int16_t, u, 0x11b) <= 0 && !(F(u) >> 14 & 1))) {
                 if (NET)
-                    net_3e0eb(id, w, 0, 1);
+                    net_send_board(id, w, 0, 1);
                 else
                     board_start(id, w, 0, 0, 1);
             }
         } else {
             if (NET)
-                net_40706(id, HW(u, 0xf4), 4);
-            fn_10071766(HW(u, 0xf4), id);
+                net_send_cargo(id, HW(u, 0xf4), 4);
+            cargo_queue_remove(HW(u, 0xf4), id);
             int32_t x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54), cell = 0;
             formation_spot(id, 3, 1, 0, &x, &y, &cell, 1, 1);
             unit_move_order(id, (int16_t)x, (int16_t)y, 2, 0, 0, 1, 0, 0, 0);
@@ -105,8 +106,8 @@ static void state_board(uint32_t id, uint8_t *u, uint8_t *target)
     } else {
         if (P(uint16_t, u, 0xf4) && UNIT(P(uint16_t, u, 0xf4))) {
             if (NET && unit_is_local_u(u))
-                net_40706(id, HW(u, 0xf4), 4);
-            fn_10071766(HW(u, 0xf4), id);
+                net_send_cargo(id, HW(u, 0xf4), 4);
+            cargo_queue_remove(HW(u, 0xf4), id);
         }
         ACT(IDLE_ACT);
     }
@@ -148,7 +149,7 @@ static void state_aim(uint32_t id, uint8_t *u, uint8_t *target, uint32_t tid)
         if (P(uint8_t, u, 0xed) && facing && in_range && P(uint8_t, u, 0x148) != 7) {
             unit_set_action(id, 0x18, net_delay(), 0);
             if (NET && unit_is_local(id))
-                net_40ec1(id, HW(u, 0x17d), HW(u, 0x183), HW(u, 0x185), 0);
+                net_send_fire(id, HW(u, 0x17d), HW(u, 0x183), HW(u, 0x185), 0);
         } else if (!in_range || !facing) {
             if (F(u) >> 23 & 1)
                 unit_order(id, 0x4a, 1, 0);
@@ -213,7 +214,7 @@ void unit_guard_step(uint32_t id, uint8_t *u)
         int32_t r = WEAPON(u, 4) / 2;
         if (r <= 0xe1)
             r = 0xe1;
-        if (!fn_100d979f(id, r, P(int16_t, u, 0x187), P(int16_t, u, 0x189), 1) && !(B195(u) & 2)) {
+        if (!unit_near(id, r, P(int16_t, u, 0x187), P(int16_t, u, 0x189), 1) && !(B195(u) & 2)) {
             int32_t x = P(int16_t, u, 0x187), y = P(int16_t, u, 0x189), cell = 0;
             formation_spot(id, 3, 1, 0, &x, &y, &cell, 0, 0);
             if (!patrol_order(id, (uint32_t)-1, 1, 1, 0, 0, 0, 1)) {
@@ -236,7 +237,7 @@ void unit_guard_step(uint32_t id, uint8_t *u)
                     x = moving ? P(int16_t, o, 0x52) : P(int16_t, o, 0x70);
                     y = moving ? P(int16_t, o, 0x54) : P(int16_t, o, 0x72);
                 }
-                fn_100d9cb5(id, HW(u, 0x1ab), &dir);
+                unit_faces_unit(id, HW(u, 0x1ab), &dir);
                 dir = G(int32_t, 0x10157350 + dir * 4);
                 formation_spot(id, 3, 1, dir, &x, &y, &cell, 1, 0);
                 if (unit_move_order(id, (int16_t)x, (int16_t)y, 1, 0, 0, 1, 0, 0, 0) > 0)
@@ -273,7 +274,7 @@ void __cdecl unit_ai_state(uint32_t id)
             if (NET && unit_is_local_u(u) && P(uint8_t, u, 0x197) == 0xb && (S193(u) >> 11 & 1) &&
                 P(uint32_t, u, 0x199) - (uint32_t)net_delay() <= I(uint32_t, 0x17dd)) {
                 fn_100dcabd(id, HW(u, 0x17f));
-                net_40c27(id, HW(u, 0x17f), 0);
+                net_send_attack(id, HW(u, 0x17f), 0);
                 S193(u) &= 0xf7ff;
             }
             return;
@@ -304,7 +305,7 @@ void __cdecl unit_ai_state(uint32_t id)
             if (S193(u) >> 5 & 1)
                 unit_engage(id, tid);
             else
-                fn_100dafc3(id, tid);
+                unit_attack_move(id, tid);
         } else {
             fn_100db98e(id, 1);
         }
@@ -315,7 +316,7 @@ void __cdecl unit_ai_state(uint32_t id)
             if (target) {
                 ACT(0xb);
                 if (NET && unit_is_local(id))
-                    net_40c27(id, HW(u, 0x17d), 0);
+                    net_send_attack(id, HW(u, 0x17d), 0);
             } else {
                 ACT(IDLE_ACT);
             }
@@ -372,8 +373,8 @@ void __cdecl unit_ai_state(uint32_t id)
             ACT(0x33);
         } else {
             if (NET && unit_is_local_u(u))
-                net_40706(id, HW(u, 0xf4), 4);
-            fn_10071766(HW(u, 0xf4), id);
+                net_send_cargo(id, HW(u, 0xf4), 4);
+            cargo_queue_remove(HW(u, 0xf4), id);
             ACT(IDLE_ACT);
         }
         break;
@@ -399,7 +400,7 @@ void __cdecl unit_ai_state(uint32_t id)
                 P(int16_t, o, 0xd6) == (int16_t)unit_max_health(o, 0))
                 ACT(IDLE_ACT);
             else if (NET)
-                net_3e0eb(id, tid, 1, 0);
+                net_send_board(id, tid, 1, 0);
             else
                 board_start(id, tid, 1, 0, 0);
         }

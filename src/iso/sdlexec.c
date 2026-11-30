@@ -16,32 +16,27 @@
 #include "sdlexec.h"
 #include "sdcget.h"
 #include "events.h"
+#include "objects.h"
+#include "engineexp.h"
+#include "players.h"
+#include "playerset.h"
+#include "footprint.h"
+#include "aigroup.h"
+#include "aicommand.h"
+#include "aidata.h"
+#include "aiactivate.h"
+#include "aim.h"
+#include "vision.h"
+#include "msgbox.h"
+#include "weapons.h"
+#include "orders2.h"
+#include "unitorder.h"
 
-#define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
-#define ai_ready ORIG(int(__cdecl *)(void), 0x100e1e48)
-#define ai_adding ORIG(void(__cdecl *)(int, int), 0x100e4a10)
-#define IsoAddUnit ORIG(int(__stdcall *)(uint8_t *, int, uint32_t, uint32_t, int, uint32_t, uint32_t, int, uint32_t, uint32_t), 0x100aa140)
-#define unit_health_changed ORIG(void(__cdecl *)(uint32_t), 0x1006cff3)
-#define IsoUnitCanEnter ORIG(int(__stdcall *)(uint8_t *, uint32_t), 0x100f0c6c)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_guard_at ORIG(void(__cdecl *)(uint32_t, int, int, int), 0x1007618a)
-#define player_count_type ORIG(void(__cdecl *)(uint32_t, uint8_t), 0x100b1e2c)
-#define unit_set_mode ORIG(void(__cdecl *)(uint32_t, uint8_t), 0x1009ce9f)
-#define IsoAddObject ORIG(int(__stdcall *)(uint8_t *, int, int, int, uint32_t, int, int), 0x100aca6e)
-#define ai_map_loaded ORIG(void(__cdecl *)(void), 0x100e1e80)
-#define game_over_cb ORIG_PTR(0x100562c2)
-#define IsoFindUnit ORIG(int32_t(__stdcall *)(uint8_t *, int32_t, int32_t), 0x100a9ec9)
-#define ai_player_race ORIG(void(__cdecl *)(int, uint8_t), 0x100e2bf6)
-#define ai_player_computer ORIG(void(__cdecl *)(uint32_t, uint8_t, int32_t, int), 0x100e2c82)
-#define ai_player_reset ORIG(void(__cdecl *)(int, int), 0x100e2a64)
-#define ai_init_record ORIG(void(__cdecl *)(int, ...), 0x100e1073)
-#define unit_follow ORIG(void(__cdecl *)(int32_t, int32_t, int), 0x10075f93)
-#define unit_patrol ORIG(void(__cdecl *)(int32_t, int32_t *, int32_t *, int32_t, int32_t), 0x100764b2)
-#define uncover_fog ORIG(void(__cdecl *)(int32_t, int32_t, uint32_t, int32_t, int, uint32_t, int), 0x10090223)
-#define sdl_8c755 ORIG(void(__cdecl *)(void), 0x1008c755)
-#define IsoAddEnergyWell ORIG(void(__stdcall *)(uint8_t *, int32_t, int32_t, int32_t, int32_t, int32_t, uint32_t, int), 0x100ad1d9)
-#define IsoEnableAlliances ORIG(void(__cdecl *)(uint8_t *, int, int), 0x10056eae)
-#define IsoSetAlliance ORIG(void(__cdecl *)(uint8_t *, int32_t, int32_t, int, int), 0x10057b3b)
+#define player_count_type ((void(__cdecl *)(uint32_t, uint8_t))(void *)&player_unit_lost)
+#define unit_set_mode ((void(__cdecl *)(uint32_t, uint8_t))(void *)&unit_set_state)
+#define IsoAddObject ((int(__stdcall *)(uint8_t *, int, int, int, uint32_t, int, int))(void *)&IsoAddObjectC)
+#define game_over_cb FN(0x100562c2)
+#define sdl_8c755 ((void(__cdecl *)(void))(void *)&aim_turrets)
 
 #define S(addr) ((const char *)ORIG_PTR(addr))
 #define TEXT_BUF ((char *)(g_iso + 0xdea))
@@ -184,7 +179,7 @@ static int add_unit(uint8_t *r)
     b = P(int16_t, r, 8) >= 10 ? V(r, 10) : 0;
     if (I(int32_t, ISO_HAVE_SPRITES))
         ai_adding(player, 1);
-    int32_t id = IsoAddUnit(g_iso, player, type, I(uint8_t, 0x1b9f + player * ISO_PLAYER_SIZE), x, y, dir, 0, count,
+    int32_t id = IsoAddUnitC(g_iso, player, type, I(uint8_t, 0x1b9f + player * ISO_PLAYER_SIZE), x, y, dir, 0, count,
                             mode == 0x23 ? 2 : 0);
     if (I(int32_t, ISO_HAVE_SPRITES))
         ai_adding(player, 0);
@@ -202,12 +197,12 @@ static int add_unit(uint8_t *r)
         break;
     case 2000: /* half health */
         P(int16_t, iso_unit(id), 0xd6) = (int16_t)(P(int16_t, iso_unit(id), 0xd6) / 2);
-        unit_health_changed((uint32_t)id);
+        unit_damage_effects((uint32_t)id);
         unit_health_bar((uint32_t)id, 1);
         break;
     case 3000: /* a quarter */
         P(int16_t, iso_unit(id), 0xd6) = (int16_t)(P(int16_t, iso_unit(id), 0xd6) / 4);
-        unit_health_changed((uint32_t)id);
+        unit_damage_effects((uint32_t)id);
         unit_health_bar((uint32_t)id, 1);
         break;
     }
@@ -219,7 +214,7 @@ static int add_unit(uint8_t *r)
     }
     if (I(int32_t, ISO_HAVE_SPRITES) && mode > 0) {
         if (mode == 0x1f) {
-            unit_guard_at((uint32_t)id, P(int16_t, iso_unit(id), U_X), P(int16_t, iso_unit(id), U_Y), 1);
+            unit_move_to((uint32_t)id, P(int16_t, iso_unit(id), U_X), P(int16_t, iso_unit(id), U_Y), 1);
         } else if (mode == 0x23) {
             uint32_t owner = P(uint8_t, iso_unit(id), U_PLAYER);
             I(int32_t, 0x1b8b + owner * ISO_PLAYER_SIZE)--;
@@ -286,7 +281,7 @@ static int add_apc_unit(uint8_t *r)
         if (count < 2)
             count = 1;
     }
-    int32_t id = IsoAddUnit(g_iso, player, type, I(uint8_t, 0x1b9f + player * ISO_PLAYER_SIZE), x, y, 0, 0, count, 0);
+    int32_t id = IsoAddUnitC(g_iso, player, type, I(uint8_t, 0x1b9f + player * ISO_PLAYER_SIZE), x, y, 0, 0, count, 0);
     if (id <= 0)
         return 1;
     DebugStr(S(0x1013559c), id);
@@ -295,7 +290,7 @@ static int add_apc_unit(uint8_t *r)
     P(uint32_t, iso_unit(id), U_FLAGS) &= 0xfffbffff;
     if (mode > 0) {
         if (mode == 0x1f) {
-            unit_guard_at((uint32_t)id, P(int16_t, iso_unit(id), U_X), P(int16_t, iso_unit(id), U_Y), 0);
+            unit_move_to((uint32_t)id, P(int16_t, iso_unit(id), U_X), P(int16_t, iso_unit(id), U_Y), 0);
         } else {
             unit_set_mode((uint32_t)id, (uint8_t)mode);
             unit_set_action((uint32_t)id, (uint32_t)mode, 1, 0);
@@ -318,7 +313,7 @@ static int add_object(uint8_t *r)
 }
 
 /* subtypes 40, 50: the game is won or lost, 0x30 ticks later */
-static int game_over(int won)
+static int mission_end(int won)
 {
     int32_t data[2] = {won, 0};
     DebugStr(won ? S(0x101356fc) : S(0x1013570c));
@@ -374,7 +369,7 @@ static int set_objective(uint8_t *r)
 {
     DebugStr(S(0x1013577c));
     int32_t type = V(r, 1), a = V(r, 4), b = V(r, 5);
-    int32_t id = IsoFindUnit(g_iso, V(r, 2), V(r, 3));
+    int32_t id = IsoFindUnitC(g_iso, V(r, 2), V(r, 3));
     if (id < 1 || P(int32_t, iso_unit(id), U_ID_TYPE) != type) {
         wsprintfA(TEXT_BUF, S(0x101357a4), id, designer(0x10135790));
         return bad();
@@ -523,7 +518,7 @@ static int def_rule(uint8_t *r)
     if (!ai_needed(0x10135ad8, 0x10135ac4))
         return 0;
     if (I(int32_t, ISO_HAVE_SPRITES))
-        ai_init_record(6, V(r, 0));
+        ai_command(6, V(r, 0));
     return 1;
 }
 
@@ -541,7 +536,7 @@ static int def_group(uint8_t *r)
     if (!ai_needed(0x10135b68, 0x10135b54))
         return 0;
     if (I(int32_t, ISO_HAVE_SPRITES))
-        ai_init_record(4, V(r, 0));
+        ai_command(4, V(r, 0));
     return 1;
 }
 
@@ -578,7 +573,7 @@ static int patrol_path(uint8_t *r)
     if (!I(int32_t, ISO_HAVE_SPRITES))
         return 1;
     int32_t mode = V(r, 2);
-    int32_t id = IsoFindUnit(g_iso, V(r, 0), V(r, 1));
+    int32_t id = IsoFindUnitC(g_iso, V(r, 0), V(r, 1));
     if (id <= 0)
         return 1;
     int n = 0;
@@ -607,7 +602,7 @@ static int def_base(uint8_t *r)
     if (!ai_needed(0x10135b20, 0x10135b0c))
         return 0;
     if (I(int32_t, ISO_HAVE_SPRITES))
-        ai_init_record(2, g_last_player, g_base_number);
+        ai_command(2, g_last_player, g_base_number);
     return 1;
 }
 
@@ -639,7 +634,7 @@ static int change_player(uint8_t *r)
         return bad();
     }
     if (!obj) {
-        int32_t id = IsoFindUnit(g_iso, x, y);
+        int32_t id = IsoFindUnitC(g_iso, x, y);
         if (!id || !iso_unit(id)) {
             wsprintfA(TEXT_BUF, S(0x10135db8), obj, x, y, p, designer(0x10135da4));
             return bad();
@@ -677,7 +672,7 @@ static int uncover(uint8_t *r)
     }
     int radius = small ? 8 : 6;
     if (!obj) {
-        uncover_fog(x, y, p, radius, -1, 0, 1);
+        iso_reveal(x, y, p, radius, -1, 0, 1);
         return 1;
     }
     int n = 0;
@@ -686,7 +681,7 @@ static int uncover(uint8_t *r)
         uint8_t *u = I(uint8_t **, ISO_UNITS)[v];
         if (u && (P(uint8_t, u, 0x2b) == obj || P(uint8_t, u, 0x2c) == obj)) {
             /* the high half of the player argument is the unit's address, as in the original */
-            uncover_fog(P(int16_t, u, U_X), P(int16_t, u, U_Y), ((uint32_t)(uintptr_t)u & 0xffff0000u) | P(uint8_t, u, U_PLAYER),
+            iso_reveal(P(int16_t, u, U_X), P(int16_t, u, U_Y), ((uint32_t)(uintptr_t)u & 0xffff0000u) | P(uint8_t, u, U_PLAYER),
                         radius, -1, v, 1);
             n++;
         }
@@ -735,7 +730,7 @@ static int add_energy_well(uint8_t *r)
         wsprintfA(TEXT_BUF, S(0x101356b0), x, y, a, b, designer(0x1013569c));
         message_box(0, TEXT_BUF, TITLE, 0); /* only a warning */
     } else {
-        IsoAddEnergyWell(g_iso, x - 0x20, y - 0x10, a, b, c, I(uint16_t, 0xc340), 0);
+        IsoAddEnergyWellC(g_iso, x - 0x20, y - 0x10, a, b, c, I(uint16_t, 0xc340), 0);
     }
     return 1;
 }
@@ -817,9 +812,9 @@ int __cdecl sdl_exec(uint32_t i)
     case 30:
         return add_object(r);
     case 40:
-        return game_over(1);
+        return mission_end(1);
     case 50:
-        return game_over(0);
+        return mission_end(0);
     case 60:
         DebugStr(S(0x1013571c)); /* TRANSPORT_LINK: nothing */
         return 1;
@@ -863,11 +858,11 @@ int __cdecl sdl_exec(uint32_t i)
         return def_rule(r);
     case 220:
         if (I(int32_t, ISO_HAVE_SPRITES))
-            ai_init_record(8, V(r, 0), V(r, 1), V(r, 2), V(r, 3), V(r, 4));
+            ai_command(8, V(r, 0), V(r, 1), V(r, 2), V(r, 3), V(r, 4));
         return 1;
     case 230:
         if (I(int32_t, ISO_HAVE_SPRITES))
-            ai_init_record(7);
+            ai_command(7);
         return 1;
     case 240: /* ENERGYWALL_LINK */
         DebugStr(S(0x10135b9c));
@@ -906,7 +901,7 @@ int __cdecl sdl_exec(uint32_t i)
         return def_group(r);
     case 310: /* the end of a group */
         if (I(int32_t, ISO_HAVE_SPRITES))
-            ai_init_record(5);
+            ai_command(5);
         g_group_number = 1;
         return 1;
     case 320:
@@ -915,7 +910,7 @@ int __cdecl sdl_exec(uint32_t i)
         if (!I(int32_t, ISO_HAVE_SPRITES))
             return 1;
         DebugStr(S(0x10135c80));
-        int32_t lead = IsoFindUnit(g_iso, V(r, 0), V(r, 1)), id = IsoFindUnit(g_iso, V(r, 2), V(r, 3));
+        int32_t lead = IsoFindUnitC(g_iso, V(r, 0), V(r, 1)), id = IsoFindUnitC(g_iso, V(r, 2), V(r, 3));
         if ((id | lead) < 1) {
             wsprintfA(TEXT_BUF, S(0x10135cac), V(r, 0), V(r, 1), V(r, 2), V(r, 3), designer(0x10135c98));
             return bad();
@@ -929,7 +924,7 @@ int __cdecl sdl_exec(uint32_t i)
         return def_base(r);
     case 360: /* the end of a base */
         if (I(int32_t, ISO_HAVE_SPRITES))
-            ai_init_record(3);
+            ai_command(3);
         g_base_number = 1;
         return 1;
     case 370:

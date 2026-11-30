@@ -23,9 +23,8 @@
 #include "netflags.h"
 #include "flight.h"
 #include "aircraft.h"
+#include "crt.h"
 
-#define crt_asin ORIG(long double(__cdecl *)(double), 0x100f7490) /* the C library entry before acos */
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
 #define UNIT(id) (I(uint8_t **, ISO_UNITS)[(id) & 0xffff])
 #define REC(u) P(uint8_t *, u, 0x39d)

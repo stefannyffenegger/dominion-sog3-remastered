@@ -7,7 +7,7 @@ cd "$(dirname "$(readlink -f "$0")")/../.."
 O=${1:-work/cmp/base}; mkdir -p "$O"; R=$PWD
 export SCENARIO_NOTRACE=1 DOMINION_ISO_STATELOG_ORDERS=2 DOMINION_ISO_STATELOG_CLOCK=15
 run() { DOMINION_ISO_STATELOG="Z:${R//\//\\}\\${O//\//\\}\\$1.log" tests/game/scenario.sh Darken12 "$O/$1" 90 >/dev/null 2>&1; }
-for n in o1 o2 o3; do DOMINION_ISO_ORIGINAL="all,-IsoDisplayLoop" run $n; done
+for n in o1 o2 o3; do DOMINION_ISO_ORIGINAL="all" run $n; done
 for n in p1 p2; do run $n; done
 python3 - "$O" <<'P'
 import sys, itertools; sys.path.insert(0,'tools/iso'); from statecmp import rd, first_diff

@@ -7,13 +7,16 @@
 #include "buildtick.h"
 #include "power.h"
 #include "mouse.h"
+#include "tilepos.h"
+#include "mining.h"
+#include "weapons.h"
+#include "imports.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define IsoTilePos ORIG(int32_t(__stdcall *)(uint8_t *, int *, int *, int *, int *), 0x100af006)
-#define unit_cargo ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x100a36d6)
-#define unit_reachable ORIG(int(__cdecl *)(uint32_t, int, int), 0x1006b633)
+#define unit_cargo ((uint32_t(__cdecl *)(uint32_t, uint32_t))(void *)&building_output)
+#define unit_reachable ((int(__cdecl *)(uint32_t, int, int))(void *)&selection_can_attack)
 #define BF_BlastText                                                                         \
-    ORIG(int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int), 0x101120b6)
+    ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
 
 #define APP I(void *, ISO_APP)
 #define SEL_CAN I(uint16_t, 0xe099) /* what the selection can do (selection_abilities) */
@@ -33,7 +36,7 @@ static uint8_t allies_of(uint32_t player) { return I(uint8_t, player * ISO_PLAYE
 int __cdecl cell_free_for_cursor(int x, uint32_t y, int building)
 {
     int tx = x, ty = (int)y, a, b;
-    int cell = IsoTilePos(g_iso, &tx, &ty, &a, &b);
+    int cell = IsoTilePosC(g_iso, &tx, (uint32_t *)&ty, &a, &b);
     int n = I(int32_t, ISO_MAP_H) * I(int32_t, ISO_MAP_W);
     if (cell < 0 || cell >= n)
         return 0;

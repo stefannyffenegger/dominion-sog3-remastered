@@ -2,11 +2,11 @@
  * current cell 0x1017e408/40c and step direction 0x10158d74 are the original's globals). */
 #include "iso_core.h"
 #include "pfhelp.h"
+#include "crt.h"
 
 #define CX G(int32_t, 0x1017e408)
 #define CY G(int32_t, 0x1017e40c)
 #define DIR G(int32_t, 0x10158d74)
-#define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
 
 /* 0x100c9a00: steps to the next of the current cell's 8 neighbours (tables 0x10158d08 for
  * the step, 0x10158d48 for the next direction) */

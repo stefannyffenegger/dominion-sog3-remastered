@@ -2,17 +2,20 @@
  * chat windows, the host's options, this player ready to start, and the network timer. */
 #include "iso_core.h"
 #include "netsetup.h"
+#include "startpos.h"
+#include "netticks.h"
+#include "display.h"
+#include "crt.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define dp_num_players ORIG(uint32_t(__cdecl *)(uint32_t), 0x1011206e)
-#define host_set_start_locations ORIG(void(__cdecl *)(uint8_t *), 0x1005428f) /* IsoHostSetStartLocations */
-#define table_get ORIG(int32_t(__cdecl *)(uint32_t *, int, int), 0x10006459)
-#define dp_max_buf_len ORIG(uint32_t(__cdecl *)(uint32_t), 0x10112068)
-#define dp_host_player ORIG(uint32_t(__cdecl *)(uint32_t), 0x10112092)
-#define dp_game_data ORIG(int(__cdecl *)(uint32_t, void *, void *, void *, void *), 0x1011208c)
-#define dp_player_event ORIG(HANDLE(__cdecl *)(uint32_t), 0x10112086)
-#define begin_thread ORIG(uintptr_t(__cdecl *)(void *, unsigned, void *, void *, unsigned, unsigned *), 0x100f7030)
-#define send_first_turn ORIG(uint32_t(__cdecl *)(void), 0x10033be1)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define dp_num_players ((uint32_t(__cdecl *)(uint32_t))imp_DPGetNumPlayers)
+#define dp_max_buf_len ((uint32_t(__cdecl *)(uint32_t))imp_DPGetMaxBufLen)
+#define dp_host_player ((uint32_t(__cdecl *)(uint32_t))imp_DPGetHostPlayer)
+#define dp_game_data ((int(__cdecl *)(uint32_t, void *, void *, void *, void *))imp_DPGetGameData)
+#define dp_player_event ((HANDLE(__cdecl *)(uint32_t))imp_DPGetPlayerEvent)
+#define begin_thread crt_beginthreadex
+#define send_first_turn ((uint32_t(__cdecl *)(void))(void *)&net_send_first_turn)
 #define INI_INT(sec, key, def, file) \
     GetPrivateProfileIntA((const char *)ORIG_PTR(sec), (const char *)ORIG_PTR(key), def, (const char *)ORIG_PTR(file))
 #define READY I(int32_t, 0x1b17)
@@ -91,7 +94,7 @@ uint32_t __stdcall IsoInitNetProcess(uint8_t *iso, uint32_t arg)
     for (int i = 0; i < 5; i++)
         InitializeCriticalSection((LPCRITICAL_SECTION)ORIG_PTR(locks[i]));
     unsigned thread_id;
-    I(uintptr_t, 0xd813) = begin_thread(NULL, 0, ORIG_PTR(0x10045ab0), iso, 0, &thread_id); /* IsoNetworkLoop */
+    I(uintptr_t, 0xd813) = begin_thread(NULL, 0, FN(0x10045ab0), iso, 0, &thread_id); /* IsoNetworkLoop */
     if (!I(int32_t, 0x148))
         send_first_turn();
     return 1;
@@ -152,7 +155,7 @@ void __stdcall IsoSendReadyToStart(uint8_t *iso)
     I(int32_t, 0x160) = 1;
     if (I(int32_t, 0x148) && (int32_t)dp_num_players(I(uint32_t, 0x1816)) == READY) {
         I(int32_t, 0xd94e) = 1;
-        host_set_start_locations(g_iso);
+        IsoHostSetStartLocations(g_iso);
     }
 }
 

@@ -10,6 +10,10 @@
 #include "rendezvous.h"
 #include "sound.h"
 #include "aibase.h"
+#include "ailists.h"
+#include "aigroup.h"
+#include "squadlist.h"
+#include "targets.h"
 
 #define AI G(uint8_t *, 0x1018b604)
 #define TASKS G(uint8_t *, 0x1018b600)
@@ -17,13 +21,7 @@
 #define TARGETS G(uint8_t *, 0x1018b610)
 #define BUILD_LIST ((const uint8_t *)ORIG_PTR(0x10152418)) /* per race 0x90 bytes: 18 x {kind, count} */
 
-#define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
-#define squad_next ORIG(int32_t(__cdecl *)(int32_t), 0x100c038c)
-#define squad_new ORIG(int32_t(__cdecl *)(int32_t, int, int, int), 0x100c0462)
-#define ai_squads_changed ORIG(void(__cdecl *)(int32_t, int), 0x100e48de)
-#define target_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x1007223b)
-#define ai_reserve ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x1005e1c0)
-#define ai_request_unit ORIG(void(__cdecl *)(int32_t, int, int, int, int32_t, int, int), 0x1005d140)
+#define ai_reserve ((void(__cdecl *)(int32_t, int32_t, int32_t))(void *)&ai_set_wanted)
 
 /* moves the excess of wish i over the base squad's limit (+0x38 + i*2) on to wishes a and b
  * (times ma, mb; -1 for none), unless kind i can be built */
@@ -108,7 +106,7 @@ int32_t __cdecl ai_squad_new(int32_t player, uint32_t kind, int base)
         P(uint32_t, SQUADS, s * 0x130 + 0x18) = kind;
         P(int32_t, SQUADS, s * 0x130 + 0xdc) = squad_new(player, 2, 7, 0);
         P(int32_t, SQUADS, s * 0x130 + 300) = 1;
-        ai_squads_changed(player, 0);
+        ai_player_hold(player, 0);
     }
     return s;
 }

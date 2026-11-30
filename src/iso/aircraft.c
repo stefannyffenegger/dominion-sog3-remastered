@@ -22,10 +22,9 @@
 #include "netcargo.h"
 #include "aibuild.h"
 #include "aircraft.h"
+#include "crt.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
 #define UNITS I(uint8_t **, ISO_UNITS)
 #define UNIT(id) (UNITS[(id) & 0xffff])

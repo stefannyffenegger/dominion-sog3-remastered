@@ -4,6 +4,12 @@
  * the dominion.ini settings SyncThreshold, NetworkPing and EnableTerrainAnalysis. */
 #include "iso_core.h"
 #include "plugin.h"
+#include "movement.h"
+#include "netexports.h"
+#include "shade.h"
+#include "popupconf.h"
+#include "crt.h"
+#include "imports.h"
 
 #define DRAG_DC 0xd7b3
 #define WINDOW 0xd7c3
@@ -18,19 +24,14 @@
 #define S(a) ((const char *)ORIG_PTR(a))
 #define g_module G(HMODULE, 0x1017c580)
 #define g_game_info (*(RtGameInfo *)ORIG_PTR(0x1017c578))
-#define crt_sprintf ORIG(int(__cdecl *)(char *, const char *, ...), 0x100f6f40)
-#define crt_strlen ORIG(uint32_t(__cdecl *)(const char *), 0x100f5750)
-#define crt_time ORIG(int32_t(__cdecl *)(int32_t *), 0x100f4df0)
-#define crt_srand ORIG(void(__cdecl *)(uint32_t), 0x100f4d60)
-#define calc_crc32 ORIG(uint32_t(__cdecl *)(const void *, uint32_t), 0x10112044) /* WAVEPLAY ordinal 48 */
-#define DPSetGameData ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t), 0x101120b0)
-#define SpriteSetPaintHook ORIG(uint32_t(__stdcall *)(void *, uint32_t, uint32_t, uint32_t), 0x100f4a3c)
-#define RtGetDirectDrawMode ORIG(uint32_t(__cdecl *)(void *), 0x100f4a54)
-#define RtGetLibraryState ORIG(uint32_t(__cdecl *)(void *, const char *), 0x100f4a4e)
-#define IsoStopNetProcess ORIG(void(__stdcall *)(uint8_t *), 0x10045961)
-#define IsoStopMoveProcess ORIG(void(__stdcall *)(uint8_t *), 0x1008d188)
-#define init_tables ORIG(void(__cdecl *)(void), 0x10091790)
-#define init_state ORIG(void(__cdecl *)(uint8_t *), 0x100d2d70)
+#define calc_crc32 ((uint32_t(__cdecl *)(const void *, uint32_t))imp_calc_crc32) /* WAVEPLAY ordinal 48 */
+#define DPSetGameData ((void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))imp_DPSetGameData)
+#define SpriteSetPaintHook ((uint32_t(__stdcall *)(void *, uint32_t, uint32_t, uint32_t))imp_SpriteSetPaintHook)
+#define RtGetDirectDrawMode ((uint32_t(__cdecl *)(void *))imp_RtGetDirectDrawMode)
+#define RtGetLibraryState ((uint32_t(__cdecl *)(void *, const char *))imp_RtGetLibraryState)
+#define IsoStopNetProcess ((void(__stdcall *)(uint8_t *))(void *)&IsoStopNetProcessC)
+#define init_tables ((void(__cdecl *)(void))(void *)&ini_write_default)
+#define init_state ((void(__cdecl *)(uint8_t *))(void *)&popup_read_settings)
 
 /* 0x1006071d: undoes the start: the engine's game info, paint hook and window handler are
  * restored, the network and movement processes stopped, the state freed. Returns 0 */
@@ -65,15 +66,15 @@ int __stdcall plugin_setup(void *app, uint8_t *info)
     uint32_t crc = 0, net = 0, terrain = 0;
 
     init_tables();
-    P(uint32_t, info, 0x10) = (uint32_t)ORIG_PTR(0x10060166); /* rubber_hook_off */
+    P(uint32_t, info, 0x10) = (uint32_t)FN(0x10060166); /* rubber_hook_off */
     I(void *, ISO_APP) = app;
     I(HWND, WINDOW) = RtGetWindow(app);
     I(HDC, DRAG_DC) = RtGetDC(app);
     I(void *, ISO_HSL) = RtGetHSL(app);
-    I(uint32_t, OLD_PAINT_HOOK) = SpriteSetPaintHook(I(void *, ISO_HSL), (uint32_t)ORIG_PTR(0x10060191),
+    I(uint32_t, OLD_PAINT_HOOK) = SpriteSetPaintHook(I(void *, ISO_HSL), (uint32_t)FN(0x10060191),
                                                      (uint32_t)g_iso, (uint32_t)(g_iso + OLD_PAINT_DATA));
     I(uint32_t, DIRECTDRAW) = RtGetDirectDrawMode(app);
-    I(LONG, OLD_PROC) = SetWindowLongA(I(HWND, WINDOW), GWL_WNDPROC, (LONG)ORIG_PTR(0x1005e5e0));
+    I(LONG, OLD_PROC) = SetWindowLongA(I(HWND, WINDOW), GWL_WNDPROC, (LONG)FN(0x1005e5e0));
     I(int, 0x148) = 0;
     I(int, 0x175) = 0;
     I(uint32_t, LIB_WAVEPLAY) = RtGetLibraryState(I(void *, ISO_APP), S(0x1013f854));
@@ -120,7 +121,7 @@ uint8_t *__cdecl lib_init(void *app, uint8_t *info)
     I(void *, ISO_HSL) = RtGetHSL(I(void *, ISO_APP));
     I(uint32_t, 0x184e) = 0x5a;
     P(uint32_t, info, 0xc) = 0;
-    RtGameInfo gi = { iso, (void(__stdcall *)(void *))ORIG_PTR(0x100af179) };
+    RtGameInfo gi = { iso, (void(__stdcall *)(void *))FN(0x100af179) };
     RtSetGameInfo(I(void *, ISO_APP), &gi);
     return iso;
 }

@@ -3,19 +3,21 @@
 #include "buildtick.h"
 #include "playerinfo.h"
 #include "popupshow.h"
+#include "popupitem.h"
+#include "crt.h"
+#include "imports.h"
 
 #define STR(a) ((const char *)ORIG_PTR(a))
-#define dib_merge ORIG(void(__stdcall *)(uint8_t *, uint8_t *, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t), 0x100f49d0)
-#define blast_text ORIG(void(__cdecl *)(uint32_t, uint8_t *, uint32_t, const void *, int32_t, int32_t, const char *, int32_t), 0x101120b6)
-#define overlay_register ORIG(void(__stdcall *)(uint32_t, uint32_t), 0x100f4ade)
-#define sprite_position ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t, int32_t, int32_t), 0x100f496a)
-#define sprite_show ORIG(void(__stdcall *)(uint32_t, uint32_t, uint32_t, int32_t), 0x100f48e0)
-#define g_strncpy ORIG(char *(__cdecl *)(char *, const char *, size_t), 0x100f5430)
-#define g_strlen ORIG(size_t(__cdecl *)(const char *), 0x100f5750)
-#define g_strpbrk ORIG(char *(__cdecl *)(char *, const char *), 0x100f7ec0)
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define g_memset ORIG(void *(__cdecl *)(void *, int, size_t), 0x100f4c10)
-#define item_draw ORIG(void(__cdecl *)(int32_t, uint8_t *, int32_t, int32_t, int32_t, int32_t, const char *), 0x100d42ea)
+#define dib_merge ((void(__stdcall *)(uint8_t *, uint8_t *, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t))imp_SpriteDibMerge)
+#define blast_text ((void(__cdecl *)(uint32_t, uint8_t *, uint32_t, const void *, int32_t, int32_t, const char *, int32_t))imp_BF_BlastText)
+#define overlay_register ((void(__stdcall *)(uint32_t, uint32_t))imp_SpriteRegisterOverlaySprite)
+#define sprite_position ((void(__stdcall *)(uint32_t, uint32_t, int32_t, int32_t, int32_t))imp_SpriteSetPosition)
+#define sprite_show ((void(__stdcall *)(uint32_t, uint32_t, uint32_t, int32_t))imp_SpriteShow)
+#define g_strncpy crt_strncpy
+#define g_strlen crt_strlen
+#define g_strpbrk crt_strpbrk
+#define g_strcpy crt_strcpy
+#define g_memset memset
 #define HAS(m, i) (((m) >> (i) & 1) != 0)
 #define RECT_OF(i) (&I(int32_t, 0xdb08 + (i) * 16))
 #define DIB(off) I(uint8_t *, off)
@@ -100,7 +102,7 @@ void __stdcall IsoShowPopupMenuC(uint8_t *iso, uint64_t mask, uint64_t enabled, 
                 wsprintfA(buf, STR(0x10159208), 0x32, name);
             buf[0x15] = 0;
             g_strcpy(NAMES(i - 0x20), buf);
-            item_draw(i, dib, y, HAS(enabled, i), 0, 0, buf);
+            popup_item_draw(i, dib, y, HAS(enabled, i), 0, 0, buf);
         } else if (u && (i == 0x10 || i == 0x12)) {
             int32_t a, b;
             if (i == 0x12) {
@@ -114,9 +116,9 @@ void __stdcall IsoShowPopupMenuC(uint8_t *iso, uint64_t mask, uint64_t enabled, 
                 wsprintfA(buf, STR(0x10159224), a, b);
             }
             g_strcpy(NAMES(i - 8), buf);
-            item_draw(i, dib, y, HAS(enabled, i), 0, 0, buf);
+            popup_item_draw(i, dib, y, HAS(enabled, i), 0, 0, buf);
         } else {
-            item_draw(i, dib, y, HAS(enabled, i), 0, 0, 0);
+            popup_item_draw(i, dib, y, HAS(enabled, i), 0, 0, 0);
         }
         y += P(int32_t, src, 0xc);
         items++;
@@ -136,7 +138,7 @@ void __stdcall IsoShowPopupMenuC(uint8_t *iso, uint64_t mask, uint64_t enabled, 
         set_rect(i, src, px, py, y);
         merge_at(dib, src, y);
         I(int32_t, 0xdf08 + i * 4) = y;
-        item_draw(i, dib, y, HAS(enabled, i), on, 0, 0);
+        popup_item_draw(i, dib, y, HAS(enabled, i), on, 0, 0);
         y += P(int32_t, src, 0xc);
         toggles++;
     }

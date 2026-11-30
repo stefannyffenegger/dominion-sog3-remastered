@@ -6,18 +6,16 @@
 #include "playerinfo.h"
 #include "netflags.h"
 #include "netstatein.h"
+#include "power.h"
+#include "structshow.h"
+#include "weapons.h"
+#include "healthbar.h"
+#include "unitorder.h"
+#include "unitsettarget.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define power_unit_counts ORIG(int(__cdecl *)(uint8_t *), 0x10003b00)
-#define power_grid_sum ORIG(void(__cdecl *)(uint32_t), 0x10002bc1)
-#define health_bar ORIG(void(__cdecl *)(uint32_t, int32_t), 0x1004ebe6)
-#define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
-#define health_hurt ORIG(int(__cdecl *)(uint8_t *, int), 0x100a24d0)
-#define structure_show ORIG(int32_t(__cdecl *)(uint32_t, int32_t), 0x100ed2ba)
-#define unit_effects_clear ORIG(int32_t(__cdecl *)(uint32_t), 0x1006d516)
-#define unit_set_target ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
-#define unit_set_state ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1009ce9f)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define health_bar ((void(__cdecl *)(uint32_t, int32_t))(void *)&unit_health_bar)
 #define MSG_RELEASE 0xc3f
 
 /* 0x1003d10b: a unit's health and flag bits 0-1 (10 bytes: time, id, bit 0, bit 1,
@@ -73,7 +71,7 @@ uint32_t __cdecl net_receive_unit_state(uint8_t *iso, int32_t from, const uint8_
             power_grid_sum(P(uint8_t, u, U_PLAYER));
         repair_icon_set(id, P(uint32_t, u, U_FLAGS) >> 1 & 1, 0, 1);
     }
-    if ((int16_t)health_hurt(u, 0) < P(int16_t, u, 0xd6)) {
+    if ((int16_t)unit_health_share(u, 0) < P(int16_t, u, 0xd6)) {
         if (P(uint8_t, u, 0x148) != 1)
             structure_show(id, 0);
         unit_effects_clear(id);

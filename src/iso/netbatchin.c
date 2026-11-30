@@ -3,11 +3,10 @@
 #include "iso_core.h"
 #include "netkill.h"
 #include "netbatchin.h"
+#include "combat.h"
+#include "unitorder.h"
 
-#define unit_hit ORIG(void(__cdecl *)(uint32_t), 0x1000e7e2)
-#define unit_order ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t), 0x1009cc91)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define kill_unit ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t), 0x100313e0)
+#define kill_unit ((void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t))(void *)&net_kill_unit)
 #define GONE_ID(i) G(int16_t, 0x1017bca8 + (i) * 2) /* units replaced lately (netunitin.c) */
 #define GONE_AT(i) G(uint32_t, 0x1017bc00 + (i) * 4)
 #define COUNT(m) P(uint8_t, m, 4)

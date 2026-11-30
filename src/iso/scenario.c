@@ -10,17 +10,18 @@
 #include "createmap.h"
 #include "pathtable.h"
 #include "scenario.h"
+#include "objects.h"
+#include "msgbox.h"
+#include "movement.h"
+#include "threatmap.h"
+#include "ringinit.h"
+#include "unitlists.h"
+#include "crt.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define IsoAddObject ORIG(int(__stdcall *)(uint8_t *, int, int, int, int, int, int), 0x100aca6e)
-#define ai_player_setup ORIG(void(__cdecl *)(int32_t), 0x100a783d)
-#define choke_init ORIG(void(__cdecl *)(void), 0x10098542)
-#define choke_link_fix ORIG(void(__cdecl *)(void *), 0x10098970)
-#define choke_grid_done ORIG(void(__cdecl *)(void), 0x1008de00)
-#define scenario_loaded ORIG(void(__cdecl *)(void), 0x10066fac)
-#define units_after_load ORIG(void(__cdecl *)(void), 0x100dcda0)
-#define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
-#define g_strcmp ORIG(int(__cdecl *)(const char *, const char *), 0x100f53a0)
+#define choke_link_fix ((void(__cdecl *)(void *))(void *)&path_slots_walk)
+#define units_after_load ((void(__cdecl *)(void))(void *)&rings_init)
+#define g_strcmp crt_strcmp
 
 #define HDR_OBJ_SIZE 0x4c
 #define HDR_OBJ_AT 0x50
@@ -107,7 +108,7 @@ static void read_points_v3(HMMIO f, Choke *c)
 static int read_choke(HMMIO f, int version)
 {
     if (!I(void *, 0xe113))
-        choke_init();
+        path_table_init();
     Choke *c = I(Choke *, 0xe113);
     mmioRead(f, (HPSTR)&c->count, 4);
     c->cap = c->count + 0x14;
@@ -159,7 +160,7 @@ static int read_choke(HMMIO f, int version)
         return -0x50;
     memset(c->grid, 0, (size_t)c->grid_size);
     mmioRead(f, (HPSTR)c->grid, c->grid_size);
-    choke_grid_done();
+    move_buffer_alloc();
     for (int i = 0; i < c->count; i++)
         sector_check(POINT(c, i));
     return 0;
@@ -179,7 +180,7 @@ static void add_objects(const uint8_t *buf, uint32_t size, int version)
             int32_t type = r[3];
             int z = type >= 0x15e && type <= 0x185 ? -30000 : -1;
             if (type != 0x118)
-                IsoAddObject(g_iso, type, r[1], r[2], r[4], -1, z);
+                IsoAddObjectC(g_iso, type, r[1], r[2], r[4], -1, z);
         }
         break;
     case 1: /* 12 bytes, but the original steps 48 bytes a record */
@@ -191,7 +192,7 @@ static void add_objects(const uint8_t *buf, uint32_t size, int version)
             uint16_t type = P(uint16_t, r, 8);
             int z = type >= 0x15e && type <= 0x185 ? -30000 : -1;
             if (type != 0x118)
-                IsoAddObject(g_iso, type, P(int16_t, r, 4) + 0x40, P(int16_t, r, 6) + 0x20, P(uint16_t, r, 0xa), -1, z);
+                IsoAddObjectC(g_iso, type, P(int16_t, r, 4) + 0x40, P(int16_t, r, 6) + 0x20, P(uint16_t, r, 0xa), -1, z);
         }
         break;
     default: /* 2-5: 12 bytes; types 0xb4-0x107 are skipped */
@@ -203,7 +204,7 @@ static void add_objects(const uint8_t *buf, uint32_t size, int version)
                 continue;
             int z = type >= 0x15e && type <= 0x185 ? -30000 : -1;
             if (type != 0x118)
-                IsoAddObject(g_iso, type, P(int16_t, r, 4) - 0x20, P(int16_t, r, 6) - 0x10, P(uint16_t, r, 0xa), -1, z);
+                IsoAddObjectC(g_iso, type, P(int16_t, r, 4) - 0x20, P(int16_t, r, 6) - 0x10, P(uint16_t, r, 0xa), -1, z);
         }
         break;
     }
@@ -317,14 +318,14 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
         winfree(buf);
     }
     if (ai && !I(int, 0x175))
-        ai_player_setup(I(int32_t, ISO_LOCAL_PLAYER));
+        view_to_player_start(I(int32_t, ISO_LOCAL_PLAYER));
     DebugStr((const char *)ORIG_PTR(0x101313ec), P(int32_t, h, HDR_UNIT_SIZE));
     if (P(uint32_t, h, HDR_UNIT_SIZE)) {
         mmioSeek(f, P(LONG, h, HDR_UNIT_AT), SEEK_SET);
         if (h[5] >= 3 && h[5] <= 5 && read_choke(f, h[5]) < 0)
             return fail(f, -0x50);
     }
-    scenario_loaded();
+    occ_new();
     mmioClose(f, 0);
     int32_t cells = I(int32_t, ISO_MAP_H) * I(int32_t, ISO_MAP_W);
     for (int i = 0; i < cells; i++)

@@ -5,11 +5,12 @@
 #include "netexports.h"
 #include "netchat.h"
 #include "movement.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define dp_player_event ORIG(HANDLE(__cdecl *)(uint32_t), 0x10112086) /* DPGetPlayerEvent */
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define dp_player_event ((HANDLE(__cdecl *)(uint32_t))imp_DPGetPlayerEvent) /* DPGetPlayerEvent */
 #define CS(a) ((LPCRITICAL_SECTION)ORIG_PTR(a))
-#define BF_BlastText ORIG(int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int), 0x101120b6)
+#define BF_BlastText ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
 #define HSL I(void *, 0x181e)
 #define STATS_IN G(uint8_t, 0x1017bcbc) /* players whose statistics came */
 

@@ -6,18 +6,9 @@
 #include "prefs.h"
 #include "aircraft.h"
 #include "aim.h"
+#include "flight.h"
+#include "crt.h"
 
-#define crt_acos ORIG(long double(__cdecl *)(double), 0x100f749a)
-#define crt_cos ORIG(long double(__cdecl *)(double), 0x100f74ea)
-#define crt_sin ORIG(long double(__cdecl *)(double), 0x100f74e0)
-#define crt_ceil ORIG(long double(__cdecl *)(double), 0x100f7510)
-#define crt_floor ORIG(long double(__cdecl *)(double), 0x100f7680)
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
-#define turret_set_a ORIG(void(__cdecl *)(void *, int), 0x100864f7)
-#define turret_set_b ORIG(void(__cdecl *)(void *, int), 0x10086513)
-#define turret_set_c ORIG(void(__cdecl *)(void *, int), 0x1008652f)
-#define turret_set_d ORIG(void(__cdecl *)(void *, int), 0x10088827)
-#define turret_set_state ORIG(void(__cdecl *)(void *, int), 0x10086567)
 
 static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 
@@ -120,10 +111,10 @@ void __cdecl aim_turrets(void)
         pad_door((uint32_t)id, 6, t);
         pad_link((uint32_t)id, t, 1);
         void *tur = P(void *, u, 0x39d);
-        turret_set_a(tur, 0);
-        turret_set_b(tur, 0);
-        turret_set_c(tur, 0);
-        turret_set_d(tur, 0);
-        turret_set_state(tur, 9);
+        flight_set_b0(tur, 0);
+        flight_set_turn(tur, 0);
+        flight_set_b8(tur, 0);
+        flight_set_c0(tur, 0);
+        flight_set_state(tur, 9);
     }
 }

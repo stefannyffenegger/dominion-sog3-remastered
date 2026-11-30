@@ -4,11 +4,13 @@
 #include "iso_core.h"
 #include "misc.h"
 #include "filelist.h"
+#include "msgbox.h"
+#include "crt.h"
 
-#define g_strlen ORIG(size_t(__cdecl *)(const char *), 0x100f5750)
-#define g_strcmpi ORIG(int(__cdecl *)(const char *, const char *), 0x100f5680)
-#define g_qsort ORIG(void(__cdecl *)(void *, size_t, size_t, void *), 0x100f57d0)
-#define name_compare ORIG_PTR(0x1004e9d2)
+#define g_strlen crt_strlen
+#define g_strcmpi crt_strcmpi
+#define g_qsort crt_qsort
+#define name_compare FN(0x1004e9d2)
 
 #define ISO_FILES 0x18f0
 #define ISO_FILE_COUNT 0x179f
@@ -134,9 +136,8 @@ int __stdcall IsoBuildFileList(uint8_t *iso, uint32_t pattern_id)
     return count;
 }
 
-#define g_strcmp ORIG(int(__cdecl *)(const char *, const char *), 0x100f53a0)
-#define g_memcmp ORIG(int(__cdecl *)(const void *, const void *, size_t), 0x100f5b20)
-#define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
+#define g_strcmp crt_strcmp
+#define g_memcmp memcmp
 
 /* the info a map header gives: tile set, players, height, width */
 static void header_info(const uint8_t *h, uint32_t *info)
@@ -269,7 +270,7 @@ int __stdcall IsoFreeFileList(uint8_t *iso)
     return 1;
 }
 
-#define path_to_save_dir ORIG(void(__cdecl *)(char *), 0x1005c073)
+#define path_to_save_dir ((void(__cdecl *)(char *))(void *)&escape_backslashes)
 
 /* 0x10023ee6: renames the file of string `from_id` to that of string `to_id` (the
  * state pointer is not taken from the first argument) */

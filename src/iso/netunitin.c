@@ -5,24 +5,26 @@
 #include "engineexp.h"
 #include "netflags.h"
 #include "netunitin.h"
+#include "unitdelete.h"
+#include "msgbox.h"
+#include "netchat.h"
+#include "sector.h"
+#include "unitorder.h"
+#include "pathclear.h"
+#include "unitfollow.h"
+#include "pathlink.h"
+#include "pathnodes.h"
+#include "crt.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define post_msg ORIG(void(__cdecl *)(uint32_t, void *), 0x100f49c4) /* RtPostMsg */
-#define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
-#define run_msg ORIG(int(__cdecl *)(uint32_t, void *), 0x100f48ec) /* RtRunMsg */
-#define dp_destroy_player ORIG(uint32_t(__cdecl *)(uint32_t), 0x1011205c)
-#define player_message ORIG(void(__cdecl *)(uint32_t, const char *, int), 0x1003ba11)
-#define orig_sprintf ORIG(int(__cdecl *)(char *, const char *, ...), 0x100f6f40)
-#define delete_unit ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int32_t), 0x100ab4aa) /* IsoDeleteUnit */
-#define unit_is_local ORIG(int(__cdecl *)(uint32_t), 0x10010a60)
-#define unit_path_clear ORIG(void(__cdecl *)(uint32_t), 0x100e9c85)
-#define unit_set_order_lock ORIG(void(__cdecl *)(uint32_t, uint8_t), 0x1009cc60)
-#define unit_order ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t), 0x1009cc91)
-#define vector_new ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x100e98de)
-#define vector_link ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x100d4450)
-#define unit_path_follow ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t), 0x100e9260)
-#define add_unit ORIG(uint32_t(__stdcall *)(uint8_t *, uint32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t, \
-                                            int32_t, uint32_t, uint32_t), 0x100aa140) /* IsoAddUnit */
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define post_msg ((void(__cdecl *)(uint32_t, void *))imp_RtPostMsg) /* RtPostMsg */
+#define run_msg ((int(__cdecl *)(uint32_t, void *))imp_RtRunMsg) /* RtRunMsg */
+#define dp_destroy_player ((uint32_t(__cdecl *)(uint32_t))imp_DPDestroyPlayer)
+#define orig_sprintf crt_sprintf
+#define delete_unit ((int32_t(__stdcall *)(uint8_t *, uint32_t, int32_t))(void *)&IsoDeleteUnitC) /* IsoDeleteUnit */
+#define add_unit ((uint32_t(__stdcall *)(uint8_t *, uint32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t, \
+                                            int32_t, uint32_t, uint32_t))(void *)&IsoAddUnitC) /* IsoAddUnit */
 #define WP(i) (I(uint8_t *, 0x1984) + (int32_t)(i) * 0x12)
 #define BUILD_ERROR G(uint8_t, 0x1017df58)
 #define MSG_BUILD_ANSWER 0xc41
@@ -190,7 +192,7 @@ uint32_t __cdecl net_receive_new_unit(uint8_t *iso, int32_t from, const BuildReq
             message_box(0, (const char *)ORIG_PTR(new_unit_texts[error - 1]),
                         (const char *)ORIG_PTR(new_unit_texts[error - 1] - 0x10), 0);
         orig_sprintf(SAY_BUF, (const char *)ORIG_PTR(0x101381b4), (uint32_t)m->kind);
-        player_message(I(uint32_t, 0x1b65), SAY_BUF, 0);
+        net_chat_send(I(uint32_t, 0x1b65), SAY_BUF, 0);
         dp_destroy_player(I(uint32_t, 0x1816));
         BuildErrorPost p = {0};
         p.d908 = I(uint32_t, 0x1aba);

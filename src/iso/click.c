@@ -17,23 +17,18 @@
 #include "popup.h"
 #include "orders.h"
 #include "click.h"
+#include "selmode.h"
+#include "weapons.h"
+#include "groupmove.h"
+#include "structcmd.h"
+#include "lineofsight.h"
+#include "crt.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define unit_selectable ORIG(int(__cdecl *)(uint16_t), 0x100f4167)
-#define order_move ORIG(void(__cdecl *)(int, int, uint32_t, int, uint32_t, int, int), 0x100b39aa)
-#define unit_can_reach ORIG(int(__cdecl *)(uint32_t, uint32_t, int, int), 0x1006b6d3)
-#define effect_slot_take ORIG(uint32_t(__cdecl *)(uint8_t, uint16_t), 0x1006bbee)
-#define effect_start                                                                         \
-    ORIG(void(__cdecl *)(void *, int, int, int, uint32_t, int, int, int, int, uint32_t, uint32_t), 0x1006d9bd)
-#define unit_sell ORIG(int(__cdecl *)(uint32_t, int), 0x1005ae71)
-#define unit_repair ORIG(void(__cdecl *)(uint32_t, int), 0x1005b007)
-#define unit_1005b314 ORIG(int(__cdecl *)(uint32_t, int), 0x1005b314)
-#define order_place ORIG(void(__cdecl *)(uint32_t, int, int, int, int, int), 0x10073f90)
-#define IsoActivateSelectionMode ORIG(void(__cdecl *)(uint8_t *, int, uint32_t, uint32_t), 0x10073acc)
-#define unit_wants_follow ORIG(int(__cdecl *)(uint32_t), 0x1009530a)
-#define link_possible ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x10077c54)
-#define link_add ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x10078dd5)
-#define g_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
+#define unit_can_reach ((int(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_can_attack)
+#define unit_repair ((void(__cdecl *)(uint32_t, int))(void *)&struct_repair)
+#define link_possible ((int(__cdecl *)(uint32_t, uint32_t))(void *)&unit_fire_line_clear)
+#define g_rand crt_rand
 
 typedef void(__cdecl *SpecialHandler)(uint32_t id);
 #define unit_special_handler(type) G(SpecialHandler, 0x101545f4 + (type) * 0x44)
@@ -108,11 +103,11 @@ int __cdecl click_move(void)
     if (!SELECTED_N(LOCAL))
         return 0;
     int x = CLICK_X, y = CLICK_Y;
-    order_move(LOCAL, x, (uint32_t)y, MOD_ADD ? 0 : 2, 10, 0, MOD_FORCE == 0);
+    group_move(LOCAL, x, (uint32_t)y, MOD_ADD ? 0 : 2, 10, 0, MOD_FORCE == 0);
     move_marker(x, y);
     for (int i = 0; i < SELECTED_N(LOCAL); i++) {
         uint16_t v = selected((uint32_t)LOCAL)[i];
-        if (v && iso_unit(v) && !(P(uint32_t, iso_unit(v), U_FLAGS) & (1u << 0x19)) && unit_wants_follow(v) > 0)
+        if (v && iso_unit(v) && !(P(uint32_t, iso_unit(v), U_FLAGS) & (1u << 0x19)) && unit_group_slot(v) > 0)
             group_follow(v);
     }
     return 1;
@@ -167,7 +162,7 @@ int __cdecl structure_link(uint32_t id)
         return 1;
     }
     if (link_possible(last, id)) {
-        link_add(last, id, 0, 1);
+        walls_connect(last, id, 0, 1);
         if (I(int, 0x175))
             net_send_wall(last, id, 1);
         return 1;
@@ -191,7 +186,7 @@ int __cdecl map_click(void)
             return click_move();
         if ((SEL_CAN & 0x400) && cell_free_for_cursor(I(int32_t, 0xd76d), I(uint32_t, 0xd771), 1)) {
             IsoActivateSelectionMode(g_iso, 0x3f2, 1, 0);
-            order_place(I(uint32_t, 0xc30f), CLICK_X - I(int32_t, 0xcd82), CLICK_Y - I(int32_t, 0xcd86), 1, 0, 0);
+            mode_patrol_click(I(uint32_t, 0xc30f), CLICK_X - I(int32_t, 0xcd82), CLICK_Y - I(int32_t, 0xcd86), 1, 0, 0);
             return 1;
         }
         return 0;
@@ -206,13 +201,13 @@ int __cdecl map_click(void)
     if (own) {
         switch (I(int32_t, 0xd77d)) { /* the cursor's operation */
         case 6:
-            return unit_sell(id, 0);
+            return struct_sell(id);
         case 8:
             if (MOD_FORCE || (unit_repairing(id) && power_unit_counts(u)))
                 unit_repair(id, 0);
             return 0;
         case 10:
-            return unit_1005b314(id, 0);
+            return struct_upgrade(id);
         }
     }
     int32_t n = SELECTED_N(LOCAL);

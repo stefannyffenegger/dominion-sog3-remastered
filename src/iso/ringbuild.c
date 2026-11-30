@@ -3,14 +3,13 @@
 #include "aim.h"
 #include "ringbuild.h"
 #include "ringinit.h"
+#include "ringcell.h"
+#include "imports.h"
 
 #define RING(n, k) (((int32_t *)ORIG_PTR(0x10181328))[(n) * 4 + (k)])
 #define COUNT G(int32_t, 0x10159458)
 #define TMP(k) ((uint8_t *)ORIG_PTR(0x10180ce8) + (k) * 8)
-#define orig_malloc ORIG(void *(__stdcall *)(uint32_t, int32_t), 0x100f4976)
-#define ring_add ORIG(int32_t(__cdecl *)(int32_t *, int32_t *, int32_t), 0x100dd34c)
-#define ring_clear ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, int32_t, int32_t), 0x100dd3b3)
-#define ring_fix ORIG(int32_t(__cdecl *)(int32_t *, int32_t *, int32_t, int32_t, int32_t), 0x100dd404)
+#define orig_malloc ((void *(__stdcall *)(uint32_t, int32_t))imp_winmalloc)
 
 static void keep(int32_t cell, int32_t px, int32_t py)
 {

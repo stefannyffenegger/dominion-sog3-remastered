@@ -3,12 +3,10 @@
 #include "iso_core.h"
 #include "rendezvous.h"
 #include "terrain.h"
+#include "debugtime.h"
+#include "dlist.h"
+#include "crt.h"
 
-#define ai_timing_start ORIG(void(__cdecl *)(void), 0x10096250)
-#define ai_timing_log ORIG(void(__cdecl *)(int, const char *, uint32_t), 0x1009626b)
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
-#define list_first ORIG(int32_t *(__cdecl *)(void *), 0x100ca0a9)
-#define list_next ORIG(int32_t *(__cdecl *)(void *, void *), 0x100ca1c8)
 #define ta_kts G(void *, 0x10139e84) /* list of key terrains: type, sector, value */
 #define SECTOR(s) (I(uint8_t *, 0xc2eb) + (s) * 0x1e) /* the sector records */
 #define UNIT(id) (I(uint8_t **, 0xd656)[id])
@@ -63,7 +61,7 @@ int32_t __cdecl kt_nearest_held(uint16_t id, int32_t elsewhere)
     }
     int32_t here = P(int16_t, u, 0x1a1);
     int32_t *best = NULL, best_d = 10000;
-    for (int32_t *k = list_first(ta_kts); k; k = list_next(ta_kts, k)) {
+    for (int32_t *k = dlist_first(ta_kts); k; k = dlist_next(ta_kts, k)) {
         int32_t s = k[1];
         if (!sector_flag(s, P(uint8_t, u, 0x14)) || k[0] == KT_TYPE_SKIPPED ||
             !sector_held(s, P(uint8_t, u, 0x14)))

@@ -13,14 +13,16 @@
 #include "healthbar.h"
 #include "flight.h"
 #include "movement.h"
+#include "buildtick.h"
+#include "netbatch.h"
+#include "sellmarked.h"
+#include "unitscan.h"
+#include "patroltick.h"
+#include "wells.h"
+#include "crt.h"
 
-#define sell_marked ORIG(void(__cdecl *)(void), 0x1003a24e) /* sellmarked.c, called through the original address for the trace */
-#define ai_tick ORIG(void(__cdecl *)(void), 0x100cc1be)
-#define unit_scan_targets ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x100da072)
-#define power_tick ORIG(void(__cdecl *)(void), 0x100a4a14)
-#define structures_tick ORIG(void(__cdecl *)(void), 0x100a621e)
-#define net_send_sync ORIG(void(__cdecl *)(int, uint8_t), 0x10034aef)
-#define net_send_state ORIG(void(__cdecl *)(int, int, int, uint8_t), 0x10034dcf)
+#define ai_tick ((void(__cdecl *)(void))(void *)&units_patrol_tick)
+#define structures_tick ((void(__cdecl *)(void))(void *)&wells_appear_tick)
 #define UNIT_TICK ((uint8_t *)ORIG_PTR(0x101545f0))  /* per unit type, 0x44 apart: the type's tick */
 #define UNIT_AFTER ((uint8_t *)ORIG_PTR(0x101545bc)) /* and its after-move step */
 
@@ -178,7 +180,7 @@ void __stdcall IsoMovementLoop(uint8_t *iso)
     if (P(uint8_t, iso, 0x17e) || P(uint8_t, iso, 0x180))
         return;
     if (P(int32_t, iso, 0xe020))
-        ORIG(void *(__cdecl *)(void *, const void *, uint32_t), 0x100f5530)(0, 0, 1);
+        memcpy(0, 0, 1);
     int32_t due = I(int32_t, 0x17e5) - I(int32_t, 0x17e1);
     if (I(uint8_t, 0xd947)) {
         net_chat_send(0, (const char *)ORIG_PTR(0x10149454), 0);
@@ -191,7 +193,7 @@ void __stdcall IsoMovementLoop(uint8_t *iso)
         if (statelog_tick)
             statelog_tick(iso);
         else
-            ORIG(void(__stdcall *)(uint8_t *), 0x10045c72)(iso);
+            net_pump(iso);
         uint32_t t1 = timeGetTime();
         I(uint32_t, 0xbee2) = (I(uint32_t, 0xbee2) + (t1 - t0)) >> 1;
         if (I(int32_t, 0xd94a) && I(uint32_t, 0x17dd) % 5 == 0)
@@ -213,13 +215,13 @@ void __stdcall IsoMovementLoop(uint8_t *iso)
             if (u)
                 unit_tick(id, u);
         }
-        power_tick();
+        build_slots_tick();
         structures_tick();
         if (I(int32_t, 0x175) && I(int32_t, 0x148)) {
             if (I(uint8_t, 0xd91d))
-                net_send_sync(0, 2);
+                net_batch_health(0, 2);
             if (I(uint8_t, 0xd91c))
-                net_send_state(0, 0, 0, 1);
+                net_batch_kill(0, 0, 0, 1);
         }
         due--;
         I(int32_t, 0x17e1)++;

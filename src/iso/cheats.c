@@ -16,11 +16,13 @@
 #include "vecscore.h"
 #include "cheats.h"
 #include "aifoot.h"
+#include "crt.h"
+#include "imports.h"
 
 #define S(a) ((const char *)ORIG_PTR(a))
-#define g_strcmpi ORIG(int(__cdecl *)(const char *, const char *), 0x100f5680)
-#define g_strlen ORIG(uint32_t(__cdecl *)(const char *), 0x100f5750)
-#define table_sum ORIG(uint32_t(__cdecl *)(const void *, uint32_t), 0x10112044) /* WAVEPLAY ordinal 48 */
+#define g_strcmpi crt_strcmpi
+#define g_strlen crt_strlen
+#define table_sum ((uint32_t(__cdecl *)(const void *, uint32_t))imp_calc_crc32) /* WAVEPLAY ordinal 48 */
 #define MEN(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x1b97)
 #define MAT(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x1b9b)
 
@@ -148,7 +150,7 @@ int32_t __stdcall IsoCheckCheatCodesC(uint8_t *iso, uint32_t var, uint32_t playe
             break;
         case 0xd: {
             int32_t args[3] = {0, 0, 0};
-            timer_set(0x309, I(int32_t, 0x17dd), 0, ORIG_PTR(0x100562c2), args);
+            timer_set(0x309, I(int32_t, 0x17dd), 0, FN(0x100562c2), args);
             break;
         }
         case 0xe:

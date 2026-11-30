@@ -6,12 +6,13 @@
 #include "netunitin.h"
 #include "netsellin.h"
 #include "netrequest.h"
+#include "netflags.h"
+#include "view.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define receive_build_request ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t, BuildRequestMsg *), 0x100376d0)
-#define receive_sell_request ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t, SellMsg *), 0x1003cdd0)
-#define selection_remove ORIG(void(__cdecl *)(uint32_t, uint32_t, int), 0x10005968)
-#define net_delay ORIG(int32_t(__cdecl *)(void), 0x1003f390)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define receive_build_request ((uint32_t(__cdecl *)(uint8_t *, int32_t, BuildRequestMsg *))(void *)&net_receive_build_request)
+#define receive_sell_request ((uint32_t(__cdecl *)(uint8_t *, int32_t, SellMsg *))(void *)&net_receive_sell_request)
 #define WXP(i) ((const char *)(I(uint8_t *, 0x18f0) + (int32_t)(i) * 0x104))
 #define SELLING (1u << 29) /* unit +0x3e: a sale asked of the host, since +0x179 */
 #define MSG_WXP_INFO 0xbb9

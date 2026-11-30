@@ -9,11 +9,11 @@
 #include "unitmove.h"
 #include "rendezvous.h"
 #include "groups.h"
+#include "unitrange.h"
+#include "playerinfo.h"
 
 #define GROUPS(p, k) G(int32_t, 0x1017c8a0 + (p) * 0x28 + (k) * 4)
-#define can_attack_with ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x100d9855)
-#define unit_order ORIG(void(__cdecl *)(uint32_t, int, int, int), 0x1009cc91)
-#define unit_send_to_kt ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int, int), 0x100a1196)
+#define can_attack_with ((int(__cdecl *)(uint32_t, uint32_t))(void *)&unit_in_range)
 #define LEADER(p, g) G(uint32_t, 0x1017c89c + (g) * 4 + (p) * 0x28)
 
 static uint8_t *unit_ptr(int32_t id) { return I(uint8_t **, ISO_UNITS)[id]; }

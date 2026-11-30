@@ -12,13 +12,13 @@
 #include "unitrel.h"
 #include "footprint.h"
 #include "walls.h"
+#include "posttick.h"
+#include "wallunits.h"
 
 #define STEP ((const int8_t *)ORIG_PTR(0x1013b468))
 #define SEGS I(uint8_t *, 0xe123)
 #define SEG_N I(int32_t, 0xe11f)
 
-#define posts_too_close ORIG(int(__cdecl *)(uint8_t *, uint8_t *), 0x100d1e0f)
-#define units_between ORIG(int32_t(__cdecl *)(uint8_t *, uint8_t *, int32_t *), 0x100d2083)
 
 static uint8_t *unit_ptr(int32_t id) { return I(uint8_t **, ISO_UNITS)[id]; }
 
@@ -233,7 +233,6 @@ int32_t __cdecl walls_connect(uint32_t a, uint32_t b, uint32_t unused, int check
 
 #define PIECES I(uint8_t *, 0x1b13) /* 0xe bytes each: the sprite (+6), flags (+10: bit 0 in use,
                                        bits 1-8 the player, bits 9-11 the direction) */
-#define pieces_grow ORIG(int(__cdecl *)(int32_t), 0x1007735c)
 
 /* 0x100798c3: a free wall piece (marked in use), or 50 more pieces. -1 if none */
 int16_t __cdecl wall_piece_alloc(void)
@@ -314,7 +313,6 @@ int16_t __cdecl wall_piece_at(int32_t x, uint32_t y, uint16_t dir, uint32_t owne
 
 /* ---- 0x1007aa2b-0x1007c3c8 (part 82) ---- */
 
-#define units_on_line ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int32_t *), 0x10076f60)
 #define MSG_STOP ((uint32_t *)ORIG_PTR(0x10157334))
 #define MSG_ANIM ((uint32_t *)ORIG_PTR(0x101572c0))
 #define MSG_LOOP ((uint32_t *)ORIG_PTR(0x10157338))
@@ -762,7 +760,7 @@ void __stdcall IsoInitEnergyWalls(uint8_t *iso, uint32_t wall, uint32_t arrow, u
 
 /* ---- 0x1007d144-0x1007d592 (part 83): a new post's walls ---- */
 
-#define post_placed ORIG(void(__cdecl *)(uint32_t), 0x100f223a)
+#define post_placed ((void(__cdecl *)(uint32_t))(void *)&post_tick)
 
 /* 0x1007d228: connects post `post` to the posts its route records point at (ids 1-1999);
  * in network games each new wall is sent to the others */

@@ -4,16 +4,15 @@
 #include "iso_core.h"
 #include "netflags.h"
 #include "netcargo.h"
+#include "vehcargo.h"
+#include "flight.h"
+#include "unitorder.h"
+#include "unitsettarget.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define transport_mode ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1008a0c1)
-#define transport_go ORIG(void(__cdecl *)(uint32_t, int32_t *, uint32_t, uint32_t), 0x1008981d)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_set_target ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
-#define unit_drop_cargo ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10071766)
-#define vehicle_take ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x100715b7)
-#define unit_board ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10071e81)
-#define fn_10071f48 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10071f48)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define unit_board ((void(__cdecl *)(uint32_t, uint32_t))(void *)&cargo_board)
+#define fn_10071f48 ((void(__cdecl *)(uint32_t, uint32_t))(void *)&cargo_unload)
 #define MSG_TRANSPORT 0xc54
 #define MSG_CARGO 0xc57
 #define MSG_ATTACK 0xc5b
@@ -91,10 +90,10 @@ uint32_t __cdecl net_receive_transport(uint32_t unused, int32_t from, const uint
         P(uint32_t, r, 0x18) = t->t18;
         P(uint32_t, r, 0x1c) = t->t1c;
         P(uint32_t, r, 0x20) = t->t20;
-        transport_mode(t->id, t->t10);
+        flight_set_frame(t->id, t->t10);
     }
     int32_t pos[2] = {(int32_t)t->pos[0], (int32_t)t->pos[1]};
-    transport_go(t->id, pos, t->arg, t->time);
+    flight_set_target(t->id, pos, t->arg, t->time);
     return 1;
 }
 
@@ -128,11 +127,11 @@ uint32_t __cdecl net_receive_cargo(uint32_t unused, int32_t from, const uint8_t 
     switch (c->kind) {
     case 0:
         if (!(P(uint8_t, u, 0x10e) & 1) && P(int16_t, u, 0x17d)) {
-            unit_drop_cargo(P(uint16_t, u, 0x17d), c->id);
+            cargo_queue_remove(P(uint16_t, u, 0x17d), c->id);
             unit_set_action(c->id, 0xf, 1, 0);
         }
         P(uint16_t, iso_unit(c->id), 0x17d) = c->other;
-        if (vehicle_take(c->other, c->id))
+        if (cargo_queue_add(c->other, c->id))
             unit_set_action(c->other, 0x39, 1, 0);
         break;
     case 1:
@@ -144,7 +143,7 @@ uint32_t __cdecl net_receive_cargo(uint32_t unused, int32_t from, const uint8_t 
         P(uint16_t, iso_unit(c->id), 0x17d) = 0;
         break;
     case 4:
-        unit_drop_cargo(c->other, c->id);
+        cargo_queue_remove(c->other, c->id);
         P(uint16_t, iso_unit(c->id), 0x17d) = 0;
         break;
     }

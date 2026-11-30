@@ -1,0 +1,7 @@
+; Functions ISO.R32 calls in WAVEPLAY.R32, by their export names (imports.h). Generated from
+; the original game logic's own imports when its import stubs were replaced (step 3a).
+LIBRARY WAVEPLAY.R32
+EXPORTS
+    DSPauseAudio
+    calc_crc32
+    rdfPlayWave

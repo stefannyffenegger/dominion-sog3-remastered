@@ -5,11 +5,13 @@
 #include "sector.h"
 #include "power.h"
 #include "relay.h"
+#include "trig.h"
+#include "posttick.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define cell_set_unit ORIG(void(__cdecl *)(uint32_t *, int16_t), 0x10070a36)
-#define cell_clear_unit ORIG(void(__cdecl *)(uint32_t *), 0x10070a64)
-#define relay_after_power ORIG(void(__cdecl *)(uint32_t), 0x100f223a)
+#define cell_set_unit ((void(__cdecl *)(uint32_t *, int16_t))(void *)&flags_set_field16)
+#define cell_clear_unit ((void(__cdecl *)(uint32_t *))(void *)&flags_clear_field16)
+#define relay_after_power ((void(__cdecl *)(uint32_t))(void *)&post_tick)
 
 #define HSL I(void *, ISO_HSL)
 #define g_ring_unit G(int16_t, 0x10118d84) /* the relay whose ring is shown, or 0 */

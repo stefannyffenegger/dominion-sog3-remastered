@@ -4,6 +4,8 @@
  * the data (node + 0xc). Memory comes from GlobalAlloc(GPTR). */
 #include "iso_core.h"
 #include "dlist.h"
+#include "aitick.h"
+#include "crt.h"
 
 #define NODE(data) ((uint8_t *)(data) - 0xc)
 #define NEXT(n) P(uint8_t *, n, 0)
@@ -11,7 +13,7 @@
 #define FIRST(l) P(uint8_t *, l, 4)
 #define LAST(l) P(uint8_t *, l, 8)
 #define COUNT(l) P(int32_t, l, 0)
-#define orig_memcpy ORIG(void *(__cdecl *)(void *, const void *, size_t), 0x100f5530)
+#define orig_memcpy memcpy
 
 /* The original calls the free and visit functions without cleaning the stack after them,
  * so they may be cdecl or stdcall: these call them in a frame of their own that restores
@@ -220,7 +222,6 @@ void __cdecl dlist_free(uint8_t *l)
 
 /* ---- the AI process exports ---- */
 
-#define ai_tick ORIG(void(__cdecl *)(void), 0x100e3077)
 
 /* 0x100ca340: the AI runs every 30 ticks from now on */
 int32_t __stdcall IsoInitAIProcessC(uint8_t *iso)

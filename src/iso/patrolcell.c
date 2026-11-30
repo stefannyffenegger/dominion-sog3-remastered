@@ -7,16 +7,15 @@
 #include "wallcross.h"
 #include "patrollegs.h"
 #include "patrolcell.h"
+#include "lineofsight.h"
+#include "unitorder.h"
+#include "sound.h"
+#include "damage.h"
+#include "walls.h"
 
 #define S(u) P(uint16_t, u, 0x1cd)
 #define OCC (I(uint32_t *, 0x1934))
 #define STEP(d, row, k) (*((const int8_t *)ORIG_PTR(0x1013b468) + (d) * 4 + ((row) & 1) * 2 + (k)))
-#define object_at ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t *), 0x1007883c)
-#define players_allied ORIG(int(__cdecl *)(uint16_t, uint16_t), 0x100d25a3)
-#define route_neighbour ORIG(uint32_t(__cdecl *)(int16_t, int16_t), 0x10077b2b)
-#define unit_take_damage ORIG(void(__cdecl *)(uint8_t *, uint32_t, int), 0x1000d4c2)
-#define unit_sound ORIG(int(__cdecl *)(uint8_t *, int, int, int), 0x1001babe)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
 
 /* 0x100cf5a1: vehicle `u` holds the cell `*p`. On a cell marked bit 14 that holds a wall
  * post of an unallied player, with a live post next to it along the wall (0x10077b2b), and
@@ -31,9 +30,10 @@ void __cdecl patrol_cell_taken(uint8_t *u, uint32_t *p)
         }
         return;
     }
-    int x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54), a, b, extra;
+    int x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54), a, b;
+    int16_t extra;
     IsoVTilePos(g_iso, &x, &y, &a, &b);
-    int16_t obj = (int16_t)object_at(x, y, &extra);
+    int16_t obj = (int16_t)wall_post_near(x, (uint32_t)y, &extra);
     if (obj > 0 && obj < 0x7d0 && id_is_post(obj)) {
         uint8_t *o = I(uint8_t **, ISO_UNITS)[obj];
         if (o && !players_allied(P(uint8_t, u, 0x14), P(uint8_t, o, 0x14))) {

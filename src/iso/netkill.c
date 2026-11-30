@@ -2,11 +2,9 @@
 #include "iso_core.h"
 #include "playerstate.h"
 #include "netkill.h"
+#include "combat.h"
+#include "unitorder.h"
 
-#define unit_order ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
-#define unit_set_state ORIG(void(__cdecl *)(uint32_t, char), 0x1009ce9f)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define structure_kill ORIG(void(__cdecl *)(uint32_t, uint32_t, int), 0x1000f85e)
 
 /* 0x100313e0: unit `id` dies, killed by `by`. A wall piece (classes 0x88-0x9c) is wrecked;
  * any other unit gets the dying order and action (0x1a). Bit 17 of its flags takes `flag`. */

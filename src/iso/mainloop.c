@@ -16,6 +16,14 @@
 #include "mainloop.h"
 #include "netstart.h"
 #include "startpos.h"
+#include "dlist.h"
+#include "savegame.h"
+#include "netleave.h"
+#include "netping.h"
+#include "netready.h"
+#include "netticks.h"
+#include "crt.h"
+#include "imports.h"
 
 #define CS_NET ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
 #define CS_TICK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017c788))
@@ -35,9 +43,9 @@ uint32_t __cdecl game_clock(void)
 }
 #define TIMEOUT(p) I(int16_t, (p) * ISO_PLAYER_SIZE + 0x2fc5)
 #define NETFLAGS(p) I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7)
-#define dp_destroy ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x10112056) /* DPDestroyPlayerRemote */
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define net_delay_ticks ORIG(int32_t(__cdecl *)(void), 0x1003f390)
+#define dp_destroy ((uint32_t(__cdecl *)(uint32_t, uint32_t))imp_DPDestroyPlayerRemote) /* DPDestroyPlayerRemote */
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define net_delay_ticks ((int32_t(__cdecl *)(void))(void *)&net_delay)
 
 /* the players still in, dropping every other player (not the local one) that is in the
  * match (bit 9) but not `ready` (bit 6 before the start, 7 after) nor gone (bit 3) */
@@ -100,15 +108,10 @@ void __cdecl net_lag_out(void)
         RtRunMsg(I(void *, ISO_APP), msg);
     }
 }
-#define net_player_dropped ORIG(void(__cdecl *)(uint32_t), 0x10041c26)
-#define net_send_ticks ORIG(void(__cdecl *)(void), 0x10033cc8)
-#define net_ping ORIG(void(__cdecl *)(void), 0x10041fe4)
-#define net_sync_a ORIG(void(__cdecl *)(void), 0x1004275c)
-#define net_sync_b ORIG(void(__cdecl *)(void), 0x1003eed5)
-#define IsoQuickSaveGame ORIG(void(__cdecl *)(uint8_t *, int), 0x10085bae)
-#define IsoAILoop ORIG(void(__stdcall *)(uint8_t *), 0x100ca3a9)
-#define BF_DrawTextShadow ORIG(int(__cdecl *)(void *, uint32_t, uint32_t, int, int, int, int, const char *, int, int), 0x101120c8)
-#define orig_sprintf ORIG(int(__cdecl *)(char *, const char *, ...), 0x100f6f40)
+#define IsoQuickSaveGame ((void(__cdecl *)(uint8_t *, int))(void *)&IsoQuickSaveGameC)
+#define IsoAILoop ((void(__stdcall *)(uint8_t *))(void *)&IsoAILoopC)
+#define BF_DrawTextShadow ((int(__cdecl *)(void *, uint32_t, uint32_t, int, int, int, int, const char *, int, int))imp_BF_DrawTextShadow)
+#define orig_sprintf crt_sprintf
 
 /* time since `then`, as the original counts it across the wrap of the clock */
 static uint32_t since(uint32_t now, uint32_t then) { return now < then ? 0xffffffff - then + now : now - then; }
@@ -268,11 +271,11 @@ void __stdcall main_loop(uint8_t *iso)
                 if (every <= e)
                     net_send_ticks();
                 if (I(uint8_t, 0xd90f) && I(uint32_t, 0xd922) <= since(timeGetTime(), I(uint32_t, 0xd91e)))
-                    net_ping();
+                    net_send_ping();
                 if (I(uint8_t, 0xd90f)) {
                     if (!I(uint32_t, 0xd92e)) {
-                        net_sync_a();
-                        net_sync_b();
+                        net_send_resources();
+                        net_send_table_sums();
                     } else {
                         uint32_t m = I(uint32_t, 0xd92e) < steps ? I(uint32_t, 0xd92e) : steps;
                         I(uint32_t, 0xd92e) -= m;

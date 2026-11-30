@@ -90,6 +90,7 @@ void __stdcall SpriteSetBkgTransparent(void *hsl, int on);
 void __stdcall SpriteSetSpotColor(void *hsl, int colour);
 void __stdcall SpriteScroll(void *hsl, int dx, int dy, int blit);
 void __stdcall SpriteGetScrollPos(void *hsl, int32_t *pos);
+void *__stdcall SpriteGetComposeBuffer(void *hsl);
 unsigned __cdecl RtRegisterCursorSprite(void *app, void *sprite);
 void __cdecl RtSetScrollBox(void *app, const int32_t *box);
 void __cdecl RtCaptureFrame(void *app, char *prefix, uint32_t n);

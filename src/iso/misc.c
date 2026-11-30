@@ -3,10 +3,11 @@
  * screen, path names. */
 #include "iso_core.h"
 #include "misc.h"
+#include "crt.h"
 
-#define orig_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
-#define orig_strlen ORIG(uint32_t(__cdecl *)(const char *), 0x100f5750)
-#define orig_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
+#define orig_rand crt_rand
+#define orig_strlen crt_strlen
+#define orig_strcpy crt_strcpy
 
 /* 0x10058a73: hides the scenario's "show text" sprites (and in network games the five
  * chat sprites) */

@@ -4,8 +4,9 @@
  * original's own (0x1017bb80, 0x1017bc78): the tick, the count, then 4 bytes per unit. */
 #include "iso_core.h"
 #include "netbatch.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define HEALTH_BUF ((uint8_t *)ORIG_PTR(0x1017bb80))
 #define KILL_BUF ((uint8_t *)ORIG_PTR(0x1017bc78))
 #define HEALTH_COUNT I(uint8_t, 0xd91d)
@@ -83,7 +84,7 @@ uint32_t __cdecl net_send_defeat(uint32_t player, uint8_t how, int32_t drop)
     if (!I(int32_t, 0x175) || !I(int32_t, 0x148))
         return 0;
     if (drop)
-        return ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x10112056)(I(uint32_t, 0x1816), player + 1);
+        return ((uint32_t(__cdecl *)(uint32_t, uint32_t))imp_DPDestroyPlayerRemote)(I(uint32_t, 0x1816), player + 1);
     if (I(int32_t, 0xd813))
         EnterCriticalSection(CS_QUEUE);
     uint8_t *q = I(uint8_t *, 0x1ac7) + I(uint32_t, 0x1aed);

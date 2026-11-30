@@ -1,9 +1,9 @@
 /* The game logic, 0x100ce796-0x100ce8a6: how many cells a straight leg crosses. */
 #include "iso_core.h"
 #include "patrolcells.h"
+#include "aim.h"
+#include "crt.h"
 
-#define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
-#define aim_round ORIG(int32_t(__cdecl *)(float), 0x1008cc80)
 
 /* 0x100ce796: the number of cells between points `a` and `b` (each two shorts packed in a
  * dword) along direction `dir`: the x distance over 64 east and west, over 32 on the

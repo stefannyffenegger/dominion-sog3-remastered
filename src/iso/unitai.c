@@ -2,8 +2,8 @@
  * units by distance. */
 #include "iso_core.h"
 #include "unitai.h"
+#include "aievent.h"
 
-#define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, uint32_t), 0x100e42a6)
 
 /* 0x100b3760: for a unit of a computer player (+0x1b69 == 2): event 0xb (attacked) is passed
  * on to the AI; 1 for a computer player's unit, else 0 */

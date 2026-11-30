@@ -4,13 +4,14 @@
 #include "aislots.h"
 #include "ailogstate.h"
 #include "aitasklog.h"
+#include "debugtime.h"
+#include "targets.h"
+#include "aitasks.h"
 
 #define STR(a) ((const char *)ORIG_PTR(a))
-#define LOG(...) debug_print(0x10, __VA_ARGS__)
-#define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define task_next ORIG(int32_t(__cdecl *)(int32_t), 0x1004bb2c)
-#define own_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100721e9)
-#define other_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x10072212)
+#define LOG(...) iso_debug_print(0x10, __VA_ARGS__)
+#define own_next ((int32_t(__cdecl *)(int32_t, int32_t))(void *)&target_next_by_player)
+#define other_next ((int32_t(__cdecl *)(int32_t, int32_t))(void *)&target_prev_by_player)
 
 /* 0x100e38bf: writes to the AI log player `k`'s active rules, its own targets (list 0), the
  * records of list 8, and its tasks */

@@ -9,10 +9,9 @@
 #include "unitinfo.h"
 #include "targets.h"
 #include "squadorders.h"
+#include "ailists.h"
+#include "squadlist.h"
 
-#define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
-#define squad_next ORIG(int32_t(__cdecl *)(int32_t), 0x100c038c)
-#define target_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x1007223b)
 
 #define SQUAD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
 #define TARGET(i, off) P(int32_t, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))

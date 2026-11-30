@@ -11,9 +11,9 @@
 #include "patrolgeom.h"
 #include "patrollegs.h"
 #include "patrolend.h"
+#include "crt.h"
 
 #define LEG(u, i) ((u) + 0x1e9 + (i) * 25)
-#define crt_abs ORIG(int32_t(__cdecl *)(int32_t), 0x100f4f80)
 #define OCC (I(uint32_t *, 0x1934))
 
 /* the cell a step of `dir` (scaled by 0x101132c8) beyond (x, y) */

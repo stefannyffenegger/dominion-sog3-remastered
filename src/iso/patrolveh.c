@@ -6,22 +6,17 @@
 #include "unitrel.h"
 #include "patrolactive.h"
 #include "patrolveh.h"
+#include "patrolblock.h"
+#include "trig.h"
+#include "patrolcell.h"
+#include "patrolstep.h"
+#include "ringstart.h"
+#include "crt.h"
 
 #define OCC (I(uint32_t *, 0x1934))
 #define S(u) P(uint16_t, u, 0x1cd)
 #define OBJ(p) (*(p) >> 16 & 0xfff)
-#define patrol_active ORIG(int(__cdecl *)(uint8_t *), 0x100cef5d)
-#define patrol_reset ORIG(void(__cdecl *)(uint8_t *), 0x100cb37a)
-#define flags_clear_bit3 ORIG(void(__cdecl *)(uint32_t *), 0x100708b6)
-#define flags_clear_field16 ORIG(void(__cdecl *)(uint32_t *), 0x10070a64)
-#define flags_set_field16 ORIG(void(__cdecl *)(uint32_t *, int32_t), 0x10070a36)
-#define fn_10070899 ORIG(void(__cdecl *)(uint32_t *), 0x10070899)
-#define patrol_cell_taken ORIG(void(__cdecl *)(uint8_t *, uint32_t *), 0x100cf5a1)
-#define patrol_stop ORIG(void(__cdecl *)(uint8_t *), 0x100cf9df)
-#define unit_free_links ORIG(void(__cdecl *)(uint32_t), 0x100dd5db)
-#define unit_set_hold ORIG(void(__cdecl *)(uint8_t *, uint32_t), 0x100ce71f)
-#define cell_of ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100ce756)
-#define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
+#define fn_10070899 ((void(__cdecl *)(uint32_t *))(void *)&flags_set_bit3)
 
 /* marks the vehicle's own cell (+0x56) as taken by it, when no object holds it */
 static void mark_own_cell(uint8_t *u, int32_t id)

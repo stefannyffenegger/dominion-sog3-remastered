@@ -11,8 +11,8 @@
 #include "tilepos.h"
 #include "maptiles.h"
 #include "vecscore.h"
+#include "crt.h"
 
-#define crt_rand ORIG(int32_t(__cdecl *)(void), 0x100f4d80)
 /* the direction step table: dx, dy for even rows, then odd ones, 4 bytes a direction. The
  * original reads it with directions past 7 and below 0 too, so this is a raw pointer. */
 #define STEPS ((const int8_t *)ORIG_PTR(0x1013b468))

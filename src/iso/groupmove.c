@@ -18,20 +18,18 @@
 #include "spot.h"
 #include "unitmove.h"
 #include "groupmove.h"
+#include "vehcargo.h"
+#include "flight.h"
+#include "netcargo.h"
+#include "netstatein.h"
+#include "unitsettarget.h"
+#include "crt.h"
 
 #define SEL(p) I(uint16_t *, 0x193c + (p) * 4)
 #define NSEL(p) I(int32_t, 0x1b23 + (p) * 4)
-#define orig_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
-#define orig_qsort ORIG(void(__cdecl *)(void *, size_t, size_t, void *), 0x100f57d0)
-#define net_send_drop ORIG(void(__cdecl *)(uint32_t, uint32_t, int), 0x10040706)
-#define unit_drop_cargo ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10071766)
-#define unit_stop_targeting ORIG(void(__cdecl *)(uint32_t, int), 0x100dcabd)
-#define unit_hold ORIG(void(__cdecl *)(uint32_t, int), 0x100db98e)
-#define net_send_stop ORIG(void(__cdecl *)(uint32_t), 0x1003da6d)
-#define turret_aim ORIG(int32_t(__cdecl *)(uint32_t, int32_t *, int, uint32_t), 0x1008a000)
-#define net_send_aim ORIG(void(__cdecl *)(uint32_t, int32_t *, int, uint32_t), 0x100401fa)
-#define path_group ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int, int32_t *, int32_t *, int32_t *, int, int), 0x100ba61f)
-#define unit_move ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t, uint32_t, uint32_t, int, int32_t, int, int, uint32_t), 0x100b4ba4)
+#define orig_rand crt_rand
+#define orig_qsort crt_qsort
+#define unit_hold ((void(__cdecl *)(uint32_t, int))(void *)&unit_end_attack)
 
 static uint8_t *U(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
 
@@ -105,21 +103,21 @@ void __cdecl group_move(int32_t player, int32_t x, uint32_t y, uint32_t a4, uint
                 P(uint16_t, U(c), 0x9a) = 0;
             if (P(uint16_t, u, 0xfc) || P(uint16_t, u, 0xfa)) {
                 if (I(int32_t, 0x175) && unit_is_local_u(u))
-                    net_send_drop(id, ((uint32_t)(uintptr_t)u & 0xffff0000) | c, 4);
-                unit_drop_cargo(((uint32_t)(uintptr_t)u & 0xffff0000) | c, id);
-                unit_stop_targeting(id, 0);
+                    net_send_cargo(id, ((uint32_t)(uintptr_t)u & 0xffff0000) | c, 4);
+                cargo_queue_remove(((uint32_t)(uintptr_t)u & 0xffff0000) | c, id);
+                unit_set_target(id, 0);
                 P(uint16_t, u, 0xf4) = 0;
             }
             P(uint16_t, u, 0x9a) = 0;
             if (!(P(uint8_t, u, 0x10e) & 1))
-                unit_stop_targeting(id, 0);
+                unit_set_target(id, 0);
             else
                 unit_hold(id, 1);
             P(uint16_t, u, 0x18b) = 0;
             unit_set_state(id, 0xf);
             unit_set_action(id, 0xf, 1, 0);
             if (I(int32_t, 0x175))
-                net_send_stop(id);
+                net_send_release(id);
         }
         P(uint8_t, u, 0x195) = 0;
     }
@@ -167,26 +165,26 @@ void __cdecl group_move(int32_t player, int32_t x, uint32_t y, uint32_t a4, uint
                 unit_order(id, 0x4a, 1, 0);
         }
         if (P(int32_t, u, 0x10) < 0x30 || P(int32_t, u, 0x10) > 0x37 || !P(void *, u, 0x39d)) {
-            path_group(id, first == 0, count, 0, &tx, &ty, &cell, 0, 0);
+            formation_spot(id, first == 0, count, 0, &tx, &ty, &cell, 0, 0);
             first = 0;
-            unit_move(id, tx, ty, a4, spread, 0, count, 0, 0, a7);
+            unit_move_order(id, tx, ty, a4, spread, 0, count, 0, 0, a7);
         } else {
             int32_t at[2] = {tx, ty};
             int32_t d = net_delay();
-            if (turret_aim(((uint32_t)(uintptr_t)u & 0xffff0000) | P(uint16_t, u, 0x1cb), at, 0, I(uint32_t, 0x17dd) + d) &&
+            if (flight_order(((uint32_t)(uintptr_t)u & 0xffff0000) | P(uint16_t, u, 0x1cb), at, 0, I(uint32_t, 0x17dd) + d) &&
                 I(int32_t, 0x175) && unit_is_local_u(u)) {
                 d = net_delay();
-                net_send_aim(((uint32_t)(uintptr_t)u & 0xffff0000) | P(uint16_t, u, 0x1cb), at, 0, I(uint32_t, 0x17dd) + d);
+                net_send_transport(((uint32_t)(uintptr_t)u & 0xffff0000) | P(uint16_t, u, 0x1cb), (const uint32_t *)at, 0, I(uint32_t, 0x17dd) + d);
             }
         }
     }
     if (!first)
-        path_group(0, 2, 0, 0, 0, 0, 0, 0, 0);
+        formation_spot(0, 2, 0, 0, 0, 0, 0, 0, 0);
 }
 
-#define crt_time_ ORIG(int32_t(__cdecl *)(int32_t *), 0x100f4df0)
-#define crt_srand_ ORIG(void(__cdecl *)(uint32_t), 0x100f4d60)
-#define crt_rand_ ORIG(int32_t(__cdecl *)(void), 0x100f4d80)
+#define crt_time_ crt_time
+#define crt_srand_ crt_srand
+#define crt_rand_ crt_rand
 
 /* 0x100c009b: whether a unit can take part in a scatter: it may move (+0x78), is not stopped
  * by an EMP (+0x10e bit 12), carried (+0x3e bit 25), busy (+0x10e bits 4, 5), of kinds

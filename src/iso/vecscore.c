@@ -3,8 +3,8 @@
  * and in total). */
 #include "iso_core.h"
 #include "vecscore.h"
+#include "crt.h"
 
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
 /* 0x1007e7a0, 0x1007e780: the square root of a float (the C library's, at the x87's
  * precision) */

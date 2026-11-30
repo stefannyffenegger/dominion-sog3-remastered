@@ -4,12 +4,14 @@
 #include "iso_core.h"
 #include "sound.h"
 #include "paths.h"
+#include "tilepos.h"
+#include "pathfind.h"
+#include "crt.h"
 
 /* not rewritten yet */
 /* finds a path from (x0, y0) to (x1, y1); *head gets its first node */
-#define path_find ORIG(int(__cdecl *)(int, uint32_t, int, uint32_t, int16_t *, int, uint32_t), 0x100c70bc)
-#define IsoSnapTilePos ORIG(int32_t(__stdcall *)(uint8_t *, int *, uint32_t *, int *, int *), 0x100aeebb)
-#define g_hypot ORIG(long double(__cdecl *)(double, double), 0x100f4fc0)
+#define IsoSnapTilePos ((int32_t(__stdcall *)(uint8_t *, int *, uint32_t *, int *, int *))(void *)&IsoSnapTilePosC)
+#define g_hypot crt_hypot
 
 #define ISO_SECTOR_MAX 0xc2f1 /* the last sector's number */
 #define ISO_PATH_NODES 0x1984 /* 0x12 bytes each: +4 x, +6 y (shorts), +8 users, +0xe next */
@@ -52,7 +54,7 @@ int __cdecl sector_run(int s, uint32_t dir)
         return -1;
     IsoGetSectorCoordinates(g_iso, s, &x0, (int *)&y0);
     IsoGetSectorCoordinates(g_iso, next, &x1, (int *)&y1);
-    if (path_find(x0, y0, x1, y1, &head, 1, 0) < 0)
+    if (path_find(x0, y0, x1, y1, &head, 1, 0, 0) < 0)
         return -1;
     /* the original also works out the slope here (as a float) and never uses it */
     for (int n = head; n > 0; n = NODE(n, 0xe)) {
@@ -109,7 +111,7 @@ int __cdecl sector_path_length(int from, int to)
         return -1;
     IsoGetSectorCoordinates(g_iso, from, &x0, (int *)&y0);
     IsoGetSectorCoordinates(g_iso, to, &x1, (int *)&y1);
-    if (path_find(x0, y0, x1, y1, &head, 1, 0) < 0)
+    if (path_find(x0, y0, x1, y1, &head, 1, 0, 0) < 0)
         return -1;
     int len = path_length_from(x0, (int)y0, head);
     path_free(head);
@@ -125,7 +127,7 @@ int __cdecl point_path_length(int x, uint32_t y, int to, uint32_t flags)
     if (!valid_sector(to))
         return -1;
     IsoGetSectorCoordinates(g_iso, to, &x1, (int *)&y1);
-    if (path_find(x, y, x1, y1, &head, 1, flags) < 0)
+    if (path_find(x, y, x1, y1, &head, 1, flags, 0) < 0)
         return -1;
     int len = path_length_from(x, (int)y, head);
     path_free(head);
@@ -148,7 +150,7 @@ int __cdecl sector_path_exists(int from, int to)
     }
     IsoGetSectorCoordinates(g_iso, from, &x0, (int *)&y0);
     IsoGetSectorCoordinates(g_iso, to, &x1, (int *)&y1);
-    int r = path_find(x0, y0, x1, y1, &head, 1, 0);
+    int r = path_find(x0, y0, x1, y1, &head, 1, 0, 0);
     if (r < 0) {
         DebugStr((const char *)ORIG_PTR(0x10130ed8), r);
         return 0;
@@ -168,7 +170,7 @@ int __cdecl point_path_exists(int x, uint32_t y, int to, uint32_t flags)
         return 0;
     }
     IsoGetSectorCoordinates(g_iso, to, &x1, (int *)&y1);
-    int r = path_find(x, y, x1, y1, &head, 1, flags);
+    int r = path_find(x, y, x1, y1, &head, 1, flags, 0);
     if (r < 0) {
         DebugStr((const char *)ORIG_PTR(0x10130f04), r);
         return 0;

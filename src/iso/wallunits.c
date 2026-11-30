@@ -3,16 +3,14 @@
  * angles to it). Floats go through memory as floats, as in the original. */
 #include "iso_core.h"
 #include "wallunits.h"
+#include "unitrel.h"
+#include "legbox.h"
+#include "patrollegs.h"
+#include "wallcross.h"
+#include "pathsmooth.h"
+#include "display.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
-#define wall_direction ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x10005ef5)
-#define leg_step ORIG(long double(__cdecl *)(uint32_t), 0x100cc0b9)
-#define leg_vector ORIG(void(__cdecl *)(uint32_t, float *), 0x100cba36)
-#define ignores_marks ORIG(int(__cdecl *)(uint8_t *), 0x100d26fb)
-#define players_allied ORIG(int(__cdecl *)(uint16_t, uint16_t), 0x100d25a3)
-#define sectors_near ORIG(int32_t(__cdecl *)(uint8_t *, uint8_t *), 0x100ce197)
-#define segment_cross                                                                        \
-    ORIG(int32_t(__cdecl *)(float *, float *, const float *, const float *, const float *, const float *), 0x10090030)
 
 typedef struct {
     volatile float a[2], b[2], hx, hy;
@@ -29,7 +27,7 @@ static void line_init(WallLine *w, uint8_t *pa, uint8_t *pb)
     w->a[1] = (float)P(int16_t, pa, 0x54);
     w->b[0] = (float)P(int16_t, pb, 0x52);
     w->b[1] = (float)P(int16_t, pb, 0x54);
-    int16_t along = (int16_t)wall_direction(hi(pa, P(uint16_t, pa, 0x1cb)), hi(pb, P(uint16_t, pb, 0x1cb)));
+    int16_t along = (int16_t)unit_direction(hi(pa, P(uint16_t, pa, 0x1cb)), hi(pb, P(uint16_t, pb, 0x1cb)));
     uint8_t across = (uint8_t)((along + 2) & 7);
     volatile float half = (float)(leg_step(across) * (long double)G(float, 0x101132b8));
     float v[2];

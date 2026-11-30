@@ -3,15 +3,14 @@
 #include "iso_core.h"
 #include "unitfollow.h"
 #include "unitblocked.h"
+#include "soldierway.h"
+#include "patrolblock.h"
+#include "patrolstep.h"
+#include "soldiercheck.h"
+#include "crt.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define S(u) P(uint16_t, u, 0x1cd)
-#define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
-#define patrol_reset ORIG(void(__cdecl *)(uint8_t *), 0x100cb37a)
-#define ai_patrol_clear ORIG(void(__cdecl *)(uint8_t *), 0x100d01d7)
-#define patrol_blocked ORIG(int32_t(__cdecl *)(uint8_t *), 0x100ce277)
-#define soldier_patrol_check ORIG(int32_t(__cdecl *)(uint8_t *), 0x100d0e81)
-#define patrols_collide ORIG(int32_t(__cdecl *)(uint8_t *), 0x100d0270)
 
 /* 0x100d2319: unit `unit` plans its legs along its new path. 0 when it is already at the
  * path's only point. A soldier is held back when an enemy wall post stands in its way

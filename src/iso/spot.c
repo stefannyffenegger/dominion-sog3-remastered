@@ -5,6 +5,7 @@
  * be freed again (the original's globals at 0x1017dfc0-0x1017e3f0). */
 #include "iso_core.h"
 #include "spot.h"
+#include "shade.h"
 
 #define F (P(uint32_t, u, 0x10e))
 #define TX G(int32_t, 0x1017dfc0) /* the cell's column and row */
@@ -16,7 +17,6 @@
 #define TAKEN ((int32_t *)ORIG_PTR(0x1017dfe0)) /* the cells taken so far (128) */
 #define NTAKEN G(uint8_t, 0x1017e3f0)
 #define STEP(d, row, k) (*((const int8_t *)ORIG_PTR(0x1013b468) + (d) * 4 + ((row) & 1) * 2 + (k)))
-#define slot_offset ORIG(void(__cdecl *)(uint32_t, int16_t, int32_t *), 0x10091860)
 
 /* the slot nibbles (4-7 | 8-11) of a cell */
 static uint32_t slots(uint32_t c)
@@ -140,7 +140,7 @@ int32_t __cdecl formation_spot(uint32_t unit, uint32_t how, int32_t a3, uint32_t
                 }
                 TAKEN[NTAKEN++] = *cell;
                 int32_t off[2];
-                slot_offset(0, (int16_t)(F >> 10 & 3), off);
+                table_10150d68_get(0, (int16_t)(F >> 10 & 3), off);
                 TX = tx;
                 TY = ty;
                 *x = ((TY & 1) << 5) + (TX << 6) - I(int32_t, 0xd709) + off[0] + 0x20;
@@ -164,7 +164,7 @@ int32_t __cdecl formation_spot(uint32_t unit, uint32_t how, int32_t a3, uint32_t
         if (!take_slot(u, c))
             return 0;
         int32_t off[2];
-        slot_offset(0, (int16_t)(F >> 10 & 3), off);
+        table_10150d68_get(0, (int16_t)(F >> 10 & 3), off);
         *x = off[0] + WX + 0x20;
         *y = off[1] + WY + 0x10;
         *cell = own;

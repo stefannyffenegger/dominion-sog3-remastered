@@ -2,10 +2,11 @@
 #include "iso_core.h"
 #include "groundobj.h"
 #include "objects.h"
+#include "imports.h"
 
-#define res_get ORIG(uint32_t *(__cdecl *)(uint32_t, uint32_t), 0x100f48a4)
-#define res_type ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x100f4964)
-#define sprite_flip ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t), 0x100f497c)
+#define res_get ((uint32_t *(__cdecl *)(uint32_t, uint32_t))imp_RtGetResource)
+#define res_type ((int32_t(__cdecl *)(uint32_t, uint32_t))imp_RtGetResType)
+#define sprite_flip ((void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t))imp_SpriteSetFlip)
 
 /* 0x100f3c43: adds the ground object of the structure's type (+0xc0) as +0x18, replacing
  * one it has only if `replace`. Mirrored wall pieces (classes 0x94-0x9c) mirror a sprite

@@ -5,8 +5,15 @@
 #include "netids.h"
 #include "netpause.h"
 #include "netreceive.h"
+#include "nethandlers.h"
+#include "netping.h"
+#include "netticks.h"
+#include "netexports.h"
+#include "netstart.h"
+#include "crt.h"
+#include "imports.h"
 
-#define transfer_buf ORIG(uint8_t *(__cdecl *)(uint32_t), 0x10112080) /* DPGetTransferBuf */
+#define transfer_buf ((uint8_t *(__cdecl *)(uint32_t))imp_DPGetTransferBuf) /* DPGetTransferBuf */
 /* sending all units to a player: the next unit after one (0xc24; 0 when none is left), a
  * stub that returns 0, and the end (0xc28) */
 #define NET_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
@@ -80,18 +87,18 @@ static uint32_t deliver(uint8_t *iso, int32_t from, uint32_t type, uint8_t *msg)
     for (size_t i = 0; i < sizeof handlers / sizeof *handlers; i++)
         if (handlers[i].type == type) {
             uint8_t *m = MSG();
-            return ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t, uint8_t *), handlers[i].addr)(iso, from, m);
+            return ((uint32_t(__cdecl *)(uint8_t *, int32_t, uint8_t *))FN(handlers[i].addr))(iso, from, m);
         }
     for (size_t i = 0; i < sizeof handlers2 / sizeof *handlers2; i++)
         if (handlers2[i].type == type) {
             uint8_t *m = MSG();
-            return ORIG(uint32_t(__cdecl *)(int32_t, uint8_t *), handlers2[i].addr)(from, m);
+            return ((uint32_t(__cdecl *)(int32_t, uint8_t *))FN(handlers2[i].addr))(from, m);
         }
     switch (type) {
     case 0xbbc: /* map_note_exists, map_note_valid: the message's first dword */
     case 0xbbd: {
         uint32_t v = *(uint32_t *)MSG();
-        return ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t, uint32_t), type == 0xbbc ? 0x100324ba : 0x10032503)(
+        return ((uint32_t(__cdecl *)(uint8_t *, int32_t, uint32_t))FN(type == 0xbbc ? 0x100324ba : 0x10032503))(
             iso, from, v);
     }
     case 0xc23: /* the host: a player asks for everything (IsoRequestAll) */
@@ -113,11 +120,11 @@ static uint32_t deliver(uint8_t *iso, int32_t from, uint32_t type, uint8_t *msg)
         return net_send_units_done(iso, from);
     }
     case 0xc4d:
-        return ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t), 0x1003fe1c)(iso, from);
+        return ((uint32_t(__cdecl *)(uint8_t *, int32_t))(void *)&net_send_c48)(iso, from);
     case 0xce4:
         if (!I(int32_t, 0x148) || !I(int32_t, 0x175))
             return 0;
-        return ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t), 0x10046605)(iso, from);
+        return net_send_host_stats(iso); /* (called with the sender too, which it never reads) */
     }
     return 1;
 #undef MSG
@@ -163,15 +170,14 @@ uint32_t __stdcall net_queue_receive(uint8_t *iso, int32_t from, int32_t system,
     g_iso = iso;
     if (!iso)
         return 0;
-    typedef uint32_t(__cdecl * Handler)(uint8_t *, int32_t, uint8_t *);
     if (type == 0xc30)
-        return ORIG(Handler, 0x1003a42e)(iso, from, QUEUE_AT() + 10);
+        return (uint32_t)net_receive_ticks(iso, from, (TickMsg *)(QUEUE_AT() + 10));
     if (type == 0xc63)
-        return ORIG(Handler, 0x100420ab)(iso, from, QUEUE_AT() + 10);
+        return net_receive_ping((uint32_t)(uintptr_t)iso, from, (const PingMsg *)(QUEUE_AT() + 10));
     if (system)
-        return ORIG(uint32_t(__stdcall *)(uint8_t *, int32_t, uint32_t), 0x1004320f)(g_iso, from, type);
+        return IsoReceiveSysMsg(g_iso, from, (int32_t)type);
     if (type == 7)
-        return ORIG(uint32_t(__stdcall *)(uint8_t *, int32_t, uint32_t), 0x1004320f)(g_iso, from, 0x31);
+        return IsoReceiveSysMsg(g_iso, from, 0x31);
     if (type == 2 && !I(uint8_t, 0xd90f))
         I(uint32_t, 0xd904) = 1;
     if (type <= 0xbb8)
@@ -183,9 +189,9 @@ uint32_t __stdcall net_queue_receive(uint8_t *iso, int32_t from, int32_t system,
     if (type == 0xc33)
         return net_pause_peer(g_iso, from, QUEUE_AT() + 10);
     if (type == 0xc62)
-        return ORIG(Handler, 0x10041cca)(g_iso, from, QUEUE_AT() + 10);
+        return net_in_waiting(g_iso, from, QUEUE_AT() + 10);
     if (type == 0xc5d)
-        ORIG(Handler, 0x1003c5e6)(g_iso, from, QUEUE_AT() + 10); /* net_started */
+        net_started(g_iso, from, (const uint32_t *)(QUEUE_AT() + 10));
     if (I(int32_t, 0xd813)) { /* an empty locked section, kept */
         EnterCriticalSection(QUEUE_LOCK);
         LeaveCriticalSection(QUEUE_LOCK);
@@ -203,8 +209,8 @@ uint32_t __stdcall net_queue_receive(uint8_t *iso, int32_t from, int32_t system,
     return 1;
 }
 
-#define dp_receive ORIG(int(__cdecl *)(uint32_t, int32_t *, int32_t *, void *, int32_t *), 0x10112098) /* DPReceiveMsgDirect */
-#define end_thread ORIG(void(__cdecl *)(unsigned), 0x100f71f0) /* _endthreadex */
+#define dp_receive ((int(__cdecl *)(uint32_t, int32_t *, int32_t *, void *, int32_t *))imp_DPReceiveMsgDirect) /* DPReceiveMsgDirect */
+#define end_thread crt_endthreadex /* _endthreadex */
 
 /* 0x10045ab0: the network thread. It waits for one of its three events (iso+0xd807), then
  * reads every waiting message into the queue (up to 0x200 bytes each) and hands it on.
@@ -235,7 +241,7 @@ uint32_t __stdcall IsoNetworkLoop(uint8_t *iso)
                 LeaveCriticalSection(QUEUE_LOCK);
             more = dp_receive(I(uint32_t, 0x1816), &system, &from, m, &len);
             if (more)
-                ORIG(uint32_t(__stdcall *)(uint8_t *, int32_t, int32_t, uint32_t, int16_t), 0x10044f23)(
+                ((uint32_t(__stdcall *)(uint8_t *, int32_t, int32_t, uint32_t, int16_t))(void *)&net_queue_receive)(
                     iso, from, system, *m, (int16_t)len);
         }
     }

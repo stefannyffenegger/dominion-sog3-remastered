@@ -5,27 +5,17 @@
 #include "iso_core.h"
 #include "pathadvance.h"
 #include "netpathin.h"
+#include "sector.h"
+#include "carry.h"
+#include "threatmap.h"
+#include "unitstepmove.h"
+#include "unitstepto.h"
+#include "pathlink.h"
+#include "unitorder.h"
+#include "unitfollow.h"
+#include "unitpose.h"
+#include "pathnodes.h"
 
-#define unit_is_local ORIG(int(__cdecl *)(uint32_t), 0x10010a60)
-#define vector_new ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x100e98de)
-#define vector_link ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x100d4450)
-#define dest_claim ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, uint32_t, int32_t), 0x100be084)
-#define unit_path_follow ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t), 0x100e9260)
-#define path_stop ORIG(int32_t(__cdecl *)(uint32_t, int32_t), 0x100d4947)
-#define vector_free ORIG(void(__cdecl *)(int32_t), 0x100e9bbc)
-#define occ_lower ORIG(void(__cdecl *)(int32_t, int32_t), 0x10067214)
-#define unit_order ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t), 0x1009cc91)
-#define action_counts ORIG(int32_t(__cdecl *)(uint32_t), 0x10010ab0)
-#define unit_pose                                                                            \
-    ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint8_t *, int32_t, uint8_t *, \
-                             int32_t *),                                                     \
-         0x100e4c70)
-#define path_steps_to                                                                        \
-    ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,   \
-                            int32_t, const uint8_t *, int32_t, int16_t *, int32_t *),        \
-         0x100e5c00)
-#define path_step                                                                            \
-    ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int16_t *, int16_t *, int16_t *, int16_t *, int16_t *), 0x100e6328)
 #define WP(i) (I(uint8_t *, 0x1984) + (int32_t)(i) * 0x12)
 #define TURN(a, b) G(int8_t, 0x1015b620 + (a) * 8 + (b))
 
@@ -143,7 +133,7 @@ static void free_from(int32_t k, int32_t mark)
             int x = P(int16_t, WP(at), 4), y = P(int16_t, WP(at), 6), sx, sy;
             int32_t cell = IsoVTilePos(g_iso, &x, &y, &sx, &sy);
             if (!(P(uint16_t, WP(at), 0xa) >> 9 & 1))
-                occ_lower(cell, mark);
+                occ_cell_lower(cell, mark);
         }
         vector_free((uint16_t)at);
     }

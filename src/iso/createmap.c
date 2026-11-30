@@ -7,13 +7,14 @@
 #include "mapedit.h"
 #include "createmap.h"
 #include "tables.h"
+#include "unitdelete.h"
+#include "spriteinit.h"
+#include "pathinit.h"
+#include "sectors.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define map_reset_objects map_neighbour_offsets
-#define log2_of ORIG(int32_t(__stdcall *)(uint32_t), 0x100a78fe)
-#define IsoDeleteAllUnits ORIG(void(__stdcall *)(uint8_t *), 0x100ac51d)
-#define pathfinder_init ORIG(int(__cdecl *)(int32_t, int32_t), 0x100c6d50)
-#define ai_init ORIG(int(__cdecl *)(void), 0x100a6e82)
+#define ai_init ((int(__cdecl *)(void))(void *)&sectors_init)
 
 #define TEXT_BUF ((char *)(g_iso + 0xdea))
 
@@ -84,16 +85,16 @@ int __stdcall IsoCreateMap(uint8_t *iso, uint32_t w, uint32_t h, int scenario, i
     map_reset_objects();
     I(int32_t, 0xcd7e) = 0x40; /* a cell in pixels */
     I(int32_t, 0xc34e) = 0x20;
-    I(int32_t, 0xc32b) = log2_of(I(uint32_t, 0xcd7e));
-    I(int32_t, 0xc32f) = log2_of(I(uint32_t, 0xc34e));
-    I(int32_t, 0xc333) = log2_of(I(uint32_t, 0xcd7e) >> 1);
-    I(int32_t, 0xc337) = log2_of(I(uint32_t, 0xc34e) >> 1);
+    I(int32_t, 0xc32b) = int_log2(I(uint32_t, 0xcd7e));
+    I(int32_t, 0xc32f) = int_log2(I(uint32_t, 0xc34e));
+    I(int32_t, 0xc333) = int_log2(I(uint32_t, 0xcd7e) >> 1);
+    I(int32_t, 0xc337) = int_log2(I(uint32_t, 0xc34e) >> 1);
     I(int32_t, 0xd6f1) = I(int32_t, ISO_MAP_W) << (I(uint8_t, 0xc32b) & 0x1f);
     I(int32_t, 0xd6f5) = I(int32_t, ISO_MAP_H) << (I(uint8_t, 0xc337) & 0x1f);
     I(int32_t, 0xd709) = I(int32_t, 0xd6f1) >> 1;
     I(int32_t, 0xd71e) = I(int32_t, 0xd6f5) >> 1;
     radar_set_scale();
-    IsoDeleteAllUnits(iso);
+    IsoDeleteAllUnitsC(iso);
     if (I(void *, ISO_MAP))
         map_free();
     int32_t size = (int32_t)(h * w * 4);

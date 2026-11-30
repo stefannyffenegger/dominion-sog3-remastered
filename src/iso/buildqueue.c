@@ -7,8 +7,8 @@
 #include "debugtime.h"
 #include "buildinfo.h"
 #include "buildqueue.h"
+#include "aievent.h"
 
-#define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
 
 /* 0x100a3ef9: cancels the player's build slot of unit kind index `kind` (slots 2-3 only when
  * started, +4): the interface (local player) or the AI is told, and the slot cleared */

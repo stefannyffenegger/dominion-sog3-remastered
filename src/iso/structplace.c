@@ -15,6 +15,10 @@
 #include "unitsettarget.h"
 #include "vision.h"
 #include "wells.h"
+#include "footprint.h"
+#include "groundobj.h"
+#include "weapons.h"
+#include "imports.h"
 
 #define HSL I(uint32_t, 0x181e)
 #define NOW I(uint32_t, 0x17dd)
@@ -25,15 +29,13 @@
 #define CLASS(u) P(int32_t, u, 0x10)
 #define FLAGS3E(u) P(uint32_t, u, 0x3e)
 
-#define update_footprint ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t), 0x100ef91a)
-#define replace_cells ORIG(void(__stdcall *)(uint32_t, uint32_t, uint32_t, uint32_t, int32_t, int32_t), 0x100f495e)
-#define sprite_level ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t), 0x100f48d4)
-#define sprite_position ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t, int32_t, int32_t), 0x100f496a)
-#define sprite_bounds ORIG(void(__stdcall *)(uint32_t, uint32_t, void *), 0x100f4952)
-#define sprite_flip ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t), 0x100f497c)
-#define sprite_process ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x100f48da)
-#define fn_100f3c43 ORIG(void(__cdecl *)(uint8_t *, int32_t), 0x100f3c43)
-#define fn_1006c6f6 ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t), 0x1006c6f6)
+#define update_footprint ((int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t))(void *)&IsoUpdateFootprintC)
+#define replace_cells ((void(__stdcall *)(uint32_t, uint32_t, uint32_t, uint32_t, int32_t, int32_t))imp_SpriteReplaceCellRange)
+#define sprite_level ((void(__stdcall *)(uint32_t, uint32_t, int32_t))imp_SpriteSetLevel)
+#define sprite_position ((void(__stdcall *)(uint32_t, uint32_t, int32_t, int32_t, int32_t))imp_SpriteSetPosition)
+#define sprite_bounds ((void(__stdcall *)(uint32_t, uint32_t, void *))imp_SpriteGetBounds)
+#define sprite_flip ((void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t))imp_SpriteSetFlip)
+#define sprite_process ((void(__cdecl *)(uint32_t, uint32_t, int32_t))imp_SpriteSetProcessMsgs)
 
 /* the frame and health for the starting pose */
 static void starting_pose(uint8_t *u)
@@ -131,7 +133,7 @@ static void wall_clears_ground(uint32_t id, uint8_t *u)
         return;
     }
     int32_t args[3] = {(int32_t)(id & 0xffff), 1, 0};
-    timer_set(0xfa, (int32_t)NOW + 0x10, 0, ORIG_PTR(0x1000fe89), args);
+    timer_set(0xfa, (int32_t)NOW + 0x10, 0, FN(0x1000fe89), args);
 }
 
 /* a refinery takes the energy well under it */
@@ -236,7 +238,7 @@ int32_t __cdecl structure_place(uint32_t id, uint32_t unused, uint8_t player, in
     uint8_t *costs = I(uint8_t *, 0x18ec);
     P(uint32_t, u, 0xa0) = P(uint32_t, P(uint8_t *, costs, 0), P(int32_t, costs, 0x2c) * TYPE(u) * 4 + 0x30) + NOW;
     if (!VISIBLE || NOW > P(uint32_t, u, 0x149)) {
-        fn_100f3c43(u, 0);
+        structure_ground_object(u, 0);
         if (VISIBLE && !LOADING) {
             unit_voice(u, 7, 0, 0);
             P(uint32_t, u, 0x10e) &= 0xffff7fff;
@@ -257,17 +259,17 @@ int32_t __cdecl structure_place(uint32_t id, uint32_t unused, uint8_t player, in
     if (P(uint8_t, u, 0x147) == 2) {
         unit_set_report_kind((uint16_t)id);
         if (VISIBLE) {
-            fn_1006c6f6(id, 0, 0);
-            fn_1006c6f6(id, 1, 0);
+            unit_weapon_effect(id, 0, 0);
+            unit_weapon_effect(id, 1, 0);
         }
         FLAGS3E(u) &= 0xfeffffff;
     } else if (P(uint8_t, u, 0x147) == 3) {
         unit_set_report_kind((uint16_t)id);
         if (VISIBLE) {
-            fn_1006c6f6(id, 0, 1);
-            fn_1006c6f6(id, 1, 1);
-            fn_1006c6f6(id, 2, 0);
-            fn_1006c6f6(id, 3, 0);
+            unit_weapon_effect(id, 0, 1);
+            unit_weapon_effect(id, 1, 1);
+            unit_weapon_effect(id, 2, 0);
+            unit_weapon_effect(id, 3, 0);
         }
         FLAGS3E(u) &= 0xfeffffff;
     }

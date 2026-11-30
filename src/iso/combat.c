@@ -14,30 +14,26 @@
 #include "damage.h"
 #include "combat.h"
 #include "screen.h"
+#include "popupitem.h"
+#include "weapons.h"
+#include "vision.h"
+#include "netbatch.h"
+#include "pathrelease.h"
+#include "pathlink.h"
+#include "ailists.h"
+#include "vecscore.h"
+#include "unittarget.h"
+#include "unitorder.h"
+#include "unitsettarget.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_set_mode ORIG(void(__cdecl *)(uint32_t, char), 0x1009ce9f)
-#define hint_show ORIG(int(__cdecl *)(int, int16_t, int16_t, int, int), 0x1001bbfc)
-#define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
-#define health_hurt ORIG(int(__cdecl *)(uint8_t *, int), 0x100a24d0)
-#define score_unit_lost ORIG(void(__cdecl *)(uint32_t, uint8_t, uint8_t), 0x1007e870)
-#define reveal_around ORIG(void(__cdecl *)(int, int, uint32_t, int, uint32_t, uint16_t, int), 0x10090223)
-#define net_unit_hit ORIG(int(__cdecl *)(uint32_t, char), 0x10034aef)
-#define net_unit_killed ORIG(int(__cdecl *)(uint32_t, int, char, char), 0x10034dcf)
+#define unit_set_anim ((void(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_order)
+#define hint_show ((int(__cdecl *)(int, int16_t, int16_t, int, int))(void *)&general_sound)
+#define score_unit_lost ((void(__cdecl *)(uint32_t, uint8_t, uint8_t))(void *)&score_unit_killed)
 #define team_lost_leader event_count
-#define unit_set_target ORIG(void(__cdecl *)(uint16_t, uint16_t), 0x100dcabd)
-#define unit_can_reach ORIG(int(__cdecl *)(uint32_t, uint32_t, int, int), 0x1006b6d3)
-#define unit_attack_target ORIG(void(__cdecl *)(uint32_t, uint16_t, int, uint16_t), 0x100dc75c)
-#define player_is_ai ORIG(int(__cdecl *)(int), 0x100e2df0)
-#define effect_slot_free ORIG(int(__cdecl *)(uint16_t), 0x1006cdc0)
-#define effect_slot_take ORIG(uint32_t(__cdecl *)(uint8_t, uint16_t), 0x1006bbee)
-#define effect_start                                                                         \
-    ORIG(void(__cdecl *)(void *, int, int, int, uint32_t, int, int, int, int, uint32_t, uint32_t), 0x1006d9bd)
-#define path_stop ORIG(int(__cdecl *)(uint32_t, int), 0x100d4947)
-#define path_release ORIG(int(__cdecl *)(uint32_t, int, int, int), 0x100d559a)
-#define IsoHidePopupMenu ORIG(void(__stdcall *)(uint8_t *), 0x100d4263)
+#define unit_can_reach ((int(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_can_attack)
+#define effect_slot_free ((int(__cdecl *)(uint16_t))(void *)&unit_slot3_free)
+#define IsoHidePopupMenu ((void(__stdcall *)(uint8_t *))(void *)&IsoHidePopupMenuC)
 
 #define U_FLAGS2 0x10e
 #define U_TYPEINFO 0x32
@@ -76,7 +72,7 @@ void __cdecl unit_hit(uint32_t id)
         int busy = P(uint8_t, u, 0x147) == 0x14 || P(uint8_t, u, 0x148) == 0x14 || P(uint8_t, u, 0x147) == 'O' ||
                    P(uint8_t, u, 0x148) == 'O';
         if ((int16_t)unit_health_share_98(u, 0) < P(int16_t, u, 0xd6)) {
-            if (P(int16_t, u, 0xd6) <= (int16_t)health_hurt(u, 0) && !busy)
+            if (P(int16_t, u, 0xd6) <= (int16_t)unit_health_share(u, 0) && !busy)
                 P(uint8_t, u, 0x148) = 2;
         } else if (!busy) {
             P(uint8_t, u, 0x148) = 3;
@@ -234,7 +230,7 @@ void __cdecl unit_hit_by(uint32_t id, uint16_t attacker, uint32_t effect, int16_
             }
             a = iso_unit(from);
             /* original: the player byte with the upper half of the attacker's address */
-            reveal_around(P(int16_t, u, U_X), P(int16_t, u, U_Y),
+            iso_reveal(P(int16_t, u, U_X), P(int16_t, u, U_Y),
                           ((uint32_t)(uintptr_t)a & 0xffff0000) | P(uint8_t, a, U_PLAYER),
                           P(int32_t, P(uint8_t *, u, U_TYPEINFO), 0x74) < 4 ? 2 : 5, 0xffffffff, 0, 0);
         }
@@ -253,7 +249,7 @@ void __cdecl unit_hit_by(uint32_t id, uint16_t attacker, uint32_t effect, int16_
         int16_t most = (int16_t)unit_max_health(u, 0);
         int half = most >> 1, quarter = most >> 2;
         if ((half < was && P(int16_t, u, 0xd6) < half) || (quarter < was && P(int16_t, u, 0xd6) < quarter))
-            net_unit_hit(id & 0xffff, 0);
+            net_batch_health(id & 0xffff, 0);
     }
     if (dmg > 0)
         unit_hit(id);
@@ -327,10 +323,10 @@ void __cdecl unit_kill(uint32_t id, uint32_t anim, int sync, uint32_t quiet)
             P(uint8_t, u, 0x7d) = 1;
         }
         unit_set_anim(id, anim, 1, 0);
-        unit_set_mode(id, 0x1a);
+        unit_set_state(id, 0x1a);
         unit_set_action(id, 0x1a, 1, 0);
         if (sync && I(int, 0x175))
-            net_unit_killed((int)id, quiet == 0, (char)anim, 0);
+            net_batch_kill((int)id, quiet == 0, (char)anim, 0);
         P(uint32_t, u, U_FLAGS2) |= 0x100000;
     } else {
         bridge_link(id, 1);
@@ -342,7 +338,7 @@ void __cdecl unit_kill(uint32_t id, uint32_t anim, int sync, uint32_t quiet)
 
 /* ---- structures and what is on or in them ---- */
 
-#define IsoRedrawObject ORIG(void(__stdcall *)(uint8_t *, uint32_t), 0x100ad5f2)
+#define IsoRedrawObject ((void(__stdcall *)(uint8_t *, uint32_t))(void *)&object_cells_mark)
 #define U_INSIDE 0xf6  /* short: the first unit inside, linked through +0xf6 */
 #define U_ON_TOP 0xf8  /* short: the first unit on it, linked through +0xf8 */
 
@@ -388,14 +384,14 @@ void __cdecl structure_kill(uint32_t id, uint32_t anim, int sync)
         return;
     }
     unit_set_anim(id, anim, 1, 0);
-    unit_set_mode(id, 0x1a);
+    unit_set_state(id, 0x1a);
     unit_set_action(id, 0x1a, 1, 0);
     if (sync && I(int, 0x175))
-        net_unit_killed((int)id, 1, (char)anim, 0);
+        net_batch_kill((int)id, 1, (char)anim, 0);
     if (P(int16_t, u, U_INSIDE) || P(int16_t, u, U_ON_TOP)) {
         uint32_t args[3] = {0, 0x20, 1};
         kill_units_on(u, 0, 0);
-        occupants(id, 0xee, 8, (uint32_t)(uintptr_t)ORIG_PTR(0x1005629c), args, 0);
+        occupants(id, 0xee, 8, (uint32_t)(uintptr_t)FN(0x1005629c), args, 0);
     }
 }
 
@@ -418,7 +414,7 @@ void __cdecl occupant_eject(int id)
     if (P(int16_t, u, U_INSIDE) || P(int16_t, u, U_ON_TOP)) {
         uint32_t args[3] = {0, 0, 0};
         kill_units_on(u, 0, 0);
-        occupants((uint32_t)id, 0xef, 0x10, (uint32_t)(uintptr_t)ORIG_PTR(0x1000fb28), args, 1);
+        occupants((uint32_t)id, 0xef, 0x10, (uint32_t)(uintptr_t)FN(0x1000fb28), args, 1);
     }
 }
 

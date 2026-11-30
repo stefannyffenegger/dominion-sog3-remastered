@@ -18,6 +18,16 @@
 #include "vecscore.h"
 #include "vehstate.h"
 #include "weapons.h"
+#include "vehcargo.h"
+#include "debugtime.h"
+#include "netcargo.h"
+#include "unitaim.h"
+#include "unitstand.h"
+#include "unitfacing.h"
+#include "unitrange.h"
+#include "unitkeep.h"
+#include "unitsettarget.h"
+#include "imports.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 #define NET I(int32_t, 0x175)
@@ -38,22 +48,15 @@
 #define ACT(a) unit_set_action(id, (a), 1, 0)
 #define IDLE_ACT 0x1e
 
-#define fn_100dcabd ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
-#define net_40c27 ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x10040c27)
-#define net_40ec1 ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, int32_t), 0x10040ec1)
-#define fn_1006b343 ORIG(void(__cdecl *)(uint32_t), 0x1006b343)
-#define fn_10071bc0 ORIG(int32_t(__cdecl *)(uint32_t), 0x10071bc0)
-#define fn_100720d1 ORIG(void(__cdecl *)(uint32_t), 0x100720d1)
-#define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define debug_log ORIG(int32_t(__cdecl *)(int32_t, const char *), 0x10095f64)
-#define fn_100c6bd6 ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100c6bd6)
-#define fn_100d9855 ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x100d9855)
-#define fn_100d9c57 ORIG(int32_t(__cdecl *)(uint32_t, int32_t *), 0x100d9c57)
-#define fn_100d9ead ORIG(int32_t(__cdecl *)(uint32_t, int32_t *, int32_t), 0x100d9ead)
-#define fn_100dafc3 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dafc3)
-#define fn_100db98e ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100db98e)
-#define fn_100dc1e7 ORIG(int32_t(__cdecl *)(uint32_t), 0x100dc1e7)
-#define debug_str ORIG(void(__cdecl *)(const char *, ...), 0x100f492e)
+#define fn_100dcabd ((void(__cdecl *)(uint32_t, uint32_t))(void *)&unit_set_target)
+#define fn_1006b343 ((void(__cdecl *)(uint32_t))(void *)&unit_blast)
+#define fn_10071bc0 ((int32_t(__cdecl *)(uint32_t))(void *)&cargo_queue_go)
+#define fn_100d9855 ((int32_t(__cdecl *)(uint32_t, uint32_t))(void *)&unit_in_range)
+#define fn_100d9c57 ((int32_t(__cdecl *)(uint32_t, int32_t *))(void *)&unit_faces_target)
+#define fn_100d9ead ((int32_t(__cdecl *)(uint32_t, int32_t *, int32_t))(void *)&unit_aim_target)
+#define fn_100db98e ((void(__cdecl *)(uint32_t, int32_t))(void *)&unit_end_attack)
+#define fn_100dc1e7 ((int32_t(__cdecl *)(uint32_t))(void *)&unit_keeps_target)
+#define debug_str ((void(__cdecl *)(const char *, ...))imp_DebugStr)
 
 static int finished(const uint8_t *u)
 {
@@ -100,7 +103,7 @@ static void state_to_spot(uint32_t id, uint8_t *u)
         ((void(__cdecl *)(uint32_t, int32_t))(uintptr_t)G(uint32_t, 0x101545d4 + TYPE(u) * 0x44))(id, 1);
         return;
     }
-    debug_log(4, (const char *)ORIG_PTR(0x10159288));
+    iso_debug_log(4, (const char *)ORIG_PTR(0x10159288));
     if (P(uint8_t, u, 0x79) != 3) {
         unit_face(id, 3, 1, 0);
     } else {
@@ -145,7 +148,7 @@ static void state_aim(uint32_t id, uint8_t *u, uint8_t *target, uint32_t tid, in
     if (P(uint8_t, u, 0xed) && on && in_range) {
         unit_set_action(id, 0x18, net_delay(), 0);
         if (NET && unit_is_local(id))
-            net_40ec1(id, HW(u, 0x17d), HW(u, 0x183), HW(u, 0x185), 0);
+            net_send_fire(id, HW(u, 0x17d), HW(u, 0x183), HW(u, 0x185), 0);
     } else if (!in_range || !on) {
         ACT(0xb);
     } else if (RELOAD_FULL(u) <= (int32_t)P(uint16_t, u, 0xdc)) {
@@ -182,7 +185,7 @@ static void state_fire(uint32_t id, uint8_t *u, uint8_t *target, uint32_t tid, i
                 fire(id, u);
         } else if (!P(int32_t, w, 0x58) || vehicle_burst_step(u, w)) {
             if (TYPE(u) >= 0x2c && TYPE(u) <= 0x2f)
-                fn_100c6bd6(id, 4);
+                unit_stance_set(id, 4);
             int still = !P(uint8_t, u, 0x147);
             fire(id, u);
             if (still)
@@ -212,7 +215,7 @@ void __cdecl unit_ai_state2(uint32_t id)
             if (NET && unit_is_local_u(u) && P(uint8_t, u, 0x197) == 0xb && (S193(u) >> 11 & 1) &&
                 P(uint32_t, u, 0x199) - (uint32_t)net_delay() <= I(uint32_t, 0x17dd)) {
                 fn_100dcabd(id, HW(u, 0x17f));
-                net_40c27(id, HW(u, 0x17f), 0);
+                net_send_attack(id, HW(u, 0x17f), 0);
                 S193(u) &= 0xf7ff;
             }
             return;
@@ -242,7 +245,7 @@ void __cdecl unit_ai_state2(uint32_t id)
             if ((S193(u) >> 5 & 1) || (TYPE(u) >= 0x40 && TYPE(u) <= 0x4f))
                 unit_engage(id, tid);
             else
-                fn_100dafc3(id, tid);
+                unit_attack_move(id, tid);
         } else {
             fn_100db98e(id, 1);
         }
@@ -253,7 +256,7 @@ void __cdecl unit_ai_state2(uint32_t id)
             if (target) {
                 ACT(0xb);
                 if (NET && unit_is_local(id))
-                    net_40c27(id, HW(u, 0x17d), 0);
+                    net_send_attack(id, HW(u, 0x17d), 0);
             } else {
                 ACT(IDLE_ACT);
             }
@@ -265,10 +268,10 @@ void __cdecl unit_ai_state2(uint32_t id)
         break;
     case 0xf:
         if (finished(u)) {
-            debug_print(4, (const char *)ORIG_PTR(0x1015929c), id & 0xffff, (uint32_t)P(uint8_t, u, 0x196),
+            iso_debug_print(4, (const char *)ORIG_PTR(0x1015929c), id & 0xffff, (uint32_t)P(uint8_t, u, 0x196),
                         (uint32_t)P(uint8_t, u, 0x197), (uint32_t)P(uint16_t, u, 0x17d),
                         (uint32_t)P(uint16_t, u, 0x18b));
-            debug_print(4, (const char *)ORIG_PTR(0x101592e0), id & 0xffff);
+            iso_debug_print(4, (const char *)ORIG_PTR(0x101592e0), id & 0xffff);
             ACT(IDLE_ACT);
         }
         break;
@@ -373,7 +376,7 @@ void __cdecl unit_ai_state2(uint32_t id)
                 }
             } else if (P(uint8_t, u, 0x147) == 0x47 && P(uint8_t, u, 0x148) == 0x47) {
                 if (!NET || unit_is_local(id))
-                    fn_100720d1(id);
+                    cargo_all_action(id);
                 unit_order(id, 0x48, 1, 0);
                 P(uint32_t, u, 0x149) = I(uint32_t, 0x17dd) + 0xa;
                 ACT(IDLE_ACT);

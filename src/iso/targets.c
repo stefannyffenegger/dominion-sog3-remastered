@@ -3,6 +3,17 @@
  * of 8 (+0x30, +0x50, +0x70, +0xb0, +0xd0, +0xf0). Each setter returns the value stored. */
 #include "iso_core.h"
 #include "targets.h"
+#include "aievent.h"
+#include "ailists.h"
+#include "aiactivate.h"
+#include "aigroup.h"
+#include "debugtime.h"
+#include "squadlist.h"
+#include "squadtarget.h"
+#include "squadnote.h"
+#include "aisquads.h"
+#include "aitasks.h"
+#include "unitinfo.h"
 
 #define TARGETS G(uint8_t *, 0x1018b610)
 #define FIELD(t, p, off) P(int32_t, TARGETS, (t) * 0x120 + (p) * 4 + (off))
@@ -84,12 +95,7 @@ int32_t __cdecl target_set_fieldf0(int32_t player, int32_t t, int32_t v)
 
 /* ---- 0x10072550-0x10072aa5 (part 76): making targets ---- */
 
-#define debug_print ORIG(void(__cdecl *)(int, const char *, ...), 0x10095e98)
-#define unit_target_kind ORIG(int32_t(__cdecl *)(uint32_t), 0x1009dd57)
-#define target_kind_name ORIG(const char *(__cdecl *)(int32_t, char *), 0x1009ddd0)
-#define ai_player_active ORIG(int(__cdecl *)(uint32_t), 0x100e2db2)
-#define unit_set_target ORIG(void(__cdecl *)(int32_t, int32_t), 0x1009f0a3)
-#define ai_unit_noted ORIG(void(__cdecl *)(int32_t, int), 0x100e4a43)
+#define unit_target_kind ((int32_t(__cdecl *)(uint32_t))(void *)&unit_kind_quarter)
 
 /* 0x10072550: makes the AI's target record for unit `unit`, taken from the free list: its
  * kind, the owner's list, and for every active AI player its per-player links (the owner's
@@ -107,7 +113,7 @@ int32_t __cdecl target_new(int32_t unit)
         P(int32_t, r, 0xc) = 0;
         P(int32_t, r, 0x24) = unit_target_kind((uint32_t)unit);
         player_targets_add(owner, unit, 1);
-        debug_print(0x10, (const char *)ORIG_PTR(0x1014655c), owner, target_kind_name(P(int32_t, r, 0x24), name), t,
+        iso_debug_print(0x10, (const char *)ORIG_PTR(0x1014655c), owner, unit_type_name(P(int32_t, r, 0x24), name), t,
                     unit);
         ai_set_head(P(int32_t, r, 4));
         P(int32_t, r, 4) = -1;
@@ -127,7 +133,7 @@ int32_t __cdecl target_new(int32_t unit)
                 target_link_other(p, t);
         }
     }
-    unit_set_target(unit, t);
+    unit_set_1b1(unit, t);
     ai_unit_noted(unit, 1);
     if (P(int32_t, G(uint8_t *, 0x1018b604), 0xa40) < t)
         P(int32_t, G(uint8_t *, 0x1018b604), 0xa40) = t;
@@ -155,7 +161,7 @@ int32_t __cdecl target_new_transport(uint32_t unit)
             top = P(uint16_t, units[top], 0xf8);
     int32_t t = target_new((int32_t)unit);
     if (t != -1) {
-        debug_print(0x10, (const char *)ORIG_PTR(0x10146594), t, unit);
+        iso_debug_print(0x10, (const char *)ORIG_PTR(0x10146594), t, unit);
         P(int32_t, TARGETS, t * 0x120 + 0xc) = 2;
         P(uint32_t, TARGETS, t * 0x120 + 0x118) = unit;
         P(uint32_t, TARGETS, t * 0x120 + 0x11c) = top;
@@ -165,13 +171,8 @@ int32_t __cdecl target_new_transport(uint32_t unit)
 
 /* ---- 0x10072aa5-0x10072eea (part 77): linking and freeing targets ---- */
 
-#define ai_list_last ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2e62)
-#define ai_list_set_last ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x100e2e92)
-#define ai_list_set_first ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x100e2f15)
-#define target_note_new ORIG(void(__cdecl *)(int32_t, int32_t, int), 0x100c07c0)
-#define squads_drop_target ORIG(void(__cdecl *)(int32_t), 0x100c154a)
-#define tasks_drop_target ORIG(void(__cdecl *)(int32_t), 0x1004cd09)
-#define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
+#define squads_drop_target ((void(__cdecl *)(int32_t))(void *)&squad_remove_target)
+#define tasks_drop_target ((void(__cdecl *)(int32_t))(void *)&target_tell_players)
 
 /* 0x10072d31: frees target record `t`: it leaves the squads, tasks and lists, the owner's
  * player counts are lowered, and with `tell` the owner hears of the loss (event 5); the
@@ -181,8 +182,8 @@ int32_t __cdecl target_free(int32_t t, int tell)
     char name[0x40];
     uint8_t *r = TARGETS + t * 0x120;
     uint32_t owner = P(uint32_t, r, 0x1c);
-    debug_print(0x10, (const char *)ORIG_PTR(0x101465cc), t, owner, P(int32_t, r, 0x20),
-                target_kind_name(P(int32_t, r, 0x24), name));
+    iso_debug_print(0x10, (const char *)ORIG_PTR(0x101465cc), t, owner, P(int32_t, r, 0x20),
+                unit_type_name(P(int32_t, r, 0x24), name));
     squads_drop_target(t);
     tasks_drop_target(t);
     target_unlink_all(t, 0);
@@ -260,10 +261,7 @@ int32_t __cdecl target_link_other(int32_t player, int32_t t)
 
 #define TASKS G(uint8_t *, 0x1018b600)
 #define SQUADS G(uint8_t *, 0x1018b608)
-#define task_next_ ORIG(int32_t(__cdecl *)(int32_t), 0x1004bb2c)
-#define squad_next ORIG(int32_t(__cdecl *)(int32_t), 0x100c038c)
-#define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
-#define unit_target_value ORIG(int32_t(__cdecl *)(int32_t), 0x1009da08)
+#define task_next_ ((int32_t(__cdecl *)(int32_t))(void *)&task_next)
 
 /* 0x10072eea: removes target `t` from the AI players' tasks (+0x44, and +0x48 unless
  * `others_only`) and squads (+0x2c); with `others_only`, not from its owner's. Returns 1 */
@@ -336,7 +334,7 @@ void __cdecl player_targets_add(int32_t player, int32_t unit, int add)
 {
     uint8_t *ai = G(uint8_t *, 0x1018b604) + player * 0x143 + 0xc;
     uint32_t type = P(uint32_t, I(uint8_t **, ISO_UNITS)[unit], 0xc);
-    int32_t value = unit_target_value(unit);
+    int32_t value = unit_type_value0(unit);
     int16_t v = (int16_t)value, d = add ? 1 : -1;
     if (!add)
         v = (int16_t)-v;

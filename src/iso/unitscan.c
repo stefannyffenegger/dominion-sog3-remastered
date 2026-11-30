@@ -10,7 +10,6 @@
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 #define SECTORS I(uint8_t *, 0xc2eb)
 #define SECTOR_COUNT I(int32_t, 0xc2f1)
-#define set_target ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t, int32_t), 0x100dc75c)
 
 /* whether unit `u` may and can attack unit `o` (`oid`); `*full` is set for a player of kind
  * 2 (+0x1b69), who also attacks structures */
@@ -69,7 +68,7 @@ int32_t __cdecl unit_scan_targets(uint32_t id, uint32_t sector, uint32_t count, 
                 if (may_attack(id, u, oid, o, &full) &&
                     (!cur || (P(int32_t, P(uint8_t *, UNIT(cur), 0x32), 0x20) < 0 &&
                               P(int32_t, P(uint8_t *, o, 0x32), 0x20) >= 0 && oid != cur))) {
-                    set_target(id, oid, 0, 1, 0);
+                    unit_attack_target(id, oid, 0, 1);
                     P(uint16_t, u, 0x193) |= 0x100;
                     if (full)
                         P(uint16_t, u, 0x193) |= 1;
@@ -219,7 +218,7 @@ uint32_t __cdecl ai_path_failed(uint32_t id, uint32_t at, int16_t a, int16_t b)
             pick = (uint32_t)b;
     }
     if (pick) {
-        set_target(id, pick & 0xffff, 0, 1, 0);
+        unit_attack_target(id, pick & 0xffff, 0, 1);
         P(uint16_t, u, 0x193) |= 0x100;
         if (full)
             P(uint16_t, u, 0x193) |= 1;

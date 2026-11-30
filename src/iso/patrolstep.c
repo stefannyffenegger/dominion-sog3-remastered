@@ -3,15 +3,13 @@
  * as floats, a direction byte, the length and where it starts along the way). */
 #include "iso_core.h"
 #include "patrolstep.h"
+#include "prefs.h"
+#include "patrollegs.h"
+#include "legbox.h"
+#include "crt.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define LEG(u, i) ((u) + 0x1e9 + (i) * 25)
-#define patrol_range ORIG(long double(__cdecl *)(uint8_t *), 0x100cb9d8)
-#define leg_vector ORIG(void(__cdecl *)(uint32_t, float *), 0x100cba36)
-#define leg_direction ORIG(uint8_t(__cdecl *)(float *, float *), 0x100cbb54)
-#define legs_start ORIG(void(__cdecl *)(uint8_t *), 0x100cbcea)
-#define fabs_x87_wrap ORIG(long double(__cdecl *)(float), 0x1005d0f0)
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
 /* whether a leg's end lies on the map (|x| and |y| within half the map's size) */
 static int leg_end_on_map(uint8_t *leg)

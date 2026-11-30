@@ -9,15 +9,16 @@
 #include "pathtable.h"
 #include "rubber.h"
 #include "editpath.h"
+#include "crt.h"
+#include "imports.h"
 
 #define TABLE I(uint8_t *, 0xe113)
 #define SEG(k) (P(uint8_t *, TABLE, 8) + (k) * 0x46c)
 #define EDITING G(int32_t, 0x1017c9e8)
 #define PICKED G(int32_t, 0x1017c9ec)
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
-#define orig_memcpy ORIG(void *(__cdecl *)(void *, const void *, uint32_t), 0x100f5530)
-#define SpriteGetScrollableClipBox_ ORIG(void(__stdcall *)(void *, RECT *), 0x100f4a9c)
-#define SpriteSetPaintHook_ ORIG(uint32_t(__stdcall *)(void *, void *, uint8_t *, uint8_t *), 0x100f4a3c)
+#define orig_memcpy memcpy
+#define SpriteGetScrollableClipBox_ ((void(__stdcall *)(void *, RECT *))imp_SpriteGetScrollableClipBox)
+#define SpriteSetPaintHook_ ((uint32_t(__stdcall *)(void *, void *, uint8_t *, uint8_t *))imp_SpriteSetPaintHook)
 
 /* 0x1009a882: a key segment added (the table grown by 10 when full: "ERROR: Memory
  * allocation" to the debug output on failure, 0); 1 */

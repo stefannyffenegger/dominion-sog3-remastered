@@ -7,11 +7,13 @@
 #include "trig.h"
 #include "clut.h"
 #include "engineinit.h"
+#include "unitdelete.h"
+#include "engineexp.h"
+#include "crt.h"
+#include "imports.h"
 
-#define IsoSetDebugMode ORIG(void(__stdcall *)(uint8_t *, int), 0x100aa03b)
-#define IsoDeleteAllUnits ORIG(void(__stdcall *)(uint8_t *), 0x100ac51d)
-#define DPGetGameData ORIG(int(__cdecl *)(uint32_t, void *, void *, void *, void *), 0x1011208c)
-#define orig_srand ORIG(void(__cdecl *)(unsigned), 0x100f4d60)
+#define DPGetGameData ((int(__cdecl *)(uint32_t, void *, void *, void *, void *))imp_DPGetGameData)
+#define orig_srand crt_srand
 #define STR(a) ((const char *)ORIG_PTR(a))
 
 static UINT ini_int(uint32_t app, uint32_t key, int def, uint32_t file)
@@ -117,7 +119,7 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
     memset(g_iso + 0xd6cb, 0, 0x10);
     memset(g_iso + 0xd6f9, 0, 0x10);
     I(uint32_t, 0x17f5) = 0;
-    IsoSetDebugMode(iso, 0);
+    IsoSetDebugModeC(iso, 0);
     SpriteSetSpotColor(I(void *, 0x181e), 0);
     I(void *, 0xc31b) = RtGetShadowTable(I(void *, ISO_APP));
     I(void *, 0x1802) = RtGetHiliteTable(I(void *, ISO_APP));
@@ -132,7 +134,7 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
     I(uint32_t, 0xc2ff) = 0;
     load_res(types, 0xced6, 0x197c);
     if (I(void *, ISO_UNITS)) {
-        IsoDeleteAllUnits(iso);
+        IsoDeleteAllUnitsC(iso);
         winfree(I(void *, ISO_UNITS));
         I(void *, ISO_UNITS) = 0;
     }

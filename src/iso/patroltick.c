@@ -3,18 +3,22 @@
 #include "iso_core.h"
 #include "patrolend.h"
 #include "patroltick.h"
+#include "debugmarks.h"
+#include "pathtable.h"
+#include "patrolblock.h"
+#include "patroldraw.h"
+#include "soldiercheck.h"
+#include "patrolsoldier.h"
+#include "patrolveh.h"
+#include "wallcross.h"
 
 #define F(u) P(uint32_t, u, 0x10e)
 #define S(u) P(uint16_t, u, 0x1cd)
-#define path_sectors_draw ORIG(void(__cdecl *)(void), 0x1009a526)
-#define fn_100d1afa ORIG(void(__cdecl *)(void), 0x100d1afa)
-#define fn_100d601d ORIG(void(__cdecl *)(void), 0x100d601d)
-#define fn_100ce8a6 ORIG(void(__cdecl *)(void), 0x100ce8a6)
-#define fn_100cfb0d ORIG(void(__cdecl *)(void), 0x100cfb0d)
-#define fn_100cdc9f ORIG(void(__cdecl *)(void), 0x100cdc9f)
-#define patrol_blocked ORIG(int(__cdecl *)(uint8_t *), 0x100ce277)
-#define soldier_patrol_check ORIG(int(__cdecl *)(uint8_t *), 0x100d0e81)
-#define vehicle_patrol_check ORIG(int(__cdecl *)(uint8_t *), 0x100cc55c)
+#define fn_100d1afa ((void(__cdecl *)(void))(void *)&patrols_draw)
+#define fn_100d601d ((void(__cdecl *)(void))(void *)&marks_draw)
+#define fn_100ce8a6 ((void(__cdecl *)(void))(void *)&vehicles_patrol_update)
+#define fn_100cfb0d ((void(__cdecl *)(void))(void *)&soldiers_patrol_update)
+#define fn_100cdc9f ((void(__cdecl *)(void))(void *)&walls_check_patrols)
 
 /* a unit on patrol (+0x1cd bit 0) that is not entering or leaving anything (+0x10e bits
  * 4, 6) */

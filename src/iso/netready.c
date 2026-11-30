@@ -4,18 +4,20 @@
  * ("Player %s tables wrong") or in the game ("Booting player %s - CHEATING DETECTED"). */
 #include "iso_core.h"
 #include "netready.h"
+#include "startpos.h"
+#include "msgbox.h"
+#include "netchat.h"
+#include "netleave.h"
+#include "crt.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define dp_num_players ORIG(uint32_t(__cdecl *)(uint32_t), 0x1011206e)
-#define dp_is_mplayer ORIG(int(__cdecl *)(void), 0x10112074)
-#define dp_destroy_player_remote ORIG(uint32_t(__cdecl *)(uint32_t, int32_t), 0x10112056)
-#define table_sum ORIG(uint32_t(__cdecl *)(const void *, uint32_t), 0x10112044) /* import ordinal 48 */
-#define host_set_start_locations ORIG(void(__cdecl *)(uint8_t *), 0x1005428f) /* IsoHostSetStartLocations */
-#define net_player_dropped ORIG(void(__cdecl *)(uint32_t), 0x10041c26)
-#define player_message ORIG(void(__cdecl *)(uint32_t, const char *, int), 0x1003ba11)
-#define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
-#define orig_sprintf ORIG(int(__cdecl *)(char *, const char *, ...), 0x100f6f40)
-#define run_msg ORIG(int(__cdecl *)(uint32_t, void *), 0x100f48ec) /* RtRunMsg */
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define dp_num_players ((uint32_t(__cdecl *)(uint32_t))imp_DPGetNumPlayers)
+#define dp_is_mplayer ((int(__cdecl *)(void))imp_DPIsMPlayer)
+#define dp_destroy_player_remote ((uint32_t(__cdecl *)(uint32_t, int32_t))imp_DPDestroyPlayerRemote)
+#define table_sum ((uint32_t(__cdecl *)(const void *, uint32_t))imp_calc_crc32) /* import ordinal 48 */
+#define orig_sprintf crt_sprintf
+#define run_msg ((int(__cdecl *)(uint32_t, void *))imp_RtRunMsg) /* RtRunMsg */
 #define PLAYER_NAME(p) ((const char *)(g_iso + ((p) - 1) * ISO_PLAYER_SIZE + 0x1b6d))
 #define READY I(int32_t, 0x1b17)
 #define MSG_TABLE_SUMS 0xc68
@@ -55,7 +57,7 @@ static int end_game(void)
 static void start_when_all_ready(void)
 {
     I(int32_t, 0xd94e) = 1;
-    host_set_start_locations(g_iso);
+    IsoHostSetStartLocations(g_iso);
 }
 
 /* 0x1003eb70: player `from` (its id plus 1) is ready, with its table checksums. The host
@@ -118,7 +120,7 @@ uint32_t __cdecl net_receive_table_sums(uint32_t unused, int32_t from, const uin
     char text[80];
     orig_sprintf(text, (const char *)ORIG_PTR(0x10139124), PLAYER_NAME(from));
     for (uint8_t p = 0; p < 8; p++)
-        player_message(p, text, 0);
+        net_chat_send(p, text, 0);
     net_player_dropped((uint32_t)from);
     int32_t others = (int32_t)dp_num_players(I(uint32_t, 0x1816)) - 1;
     if (others < 2)

@@ -3,11 +3,17 @@
  * cells are also drawn in a debug map (0x1960+8, the cell's old tile kept at +0x62). */
 #include "iso_core.h"
 #include "unitcell.h"
+#include "carry.h"
+#include "trig.h"
+#include "msgbox.h"
+#include "vecscore.h"
+#include "orders2.h"
+#include "combat.h"
+#include "crt.h"
 
 #define F (P(uint32_t, u, 0x10e))
 #define OCC (I(uint32_t *, 0x1934))
 #define DEBUG_MAP (P(uint16_t *, I(uint8_t *, 0x1960), 8))
-#define dest_release ORIG(int32_t(__cdecl *)(uint32_t, int32_t), 0x100be4d2)
 
 /* 0x100ca4c6: notes the cell unit `unit` stands on; `how` 2 takes it off the map (it gives
  * up its cell, its formation slots and, in the editor, its claimed destination) */
@@ -61,9 +67,6 @@ void __cdecl unit_cell_update(uint32_t unit, uint32_t how)
 
 /* ---- 0x100ca80b-0x100caa96 ---- */
 
-#define unit_kill ORIG(void(__cdecl *)(uint32_t, int, int, int), 0x1000f5e5)
-#define score_unit_killed ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t), 0x1007e870)
-#define unit_buildup_set ORIG(int32_t(__cdecl *)(uint32_t, int32_t), 0x10076d00)
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 
 /* 0x100ca80b: unit `unit` runs over the enemy soldiers (+0x28 == 1) on its cell: those of
@@ -102,9 +105,6 @@ void __cdecl unit_run_over(uint32_t unit)
 
 /* ---- 0x100caa96-0x100caf39 ---- */
 
-#define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
-#define flags_clear_field16 ORIG(void(__cdecl *)(uint32_t *), 0x10070a64)
-#define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
 #define TYPE74(u) P(int32_t, P(uint8_t *, u, 0x32), 0x74)
 
 /* 0x100caa96: the same for the other units (vehicles): a type with +0x74 == 3 (not while

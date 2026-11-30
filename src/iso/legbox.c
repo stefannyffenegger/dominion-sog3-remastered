@@ -5,10 +5,10 @@
  * memory as floats between the steps, as in the original. */
 #include "iso_core.h"
 #include "legbox.h"
+#include "patrollegs.h"
+#include "crt.h"
 
 #define LEG(u, i) ((u) + 0x1e9 + (i) * 25)
-#define leg_vector ORIG(void(__cdecl *)(uint32_t, float *), 0x100cba36)
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
 static long double leg_length(uint8_t *leg)
 {

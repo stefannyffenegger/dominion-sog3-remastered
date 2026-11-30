@@ -9,13 +9,16 @@
 #include "playerset.h"
 #include "screen.h"
 #include "debugtime.h"
+#include "netexports.h"
+#include "vehcargo.h"
+#include "crt.h"
+#include "imports.h"
 
-#define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define IsoNetWindow ORIG(void(__stdcall *)(uint8_t *, int, int, int), 0x10046d25)
-#define run_msg ORIG(int(__cdecl *)(uint32_t, void *), 0x100f48ec) /* RtRunMsg */
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define uncover_allied_fog ORIG(void(__cdecl *)(uint32_t), 0x10091400)
-#define refresh_allies ORIG(void(__cdecl *)(void), 0x1007117a)
+#define IsoNetWindow ((void(__stdcall *)(uint8_t *, int, int, int))(void *)&IsoNetWindowC)
+#define run_msg ((int(__cdecl *)(uint32_t, void *))imp_RtRunMsg) /* RtRunMsg */
+#define g_strcpy crt_strcpy
+#define uncover_allied_fog ((void(__cdecl *)(uint32_t))(void *)&ally_fog_uncover)
+#define refresh_allies ((void(__cdecl *)(void))(void *)&radar_redraw_wells)
 
 #define PLAYER(p, type, off) I(type, (p) * ISO_PLAYER_SIZE + (off))
 #define ALLIES(p) PLAYER(p, uint8_t, 0x1ba0)
@@ -28,13 +31,13 @@
  * message of kind 3 (won, out) goes to it; its result is returned, else 0 */
 int __cdecl game_over(uint32_t won, uint8_t out)
 {
-    debug_print(6, (const char *)ORIG_PTR(0x1013e714), won, out);
-    debug_print(0x10, (const char *)ORIG_PTR(0x1013e738), (const char *)ORIG_PTR(won ? 0x1013e72c : 0x1013e730),
+    iso_debug_print(6, (const char *)ORIG_PTR(0x1013e714), won, out);
+    iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013e738), (const char *)ORIG_PTR(won ? 0x1013e72c : 0x1013e730),
                 out); /* "WON", "LOST" */
     if (!I(int32_t, 0x175))
         player_beaten_mark(won ? 1 : 0);
     if (I(int32_t, 0x175) && I(int32_t, 0x1b1b) > 1 && !won && out) {
-        debug_print(6, (const char *)ORIG_PTR(0x1013e76c));
+        iso_debug_print(6, (const char *)ORIG_PTR(0x1013e76c));
         I(int32_t, 0x12c) = 1;
         radar_show(I(int32_t, 0x12c));
         set_fog((uint32_t)I(int32_t, 0x1b65), 0);
@@ -43,7 +46,7 @@ int __cdecl game_over(uint32_t won, uint8_t out)
         return 0;
     if (I(int32_t, 0x1af1))
         IsoNetWindow(g_iso, 1, -1, -1);
-    debug_print(6, (const char *)ORIG_PTR(0x1013e780));
+    iso_debug_print(6, (const char *)ORIG_PTR(0x1013e780));
     I(int32_t, 0x168) = 1;
 #pragma pack(push, 1)
     struct {
@@ -80,7 +83,7 @@ int __cdecl IsoSetPlayerName(void *iso, int32_t player, uint32_t id)
         PLAYER(player, uint16_t, 0x2fc7) |= 0x200;
         if (I(int32_t, 0x1b1f) < player + 1)
             I(int32_t, 0x1b1f) = player + 1;
-        debug_print(9, (const char *)ORIG_PTR(0x1013e7c0), s, I(int32_t, 0x1b1f));
+        iso_debug_print(9, (const char *)ORIG_PTR(0x1013e7c0), s, I(int32_t, 0x1b1f));
     }
     return 1;
 }

@@ -3,16 +3,14 @@
 #include "ailists.h"
 #include "aitasklog.h"
 #include "unitinfo.h"
+#include "debugtime.h"
+#include "playerinfo.h"
+#include "aitasks.h"
 
 #define T(t, off) P(int32_t, G(uint8_t *, 0x1018b600) + (t) * 0x74, off)
 #define TARGET_TYPE(k) P(int32_t, G(uint8_t *, 0x1018b610) + (k) * 0x120, 0x24)
 #define STR(a) ((const char *)ORIG_PTR(a))
-#define LOG(...) debug_print(0x10, __VA_ARGS__)
-#define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define task_type_name ORIG(const char *(__cdecl *)(int32_t, char *), 0x1009de5b)
-#define task_state_name ORIG(const char *(__cdecl *)(int32_t, char *), 0x1009e0e3)
-#define player_unseen ORIG(int32_t(__cdecl *)(int32_t), 0x100a04d3)
-#define task_next ORIG(int32_t(__cdecl *)(int32_t), 0x1004bb2c)
+#define LOG(...) iso_debug_print(0x10, __VA_ARGS__)
 
 /* the name of the target's type, or `none` without a target */
 static const char *target_name(int has, int32_t t, char *buf, uint32_t none)
@@ -33,8 +31,8 @@ void __cdecl ai_log_tasks(int32_t k)
     int32_t t = ai_list_first(k, 7);
     LOG(STR(0x1015ac70));
     for (; t != -1; t = task_next(t)) {
-        const char *state = task_state_name(T(t, 0x2c), a);
-        const char *type = task_type_name(T(t, 0x30), b);
+        const char *state = ai_task_state_name(T(t, 0x2c), a);
+        const char *type = ai_task_type_name(T(t, 0x30), b);
         LOG(STR(0x1015ac7c), t, type, state);
         if (T(t, 0x30) == 8) {
             const char *tn = target_name(T(t, 0x44) != -1, t, a, 0x1015ac90);

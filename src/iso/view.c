@@ -7,11 +7,12 @@
 #include "cursor.h"
 #include "power.h"
 #include "view.h"
+#include "popupitem.h"
+#include "tilepos.h"
+#include "rubber.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define IsoHidePopupMenu ORIG(void(__stdcall *)(uint8_t *), 0x100d4263)
-#define RubberSetActiveBox ORIG(void(__stdcall *)(uint8_t *, int, int, int, int), 0x10060110)
-#define IsoTilePos ORIG(void(__stdcall *)(uint8_t *, int *, int *, int *, int *), 0x100af006)
+#define IsoHidePopupMenu ((void(__stdcall *)(uint8_t *))(void *)&IsoHidePopupMenuC)
 
 #define ISO_POWER_BAR 0x1826   /* the power bar sprite */
 #define ISO_POWER_LEFT 0xbecd  /* byte: percent of power left */
@@ -350,7 +351,7 @@ int __cdecl view_scroll(int forced, int dx, int dy)
         memset(rec, 0, sizeof rec);
         P(uint32_t, rec, 2) = I(uint32_t, 0xe127);
         int x = I(int32_t, 0xd76d), y = I(int32_t, 0xd771), tx, ty;
-        IsoTilePos(g_iso, &x, &y, &tx, &ty);
+        IsoTilePosC(g_iso, &x, (uint32_t *)&y, &tx, &ty);
         P(int32_t, rec, 10) = tx;
         P(int32_t, rec, 14) = ty;
         rec[9] = 2;

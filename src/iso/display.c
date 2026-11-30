@@ -3,6 +3,7 @@
 #include "iso_core.h"
 #include "lineofsight.h"
 #include "display.h"
+#include "imports.h"
 
 /* 0x1007bd4c: what a wall line from `player`'s post finds in cell (x, y) going `dir` (only
  * the low 16 bits count): 0 free (no blocking bits 0 and 1) or a wall piece lying along the
@@ -50,7 +51,7 @@ int32_t __cdecl cell_passable(int32_t x, uint32_t y, uint16_t dir, uint16_t play
 /* not rewritten yet (names ours, provisional) */
 /* BmpFont's, through the original's import */
 #define BF_BlastText                                                                         \
-    ORIG(int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int), 0x101120b6)
+    ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
 
 #define HSL I(void *, ISO_HSL)
 #define APP I(void *, ISO_APP)

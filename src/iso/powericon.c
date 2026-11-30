@@ -3,12 +3,13 @@
 #include "iso_core.h"
 #include "power.h"
 #include "powericon.h"
+#include "imports.h"
 
 #define HSL I(uint32_t, 0x181e)
-#define sprite_send ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t, void *), 0x100f48bc)
-#define sprite_post ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t, void *), 0x100f48ce)
-#define sprite_level ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t), 0x100f48d4)
-#define sprite_process ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x100f48da)
+#define sprite_send ((void(__stdcall *)(uint32_t, uint32_t, int32_t, void *))imp_SpriteSendMessage)
+#define sprite_post ((void(__stdcall *)(uint32_t, uint32_t, int32_t, void *))imp_SpritePostMessage)
+#define sprite_level ((void(__stdcall *)(uint32_t, uint32_t, int32_t))imp_SpriteSetLevel)
+#define sprite_process ((void(__cdecl *)(uint32_t, uint32_t, int32_t))imp_SpriteSetProcessMsgs)
 
 /* 0x100f306f */
 void __cdecl power_tick_of(uint32_t id)

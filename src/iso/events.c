@@ -8,15 +8,17 @@
 #include "filelist.h"
 #include "sdlexec.h"
 #include "events.h"
+#include "aigroup.h"
+#include "ailists.h"
+#include "unitorder.h"
+#include "crt.h"
 
-#define g_qsort ORIG(void(__cdecl *)(void *, size_t, size_t, void *), 0x100f57d0)
-#define g_strncmp ORIG(int(__cdecl *)(const char *, const char *, size_t), 0x100f6b20)
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define g_strcat ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)
-#define ai_player_active ORIG(int(__cdecl *)(int), 0x100e2df0)
-#define ai_player_hold ORIG(void(__cdecl *)(int, int), 0x100e48de)
-#define ai_group_done ORIG(void(__cdecl *)(int), 0x100e4969)
-#define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
+#define g_qsort crt_qsort
+#define g_strncmp crt_strncmp
+#define g_strcpy crt_strcpy
+#define g_strcat crt_strcat
+#define ai_player_active ((int(__cdecl *)(int))(void *)&player_is_ai)
+#define unit_set_anim ((void(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_order)
 
 #define S(addr) ((const char *)ORIG_PTR(addr))
 #define NREC I(uint16_t, 0xc2e9)

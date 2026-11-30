@@ -3,15 +3,16 @@
 #include "iso_core.h"
 #include "netbatch.h"
 #include "netleave.h"
+#include "playerset.h"
+#include "combat.h"
+#include "imports.h"
 
-#define dp_num_players ORIG(uint32_t(__cdecl *)(uint32_t), 0x1011206e)
-#define dp_destroy_player_remote ORIG(uint32_t(__cdecl *)(uint32_t, int32_t), 0x10112056)
-#define dp_destroy_player_remote_client ORIG(uint32_t(__cdecl *)(uint32_t, int32_t), 0x1011207a)
-#define net_ordinal_27 ORIG(uint32_t(__cdecl *)(uint32_t, int, int), 0x1011204a)
-#define run_msg ORIG(int(__cdecl *)(uint32_t, void *), 0x100f48ec) /* RtRunMsg */
-#define unit_kill ORIG(void(__cdecl *)(uint32_t, int, int, int), 0x1000f5e5)
-#define fn_100562e2 ORIG(void(__cdecl *)(int, uint32_t), 0x100562e2)
-#define player_left ORIG(uint32_t(__cdecl *)(int32_t), 0x10041406)
+#define dp_num_players ((uint32_t(__cdecl *)(uint32_t))imp_DPGetNumPlayers)
+#define dp_destroy_player_remote ((uint32_t(__cdecl *)(uint32_t, int32_t))imp_DPDestroyPlayerRemote)
+#define dp_destroy_player_remote_client ((uint32_t(__cdecl *)(uint32_t, int32_t))imp_DPDestroyPlayerRemoteClient)
+#define net_ordinal_27 ((uint32_t(__cdecl *)(uint32_t, int, int))imp_DSPauseAudio)
+#define run_msg ((int(__cdecl *)(uint32_t, void *))imp_RtRunMsg) /* RtRunMsg */
+#define player_left ((uint32_t(__cdecl *)(int32_t))(void *)&net_player_left)
 #define NF(p) I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7)
 #define TIMEOUT(p) I(int16_t, (p) * ISO_PLAYER_SIZE + 0x2fc5)
 #define READY I(int32_t, 0x1b17)
@@ -78,7 +79,7 @@ uint32_t __cdecl net_player_left(int32_t player)
             if (!I(uint8_t, 0xd90f))
                 end_game();
             else
-                fn_100562e2(LOCAL != p, 0);
+                game_over(LOCAL != p, 0);
         } else if (I(uint8_t, 0x180) && I(uint8_t, 0xd916) == (uint32_t)p) {
             for (int32_t i = 0; i < PLAYERS; i++) {
                 uint16_t f = NF(i);

@@ -3,14 +3,15 @@
 #include "iso_core.h"
 #include "combat.h"
 #include "damage.h"
+#include "vision.h"
+#include "netbatch.h"
+#include "unitrel.h"
+#include "vecscore.h"
+#include "playerinfo.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define players_allied ORIG(int(__cdecl *)(uint16_t, uint16_t), 0x100d25a3)
-#define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
-#define score_unit_lost ORIG(void(__cdecl *)(uint32_t, uint8_t, uint8_t), 0x1007e870)
-#define reveal_around ORIG(void(__cdecl *)(int, int, uint32_t, int, uint32_t, uint16_t, int), 0x10090223)
+#define score_unit_lost ((void(__cdecl *)(uint32_t, uint8_t, uint8_t))(void *)&score_unit_killed)
 #define unit_remove unit_kill
-#define net_unit_hit ORIG(int(__cdecl *)(uint32_t, char), 0x10034aef)
 
 #define EFFECT_TYPE(e) P(uint8_t *, I(uint8_t *, 0xd6db) + (e) * 0x44, 0x16)
 /* a weapon's armour piercing */
@@ -51,7 +52,7 @@ void __cdecl unit_take_damage(uint8_t *u, uint32_t attacker, int16_t percent)
     P(int16_t, u, 0xd6) = (int16_t)(P(int16_t, u, 0xd6) - (int16_t)(loss / 100));
     if (P(int16_t, u, 0xd6) >= 1) {
         if (I(int, 0x175) && I(int, 0x148))
-            net_unit_hit(P(uint16_t, u, 0x1cb), 0);
+            net_batch_health(P(uint16_t, u, 0x1cb), 0);
         unit_hit(P(uint16_t, u, 0x1cb));
         return;
     }
@@ -60,7 +61,7 @@ void __cdecl unit_take_damage(uint8_t *u, uint32_t attacker, int16_t percent)
         score_unit_lost(P(uint32_t, u, U_CLASS), P(uint8_t, u, U_PLAYER), (uint8_t)attacker);
         P(uint32_t, u, U_FLAGS) |= 0x40000000;
     }
-    reveal_around(P(int16_t, u, U_X), P(int16_t, u, U_Y), attacker,
+    iso_reveal(P(int16_t, u, U_X), P(int16_t, u, U_Y), attacker,
                   P(int32_t, P(uint8_t *, u, 0x32), 0x74) < 4 ? 2 : 5, 0xffffffff, 0, 0);
     if (P(uint8_t, u, 0x148) != 'L' && P(uint8_t, u, 0x148) != ' ') {
         unit_remove(P(uint16_t, u, 0x1cb), 0x20, 1, 0);

@@ -9,9 +9,11 @@
 #include "unitorder.h"
 #include "patrol.h"
 #include "unitheal.h"
+#include "flight.h"
+#include "netsellin.h"
+#include "healthbar.h"
 
-#define health_bar ORIG(void(__cdecl *)(uint32_t, int32_t), 0x1004ebe6)
-#define net_health ORIG(void(__cdecl *)(uint32_t), 0x1003d00d)
+#define health_bar ((void(__cdecl *)(uint32_t, int32_t))(void *)&unit_health_bar)
 #define HW(u, off) (((uint32_t)(uintptr_t)(u) & 0xffff0000) | P(uint16_t, u, off))
 
 /* 0x100dbdae: a unit of types 0-7 whose pose (+0x147) is the one for its direction
@@ -27,10 +29,10 @@ void __cdecl unit_rest_heal(uint8_t *u)
     P(int16_t, u, 0xd6)++;
     health_bar(HW(u, 0x395), 0);
     if (I(int32_t, 0x175) && unit_is_local_u(u))
-        net_health(HW(u, 0x395));
+        net_send_unit_state(HW(u, 0x395));
 }
 
-#define aircraft_halt ORIG(void(__cdecl *)(uint32_t), 0x1008a1e1)
+#define aircraft_halt ((void(__cdecl *)(uint32_t))(void *)&flight_release)
 
 /* 0x100dbe86: unit `id` halts (in a network game only its owner does this). A hovercraft
  * (kinds 0x30-0x37) stops through 0x1008a1e1 and, in a network game, tells the others.

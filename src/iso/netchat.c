@@ -4,11 +4,13 @@
 #include "iso_core.h"
 #include "intfwave.h"
 #include "netchat.h"
+#include "crt.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define g_strcat ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)
-#define g_strncpy ORIG(char *(__cdecl *)(char *, const char *, uint32_t), 0x100f5430)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define g_strcpy crt_strcpy
+#define g_strcat crt_strcat
+#define g_strncpy crt_strncpy
 #define LINE(i) (g_iso + 0xa22 + (int8_t)(i) * 0xc0)
 #define LAST I(int8_t, 0x1abf)  /* the newest line */
 #define FIRST I(int8_t, 0x1abe) /* the oldest line shown */

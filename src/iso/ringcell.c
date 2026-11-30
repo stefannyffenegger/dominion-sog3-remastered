@@ -2,10 +2,10 @@
 #include "iso_core.h"
 #include "ringcell.h"
 #include "ringinit.h"
+#include "vecscore.h"
+#include "crt.h"
 
 #define TMP_CELL(k) P(int32_t, (uint8_t *)ORIG_PTR(0x10180ce8), (k) * 8)
-#define vector_to ORIG(void(__cdecl *)(float *, float *, float *), 0x1007e720)
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
 /* 0x100dd34c: the cell of (*x, *y), moved to its tile; 0 when among the first `count` kept */
 int32_t __cdecl ring_add(int32_t *x, int32_t *y, int32_t count)
@@ -29,7 +29,7 @@ int32_t __cdecl ring_clear(int32_t x, int32_t y, int32_t cx, int32_t cy, int32_t
 int32_t __cdecl ring_fix(int32_t *x, int32_t *y, int32_t cx, int32_t cy, int32_t r)
 {
     float a[2] = {(float)*x, (float)*y}, b[2] = {(float)cx, (float)cy}, v[2];
-    vector_to(a, b, v);
+    vec_direction(a, b, v);
     long double ady = (long double)a[1] - b[1], adx = (long double)a[0] - b[0];
     crt_sqrt((double)(ady * ady + adx * adx));
     volatile float t = 4.0f;

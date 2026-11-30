@@ -17,6 +17,8 @@
 #include "unitsettarget.h"
 #include "netstatein.h"
 #include "playerinfo.h"
+#include "crt.h"
+#include "imports.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[(k) & 0xffff])
 
@@ -131,8 +133,8 @@ void __cdecl unit_set_flag_2a(uint8_t *u, uint8_t v)
     P(uint8_t, u, 0x2a) = v;
 }
 
-#define g_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
-#define BF_BlastText ORIG(int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int), 0x101120b6)
+#define g_rand crt_rand
+#define BF_BlastText ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
 
 /* IsoBlastText: draws string `text` with the font resource `font` into `dib`, in colour set
  * 1 or 2 (0x101460f8, 0x101450f8; anything else none) */

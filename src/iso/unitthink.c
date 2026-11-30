@@ -10,6 +10,33 @@
 #include "sector.h"
 #include "plantexit.h"
 #include "unitthink.h"
+#include "objects.h"
+#include "unitdelete.h"
+#include "footprint.h"
+#include "aievent.h"
+#include "carry.h"
+#include "sound.h"
+#include "unitstepmove.h"
+#include "pathstart.h"
+#include "unitstepto.h"
+#include "intfwave.h"
+#include "misc.h"
+#include "status.h"
+#include "step.h"
+#include "orders2.h"
+#include "unitbusy.h"
+#include "weapons.h"
+#include "effecthit.h"
+#include "virus.h"
+#include "eject.h"
+#include "combat.h"
+#include "unitrange.h"
+#include "unitorder.h"
+#include "unitpose.h"
+#include "unit.h"
+#include "mainplant.h"
+#include "playerinfo.h"
+#include "imports.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
@@ -17,51 +44,16 @@
 #define F3E (P(uint32_t, u, 0x3e))
 #define TYPEFN(type, slot) (*(void **)ORIG_PTR(0x101545bc + (type) * 0x44 + (slot)))
 
-#define unit_order ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_sector_update ORIG(void(__cdecl *)(uint32_t, int, int), 0x1000a474)
-#define unit_kill ORIG(void(__cdecl *)(uint32_t, int, int, int), 0x1000f5e5)
-#define IsoDeleteUnit ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, uint32_t), 0x100ab4aa)
-#define IsoAddObject ORIG(int32_t(__stdcall *)(uint8_t *, int, int, int, int, int, int), 0x100aca6e)
-#define unit_busy ORIG(int(__cdecl *)(uint32_t), 0x100e8836)
-#define unit_effects_clear ORIG(void(__cdecl *)(uint32_t), 0x1006d516)
-#define fn_1006a5c1 ORIG(void(__cdecl *)(uint32_t), 0x1006a5c1)
-#define fn_100d979f ORIG(int(__cdecl *)(uint32_t, int, int32_t, int32_t, int), 0x100d979f)
-#define dest_release ORIG(int32_t(__cdecl *)(uint32_t, int32_t), 0x100be4d2)
-#define SpriteHitDetect ORIG(int(__stdcall *)(void *, void *, int, int, int), 0x100f49be)
-#define fn_100bca4c ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bca4c)
-#define path_start ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, int32_t), 0x100b5897)
-#define path_turn                                                                            \
-    ORIG(uint32_t(__cdecl *)(uint32_t, char, int16_t, uint8_t, uint8_t, uint8_t *, int, void *, void *), 0x100e4c70)
-#define DebugStr ORIG(void(__cdecl *)(const char *, ...), 0x100f492e)
-#define unit_action_done ORIG(void(__cdecl *)(uint32_t), 0x10030d7d)
-#define path_plan                                                                            \
-    ORIG(int(__cdecl *)(uint32_t, int16_t, int16_t, uint8_t, uint8_t, uint8_t, int16_t, uint8_t, int,     \
-                        char *, int, int16_t *, int *),                                                     \
-         0x100e5c00)
-#define path_step                                                                            \
-    ORIG(int(__cdecl *)(uint32_t, int, int16_t *, int16_t *, int16_t *, int16_t *, int16_t *), 0x100e6328)
+#define fn_1006a5c1 ((void(__cdecl *)(uint32_t))(void *)&unit_emp_recover)
+#define SpriteHitDetect ((int(__stdcall *)(void *, void *, int, int, int))imp_SpriteHitDetect)
+#define DebugStr ((void(__cdecl *)(const char *, ...))imp_DebugStr)
 
-#define unit_set_flag_2a ORIG(void(__cdecl *)(uint8_t *, uint8_t), 0x100a2200)
-#define unit_guard ORIG(int(__cdecl *)(uint32_t), 0x100e80fa)
-#define unit_dying ORIG(void(__cdecl *)(uint32_t), 0x100e83f5)
-#define unit_set_d6f9 ORIG(void(__cdecl *)(uint32_t, int), 0x100e8f48)
-#define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
-#define unit_voice ORIG(int(__cdecl *)(uint8_t *, int, int, int), 0x1001b5ec)
-#define general_sound ORIG(int(__cdecl *)(int, int16_t, int16_t, int, int), 0x1001bbfc)
-#define player_announce ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x1005810f)
-#define unit_buildup_set ORIG(int32_t(__cdecl *)(uint32_t, int32_t), 0x10076d00)
-#define player_replace_d6cb ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1005ab95)
-#define player_replace_d6f9 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1005acf2)
-#define status_text ORIG(int(__cdecl *)(const char *, int), 0x10053ef5)
-#define IsoUpdateFootprint ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t), 0x100ef91a)
+#define unit_guard ((int(__cdecl *)(uint32_t))(void *)&unit_exit_plant)
+#define unit_dying ((void(__cdecl *)(uint32_t))(void *)&unit_in_plant)
+#define IsoUpdateFootprint ((int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t))(void *)&IsoUpdateFootprintC)
 #define STEP_DX G(int32_t, 0x10118b20)
 #define STEP_DY G(int32_t, 0x10118b24)
-#define fn_100d9ead ORIG(int(__cdecl *)(uint32_t, int32_t *, int), 0x100d9ead)
-#define carried_follow ORIG(void(__cdecl *)(uint32_t), 0x100bdbeb)
-#define path_move                                                                            \
-    ORIG(int(__cdecl *)(int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int32_t *, int32_t *), \
-         0x100e64f3)
+#define fn_100d9ead ((int(__cdecl *)(uint32_t, int32_t *, int))(void *)&unit_aim_target)
 #define TURN5E0(a, b) (*((const uint8_t *)ORIG_PTR(0x1015b5e0) + (a) * 8 + (b)))
 #define TURN5A0(a, b) (*((const int8_t *)ORIG_PTR(0x1015b5a0) + (a) * 8 + (b)))
 #define TURN620(a, b) (*((const int8_t *)ORIG_PTR(0x1015b620) + (a) * 8 + (b)))
@@ -78,8 +70,8 @@ static void patrol_turn(uint32_t unit, uint8_t *u)
     }
     int32_t t40, t44;
     unit_order(unit,
-               path_turn(unit, (char)P(uint8_t, u, 0x147), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
-                         P(uint8_t, u, 0x7a), u + 0x7b, 1, &t40, &t44),
+               unit_pose(unit, (char)P(uint8_t, u, 0x147), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
+                         P(uint8_t, u, 0x7a), u + 0x7b, 1, (uint8_t *)&t40, (int32_t *)&t44),
                1, 0);
     P(uint8_t, u, 0x7b) = P(uint8_t, u, 0x79);
     F = (F & 0xbfffffff) | (uint32_t)(t44 & 1) << 30;
@@ -106,7 +98,7 @@ void __cdecl unit_think(uint32_t unit)
     if (P(uint8_t, u, 0x158))
         goto L4ffb;
     if ((F3E >> 22 & 1) || P(uint8_t, u, 0x148) == 0x4c) {
-        IsoDeleteUnit(g_iso, unit & 0xffff, ~(F3E >> 17) & 1);
+        IsoDeleteUnitC(g_iso, unit & 0xffff, ~(F3E >> 17) & 1);
         return;
     }
     if (I(int32_t, 0x175) && P(int16_t, u, 0x113) > 0 && P(int16_t, VEC(P(int16_t, u, 0x113)), 0xe) == -2 &&
@@ -115,7 +107,7 @@ void __cdecl unit_think(uint32_t unit)
     if (P(uint8_t, u, 0x148) == 0x52) {
         unit_order(unit, 0, 1, 0);
         F &= 0xffffefff;
-        IsoAddObject(g_iso, 0x122, P(int16_t, u, 0x52) - 0x20, P(int16_t, u, 0x54) - 0x10, 0, 0, 2);
+        IsoAddObjectC(g_iso, 0x122, P(int16_t, u, 0x52) - 0x20, P(int16_t, u, 0x54) - 0x10, 0, 0, 2);
         unit_sector_update(unit, 1, 1);
         if (F3E >> 28 & 1)
             unit_set_action(unit, 0x3b, 1, 0);
@@ -146,7 +138,7 @@ void __cdecl unit_think(uint32_t unit)
             P(int16_t, VEC(P(int16_t, u, 0x11b)), 0xe) <= 0)
             at_end = 1;
         if (P(int16_t, u, 0x113) <= 0 && at_end &&
-            fn_100d979f(unit, 0x20, P(int16_t, u, 0x70), P(int16_t, u, 0x72), 1)) {
+            unit_near(unit, 0x20, P(int16_t, u, 0x70), P(int16_t, u, 0x72), 1)) {
             ((void(__cdecl *)(uint32_t, int, int))TYPEFN(P(int32_t, u, 0xc), 0x3c))(unit, (F3E >> 18 & 1) ? 0x10 : 0xb, 1);
             F3E &= 0xfffbffff;
         }
@@ -162,7 +154,7 @@ void __cdecl unit_think(uint32_t unit)
                     P(int16_t, u, 0x113) <= 0) {
                     P(int16_t, u, 0x113) = 0;
                     if (F >> 16 & 1) {
-                        fn_100bca4c(unit, hi(u, P(uint16_t, u, 0x17d)));
+                        unit_enter_building(unit, hi(u, P(uint16_t, u, 0x17d)));
                         unit_kill(unit & 0xffff, 0x20, 1, 1);
                     } else {
                         unit_order(hi(u, P(uint16_t, u, 0x17d)), 0x48, 1, 0);
@@ -208,8 +200,8 @@ void __cdecl unit_think(uint32_t unit)
         if (P(uint8_t, u, 0x79) == P(uint8_t, u, 0x7a)) {
             int32_t t2c, t30;
             unit_order(unit,
-                       path_turn(unit, (char)P(uint8_t, u, 0x147), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
-                                 P(uint8_t, u, 0x7a), u + 0x7b, 0, &t2c, &t30),
+                       unit_pose(unit, (char)P(uint8_t, u, 0x147), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
+                                 P(uint8_t, u, 0x7a), u + 0x7b, 0, (uint8_t *)&t2c, &t30),
                        1, 0);
             P(uint8_t, u, 0x7b) = P(uint8_t, u, 0x79);
             F &= 0xbfffffff;
@@ -253,10 +245,10 @@ void __cdecl unit_think(uint32_t unit)
     P(uint16_t, u, 0x145) = P(uint16_t, P(uint8_t *, u, 0x163), 0xc + P(uint8_t, u, 0x157) * 2);
     if ((F >> 24 & 1) && !(F >> 30 & 1)) {
         int next;
-        P(int16_t, UNIT(unit & 0xffff), 0x123) = (int16_t)path_plan(
+        P(int16_t, UNIT(unit & 0xffff), 0x123) = (int16_t)path_steps_to(
             unit, P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(uint8_t, u, 0x79), P(uint8_t, u, 0x7a),
             P(uint8_t, u, 0x147), P(int16_t, u, 0x113), P(uint8_t, u, 0x15a), P(uint8_t, u, 0x158),
-            P(char *, u, 0x163), P(int16_t, u, 0x123), (int16_t *)(u + 0x127), &next);
+            P(const uint8_t *, u, 0x163), P(int16_t, u, 0x123), (int16_t *)(u + 0x127), &next);
         path_step(unit, next, (int16_t *)(u + 0x123), (int16_t *)(u + 0x127), (int16_t *)(u + 0x133),
                   (int16_t *)(u + 0x12b), (int16_t *)(u + 0x12f));
         F &= 0xfeffffff;
@@ -302,8 +294,8 @@ void __cdecl unit_think(uint32_t unit)
         } else if (P(int16_t, u, 0x113) > 0 && !P(uint8_t, u, 0x148) && P(uint8_t, u, 0x7d) != 8) {
             int32_t t38, t3c;
             unit_order(unit,
-                       path_turn(unit, (char)P(uint8_t, u, 0x147), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
-                                 P(uint8_t, u, 0x7a), u + 0x7b, 0, &t38, &t3c),
+                       unit_pose(unit, (char)P(uint8_t, u, 0x147), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
+                                 P(uint8_t, u, 0x7a), u + 0x7b, 0, (uint8_t *)&t38, &t3c),
                        1, 0);
             P(uint8_t, u, 0x7b) = P(uint8_t, u, 0x7a);
             P(uint8_t, u, 0x79) = P(uint8_t, u, 0x7b);
@@ -423,7 +415,7 @@ void __cdecl unit_think(uint32_t unit)
         }
         break;
     case 0x51:
-        IsoAddObject(g_iso, 0x123, P(int16_t, u, 0x52) - 0x20, P(int16_t, u, 0x54) - 0x10, 0, 0, 2);
+        IsoAddObjectC(g_iso, 0x123, P(int16_t, u, 0x52) - 0x20, P(int16_t, u, 0x54) - 0x10, 0, 0, 2);
         status_text(0, 0);
         unit_vanish(unit);
         unit_order(unit, 0x4d, 1, 0);

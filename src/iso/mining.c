@@ -10,11 +10,11 @@
 #include "intfwave.h"
 #include "radarmap.h"
 #include "mining.h"
+#include "aievent.h"
+#include "structshow.h"
 
 #define MSG ((uint32_t *)ORIG_PTR(0x101572c0))
 #define TYPE_VALUE(u, off) P(uint32_t, P(uint8_t *, I(uint8_t *, 0x18ec), 0), (off) + P(int32_t, I(uint8_t *, 0x18ec), 0x2c) * P(int32_t, u, 0xc) * 4)
-#define unit_set_mode ORIG(void(__cdecl *)(uint32_t, int), 0x100ed2ba)
-#define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
 
 /* 0x100a36d6: a building's output: `max` scaled by its health (+0xd6 of its maximum, rounded
  * to a double as in the original) and by its grid's spare power (100 minus the used
@@ -126,7 +126,7 @@ int32_t __cdecl refinery_mine(uint32_t unit)
         MSG[2] = 5;
         MSG[3] = 0;
         SpriteSendMessage(I(void *, 0x181e), P(void *, w, 0), 4, MSG);
-        unit_set_mode(unit, 2);
+        structure_show(unit, 2);
         radar_plot_object(w, 1, 1);
         if (!I(int32_t, 0x175) && I(int32_t, ISO_HAVE_SPRITES))
             ai_event(P(uint8_t, u, 0x14), 0xe, unit & 0xffff, 0);

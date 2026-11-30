@@ -5,8 +5,9 @@
 #include "iso_core.h"
 #include "mapedit.h"
 #include "tilelib.h"
+#include "crt.h"
 
-#define g_memmove ORIG(void *(__cdecl *)(void *, const void *, size_t), 0x100f5bd0)
+#define g_memmove memmove
 
 #define ISO_MASKS 0x18f4     /* per mask: its data */
 #define ISO_MASK_DATA 0x1920

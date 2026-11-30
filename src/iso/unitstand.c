@@ -8,14 +8,16 @@
 #include "unitstand.h"
 #include "waypoints.h"
 #include "pathrelease.h"
+#include "flight.h"
+#include "ringstart.h"
+#include "unitsettarget.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 #define NET I(int32_t, 0x175)
 #define S193(u) P(uint16_t, u, 0x193)
-#define fn_1008a1e1 ORIG(void(__cdecl *)(uint32_t), 0x1008a1e1)
-#define fn_100c6bd6 ORIG(int32_t(__cdecl *)(uint32_t, int32_t), 0x100c6bd6)
-#define fn_100dcabd ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
-#define fn_100dd5db ORIG(void(__cdecl *)(uint32_t), 0x100dd5db)
+#define fn_1008a1e1 ((void(__cdecl *)(uint32_t))(void *)&flight_release)
+#define fn_100c6bd6 ((int32_t(__cdecl *)(uint32_t, int32_t))(void *)&unit_stance_set)
+#define fn_100dcabd ((void(__cdecl *)(uint32_t, uint32_t))(void *)&unit_set_target)
 
 /* 0x100db98e: unit `id` stops attacking. Hovercraft use 0x1008a1e1. A structure of types
  * 0x50-0x87 that this unit was the attacker of forgets it (+0x18b); with `clear` the target
@@ -56,7 +58,7 @@ void __cdecl unit_end_attack(uint32_t id, int32_t clear)
     unit_set_action(id, (S193(u) >> 2 & 1) ? 0x1f : 0x1e, 1, 0);
     if (P(int32_t, u, 0xc) >= 0x2c && P(int32_t, u, 0xc) <= 0x2f && (!NET || unit_is_local(id)))
         fn_100c6bd6(id, 3);
-    fn_100dd5db(id & 0xffff);
+    unit_free_links(id & 0xffff);
 }
 
 /* 0x100dbcbb: unit `id` stops going for its target: a unit in a hold or chase

@@ -4,11 +4,13 @@
 #include "shade.h"
 #include "tilelib.h"
 #include "tiletools.h"
+#include "crt.h"
+#include "imports.h"
 
-#define tile_merge ORIG(void(__cdecl *)(void *, void *, uint32_t, uint32_t, int, int, uint32_t, uint32_t), 0x100f49e8)
-#define dib_free ORIG(void(__stdcall *)(void *), 0x100f49ee)
-#define g_strdup ORIG(char *(__cdecl *)(const char *), 0x100f72e0)
-#define g_strstr ORIG(char *(__cdecl *)(const char *, const char *), 0x100f6aa0)
+#define tile_merge ((void(__cdecl *)(void *, void *, uint32_t, uint32_t, int, int, uint32_t, uint32_t))imp_SpriteTileMerge)
+#define dib_free ((void(__stdcall *)(void *))imp_SpriteDibFree)
+#define g_strdup crt_strdup
+#define g_strstr crt_strstr
 
 /* 0x1004f45a: draws tile `tile` (of the tile list +0xd755) at (x, y) into sprite `res`
  * (loaded; its +0x10 bit 6 set), or with `clear` clears the sprite. 0 when the sprite or

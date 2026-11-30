@@ -15,6 +15,7 @@
 #include "targets.h"
 #include "unitinfo.h"
 #include "aitask2.h"
+#include "debugtime.h"
 
 #define TASKS G(uint8_t *, 0x1018b600)
 #define AI G(uint8_t *, 0x1018b604)
@@ -27,8 +28,6 @@
 #define PLAYER(p, type, off) P(type, AI, (p) * 0x143 + (off))
 #define HOME_SQUAD(p) PLAYER(p, int16_t, 0x135)
 
-#define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define ai_timing_log ORIG(void(__cdecl *)(int, const char *, uint32_t), 0x1009626b)
 
 /* 0x100638c3: an attack task for the player against squad `threat` (-1: none; its target
  * +0x2c is taken), aimed at units of kind `kind` (0: the highest threat). -1 when one is
@@ -41,7 +40,7 @@ int32_t __cdecl task_new_attack(int32_t player, int32_t threat, int32_t kind, in
     char buf[0x1c];
     const char *name = kind ? unit_type_name(kind, buf) : (const char *)ORIG_PTR(0x1013fef0); /* "Highest Threat" */
     /* "CREATE ATTACK THREAT ORDER: Player %i, Target type %s threat group %i" */
-    debug_print(0x10, (const char *)ORIG_PTR(0x1013ff00), player, name, threat);
+    iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013ff00), player, name, threat);
     int32_t t = task_new(player, 8, 7, steps);
     if (t != -1) {
         TASK(t, 0x20) = 1;
@@ -128,7 +127,7 @@ int32_t __cdecl task_attack(int32_t t)
                 squad_attack_target(group, target);
                 TASK(t, 0x2c) = 6;
                 /* "THREAT engaged: Player %i Attack group %i (units %i), threat group %i,(units %i) " */
-                debug_print(0x10, (const char *)ORIG_PTR(0x1013ff6c), player, group, SQUAD_UNITS(group), threat,
+                iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013ff6c), player, group, SQUAD_UNITS(group), threat,
                             SQUAD_UNITS(threat));
             }
             if (PLAYER(player, int32_t, 0x6a) > 2 && TASK(t, 0x6c) == -1)
@@ -148,7 +147,7 @@ int32_t __cdecl task_attack(int32_t t)
                 threat = kind ? squad_pick_with((uint32_t)player, kind) : squad_pick_attack((uint32_t)player, 1, 0);
                 if (threat == -1) {
                     /* "THREAT EMPTY, INITIATING RETREAT of Attack Group %i: Player %i, threat group %i" */
-                    debug_print(0x10, (const char *)ORIG_PTR(0x1013fff0), group, player, threat);
+                    iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013fff0), group, player, threat);
                     SQUAD(group, 0x30) = -1;
                     squad_retreat(group);
                     TASK(t, 0x2c) = 5;
@@ -180,7 +179,7 @@ int32_t __cdecl task_attack(int32_t t)
             task_finish(t);
             unlink_escort(escort);
             /* "ALERT: Attack Order %i Cancelled after 300 engaged iterations." */
-            debug_print(0x10, (const char *)ORIG_PTR(0x10140044), t);
+            iso_debug_print(0x10, (const char *)ORIG_PTR(0x10140044), t);
         }
         ai_timing_log(0x10, (const char *)ORIG_PTR(0x10140084), start); /* "Attack Order (engaged) - " */
         return 1;
@@ -188,7 +187,7 @@ int32_t __cdecl task_attack(int32_t t)
     if (state == 5) {
         if ((uint32_t)SQUAD_UNITS(group) <= (uint32_t)SQUAD(group, 0x128)) {
             /* "ATTACK GROUP %i,  Player %i, (its threat group %i) reaches rendezvous" */
-            debug_print(0x10, (const char *)ORIG_PTR(0x101400a0), group, player, threat);
+            iso_debug_print(0x10, (const char *)ORIG_PTR(0x101400a0), group, player, threat);
             task_finish(t);
             squad_merge(HOME_SQUAD(player), group, 1);
             unlink_escort(escort);
@@ -209,7 +208,7 @@ int32_t __cdecl task_new_virus(int32_t player, int32_t kind, int32_t steps)
             return -1;
     char buf[0x1c];
     /* "CREATE IMPLANT VIRUS ORDER: Player %i, against type %s" */
-    debug_print(0x10, (const char *)ORIG_PTR(0x10140408), player, unit_type_name(kind, buf));
+    iso_debug_print(0x10, (const char *)ORIG_PTR(0x10140408), player, unit_type_name(kind, buf));
     int32_t t = task_new(player, 0x13, 7, steps);
     if (t != -1) {
         TASK(t, 0x20) = 1;
@@ -254,7 +253,7 @@ int32_t __cdecl task_virus(int32_t t)
             TASK(t, 0x2c) = 1;
             state = 1;
             /* "Implant Virus Order %i: Player %i. Engineer acquired " */
-            debug_print(0x10, (const char *)ORIG_PTR(0x10140440), t, player, eng);
+            iso_debug_print(0x10, (const char *)ORIG_PTR(0x10140440), t, player, eng);
         }
     }
     if (state == 1) {
@@ -297,7 +296,7 @@ int32_t __cdecl task_virus(int32_t t)
                 SQUAD(group, 0x2c) = target;
                 SQUAD(threat, 0x1c) = t;
                 /* "Implant Virus Order %i: Player %i. Target %i, group %i, acquired " */
-                debug_print(0x10, (const char *)ORIG_PTR(0x10140478), t, player, target, threat);
+                iso_debug_print(0x10, (const char *)ORIG_PTR(0x10140478), t, player, target, threat);
                 squad_go_to_target(group, eng);
                 ai_unit_infect((uint32_t)TARGET(eng, 0x20), (uint32_t)TARGET(target, 0x20));
                 TASK(t, 0x2c) = 6;
@@ -307,13 +306,13 @@ int32_t __cdecl task_virus(int32_t t)
     if (state == 6) {
         if (eng == -1 || TARGET(eng, 0x24) != 4) {
             /* "Implant Virus Order %i: Player %i. No more engineer. Mission Complete" */
-            debug_print(0x10, (const char *)ORIG_PTR(0x101404bc), t, player);
+            iso_debug_print(0x10, (const char *)ORIG_PTR(0x101404bc), t, player);
             squad_retreat(group);
             squad_merge(home, group, 1);
             task_finish(t);
         } else if (threat == -1 || target == -1) {
             /* "Implant Virus Order %i: Player %i. Target Lost. Mission Complete" */
-            debug_print(0x10, (const char *)ORIG_PTR(0x10140504), t, player);
+            iso_debug_print(0x10, (const char *)ORIG_PTR(0x10140504), t, player);
             TARGET(eng, 0x18) = -1;
             squad_retreat(group);
             squad_take(eng, engineers);

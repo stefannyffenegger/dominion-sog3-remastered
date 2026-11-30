@@ -2,9 +2,10 @@
  * unit, a unit's facing, a new building's ids, a unit's AI state and a unit's order, sent to the other players. */
 #include "iso_core.h"
 #include "netunitmsg.h"
+#include "sector.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define unit_is_local ORIG(int(__cdecl *)(uint32_t), 0x10010a60)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define MSG_NEW_UNIT 0xc22
 #define MSG_ORDER 0xc2c
 #define MSG_FACE 0xc34

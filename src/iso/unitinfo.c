@@ -18,10 +18,12 @@
 #include "weapons.h"
 #include "orders2.h"
 #include "unitinfo.h"
+#include "unitrange.h"
+#include "crt.h"
 
 #define TYPE_TABLE I(uint8_t *, 0x18ec) /* +0 the values, +0x2c values per type */
 #define RES_TABLE I(uint8_t *, 0x197c)  /* the same layout, by kind */
-#define orig_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
+#define orig_rand crt_rand
 
 static uint8_t *unit_ptr(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
 
@@ -120,7 +122,6 @@ char *__cdecl ai_squad_kind_name(uint32_t v, char *out)
     return name_of(v, out, n, 0xb, 0x10153a68);
 }
 
-#define can_attack ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x100d9855)
 
 /* 0x1009e5d8: the unit's attack target (+0x18b) if it can still attack it, else 0 (only the
  * low 16 bits count) */
@@ -131,7 +132,7 @@ uint32_t __cdecl unit_valid_target(uint32_t unit)
     uint8_t *u = unit_ptr(unit);
     if (!P(uint16_t, u, 0x18b))
         return 0;
-    uint32_t r = can_attack(unit, ((uint32_t)(uintptr_t)u & 0xffff0000) | P(uint16_t, u, 0x18b));
+    uint32_t r = unit_in_range(unit, ((uint32_t)(uintptr_t)u & 0xffff0000) | P(uint16_t, u, 0x18b));
     if (!r)
         return 0;
     return (r & 0xffff0000) | P(uint16_t, unit_ptr(unit), 0x18b);

@@ -40,7 +40,7 @@ void __cdecl IsoActivateSelectionMode(uint8_t *iso, int mode, uint32_t a, uint32
     }
     if (mode == 1010 && HOOK)
         HOOK(0, 0, 0, 0, 0, 3000);
-    HOOK = (click_hook)ORIG_PTR(handlers[k]);
+    HOOK = (click_hook)FN(handlers[k]);
     if (mode != 1000 && mode != 1050)
         HOOK(0, 0, 0, a, b, 2000);
 }

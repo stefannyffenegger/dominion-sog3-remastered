@@ -5,10 +5,13 @@
 #include "iso_core.h"
 #include "mainloop.h"
 #include "netpause.h"
+#include "netflags.h"
+#include "movement.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define net_delay_ticks ORIG(int32_t(__cdecl *)(void), 0x1003f390)
-#define clock_resume ORIG(uint32_t(__cdecl *)(void), 0x1008ce4e)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define net_delay_ticks ((int32_t(__cdecl *)(void))(void *)&net_delay)
+#define clock_resume ((uint32_t(__cdecl *)(void))(void *)&paused_clock)
 #define CS_PAUSE ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bcc0))
 #define CS_NET ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
 #define LOCKS I(int32_t, 0xd813)

@@ -2,9 +2,9 @@
  * distance in the unit's +0xc2. */
 #include "iso_core.h"
 #include "unitrange.h"
+#include "crt.h"
 
 #define UNIT(id) (I(uint8_t **, ISO_UNITS)[(id) & 0xffff])
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 #define WEAPON_RANGE(u)                                                                      \
     P(int32_t, P(uint8_t *, I(uint8_t *, 0x1990), 0),                                        \
       P(int32_t, I(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4 + 4)

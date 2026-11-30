@@ -5,12 +5,12 @@
 #include "unitdelta.h"
 #include "unitpose.h"
 #include "unitstepto.h"
+#include "sector.h"
 
 #define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define NEXT(k) P(int16_t, NODE(k), 0xe)
 #define ANIM(u, a) (P(uint8_t *, u, 0x15f) + (a) * 44)
 #define TURN_NEEDED(d, n) G(int8_t, 0x1015b620 + (d) + (n) * 8)
-#define counts_as_step ORIG(int32_t(__cdecl *)(uint32_t), 0x10010ab0)
 
 static int32_t iabs(int32_t v)
 {
@@ -90,7 +90,7 @@ int32_t __cdecl path_steps_to(uint32_t id, uint32_t x_, uint32_t y_, uint32_t di
         sy += dy;
         *frames += n;
         act = (uint8_t)unit_pose(id, act, (uint16_t)k, dir, next, &facing, 0, &phase, &moving);
-        if (counts_as_step(act))
+        if (action_counts(act))
             count++;
         rec = ANIM(u, act);
         cycle = (int8_t)rec[0];

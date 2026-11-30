@@ -2,6 +2,11 @@
  * ported yet: only network games reach it): the parts that run in every game. */
 #include "iso_core.h"
 #include "netflags.h"
+#include "debugtime.h"
+#include "msgbox.h"
+#include "netreceive.h"
+#include "crt.h"
+#include "imports.h"
 
 #define NET_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
 
@@ -49,13 +54,10 @@ int32_t __stdcall IsoGetNetworkPlay(uint8_t *iso)
 }
 
 #define MSG_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bb68))
-#define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
 /* the network code's message handler, not ported yet */
-#define net_handle_msg ORIG(uint32_t(__stdcall *)(uint8_t *, int32_t, uint32_t, uint32_t *, int32_t *), 0x100443d3)
-#define orig_memcpy ORIG(void *(__cdecl *)(void *, const void *, uint32_t), 0x100f5530)
-#define orig_memset ORIG(void *(__cdecl *)(void *, int, uint32_t), 0x100f4c10)
-#define debug_printf ORIG(void(__cdecl *)(int, const char *, ...), 0x10095e98)
-#define calc_crc32 ORIG(uint32_t(__cdecl *)(const void *, int32_t), 0x10112044) /* WAVEPLAY ordinal 48 */
+#define orig_memcpy memcpy
+#define orig_memset memset
+#define calc_crc32 ((uint32_t(__cdecl *)(const void *, int32_t))imp_calc_crc32) /* WAVEPLAY ordinal 48 */
 
 /* 0x10045c72: hands the received network messages to the game, up to 256 a call; when
  * starting or joining failed, says so and leaves the game. 1, or RtRunMsg's result */
@@ -96,8 +98,8 @@ int32_t __stdcall net_pump(uint8_t *iso)
             LeaveCriticalSection(MSG_LOCK);
         uint8_t *m = I(uint8_t *, 0x1ac7) + I(int32_t, 0x1ae9);
         int32_t ok;
-        net_handle_msg(iso, *(int32_t *)m, *(uint32_t *)(I(uint8_t *, 0x1ac7) + I(int32_t, 0x1ae9) + 6),
-                       (uint32_t *)(I(uint8_t *, 0x1ac7) + I(int32_t, 0x1ae9) + 10), &ok);
+        net_deliver(iso, *(int32_t *)m, *(uint32_t *)(I(uint8_t *, 0x1ac7) + I(int32_t, 0x1ae9) + 6),
+                       I(uint8_t *, 0x1ac7) + I(int32_t, 0x1ae9) + 10, (uint32_t *)&ok);
         if (!ok || !I(int32_t, 0x1ac7))
             break;
         if (I(int32_t, 0xd813))
@@ -162,7 +164,7 @@ int32_t __stdcall IsoInitCRCCheck(uint8_t *iso, int32_t which)
 void __stdcall IsoDebugScriptMessageProc(uint8_t *iso, int32_t starting)
 {
     g_iso = iso;
-    debug_printf(3, (const char *)ORIG_PTR(starting ? 0x10139cec : 0x10139d0c));
+    iso_debug_print(3, (const char *)ORIG_PTR(starting ? 0x10139cec : 0x10139d0c));
 }
 
 /* 0x100472cc */

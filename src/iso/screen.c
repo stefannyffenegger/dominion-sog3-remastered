@@ -6,11 +6,12 @@
 #include "view.h"
 #include "loop.h"
 #include "screen.h"
+#include "groupmove.h"
+#include "imports.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define order_move ORIG(void(__cdecl *)(int, int, uint32_t, int, uint32_t, int, int), 0x100b39aa)
 #define BF_BlastText                                                                         \
-    ORIG(int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int), 0x101120b6)
+    ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
 
 #define HSL I(void *, ISO_HSL)
 #define APP I(void *, ISO_APP)
@@ -70,7 +71,7 @@ void __stdcall IsoRadarClickPos(uint8_t *iso, int x, int y, int jump)
     if (!jump) {
         if (SELECTED_N(local) > 0) {
             DebugStr((const char *)ORIG_PTR(0x10118af8), SELECTED_N(local));
-            order_move((int)local, mx, (uint32_t)my, 2, 10, 0, I(int, 0xd797) == 0);
+            group_move((int)local, mx, (uint32_t)my, 2, 10, 0, I(int, 0xd797) == 0);
         }
         return;
     }

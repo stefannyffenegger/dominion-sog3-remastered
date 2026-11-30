@@ -8,16 +8,17 @@
 #include "sector.h"
 #include "combat.h"
 #include "unit.h"
+#include "flight.h"
+#include "vision.h"
+#include "unitcolor.h"
+#include "shade.h"
+#include "playerinfo.h"
+#include "unitorder.h"
+#include "unitsettarget.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define slot_offset ORIG(void(__cdecl *)(uint32_t, int16_t, int16_t *), 0x10091860)
-#define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
-#define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_set_target ORIG(void(__cdecl *)(uint16_t, uint16_t), 0x100dcabd)
-#define reveal_around ORIG(void(__cdecl *)(int, int, uint32_t, int, uint32_t, uint16_t, int), 0x10090223)
-#define turret_new ORIG(uint8_t *(__cdecl *)(uint32_t), 0x10085e60)
-#define sprite_recolour ORIG(void(__cdecl *)(void *, uint8_t, int32_t, int, int), 0x100b1ce0)
+#define unit_set_anim ((void(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_order)
+#define turret_new ((uint8_t *(__cdecl *)(uint32_t))(void *)&flight_alloc)
 #define sector_seen hotspot_entered
 #define unit_remove unit_kill
 
@@ -88,7 +89,7 @@ int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int1
         *cell |= 4;
         if (I(int, 0x175)) {
             int16_t off[4];
-            slot_offset(0, (int16_t)(P(uint32_t, u, U_FLAGS2) >> 10 & 3), off);
+            table_10150d68_get(0, (int16_t)(P(uint32_t, u, U_FLAGS2) >> 10 & 3), off);
             x = (int16_t)(off[0] + x);
             y = (int16_t)(off[2] + y);
         }
@@ -174,7 +175,7 @@ int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int1
     P(uint16_t, u, 0x18b) = 0;
     P(uint8_t, u, 0x198) = 2;
     if (!loaded && P(int32_t, u, U_CELL))
-        reveal_around(P(int16_t, u, U_X), P(int16_t, u, U_Y), P(uint8_t, u, U_PLAYER), 6, 0xffffffff, (uint16_t)id, 0);
+        iso_reveal(P(int16_t, u, U_X), P(int16_t, u, U_Y), P(uint8_t, u, U_PLAYER), 6, 0xffffffff, (uint16_t)id, 0);
     unit_sector_update(id, 1, !loaded);
     typedef void(__cdecl * PlacedHandler)(uint32_t, int);
     PlacedHandler placed = G(PlacedHandler, 0x101545ec + P(int32_t, u, U_ID_TYPE) * 0x44);
@@ -293,7 +294,7 @@ int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int1
             return -0x5a;
         I(uint32_t, 0x1858) = P(uint32_t, u, 0);
         if (I(int, 0x175))
-            sprite_recolour(P(void *, top, 4), (uint8_t)I(uint32_t, player * ISO_PLAYER_SIZE + 0x1ba2),
+            sprite_color_set(P(uint32_t, top, 4), (uint8_t)I(uint32_t, player * ISO_PLAYER_SIZE + 0x1ba2),
                             P(int32_t, u, U_ID_TYPE), 0, 0);
         SpriteReplaceCellRange(HSL, src, spr, P(uint16_t, u, 0x145), 0, 1);
         SpriteReplaceCellRange(HSL, src, P(void *, top, 4), P(uint16_t, u, 0x145), 0, 1);
@@ -346,10 +347,10 @@ void __cdecl unit_sector_update(uint32_t id, int16_t mode, int reveal)
             if (!((1u << (player & 0x1f)) & seen[sq])) {
                 if (!I(int, 0xd79f)) {
                     seen[sq] |= (uint8_t)(1u << (player & 0x1f));
-                    reveal_around(P(int16_t, u, U_X), P(int16_t, u, U_Y), player, 6, P(uint8_t, u, 0x79),
+                    iso_reveal(P(int16_t, u, U_X), P(int16_t, u, U_Y), player, 6, P(uint8_t, u, 0x79),
                                   (uint16_t)id, 0);
                 } else {
-                    reveal_around(P(int16_t, u, U_X), P(int16_t, u, U_Y), player, 6, 0xffffffff, (uint16_t)id, 0);
+                    iso_reveal(P(int16_t, u, U_X), P(int16_t, u, U_Y), player, 6, 0xffffffff, (uint16_t)id, 0);
                 }
             }
             P(int16_t, u, 0x19d) = (int16_t)sq;

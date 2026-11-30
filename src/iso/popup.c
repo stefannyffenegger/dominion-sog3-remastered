@@ -12,11 +12,13 @@
 #include "records.h"
 #include "buttons.h"
 #include "popup.h"
+#include "popupshow.h"
+#include "netrequest.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define unit_locked ORIG(int(__cdecl *)(uint32_t), 0x10042ef3)
+#define unit_locked ((int(__cdecl *)(uint32_t))(void *)&net_sale_pending)
 #define IsoShowPopupMenu \
-    ORIG(void(__stdcall *)(uint8_t *, uint64_t, uint64_t, uint64_t, int, int, uint32_t), 0x100d2e41)
+    ((void(__stdcall *)(uint8_t *, uint64_t, uint64_t, uint64_t, int, int, uint32_t))(void *)&IsoShowPopupMenuC)
 
 /* per unit category (unit_category): the items of its menu for one unit, and those
  * it keeps when several units are selected */

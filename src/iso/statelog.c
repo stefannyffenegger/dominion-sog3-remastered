@@ -23,9 +23,15 @@
 #include "unitinfo.h"
 #include "statelog.h"
 #include "loop.h"
+#include "buttons.h"
+#include "netrequest.h"
+#include "buildqueue.h"
+#include "buildinfo.h"
+#include "groupmove.h"
+#include "orders.h"
+#include "structcmd.h"
 
 /* the radar's move order: player, x, y, 2, 10, 0, flag */
-#define order_move ORIG(void(__cdecl *)(int, int, uint32_t, int, uint32_t, int, int), 0x100b39aa)
 
 static HANDLE g_log = INVALID_HANDLE_VALUE;
 static int g_log_units, g_orders;
@@ -91,6 +97,8 @@ static void log_tick(void)
 
 /* the base test: the interface's own calls, through the original's addresses, so that an
  * original run uses the original. Each step writes a "#" line, which log comparisons skip. */
+#define order_move ((void(__cdecl *)(int, int, uint32_t, int, uint32_t, int, int))FN(0x100b39aa))
+
 static uint8_t *base_unit(int i, int32_t *id)
 {
     *id = I(int32_t *, ISO_UNIT_LIST)[i];
@@ -154,7 +162,7 @@ static void give_base_orders(void)
     case 330: /* an engineer repairs the new one */
         id = base_find(player, 0x10, 0x13);
         if (id && plant)
-            ORIG(int(__cdecl *)(uint32_t, uint32_t, int *, int *), 0x10019535)((uint32_t)id, (uint32_t)plant, &voice, &stagger);
+            ((int(__cdecl *)(uint32_t, uint32_t, int *, int *))FN(0x10019535))((uint32_t)id, (uint32_t)plant, &voice, &stagger);
         base_note("engineer", id, plant);
         break;
     case 340: /* the repair button on the other */
@@ -162,12 +170,12 @@ static void give_base_orders(void)
         if (id == plant)
             id = 0;
         if (id)
-            ORIG(void(__cdecl *)(uint32_t, int), 0x1005b007)((uint32_t)id, 1);
+            ((void(__cdecl *)(uint32_t, int))FN(0x1005b007))((uint32_t)id, 1);
         base_note("repair", id, 0);
         break;
     case 400: /* the upgrade button */
         if (plant)
-            ORIG(int(__cdecl *)(uint32_t, int), 0x1005b314)((uint32_t)plant, 1);
+            ((int(__cdecl *)(uint32_t, int))FN(0x1005b314))((uint32_t)plant, 1);
         base_note("upgrade", plant, 0);
         break;
     case 600: /* with DOMINION_ISO_STATELOG_SAVE=<file>: what the save screen's button calls */
@@ -179,7 +187,7 @@ static void give_base_orders(void)
         break;
     case 560:
         if (plant)
-            ORIG(uint32_t(__stdcall *)(uint8_t *, uint32_t), 0x10043010)(g_iso, (uint32_t)plant);
+            ((uint32_t(__stdcall *)(uint8_t *, uint32_t))FN(0x10043010))(g_iso, (uint32_t)plant);
         base_note("sell", plant, 0);
         break;
     }
@@ -208,11 +216,11 @@ static void give_full_tech(void)
             }
         }
         if (changed)
-            ORIG(int(__stdcall *)(uint8_t *, uint32_t), 0x100a3a41)(g_iso, p);
+            ((int(__stdcall *)(uint8_t *, uint32_t))FN(0x100a3a41))(g_iso, p);
     }
     if (tick == 60)
         for (uint32_t p = 0; p < 2; p++)
-            ORIG(void(__stdcall *)(uint8_t *, uint32_t, int, int), 0x100a42bb)(g_iso, p, 9999, 99999);
+            ((void(__stdcall *)(uint8_t *, uint32_t, int, int))FN(0x100a42bb))(g_iso, p, 9999, 99999);
 }
 
 static void give_orders(void)
@@ -275,7 +283,7 @@ static void give_orders(void)
         }
     for (unsigned i = 0; i < sizeof stances / sizeof *stances; i++)
         if (I(uint32_t, 0x17dd) == stances[i].tick)
-            ORIG(void(__stdcall *)(uint8_t *, int), 0x10017124)(g_iso, 10 - (int)stances[i].state);
+            ((void(__stdcall *)(uint8_t *, int))FN(0x10017124))(g_iso, 10 - (int)stances[i].state);
 }
 
 static void __stdcall tick_stub(uint8_t *iso)
@@ -283,7 +291,7 @@ static void __stdcall tick_stub(uint8_t *iso)
     log_tick();
     if (g_orders)
         give_orders();
-    ORIG(void(__stdcall *)(uint8_t *), TICK_FUNC)(iso);
+    ((void(__stdcall *)(uint8_t *))FN(TICK_FUNC))(iso);
 }
 
 static void clock_install(void);
@@ -389,6 +397,36 @@ static void patch_import(HMODULE mod)
     }
 }
 
+/* When the original IsoDisplayLoop runs (left original, e.g. DOMINION_ISO_ORIGINAL=all), its
+ * frames drive the clock too: its entry jumps to a stub that advances the clock, runs its first
+ * three instructions (push ebp; mov ebp, esp; sub esp, 0xd8) and goes on after them. So
+ * reference runs can be wholly original. Ours advances the clock itself. */
+static void clock_original_frames(void)
+{
+    static const uint8_t prologue[9] = {0x55, 0x8b, 0xec, 0x81, 0xec, 0xd8, 0x00, 0x00, 0x00};
+    uint8_t *entry = ORIG(uint8_t *, 0x100065c3);
+    if (memcmp(entry, prologue, sizeof prologue))
+        return; /* ours (patched) or not the expected code */
+    uint8_t *stub = VirtualAlloc(NULL, 32, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!stub)
+        return;
+    int32_t rel;
+    stub[0] = 0xe8; /* call statelog_frame */
+    rel = (int32_t)((uint8_t *)statelog_frame - (stub + 5));
+    memcpy(stub + 1, &rel, 4);
+    memcpy(stub + 5, prologue, sizeof prologue);
+    stub[14] = 0xe9; /* jmp entry + 9 */
+    rel = (int32_t)((entry + 9) - (stub + 19));
+    memcpy(stub + 15, &rel, 4);
+    DWORD old;
+    VirtualProtect(entry, 5, PAGE_EXECUTE_READWRITE, &old);
+    entry[0] = 0xe9;
+    rel = (int32_t)(stub - (entry + 5));
+    memcpy(entry + 1, &rel, 4);
+    VirtualProtect(entry, 5, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), NULL, 0);
+}
+
 static void clock_install(void)
 {
     char v[16] = "";
@@ -408,4 +446,5 @@ static void clock_install(void)
                        (const char *)clock_install, &self);
     patch_import(GetModuleHandleA("ISO_orig.dll"));
     patch_import(self);
+    clock_original_frames();
 }

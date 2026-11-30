@@ -3,8 +3,9 @@
  * IsoSetTileLib; and IsoMessageBox. */
 #include "iso_core.h"
 #include "maptiles.h"
+#include "msgbox.h"
+#include "threatmap.h"
 
-#define message_box ORIG(void(__cdecl *)(int, const char *, const char *, uint32_t), 0x1005c515)
 
 #define ISO_OBJ_MAP 0x1934
 #define ISO_TILE_INFO 0xd755 /* per tile: its info (first int: blocks) */
@@ -106,7 +107,6 @@ int __stdcall IsoSetTileSet(uint8_t *iso, int16_t tile, int x, int y)
     return 1;
 }
 
-#define cell_has_unit ORIG(int(__cdecl *)(uint32_t), 0x100672b3)
 
 /* 0x10021c65: the tile background's view of the map: in the game only flags (0xeeb bit
  * 0x40: show blocking, 0x80: the local player's view); in the editor (or without
@@ -150,7 +150,7 @@ int __stdcall IsoResetTileSet(uint8_t *iso)
                 *t = 5;
             if (o & 0x8000)
                 *t = 5;
-            if ((int16_t)cell_has_unit(i) > 0)
+            if ((int16_t)occ_get(i) > 0)
                 *t = 0;
         }
     }

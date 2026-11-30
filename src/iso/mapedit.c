@@ -4,10 +4,11 @@
 #include <stdarg.h>
 #include "iso_core.h"
 #include "mapedit.h"
+#include "crt.h"
 
-#define g_srand ORIG(void(__cdecl *)(uint32_t), 0x100f4d60)
-#define g_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
-#define g_time ORIG(int32_t(__cdecl *)(int32_t *), 0x100f4df0)
+#define g_srand crt_srand
+#define g_rand crt_rand
+#define g_time crt_time
 
 #define ISO_TILE_BG 0x1960    /* the engine's tile background (0x7c bytes + cell tiles) */
 #define ISO_TILE_LIST 0x196c  /* per tile: its data in the library */

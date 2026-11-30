@@ -4,13 +4,13 @@
  * player, +0x34 the number of units, +0x38 per kind, +0x114-+0x120 their values). */
 #include "iso_core.h"
 #include "squadtarget.h"
+#include "targets.h"
+#include "aisquads.h"
+#include "unitinfo.h"
 
 #define SQUAD(k) (G(uint8_t *, 0x1018b608) + (k) * 0x130)
 #define TARGET(t) (G(uint8_t *, 0x1018b610) + (t) * 0x120)
 #define PLAYER(p) (G(uint8_t *, 0x1018b604) + (p) * 0x143)
-#define unit_tile_value ORIG(int32_t(__cdecl *)(uint32_t), 0x1004d14f)
-#define unit_type_value0 ORIG(int32_t(__cdecl *)(uint32_t), 0x1009da08)
-#define unit_type_field ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x1009dbc2)
 
 /* 0x100c0eab: adds target `t`'s unit to squad `s`'s totals (`add`), or takes it off: the
  * count, its health (+0xd6), its value (0x1004d14f, also kept for its own player, +0x76),
@@ -39,8 +39,7 @@ void __cdecl squad_target_changed(int32_t s, int32_t t, int32_t add)
         P(uint16_t, PLAYER(player), 0x76) = (uint16_t)(P(uint16_t, PLAYER(player), 0x76) + sign * value);
 }
 
-#define target_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x1007223b)
-#define sq_next_target ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x1007225e)
+#define sq_next_target ((int32_t(__cdecl *)(int32_t, int32_t))(void *)&target_field70)
 
 /* 0x100c11d6: adds up the health (+0xd6) of the units squad `s` holds (+0x24 its first
  * target; squads of kinds 2-3 hold their own units, 4-5 enemy targets) into +0x118, and
@@ -75,8 +74,6 @@ int32_t __cdecl squad_health_total(int32_t s)
     return total;
 }
 
-#define target_set_next ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x10072311)
-#define target_set_prev ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x100724cc)
 
 /* 0x100c1344: appends target `t` (one of the player's own units) to squad `s` (its list
  * +0x24/+0x28; the target's squad +0x110, for kind 3 also +0x114) and adds it to the
@@ -107,7 +104,6 @@ int32_t __cdecl squad_add_unit(int32_t s, int32_t t)
     return t;
 }
 
-#define target_prev ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100723e7)
 
 /* 0x100c154a: takes target `t` out of the squad that holds it (+0x110) and off its totals */
 void __cdecl squad_remove_target(int32_t t)

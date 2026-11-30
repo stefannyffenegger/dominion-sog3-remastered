@@ -1,17 +1,18 @@
 /* The game logic, 0x100ed2ba-0x100ed918: the animation of a structure's top object and overlay. */
 #include "iso_core.h"
 #include "structshow.h"
+#include "playerinfo.h"
+#include "imports.h"
 
 #define HSL I(uint32_t, 0x181e)
 #define MSG(off) G(int32_t, 0x101572c0 + (off))
 #define MSG_PTR ORIG_PTR(0x101572c0)
-#define res_get ORIG(uint32_t *(__cdecl *)(uint32_t, uint32_t), 0x100f48a4)
-#define sprite_empty ORIG(void(__stdcall *)(uint32_t, uint32_t), 0x100f48c2)
-#define sprite_send ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t, void *), 0x100f48bc)
-#define sprite_post ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t, void *), 0x100f48ce)
-#define sprite_process ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x100f48da)
-#define health_share ORIG(int32_t(__cdecl *)(uint8_t *, int32_t), 0x100a24d0)
-#define sprite_hide ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t), 0x100f48c8)
+#define res_get ((uint32_t *(__cdecl *)(uint32_t, uint32_t))imp_RtGetResource)
+#define sprite_empty ((void(__stdcall *)(uint32_t, uint32_t))imp_SpriteEmptyQueue)
+#define sprite_send ((void(__stdcall *)(uint32_t, uint32_t, int32_t, void *))imp_SpriteSendMessage)
+#define sprite_post ((void(__stdcall *)(uint32_t, uint32_t, int32_t, void *))imp_SpritePostMessage)
+#define sprite_process ((void(__cdecl *)(uint32_t, uint32_t, int32_t))imp_SpriteSetProcessMsgs)
+#define sprite_hide ((void(__stdcall *)(uint32_t, uint32_t, int32_t))imp_SpriteHide)
 #define OBJ_INFO(k, off)                                                                     \
     P(int32_t, P(uint8_t *, I(uint8_t *, 0x1930), 0), P(int32_t, I(uint8_t *, 0x1930), 0x2c) * (k) * 4 + (off))
 
@@ -50,7 +51,7 @@ void __cdecl structure_overlay(uint32_t id, int32_t on)
 /* whether the unit's health is above the share where its top stops */
 static int working(uint8_t *u)
 {
-    return (int16_t)health_share(u, 0) < P(int16_t, u, 0xd6);
+    return (int16_t)unit_health_share(u, 0) < P(int16_t, u, 0xd6);
 }
 
 /* mode 0: the top starts turning from its first frame */

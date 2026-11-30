@@ -41,10 +41,13 @@
 #include "pathlink.h"
 #include "unitfollow.h"
 #include "nethandlers.h"
+#include "cheats.h"
+#include "netflags.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define net_delay_ticks ORIG(int32_t(__cdecl *)(void), 0x1003f390)
-#define fn_100a2b0a ORIG(void(__cdecl *)(uint8_t, uint8_t), 0x100a2b0a)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define net_delay_ticks ((int32_t(__cdecl *)(void))(void *)&net_delay)
+#define fn_100a2b0a ((void(__cdecl *)(uint8_t, uint8_t))(void *)&cheat_all_buildings)
 #define CS_NET ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
 #define NETF(p) I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7)
 #define ALLIES(p) I(uint8_t, (p) * ISO_PLAYER_SIZE + 0x1ba0)

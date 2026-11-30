@@ -3,8 +3,8 @@
 #include "iso_core.h"
 #include "trig.h"
 #include "unitaim.h"
+#include "crt.h"
 
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
 static uint8_t *U(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
 

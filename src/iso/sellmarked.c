@@ -2,9 +2,9 @@
  * flags), one every fifth movement tick while iso+0xd94a is set. */
 #include "iso_core.h"
 #include "sellmarked.h"
+#include "netrequest.h"
+#include "sector.h"
 
-#define IsoSendSellUnitRequest ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t), 0x10043010)
-#define unit_is_local ORIG(int(__cdecl *)(uint32_t), 0x10010a60)
 
 /* 0x1003a24e: asks to sell the next marked unit of this player, from the end of the unit
  * list, and returns 1. A Main Plant (+0xc 0x50-0x53) waits until no other is left; then it

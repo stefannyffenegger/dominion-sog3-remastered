@@ -5,10 +5,17 @@
 #include "iso_core.h"
 #include "paths.h"
 #include "recon.h"
+#include "sound.h"
+#include "tilepos.h"
+#include "shade.h"
+#include "unitrel.h"
+#include "popupinit.h"
+#include "unitmove.h"
+#include "unitorder.h"
+#include "crt.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define IsoGetSectorCoordinates ORIG(void(__stdcall *)(uint8_t *, int, int *, int *), 0x1001bce0)
-#define direction_to ORIG(int(__cdecl *)(int16_t, int16_t, int16_t, int16_t), 0x1009188a)
+#define direction_to ((int(__cdecl *)(int16_t, int16_t, int16_t, int16_t))(void *)&direction_between)
 
 #define U_SECTOR 0x1a1
 #define SECTORS_W I(uint16_t, 0xc2fd)
@@ -83,17 +90,10 @@ int __cdecl recon_next_sector(uint32_t id, int16_t mode)
 
 /* ---- the Recon unit's double click: scouting a sector still in fog ---- */
 
-#define orig_srand ORIG(void(__cdecl *)(unsigned), 0x100f4d60)
-#define orig_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
-#define orig_time ORIG(int32_t(__cdecl *)(int32_t *), 0x100f4df0)
-#define orig_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
-#define on_map_px ORIG(int(__cdecl *)(int, int), 0x100d2a70)
-#define ignores_marks ORIG(int(__cdecl *)(uint8_t *), 0x100d26fb)
-#define IsoSnapTilePos ORIG(int32_t(__stdcall *)(uint8_t *, int *, int *, int *, int *), 0x100aeebb)
-#define order_move_to                                                                        \
-    ORIG(int(__cdecl *)(uint32_t, int, int, int, int, int, int, int, int, int), 0x100b4ba4)
-#define unit_set_mode ORIG(void(__cdecl *)(uint32_t, char), 0x1009ce9f)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
+#define orig_srand crt_srand
+#define orig_rand crt_rand
+#define orig_time crt_time
+#define orig_sqrt crt_sqrt
 
 #define SEC(s) (I(uint8_t *, 0xc2eb) + (s) * 0x1e)
 #define S_NEIGHBOUR 6   /* 8 shorts */
@@ -235,7 +235,7 @@ int __cdecl sector_line_clear(int16_t a, int16_t b)
     from[0] = (int16_t)x;
     from[1] = (int16_t)y;
     IsoGetSectorCoordinates(g_iso, b, &x, &y);
-    IsoSnapTilePos(g_iso, &x, &y, &ox, &oy);
+    IsoSnapTilePosC(g_iso, &x, (uint32_t *)&y, &ox, &oy);
     to[0] = (int16_t)x;
     to[1] = (int16_t)y;
     return tile_line_clear(from, to);
@@ -334,14 +334,14 @@ int __cdecl recon_double_click(uint32_t id)
     uint8_t bit = (uint8_t)(1u << (P(uint8_t, u, U_PLAYER) & 0x1f));
     if (s < 0) {
         DebugStr((const char *)ORIG_PTR(0x10119060));
-        unit_set_mode(id, 0x1e);
+        unit_set_state(id, 0x1e);
         unit_set_action(id, 0x1e, 1, 0);
         return 1;
     }
     if (recon_target_in_sector(id, (uint32_t)s) == 1) {
         P(int16_t, u, 0x74) = P(int16_t, u, 0x70);
         P(int16_t, u, 0x76) = P(int16_t, u, 0x72);
-        if (order_move_to(id, P(uint16_t, u, 0x70), P(uint16_t, u, 0x72), 2, 0, 0, 1, 0, 0, 1) < 1) {
+        if (unit_move_order(id, P(uint16_t, u, 0x70), P(uint16_t, u, 0x72), 2, 0, 0, 1, 0, 0, 1) < 1) {
             if (P(int16_t, u, 0x119) < 1) {
                 P(uint8_t, SEC(s), S_MARKED) |= bit;
             } else {
@@ -355,7 +355,7 @@ int __cdecl recon_double_click(uint32_t id)
     } else {
         P(uint8_t, SEC(s), S_MARKED) |= bit;
     }
-    unit_set_mode(id, ')');
+    unit_set_state(id, ')');
     unit_set_action(id, 0x29, 1, 0);
     return 1;
 }
@@ -422,9 +422,9 @@ void __cdecl recon_scout_area(uint32_t id, uint32_t sector, int radius)
     recon_target_in_sector(id, sector);
     P(int16_t, u, 0x74) = P(int16_t, u, 0x70);
     P(int16_t, u, 0x76) = P(int16_t, u, 0x72);
-    if (!order_move_to(id, P(uint16_t, u, 0x70), P(uint16_t, u, 0x72), 2, 0, 0, 1, 0, 0, 1) || P(int16_t, u, 0x113) < 1)
+    if (!unit_move_order(id, P(uint16_t, u, 0x70), P(uint16_t, u, 0x72), 2, 0, 0, 1, 0, 0, 1) || P(int16_t, u, 0x113) < 1)
         P(uint8_t, SEC(sector), S_MARKED) |= (uint8_t)(1u << (P(uint8_t, u, U_PLAYER) & 0x1f));
-    unit_set_mode(id, ')');
+    unit_set_state(id, ')');
     unit_set_action(id, 0x29, 1, 0);
 }
 
@@ -438,7 +438,7 @@ void __cdecl recon_rescout(void)
         uint32_t v = I(uint32_t *, ISO_UNIT_LIST)[i];
         uint8_t *u = I(uint8_t **, ISO_UNITS)[v];
         if (u && P(int32_t, u, U_ID_TYPE) > 0x3b && P(int32_t, u, U_ID_TYPE) < 0x40) {
-            unit_set_mode(v, ')');
+            unit_set_state(v, ')');
             unit_set_action(v, 0x29, 1, 0);
         }
     }

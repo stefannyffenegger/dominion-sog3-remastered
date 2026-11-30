@@ -5,10 +5,12 @@
 #include "iso_core.h"
 #include "netsmall.h"
 #include "nethandlers.h"
+#include "playerstate.h"
+#include "netflags.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define net_delay_ticks ORIG(int32_t(__cdecl *)(void), 0x1003f390)
-#define fn_100b1e8d ORIG(void(__cdecl *)(void), 0x100b1e8d)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define net_delay_ticks ((int32_t(__cdecl *)(void))(void *)&net_delay)
 #define SEND(type, m) dp_send(I(uint32_t, 0x1816), 0, 1, (type), (m), sizeof(m))
 /* the tick a network delay ahead, when the others act on it */
 static uint32_t ahead(void) { return I(uint32_t, 0x17dd) + (uint32_t)net_delay_ticks(); }
@@ -84,7 +86,7 @@ static uint32_t send_two(int type, uint8_t a, uint8_t b)
     m[4] = a;
     m[5] = b;
     if (type == 0xc84 && I(int32_t, 0x148))
-        fn_100b1e8d();
+        game_continues();
     return SEND(type, m);
 }
 

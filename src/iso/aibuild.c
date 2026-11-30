@@ -14,12 +14,13 @@
 #include "terrain.h"
 #include "aibuild.h"
 #include "unitinfo.h"
+#include "ailists.h"
+#include "debugtime.h"
+#include "playerinfo.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
-#define player_men ORIG(int32_t(__cdecl *)(int32_t), 0x100a0285)
-#define player_materials ORIG(int32_t(__cdecl *)(int32_t), 0x100a02b6)
+#define player_men ((int32_t(__cdecl *)(int32_t))(void *)&player_count_1b9b)
+#define player_materials ((int32_t(__cdecl *)(int32_t))(void *)&player_count_1b97)
 
 #define AI G(uint8_t *, 0x1018b604)
 #define TASK_PRIO(t) P(uint32_t, G(uint8_t *, 0x1018b600), (t) * 0x74 + 0x28)
@@ -50,7 +51,7 @@ int32_t __cdecl ai_request_unit(int32_t player, int32_t type, int32_t kind, uint
     }
     char name[0x40];
     /* "ISSUE BUILD REQUEST (rec %i), Player %i, type %s, requested by order %i" */
-    debug_print(0x10, (const char *)ORIG_PTR(0x1013f5e0), t, player, unit_type_name(kind, name), by);
+    iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013f5e0), t, player, unit_type_name(kind, name), by);
     ai_build_done(player);
     return t;
 }
@@ -73,7 +74,7 @@ int32_t __cdecl task_type_done(int32_t player, int32_t kind, int32_t keep)
         if (t == -1 || TASK(t, 0x4c) != kind)
             continue;
         char name[0x1c];
-        debug_print(0x10, (const char *)ORIG_PTR(text[i]), player, unit_type_name(kind, name), t);
+        iso_debug_print(0x10, (const char *)ORIG_PTR(text[i]), player, unit_type_name(kind, name), t);
         cancel_build(player, kind, P(uint8_t, p, 0xd));
         P(int32_t, p, slot[i]) = -1;
         if (i == 0 && kind == 0xf)
@@ -205,12 +206,12 @@ int32_t __cdecl build_task_try(int32_t t)
         } else {
             task_finish(t);
             /* "Unable to find a build loc for struct %s type %i Player %i, request rec %i" */
-            debug_print(0x10, (const char *)ORIG_PTR(0x1013f738), unit_type_name((int32_t)kind, name), kind, player, t);
+            iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013f738), unit_type_name((int32_t)kind, name), kind, player, t);
         }
     }
     if (started) {
         /* "INITIATING BUILD, Player %i, request rec %i, type %s" */
-        debug_print(0x10, (const char *)ORIG_PTR(0x1013f784), player, t, unit_type_name((int32_t)kind, name));
+        iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013f784), player, t, unit_type_name((int32_t)kind, name));
         if (slot)
             *slot = t;
     }
@@ -230,7 +231,7 @@ int32_t __cdecl build_task_done(int32_t t)
     int32_t *slot = category_slot(p, TASK(t, 0x30));
     char name[0x40];
     /* "BUILD REQUEST FULFILLED, Player %i, order %i, new unit %s (rec %i)" */
-    debug_print(0x10, (const char *)ORIG_PTR(0x1013f7bc), player, t, unit_type_name(TASK(t, 0x4c), name), rec);
+    iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013f7bc), player, t, unit_type_name(TASK(t, 0x4c), name), rec);
     if (by != -1)
         TASK(by, 0x48) = rec;
     if (slot && *slot == t)

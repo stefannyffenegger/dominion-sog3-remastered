@@ -13,11 +13,10 @@
 #include "pathfind.h"
 #include "msgbox.h"
 #include "pathtable.h"
+#include "crt.h"
+#include "imports.h"
 
 #define TABLE I(uint8_t *, 0xe113)
-#define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
-#define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 #define SECTOR_SIZE 0x46c
 
 /* 0x100983ee: the open (0xfe) and blocked (0xff) cells: blocked cells (bit 0) count as
@@ -372,15 +371,15 @@ void __cdecl path_sectors_draw(void)
             LineTo(dc, (int16_t)(P(int16_t, os, 0x14) - sx), (int16_t)(P(int16_t, os, 0x16) - sy));
         }
         char num[8];
-        ORIG(int(__cdecl *)(char *, const char *, ...), 0x100f6f40)(num, (const char *)ORIG_PTR(0x101532f8), k);
+        crt_sprintf(num, (const char *)ORIG_PTR(0x101532f8), k);
         TextOutA(dc, (int16_t)(P(int16_t, s, 0x14) - sx), (int16_t)(P(int16_t, s, 0x16) - sy), num, lstrlenA(num));
     }
     SelectObject(dc, old_pen);
     SelectObject(dc, old_brush);
 }
 
-#define SpriteSetPaintHook_ ORIG(uint32_t(__stdcall *)(void *, uint32_t, uint32_t, uint32_t), 0x100f4a3c)
-#define SpriteGetScrollableClipBox_ ORIG(void(__stdcall *)(void *, RECT *), 0x100f4a9c)
+#define SpriteSetPaintHook_ ((uint32_t(__stdcall *)(void *, uint32_t, uint32_t, uint32_t))imp_SpriteSetPaintHook)
+#define SpriteGetScrollableClipBox_ ((void(__stdcall *)(void *, RECT *))imp_SpriteGetScrollableClipBox)
 
 /* 0x100986ad, 0x100987a3: the 0x20000-byte path buffer (0x10152f6c) made or freed. Not
  * reached by a test. */
@@ -571,7 +570,7 @@ void __cdecl sector_table_grow(void)
 
 uint32_t __cdecl RtShowGDISurface(void *rt);
 uint32_t __cdecl RtRestoreFromGDISurface(void *rt);
-#define g_strcat ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)
+#define g_strcat crt_strcat
 
 /* 0x100966bc: an error box (over the GDI surface) with `msg`; the original also puts
  * "File: %s Line: %d" before a copy of it, which it never shows. */

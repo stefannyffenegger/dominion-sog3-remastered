@@ -3,9 +3,10 @@
  * materials, and a unit's target cleared over the network. */
 #include "iso_core.h"
 #include "netping.h"
+#include "unitsettarget.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define unit_set_target ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define NET_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
 #define TRIP(p) I(uint32_t, (p) * ISO_PLAYER_SIZE + 0x2fc0)
 #define NETFLAGS(p) I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7)

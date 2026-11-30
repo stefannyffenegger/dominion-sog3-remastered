@@ -4,18 +4,17 @@
 #include "groups.h"
 #include "aislots.h"
 #include "aitables.h"
+#include "targets.h"
+#include "squadlist.h"
+#include "aitasks.h"
+#include "imports.h"
 
 #define AI G(uint8_t *, 0x1018b604)
 #define TABLE_A G(uint8_t *, 0x1018b610)
 #define TABLE_B G(uint8_t *, 0x1018b608)
 #define TABLE_C G(uint8_t *, 0x1018b600)
 #define COUNT 2000
-#define orig_malloc ORIG(uint8_t *(__stdcall *)(uint32_t, int32_t), 0x100f4976)
-#define ai_set_head ORIG(void(__cdecl *)(int32_t), 0x100721c7)
-#define squad_set_first ORIG(void(__cdecl *)(int32_t), 0x100c0368)
-#define task_set_free_head ORIG(void(__cdecl *)(int32_t), 0x1004bb08)
-#define ai_records_init ORIG(int32_t(__cdecl *)(void), 0x1009c5c0)
-#define records_alloc ORIG(int32_t(__cdecl *)(uint32_t), 0x10094d90)
+#define orig_malloc ((uint8_t *(__stdcall *)(uint32_t, int32_t))imp_winmalloc)
 
 /* 0x100e2095: allocates the AI's unit (0x120 bytes), squad (0x130) and task (0x74) records,
  * 2000 of each, as free lists, then its other records. 0 on failure.
@@ -75,7 +74,7 @@ int32_t __cdecl ai_tables_init(void)
     task_set_free_head(0);
     if (!ai_records_init())
         return 0;
-    return records_alloc(P(uint32_t, AI, 0xa3c)) != 0;
+    return records_1017c888_alloc(P(uint32_t, AI, 0xa3c)) != 0;
 }
 
 /* 0x100e24f7: the AI's tables freed: targets, tasks, squads (their pointers kept, as the

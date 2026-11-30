@@ -6,10 +6,10 @@
 #include "debugtime.h"
 
 /* 0x10095e98: the debug print (level, format, ...): switched off */
-int32_t __cdecl iso_debug_print(void) { return 0; }
+int32_t __cdecl iso_debug_print() { return 0; }
 
 /* 0x10095f64: the debug log (level, text): switched off */
-int32_t __cdecl iso_debug_log(void) { return 0; }
+int32_t __cdecl iso_debug_log() { return 0; }
 
 /* IsoDebugFile: switched off */
 int32_t __cdecl IsoDebugFile(void) { return 0; }

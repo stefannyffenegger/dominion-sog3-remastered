@@ -31,16 +31,17 @@
 #include "misc.h"
 #include "unitbusy.h"
 #include "savegame.h"
+#include "crt.h"
 
 #define FILE_H I(HMMIO, 0xe028)
 #define BUF I(uint8_t *, 0xe024)
 #define MSG ((char *)(g_iso + 0xdea))
 #define S(a) ((const char *)ORIG_PTR(a))
-#define orig_strstr ORIG(char *(__cdecl *)(const char *, const char *), 0x100f6aa0)
-#define g_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
-#define orig_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define orig_strlen ORIG(uint32_t(__cdecl *)(const char *), 0x100f5750)
-#define orig_memcpy ORIG(void *(__cdecl *)(void *, const void *, uint32_t), 0x100f5530)
+#define orig_strstr crt_strstr
+#define g_rand crt_rand
+#define orig_strcpy crt_strcpy
+#define orig_strlen crt_strlen
+#define orig_memcpy memcpy
 
 /* 0x1007f73e: player `p` lost: every other player still in (+0x1b93) that is not its ally,
  * when both were in the game (+0x1b6d), has beaten it (+0x2fa9 + p) */
@@ -970,11 +971,11 @@ void __cdecl save_fix_timers(void)
             continue;
         uint16_t k = P(uint16_t, t, 4);
         if (k == 0x29a || k == 0x309)
-            P(uint32_t, t, 10) = (uint32_t)(uintptr_t)ORIG_PTR(0x100562c2);
+            P(uint32_t, t, 10) = (uint32_t)(uintptr_t)FN(0x100562c2);
         else if (k == 0xee)
-            P(uint32_t, t, 10) = (uint32_t)(uintptr_t)ORIG_PTR(0x1005629c);
+            P(uint32_t, t, 10) = (uint32_t)(uintptr_t)FN(0x1005629c);
         else if (k == 0xef)
-            P(uint32_t, t, 10) = (uint32_t)(uintptr_t)ORIG_PTR(0x1000fb28);
+            P(uint32_t, t, 10) = (uint32_t)(uintptr_t)FN(0x1000fb28);
     }
 }
 
@@ -1280,7 +1281,7 @@ int32_t __cdecl IsoLoadSavedGameC(uint8_t *iso, uint32_t name, uint32_t file, in
     return r;
 }
 
-#define orig_strcat ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)
+#define orig_strcat crt_strcat
 
 /* 0x10085a0c (exported): the game saved as the file named by string `name`; the result */
 int32_t __cdecl IsoSaveGameC(uint8_t *iso, uint32_t name)

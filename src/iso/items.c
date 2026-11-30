@@ -2,8 +2,9 @@
  * map objects for the engine's scripts (IsoSetUnitItem and friends). */
 #include "iso_core.h"
 #include "items.h"
+#include "unitorder.h"
 
-#define action_set ORIG(void(__cdecl *)(uint32_t, uint8_t), 0x1009cc60)
+#define action_set ((void(__cdecl *)(uint32_t, uint8_t))(void *)&unit_set_order_lock)
 #define ISO_OBJECTS 0x192c /* map objects, 0x12 bytes each */
 
 /* 0x1000cdd4: 0x3ea player, 0x3eb x, 0x3ec y, 0x3ed sprite cell, 0x3ee selection state,

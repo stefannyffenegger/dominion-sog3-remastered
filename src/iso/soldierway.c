@@ -7,6 +7,8 @@
 #include "patrolgeom.h"
 #include "patrollegs.h"
 #include "soldierway.h"
+#include "wallcross.h"
+#include "crt.h"
 
 /* 0x100d01d7: clears a unit's computer patrol (+0x1cd bit 5, +0x382-+0x388) */
 void __cdecl ai_patrol_clear(uint8_t *u)
@@ -19,10 +21,6 @@ void __cdecl ai_patrol_clear(uint8_t *u)
 }
 
 #define LEG(u, i) ((u) + 0x1e9 + (i) * 25)
-#define sectors_near ORIG(int32_t(__cdecl *)(uint8_t *, uint8_t *), 0x100ce197)
-#define aim_fabs ORIG(long double(__cdecl *)(float), 0x1008cdd0)
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
-#define crt_abs ORIG(int32_t(__cdecl *)(int32_t), 0x100f4f80)
 
 /* the length of the whole patrol: where its last leg starts plus its length */
 static float patrol_length(uint8_t *u)

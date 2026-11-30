@@ -11,11 +11,13 @@
 #include "sdlexec.h"
 #include "sdcget.h"
 #include "filelist.h"
+#include "lineofsight.h"
+#include "walls.h"
+#include "crt.h"
 
-#define link_possible ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x10077c54)
-#define link_add ORIG(int(__cdecl *)(uint32_t, uint32_t, int, int), 0x10078dd5)
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define g_strcat ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)
+#define link_possible ((int(__cdecl *)(uint32_t, uint32_t))(void *)&unit_fire_line_clear)
+#define g_strcpy crt_strcpy
+#define g_strcat crt_strcat
 
 static char *var(uint32_t v) { return RtGetVariableString(I(void *, ISO_APP), v); }
 
@@ -98,7 +100,7 @@ void __cdecl energywall_link(int x1, int y1, int x2, int y2)
         }
         power_check((int16_t)first);
         power_check((int16_t)v);
-        if (!link_add(first, v, 0, 1)) {
+        if (!walls_connect(first, v, 0, 1)) {
             DebugStr((const char *)ORIG_PTR(0x10136144), first, v);
             return;
         }
@@ -108,7 +110,7 @@ void __cdecl energywall_link(int x1, int y1, int x2, int y2)
     }
 }
 
-#define g_strlen ORIG(size_t(__cdecl *)(const char *), 0x100f5750)
+#define g_strlen crt_strlen
 #define g_brief_lines G(uint8_t, 0x101347c8) /* briefing lines still to collect */
 
 /* 0x1002cbfa: writes the compiled scenario description in memory (+0xc2e5, +0xc2e9

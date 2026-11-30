@@ -4,8 +4,9 @@
 #include "iso_core.h"
 #include "sound.h"
 #include "intfwave.h"
+#include "crt.h"
 
-#define orig_memset ORIG(void *(__cdecl *)(void *, int, uint32_t), 0x100f4c10)
+#define orig_memset memset
 
 #define Q_WAVE(i) G(int32_t, 0x1017c518 + (i) * 8)
 #define Q_PLAYING(i) G(int32_t, 0x1017c51c + (i) * 8)

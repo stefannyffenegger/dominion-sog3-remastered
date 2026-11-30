@@ -3,6 +3,7 @@
  * scale (map pixels per radar pixel) is I(0xd70d)/I(0xd732), the aspect I(0xd733). */
 #include "iso_core.h"
 #include "radarmap.h"
+#include "crt.h"
 
 #define RADAR(b) I(uint8_t *, (b) ? 0xbefe : 0xbf06)
 #define PITCH ((uint32_t)I(uint16_t, 0xbf22))
@@ -99,10 +100,10 @@ void __cdecl radar_set_scale(void)
     I(float, 0xd733) = aspect;
 }
 
-#define orig_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define orig_strstr ORIG(char *(__cdecl *)(const char *, const char *), 0x100f6aa0)
-#define orig_memcpy ORIG(void *(__cdecl *)(void *, const void *, uint32_t), 0x100f5530)
-#define orig_memset ORIG(void *(__cdecl *)(void *, int, uint32_t), 0x100f4c10)
+#define orig_strcpy crt_strcpy
+#define orig_strstr crt_strstr
+#define orig_memcpy memcpy
+#define orig_memset memset
 
 #define RADAR_OK (I(void *, 0xbf1e) && I(void *, 0xbf02) && I(void *, 0xbf06) && I(void *, 0xbefe))
 

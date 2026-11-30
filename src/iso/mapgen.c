@@ -7,11 +7,12 @@
 #include "maptiles.h"
 #include "createmap.h"
 #include "mapgen.h"
+#include "objects.h"
+#include "crt.h"
 
 /* not rewritten yet */
-#define IsoAddObject ORIG(int(__stdcall *)(uint8_t *, int, int, int, int, int, int), 0x100aca6e)
-#define g_srand ORIG(void(__cdecl *)(uint32_t), 0x100f4d60)
-#define g_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
+#define g_srand crt_srand
+#define g_rand crt_rand
 
 #define ISO_OBJECT_MAP 0x1934 /* per cell: bit 0 taken, bits 16-27 the block's group */
 #define ISO_ORIGIN_X 0xd709
@@ -125,7 +126,7 @@ int __stdcall mapgen_fill_block(int terrain, int kind, uint32_t group, int x0, i
                 continue;
             int px, py, a, b;
             cell_pixels(col, row, &px, &py);
-            IsoAddObject(g_iso, (int)(group - 1) % 4 + 0x78, px, py, 1, -1, -1);
+            IsoAddObjectC(g_iso, (int)(group - 1) % 4 + 0x78, px, py, 1, -1, -1);
             int32_t cell = IsoVTilePos(g_iso, &px, &py, &a, &b);
             uint32_t *m = &I(uint32_t *, ISO_OBJECT_MAP)[cell];
             *m = (*m & 0xf000ffff) | (group & 0xfff) << 16;
@@ -194,7 +195,7 @@ int __stdcall mapgen_clusters(int terrain, int g1, int g2, int n_min, int n_max,
                 continue;
             int k = g_rand() % total;
             int obj = k < n1 ? g_object_groups(terrain, g1)[0] + k : g_object_groups(terrain, g2)[0] + k - n1;
-            IsoAddObject(g_iso, obj, px, py, 1, -1, -1);
+            IsoAddObjectC(g_iso, obj, px, py, 1, -1, -1);
         }
     }
     return 1;

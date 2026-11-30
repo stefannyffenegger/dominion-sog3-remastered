@@ -1,15 +1,17 @@
 /* The game logic, 0x100e1e48-0x100e2095: starting the computer player's data for a map. */
 #include "iso_core.h"
 #include "aidata.h"
+#include "aiplayer.h"
+#include "aitables.h"
+#include "debugtime.h"
+#include "crt.h"
+#include "imports.h"
 
 #define AI G(uint8_t *, 0x1018b604)
 #define AI_TIMING G(int32_t, 0x1017c9e0)
 #define STR(a) ((char *)ORIG_PTR(a))
-#define orig_malloc ORIG(uint8_t *(__stdcall *)(uint32_t, int32_t), 0x100f4976)
-#define orig_atoi ORIG(int(__cdecl *)(const char *), 0x100f6260)
-#define ai_tables_init ORIG(void(__cdecl *)(void), 0x100e2095)
-#define ai_player_init ORIG(void(__cdecl *)(int32_t), 0x100e2832)
-#define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
+#define orig_malloc ((uint8_t *(__stdcall *)(uint32_t, int32_t))imp_winmalloc)
+#define orig_atoi crt_atoi
 
 /* 0x100e1e48: whether the AI's block exists */
 int32_t __cdecl ai_ready(void)
@@ -49,6 +51,6 @@ int32_t __cdecl ai_map_loaded(void)
     P(uint32_t, AI, 0xa2c) = 1;
     for (int32_t i = 0; i < 8; i++)
         ai_player_init(i);
-    debug_print(0x10, STR(0x1015aa58), g_iso + 0xbfd9, STR(0x1015aa3c));
+    iso_debug_print(0x10, STR(0x1015aa58), g_iso + 0xbfd9, STR(0x1015aa3c));
     return 1;
 }

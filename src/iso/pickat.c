@@ -2,8 +2,9 @@
  * Not reached by a test. */
 #include "iso_core.h"
 #include "pickat.h"
+#include "imports.h"
 
-#define sprite_bounds ORIG(void(__stdcall *)(void *, void *, void *), 0x100f4952) /* SpriteGetBounds */
+#define sprite_bounds ((void(__stdcall *)(void *, void *, void *))imp_SpriteGetBounds) /* SpriteGetBounds */
 
 /* 0x1005c64d: the first of `player`'s refineries (types 100-103; with `pad_only` only
  * those with +0x3e bit 11) whose sprite's bounds (stored at +0xc6) hold the point; 0

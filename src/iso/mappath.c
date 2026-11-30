@@ -5,10 +5,11 @@
 #include "mainloop.h"
 #include "mappath.h"
 #include "misc.h"
+#include "crt.h"
 
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define g_strcat ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)
-#define g_strlen ORIG(size_t(__cdecl *)(const char *), 0x100f5750)
+#define g_strcpy crt_strcpy
+#define g_strcat crt_strcat
+#define g_strlen crt_strlen
 #define INI_STR(sec, key, def, out, n, file)                                                    \
     GetPrivateProfileStringA((const char *)ORIG_PTR(sec), (const char *)ORIG_PTR(key),         \
                              (const char *)ORIG_PTR(def), out, n, (const char *)ORIG_PTR(file))

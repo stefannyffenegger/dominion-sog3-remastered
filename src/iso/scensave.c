@@ -4,12 +4,14 @@
 #include "pathtable.h"
 #include "sdlsave.h"
 #include "scensave.h"
+#include "crt.h"
+#include "imports.h"
 
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define g_strncpy ORIG(char *(__cdecl *)(char *, const char *, uint32_t), 0x100f5430)
-#define g_memset ORIG(void *(__cdecl *)(void *, int, uint32_t), 0x100f4c10)
-#define table_sum ORIG(uint32_t(__cdecl *)(const void *, uint32_t), 0x10112044) /* WAVEPLAY ordinal 48 */
-#define choke_free ORIG(void(__cdecl *)(void), 0x100986d3)
+#define g_strcpy crt_strcpy
+#define g_strncpy crt_strncpy
+#define g_memset memset
+#define table_sum ((uint32_t(__cdecl *)(const void *, uint32_t))imp_calc_crc32) /* WAVEPLAY ordinal 48 */
+#define choke_free ((void(__cdecl *)(void))(void *)&path_table_free)
 
 /* the AI's choke points (I(0xe113)), as in scenario.c */
 typedef struct __attribute__((packed)) {

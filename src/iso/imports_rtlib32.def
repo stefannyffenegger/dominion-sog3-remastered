@@ -1,0 +1,41 @@
+; Functions ISO.R32 calls in Rtlib32.dll, by their export names (imports.h). Generated from
+; the original game logic's own imports when its import stubs were replaced (step 3a).
+LIBRARY Rtlib32.dll
+EXPORTS
+    DebugStr
+    GetAngle
+    MemMgrSize
+    RtCaptureFrame
+    RtFadeOut
+    RtGetDirectDrawMode
+    RtGetLibraryState
+    RtGetResType
+    RtGetResource
+    RtPostMsg
+    RtRestoreFromGDISurface
+    RtRunMsg
+    RtShowGDISurface
+    SpriteDibFree
+    SpriteDibMerge
+    SpriteDibSet
+    SpriteEmptyQueue
+    SpriteGetBounds
+    SpriteGetNumMsgSprites
+    SpriteGetNumSprites
+    SpriteGetScrollableClipBox
+    SpriteHide
+    SpriteHitDetect
+    SpritePostMessage
+    SpriteRegisterOverlaySprite
+    SpriteReplaceCellRange
+    SpriteSendMessage
+    SpriteSetFlip
+    SpriteSetLevel
+    SpriteSetPaintHook
+    SpriteSetPosition
+    SpriteSetProcessMsgs
+    SpriteSetScrollable
+    SpriteShow
+    SpriteTileMerge
+    winfree
+    winmalloc

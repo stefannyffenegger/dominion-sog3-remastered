@@ -10,8 +10,9 @@
 #include "msgbox.h"
 #include "exports.h"
 #include "smallexp.h"
+#include "crt.h"
 
-#define orig_strlen ORIG(uint32_t(__cdecl *)(const char *), 0x100f5750)
+#define orig_strlen crt_strlen
 
 /* 0x1009ddf8: the name of unit type `type` written into string resource `res`; its length
  * (0 without the string) */

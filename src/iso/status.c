@@ -3,13 +3,15 @@
 #include "iso_core.h"
 #include "view.h"
 #include "status.h"
+#include "debugtime.h"
+#include "crt.h"
+#include "imports.h"
 
-#define orig_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define orig_memset ORIG(void *(__cdecl *)(void *, int, uint32_t), 0x100f4c10)
-#define debug_log ORIG(void(__cdecl *)(int, const char *, ...), 0x10095f64)
+#define orig_strcpy crt_strcpy
+#define orig_memset memset
 /* BmpFont's BFDrawTextShadow through the original's import */
 #define bf_draw_text_shadow                                                                        \
-    ORIG(int(__cdecl *)(void *, uint32_t, int32_t, int32_t, int, int, int, uint32_t, int, int), 0x101120bc)
+    ((int(__cdecl *)(void *, uint32_t, int32_t, int32_t, int, int, int, uint32_t, int, int))imp_BFDrawTextShadow)
 
 #define TEXT_BUF ((char *)(g_iso + 0xdea))
 #define STATUS_MSG ((uint32_t *)ORIG_PTR(0x101572c0)) /* the "redraw" message to the status sprite */
@@ -83,7 +85,7 @@ uint32_t __cdecl IsoMemUsed(uint8_t *iso, uint32_t label, int32_t log)
             wsprintfA(TEXT_BUF, (const char *)ORIG_PTR(0x1013dac8), (const char *)ORIG_PTR(0x1013dabc), n);
         else
             wsprintfA(TEXT_BUF, (const char *)ORIG_PTR(0x1013daa0), RtGetString(I(void *, 0x180e), label), n);
-        debug_log(7, TEXT_BUF);
+        iso_debug_log(7, TEXT_BUF);
     }
     return n;
 }

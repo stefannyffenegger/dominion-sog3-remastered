@@ -6,6 +6,8 @@
 #include "relay.h"
 #include "wndproc.h"
 #include "rubber.h"
+#include "walls.h"
+#include "debugtime.h"
 
 #define DRAG_HANDLER 0xd7f7
 #define HANDLE_MOUSE 0xd7a3
@@ -17,8 +19,6 @@
 #define ISO_SCROLL_X 0xcd82
 #define ISO_SCROLL_Y 0xcd86
 
-#define debug_print ORIG(void(__cdecl *)(int, const char *, ...), 0x10095e98)
-#define IsoHideBeaconDirections ORIG(void(__cdecl *)(uint8_t *), 0x1007c111)
 
 typedef void(__stdcall *paint_hook_fn)(uint32_t, HDC, RECT *, int);
 
@@ -134,7 +134,7 @@ uint32_t __stdcall IsoShiftPressed(uint8_t *iso)
 void __stdcall IsoSetIgnoreInputFlag(uint8_t *iso, uint32_t flag)
 {
     g_iso = iso;
-    debug_print(0x1a, (const char *)ORIG_PTR(0x1013f838), flag);
+    iso_debug_print(0x1a, (const char *)ORIG_PTR(0x1013f838), flag);
     I(uint32_t, 0x14c) = flag;
 }
 

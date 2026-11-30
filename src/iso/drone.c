@@ -13,9 +13,10 @@
 #include "unitfollow.h"
 #include "unitorder.h"
 #include "drone.h"
+#include "crt.h"
 
 #define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
+#define g_strcpy crt_strcpy
 
 /* 0x10073750 (exported): a drone on path 1-8 ("invalid drone path" otherwise), when its
  * kind may be built (+0x78 of its row in table 0x197c); "Drone build failed" when no unit

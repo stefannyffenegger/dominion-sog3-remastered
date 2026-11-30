@@ -11,6 +11,20 @@
 #include "pathappend.h"
 #include "sector.h"
 #include "patrol.h"
+#include "carry.h"
+#include "shade.h"
+#include "netflags.h"
+#include "netpath.h"
+#include "threatmap.h"
+#include "waypath.h"
+#include "pathrelease.h"
+#include "unitstepmove.h"
+#include "unitstepto.h"
+#include "pathlink.h"
+#include "unitorder.h"
+#include "unitpose.h"
+#include "unitwalk.h"
+#include "pathnodes.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define FL(k) (P(uint16_t, VEC(k), 0xa))
@@ -18,30 +32,9 @@
 #define CUR (P(int16_t, u, 0x11b))
 #define FIRST (P(int16_t, u, 0x119))
 #define TURN(a, b) (*((const int8_t *)ORIG_PTR(0x1015b620) + (a) * 8 + (b)))
-#define cell_lower ORIG(void(__cdecl *)(int32_t, int), 0x10067214)
-#define vector_new ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x100e98de)
-#define vector_free ORIG(void(__cdecl *)(uint32_t), 0x100e9bbc)
-#define vector_link ORIG(void(__cdecl *)(int32_t, int32_t, int), 0x100d4450)
-#define net_delay ORIG(int(__cdecl *)(void), 0x1003f390)
-#define direction_between ORIG(int(__cdecl *)(int16_t, int16_t, int16_t, int16_t), 0x1009188a)
-#define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
-#define path_turn                                                                            \
-    ORIG(uint32_t(__cdecl *)(uint32_t, char, int16_t, uint8_t, uint8_t, uint8_t *, int, void *, void *), 0x100e4c70)
-#define path_plan                                                                            \
-    ORIG(int(__cdecl *)(uint32_t, int16_t, int16_t, uint8_t, uint8_t, uint8_t, int16_t, uint8_t, int,     \
-                        char *, int, int16_t *, int *),                                                     \
-         0x100e5c00)
-#define path_step                                                                            \
-    ORIG(int(__cdecl *)(uint32_t, int, int16_t *, int16_t *, int16_t *, int16_t *, int16_t *), 0x100e6328)
+#define unit_set_anim ((void(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_order)
 #define patrol_next                                                                          \
-    ORIG(int32_t(__cdecl *)(uint32_t, int16_t *, uint8_t *, int32_t, int16_t *, int32_t *, int32_t *), 0x100e663c)
-#define path_stop ORIG(int(__cdecl *)(uint32_t, int), 0x100d4947)
-#define unit_path_set ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t, int), 0x100d559a)
-#define unit_path_join ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t, int), 0x100d4bfa)
-#define path_append ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100d4e05)
-#define path_insert ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, int32_t, int32_t, uint32_t, uint32_t), 0x100b54c7)
-#define fn_100be084 ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t, int), 0x100be084)
-#define net_send_patrol_step ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t, uint32_t), 0x10032cd4)
+    ((int32_t(__cdecl *)(uint32_t, int16_t *, uint8_t *, int32_t, int16_t *, int32_t *, int32_t *))(void *)&unit_walk)
 
 /* the two stack slots, as the entry stub found them: ebp-0x38 and ebp-0x54 of the original */
 uint32_t patrol_stale[2];
@@ -136,7 +129,7 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
                     int vx = P(int16_t, VEC(k), 4), vy = P(int16_t, VEC(k), 6), sx, sy;
                     int32_t cell = IsoVTilePos(g_iso, &vx, &vy, &sx, &sy);
                     if (!(FL(k) >> 9 & 1))
-                        cell_lower(cell, 2);
+                        occ_cell_lower(cell, 2);
                 }
                 prev = k;
                 k = P(int16_t, VEC(prev), 0xe);
@@ -175,8 +168,8 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
                     uint8_t t78;
                     int32_t t74, t70;
                     unit_set_anim(unit,
-                                  path_turn(unit, (char)P(uint8_t, u, 0x147), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
-                                            P(uint8_t, u, 0x7a), &t78, 1, &t74, &t70),
+                                  unit_pose(unit, (char)P(uint8_t, u, 0x147), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
+                                            P(uint8_t, u, 0x7a), &t78, 1, (uint8_t *)&t74, (int32_t *)&t70),
                                   1, 0);
                 }
                 P(uint8_t, u, 0x7a) = dir;
@@ -219,7 +212,7 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
                 int vx = P(int16_t, VEC(at), 4), vy = P(int16_t, VEC(at), 6), sx, sy;
                 int32_t c = IsoVTilePos(g_iso, &vx, &vy, &sx, &sy);
                 if (!(FL(at) >> 9 & 1))
-                    cell_lower(c, 2);
+                    occ_cell_lower(c, 2);
             }
             /* the patrol point moves to the step's end; the old point is kept for later */
             int16_t old_x = P(int16_t, VEC(at), 4), old_y = P(int16_t, VEC(at), 6);
@@ -255,7 +248,7 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
     } else {
         if (check) {
             if ((F >> 26 & 1) && start && P(int16_t, VEC(FIRST), 0xe) > 0)
-                unit_path_set(unit, FIRST, flag, 0);
+                path_release(unit, FIRST, flag, 0);
             if ((int16_t)way <= 0)
                 head_for(u, FIRST, 1);
             return 0;
@@ -265,9 +258,9 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
 
     if (turn_done) {
         int32_t next;
-        P(int16_t, u, 0x123) = (int16_t)path_plan(unit, P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(uint8_t, u, 0x79),
+        P(int16_t, u, 0x123) = (int16_t)path_steps_to(unit, P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(uint8_t, u, 0x79),
                                                   P(uint8_t, u, 0x7a), P(uint8_t, u, 0x147), P(int16_t, u, 0x113),
-                                                  P(uint8_t, u, 0x15a), P(uint8_t, u, 0x158), P(char *, u, 0x163),
+                                                  P(uint8_t, u, 0x15a), P(uint8_t, u, 0x158), P(const uint8_t *, u, 0x163),
                                                   P(int16_t, u, 0x123), (int16_t *)(u + 0x127), &next);
         if (until < next)
             until = next;
@@ -297,7 +290,7 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
     if (start) {
         /* a new patrol from the unit's point */
         uint16_t b8 = CUR > 0 ? FL(CUR) >> 8 & 1 : 0;
-        unit_path_set(unit, -1, flag, 0);
+        path_release(unit, -1, flag, 0);
         int16_t nv = waypoint_at(u, at, b8);
         if (nv > 0) {
             path_append(unit, nv);
@@ -319,10 +312,10 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
         w = (int16_t)way;
         if (step_time <= until) {
             if (w > 0) {
-                fn_100be084(unit, P(uint16_t, VEC(w), 4), P(uint16_t, VEC(w), 6), 0);
+                dest_claim(unit, P(uint16_t, VEC(w), 4), P(uint16_t, VEC(w), 6), 0);
                 F |= 0x80000;
             } else {
-                fn_100be084(unit, P(uint16_t, VEC(at), 4), P(uint16_t, VEC(at), 6), 0);
+                dest_claim(unit, P(uint16_t, VEC(at), 4), P(uint16_t, VEC(at), 6), 0);
             }
         }
         goto done;
@@ -343,7 +336,7 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
                 unit_path_join(unit, FIRST, nv, 1);
             }
             CUR = nv;
-            fn_100be084(unit, P(uint16_t, VEC(w), 4), P(uint16_t, VEC(w), 6), 0);
+            dest_claim(unit, P(uint16_t, VEC(w), 4), P(uint16_t, VEC(w), 6), 0);
             F |= 0x80000;
         }
         if (join) {
@@ -407,11 +400,11 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
             vector_free(way);
             way = way | 0xffff;
         }
-        fn_100be084(unit, P(uint16_t, VEC(at), 4), P(uint16_t, VEC(at), 6), 0);
+        dest_claim(unit, P(uint16_t, VEC(at), 4), P(uint16_t, VEC(at), 6), 0);
     }
 
 done:
     if (I(int32_t, 0x175) && step_time <= until && sent)
-        net_send_patrol_step(unit & 0xffff, at, turn_only, I(uint32_t, 0x17dd) + step_time);
+        net_send_waypoint_at(unit & 0xffff, at, turn_only, I(uint32_t, 0x17dd) + step_time);
     return 1;
 }

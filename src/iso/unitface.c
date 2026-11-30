@@ -3,16 +3,15 @@
 #include "iso_core.h"
 #include "sector.h"
 #include "unitface.h"
+#include "netflags.h"
+#include "netunitmsg.h"
+#include "unitfollow.h"
+#include "pathlink.h"
+#include "pathnodes.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 /* the original reads the unit record anew each time */
 #define U (I(uint8_t **, ISO_UNITS)[unit & 0xffff])
-#define vector_new ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x100e98de)
-#define vector_link ORIG(void(__cdecl *)(int32_t, int32_t, int), 0x100d4450)
-#define net_delay ORIG(int(__cdecl *)(void), 0x1003f390)
-#define unit_path_follow ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t), 0x100e9260)
-#define unit_path_join ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t, int), 0x100d4bfa)
-#define net_send_face ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x100331ab)
 
 /* the player byte, with the record pointer's upper half above it as the original passes it */
 static uint32_t owner_arg(const uint8_t *u)

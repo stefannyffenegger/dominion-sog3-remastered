@@ -12,6 +12,12 @@
 #include "healthbar.h"
 #include "wndproc.h"
 #include "rubber.h"
+#include "aislots.h"
+#include "selmode.h"
+#include "popupitem.h"
+#include "walls.h"
+#include "debugtime.h"
+#include "unitselectable.h"
 
 #define APP I(void *, ISO_APP)
 #define ISO_SCROLL_X 0xcd82
@@ -46,13 +52,8 @@
 #define POPUP_SHOWN 0xdaf0
 #define POPUP_RECT 0xdaf8
 
-#define debug_print ORIG(void(__cdecl *)(int, const char *), 0x10095e98)
-#define EDITPATH_GetEditMode ORIG(int(__cdecl *)(void), 0x1009b89f)
-#define IsoBrowsePopupMenu ORIG(uint32_t(__stdcall *)(uint8_t *, int, int, int), 0x100d3c1e)
-#define IsoHidePopupMenu ORIG(void(__stdcall *)(uint8_t *), 0x100d4263)
-#define IsoActivateSelectionMode ORIG(void(__cdecl *)(uint8_t *, int, uint32_t, uint32_t), 0x10073acc)
-#define IsoHideBeaconDirections ORIG(void(__cdecl *)(uint8_t *), 0x1007c111)
-#define unit_selectable ORIG(int(__cdecl *)(uint32_t), 0x100f4167)
+#define EDITPATH_GetEditMode ((int(__cdecl *)(void))(void *)&EDITPATH_GetEditModeC)
+#define IsoHidePopupMenu ((void(__stdcall *)(uint8_t *))(void *)&IsoHidePopupMenuC)
 
 typedef void(__cdecl *click_hook)(uint32_t, int32_t, int32_t, uint32_t, uint32_t, int);
 
@@ -258,7 +259,7 @@ LRESULT __stdcall iso_window_proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
     int taken = 0;
 
     if (msg == WM_CHAR && I(int, 0x14c)) {
-        debug_print(0x1a, (const char *)ORIG_PTR(0x1013f800));
+        iso_debug_print(0x1a, (const char *)ORIG_PTR(0x1013f800));
         return 0;
     }
     if (msg == WM_MOUSEMOVE) {
@@ -312,7 +313,7 @@ LRESULT __stdcall iso_window_proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
                 I(int32_t, POPUP_RECT + 12) <= y) {
                 IsoHidePopupMenu(g_iso);
             } else {
-                uint32_t item = IsoBrowsePopupMenu(g_iso, x, y, 1);
+                uint32_t item = IsoBrowsePopupMenuC(g_iso, x, y, 1);
                 if (msg == WM_LBUTTONUP && item != 0xfffffffe && item != 0xffffffff) {
                     IsoProcessAction(g_iso, (int)item);
                     IsoHidePopupMenu(g_iso);
@@ -381,7 +382,7 @@ dispatch:
             I(int32_t, MOUSE_Y) = pt.y;
             SpriteSetPosition(I(void *, ISO_HSL), I(void *, CUR_SPRITE), I(int32_t, MOUSE_X), I(int32_t, MOUSE_Y), 0);
             if (I(int, POPUP_SHOWN))
-                IsoBrowsePopupMenu(g_iso, I(int32_t, ISO_SCROLL_X) + I(int32_t, MOUSE_X),
+                IsoBrowsePopupMenuC(g_iso, I(int32_t, ISO_SCROLL_X) + I(int32_t, MOUSE_X),
                                    I(int32_t, ISO_SCROLL_Y) + I(int32_t, MOUSE_Y), 0);
         }
         if (!I(int, DRAGGING)) {

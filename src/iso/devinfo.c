@@ -15,11 +15,12 @@
 #include "tilepos.h"
 #include "patrol.h"
 #include "devinfo.h"
+#include "msgbox.h"
+#include "crt.h"
+#include "imports.h"
 
 #define S(a) ((const char *)ORIG_PTR(a))
-#define g_strcat ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)
-#define message_box ORIG(int(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
-#define unit_type_name ORIG(const char *(__cdecl *)(int32_t, void *), 0x1009ddd0)
+#define g_strcat crt_strcat
 #define STATE_NAME(s) S(0x1013a640 + (s) * 24) /* 24 bytes a name */
 #define ACTION_NAME(a) S(0x1013ae08 + (a) * 24)
 /* "TRUE" or "FALSE": the original keeps a separate pair of strings for every field */
@@ -146,7 +147,7 @@ int32_t __cdecl IsoShowSelectedUnitInfoC(uint8_t *iso)
     return 1;
 }
 
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
+#define g_strcpy crt_strcpy
 #define PL(p, type, off) I(type, (p) * ISO_PLAYER_SIZE + (off))
 
 /* a message box with the game paused; the elapsed clock restarts afterwards */
@@ -216,9 +217,9 @@ void __cdecl IsoShowAllPlayerInfoC(uint8_t *iso)
     dev_box(iso, text, title);
 }
 
-#define bf_width ORIG(int32_t(__cdecl *)(void *, uint32_t, uint32_t, uint32_t), 0x101120c2) /* BFStringPixelWidth */
-#define capture_frame ORIG(void(__cdecl *)(void *, const char *, int32_t), 0x100f490a) /* RtCaptureFrame */
-#define g_strlen ORIG(uint32_t(__cdecl *)(const char *), 0x100f5750)
+#define bf_width ((int32_t(__cdecl *)(void *, uint32_t, uint32_t, uint32_t))imp_BFStringPixelWidth) /* BFStringPixelWidth */
+#define capture_frame ((void(__cdecl *)(void *, const char *, int32_t))imp_RtCaptureFrame) /* RtCaptureFrame */
+#define g_strlen crt_strlen
 
 /* 0x10055e35 (exported): a text field's string `str_id` gets character `c` added: while
  * the text drawn (`BFStringPixelWidth`) plus `extra` is wider than `width`, its first
@@ -380,7 +381,7 @@ int32_t __cdecl IsoShowSelectedSectorInfoC(uint8_t *iso)
     return r;
 }
 
-#define g_strtok ORIG(char *(__cdecl *)(char *, const char *), 0x100f5fc0)
+#define g_strtok crt_strtok
 
 /* 0x1005833c (exported): a session name "name|rest" in string `full_id` is split: string
  * `first_id` gets the part before '|' and `full_id` keeps the rest (from just after the
@@ -416,11 +417,11 @@ void __cdecl IsoDisplayMapInfoC(uint8_t *iso)
     status_text(text, 0);
 }
 
-#define num_sprites ORIG(int32_t(__stdcall *)(void *), 0x100f4a06)     /* SpriteGetNumSprites */
-#define num_msg_sprites ORIG(int32_t(__stdcall *)(void *), 0x100f4a00) /* SpriteGetNumMsgSprites */
-#define mem_size ORIG(int32_t(__stdcall *)(void), 0x100f49f4)          /* MemMgrSize */
-#define dp_sent ORIG(int32_t(__cdecl *)(uint32_t), 0x101120a4)         /* DPGetSendBytes */
-#define dp_received ORIG(int32_t(__cdecl *)(uint32_t), 0x101120aa)     /* DPGetReceiveBytes */
+#define num_sprites ((int32_t(__stdcall *)(void *))imp_SpriteGetNumSprites)     /* SpriteGetNumSprites */
+#define num_msg_sprites ((int32_t(__stdcall *)(void *))imp_SpriteGetNumMsgSprites) /* SpriteGetNumMsgSprites */
+#define mem_size ((int32_t(__stdcall *)(void))imp_MemMgrSize)          /* MemMgrSize */
+#define dp_sent ((int32_t(__cdecl *)(uint32_t))imp_DPGetSendBytes)         /* DPGetSendBytes */
+#define dp_received ((int32_t(__cdecl *)(uint32_t))imp_DPGetReceiveBytes)     /* DPGetReceiveBytes */
 
 /* 0x10058535 (exported): the "ISO System Info" box: sprites, units, objects, weapons and
  * vectors against their limits, the weapon pool, other ("UFO") sprites, memory, the

@@ -5,12 +5,13 @@
 #include "mainloop.h"
 #include "netids.h"
 #include "engineexp.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define IDS ((uint16_t *)ORIG_PTR(0x1017bc40)) /* the ids, up to 24 */
 #define ID_COUNT G(uint8_t, 0x1017bcf0)
 #define ID_NEXT G(uint8_t, 0x1017bc70)
-#define dp_latency ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x10112062) /* DPGetPlayerLatency */
+#define dp_latency ((uint32_t(__cdecl *)(uint32_t, uint32_t))imp_DPGetPlayerLatency) /* DPGetPlayerLatency */
 #define CS_CLOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017c788))
 
 /* 0x10038540: without `take`, `*count` ids from `ids` are kept; with it, the next kept id

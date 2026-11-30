@@ -9,17 +9,13 @@
 #include "sound.h"
 #include "tilepos.h"
 #include "rendezvous.h"
+#include "dlist.h"
+#include "crt.h"
 
 /* the list library (0x100c9cf0-0x100ca30a), not rewritten yet */
-#define list_add ORIG(void *(__cdecl *)(void *, int, int, void *, int), 0x100c9cf0)
-#define list_remove ORIG(void(__cdecl *)(void *, void *), 0x100c9efd)
-#define list_first ORIG(void *(__cdecl *)(void *), 0x100ca0a9)
-#define list_next ORIG(void *(__cdecl *)(void *, void *), 0x100ca1c8)
-#define list_new ORIG(void *(__cdecl *)(void), 0x100ca2b9)
-#define list_free ORIG(void(__cdecl *)(void *), 0x100ca30a)
-#define orig_memset ORIG(void *(__cdecl *)(void *, int, uint32_t), 0x100f4c10)
-#define crt_abs ORIG(int32_t(__cdecl *)(int32_t), 0x100f4f80)
-#define g_strlen ORIG(uint32_t(__cdecl *)(const char *), 0x100f5750)
+#define list_new ((void *(__cdecl *)(void))(void *)&dlist_new)
+#define orig_memset memset
+#define g_strlen crt_strlen
 
 /* the analysis' state, in the original's data */
 #define ta_cols G(uint32_t, 0x10139e60)   /* the sector grid's width; 0: not set up */
@@ -47,8 +43,8 @@ void __cdecl ta_clear_table(void)
 int32_t __cdecl aoa_free(void **aoa)
 {
     if (*aoa)
-        list_free(*aoa);
-    list_remove(ta_aoas, aoa);
+        dlist_free(*aoa);
+    dlist_remove(ta_aoas, aoa);
     return 1;
 }
 
@@ -56,17 +52,17 @@ int32_t __cdecl aoa_free(void **aoa)
 void __cdecl ta_free(void)
 {
     if (ta_aoas) {
-        void **a = list_first(ta_aoas);
+        void **a = dlist_first(ta_aoas);
         while (a) {
-            void **next = list_next(ta_aoas, a);
+            void **next = dlist_next(ta_aoas, a);
             aoa_free(a);
             a = next;
         }
-        list_free(ta_aoas);
+        dlist_free(ta_aoas);
         ta_aoas = NULL;
     }
     if (ta_kts) {
-        list_free(ta_kts);
+        dlist_free(ta_kts);
         ta_kts = NULL;
     }
     ta_done = 0;
@@ -115,7 +111,7 @@ int32_t *__cdecl aoa_new(void)
 {
     int32_t *a = NULL;
     if (ta_aoas)
-        a = list_add(ta_aoas, 1, 0x24, NULL, 0);
+        a = dlist_add(ta_aoas, 1, 0x24, NULL, 0);
     if (!a)
         return NULL;
     a[4] = 0;
@@ -135,7 +131,7 @@ int32_t *__cdecl aoa_new(void)
 /* 0x10049ee4: a sector added to an AOA's list (sector, row, column) */
 uint32_t *__cdecl aoa_add_sector(int32_t *aoa, uint32_t sector)
 {
-    uint32_t *e = list_add((void *)(uintptr_t)aoa[0], 1, 0xc, NULL, 0);
+    uint32_t *e = dlist_add((void *)(uintptr_t)aoa[0], 1, 0xc, NULL, 0);
     e[0] = sector;
     e[1] = SECTOR_ROW(sector);
     e[2] = SECTOR_COL(sector);
@@ -149,9 +145,9 @@ int32_t *__cdecl kt_find(uint32_t sector, int32_t type)
 {
     if (!ta_kts)
         return NULL;
-    int32_t *k = list_first(ta_kts);
+    int32_t *k = dlist_first(ta_kts);
     int32_t row = (int32_t)SECTOR_ROW(sector), col = (int32_t)SECTOR_COL(sector);
-    for (; k; k = list_next(ta_kts, k)) {
+    for (; k; k = dlist_next(ta_kts, k)) {
         if (k[0] != type)
             continue;
         int32_t dr = row - (int32_t)SECTOR_ROW(k[1]), dc = col - (int32_t)SECTOR_COL(k[1]);
@@ -168,7 +164,7 @@ int32_t *__cdecl kt_add(int32_t type, uint32_t sector, int32_t value)
     if (k)
         return k;
     if (ta_kts)
-        k = list_add(ta_kts, 1, 0xc, NULL, 0);
+        k = dlist_add(ta_kts, 1, 0xc, NULL, 0);
     if (!k)
         return NULL;
     k[0] = type;
@@ -360,16 +356,16 @@ int32_t *__cdecl aoas_merge(int32_t *a, int32_t *b)
     n[3] = 0;
     int k = by_col ? 2 : 1; /* the entries' column or row */
     void *la = (void *)(uintptr_t)a[0], *lb = (void *)(uintptr_t)b[0];
-    uint32_t *ea = list_first(la), *eb = list_first(lb);
-    for (; ea && ea[k] < eb[k]; ea = list_next(la, ea))
+    uint32_t *ea = dlist_first(la), *eb = dlist_first(lb);
+    for (; ea && ea[k] < eb[k]; ea = dlist_next(la, ea))
         aoa_add_sector(n, ea[0]);
     if (ea) {
         aoa_add_sector(n, ea[0]);
-        for (; eb && ea && ea[k] == eb[k]; ea = list_next(la, ea)) {
+        for (; eb && ea && ea[k] == eb[k]; ea = dlist_next(la, ea)) {
             aoa_add_sector(n, eb[0]);
-            eb = list_next(lb, eb);
+            eb = dlist_next(lb, eb);
         }
-        for (; eb; eb = list_next(lb, eb))
+        for (; eb; eb = dlist_next(lb, eb))
             aoa_add_sector(n, eb[0]);
     }
     aoa_free((void **)a);
@@ -383,8 +379,8 @@ int32_t __cdecl merge_once(void)
 {
     if (!ta_aoas)
         return 1;
-    for (int32_t *a = list_first(ta_aoas); a; a = list_next(ta_aoas, a))
-        for (int32_t *b = list_next(ta_aoas, a); b; b = list_next(ta_aoas, b))
+    for (int32_t *a = dlist_first(ta_aoas); a; a = dlist_next(ta_aoas, a))
+        for (int32_t *b = dlist_next(ta_aoas, a); b; b = dlist_next(ta_aoas, b))
             if (aoas_touch(a, b)) {
                 aoas_merge(a, b);
                 return 1;
@@ -417,8 +413,8 @@ void __cdecl aoa_close_end(int32_t *a, int32_t sector)
 int32_t __cdecl aoas_cross(const int32_t *a, const int32_t *b)
 {
     void *la = (void *)(uintptr_t)a[0], *lb = (void *)(uintptr_t)b[0];
-    for (int32_t *ea = list_first(la); ea; ea = list_next(la, ea))
-        for (int32_t *eb = list_first(lb); eb; eb = list_next(lb, eb))
+    for (int32_t *ea = dlist_first(la); ea; ea = dlist_next(la, ea))
+        for (int32_t *eb = dlist_first(lb); eb; eb = dlist_next(lb, eb))
             if (*eb == *ea)
                 return *eb;
     return -1;
@@ -431,8 +427,8 @@ int32_t __cdecl find_key_terrain(void)
     DebugStr((const char *)ORIG_PTR(0x1013a0b4));
     if (!ta_aoas)
         return 1;
-    for (int32_t *a = list_first(ta_aoas); a; a = list_next(ta_aoas, a))
-        for (int32_t *b = list_first(ta_aoas); b; b = list_next(ta_aoas, b)) {
+    for (int32_t *a = dlist_first(ta_aoas); a; a = dlist_next(ta_aoas, a))
+        for (int32_t *b = dlist_first(ta_aoas); b; b = dlist_next(ta_aoas, b)) {
             int32_t c;
             if (b == a || (c = aoas_cross(a, b)) < 0)
                 continue;
@@ -452,9 +448,9 @@ uint32_t *__cdecl aoa_middle(const int32_t *a)
     if (!l)
         return NULL;
     int32_t n = *(int32_t *)l;
-    uint32_t *e = list_first(l);
+    uint32_t *e = dlist_first(l);
     for (int32_t i = 0; e && i < n / 2; i++)
-        e = list_next(l, e);
+        e = dlist_next(l, e);
     return e;
 }
 
@@ -465,7 +461,7 @@ int32_t __cdecl find_secondary_terrain(void)
     DebugStr((const char *)ORIG_PTR(0x1013a0cc));
     if (!ta_aoas)
         return 0;
-    for (int32_t *a = list_first(ta_aoas); a; a = list_next(ta_aoas, a)) {
+    for (int32_t *a = dlist_first(ta_aoas); a; a = dlist_next(ta_aoas, a)) {
         uint32_t *m;
         if (!a[6] && (m = aoa_middle(a)))
             kt_add(1, *m, 0x32);
@@ -483,7 +479,7 @@ int32_t __cdecl open_end_gap(const int32_t *a, uint32_t sector)
     if (!ta_aoas)
         return 0;
     int32_t best = 30000;
-    for (int32_t *b = list_first(ta_aoas); b; b = list_next(ta_aoas, b)) {
+    for (int32_t *b = dlist_first(ta_aoas); b; b = dlist_next(ta_aoas, b)) {
         if (b == a)
             continue;
         int32_t d;
@@ -578,7 +574,7 @@ int32_t __cdecl find_bases(void)
     if (!ta_aoas)
         return 0;
     int32_t n = 0;
-    for (int32_t *a = list_first(ta_aoas); a; a = list_next(ta_aoas, a)) {
+    for (int32_t *a = dlist_first(ta_aoas); a; a = dlist_next(ta_aoas, a)) {
         if (a[7] && ta_area < open_end_gap(a, (uint32_t)a[1]) && base_at((uint32_t)a[1]))
             n++;
         if (a[8] && ta_area < open_end_gap(a, (uint32_t)a[2]) && base_at((uint32_t)a[2]))
@@ -596,8 +592,8 @@ void __cdecl find_alternate_bases(void)
     if (!ta_kts)
         return;
     uint32_t n = 0;
-    int32_t *k = list_first(ta_kts);
-    for (int32_t *a = list_first(ta_aoas); a; a = list_next(ta_aoas, a)) {
+    int32_t *k = dlist_first(ta_kts);
+    for (int32_t *a = dlist_first(ta_aoas); a; a = dlist_next(ta_aoas, a)) {
         if (a[7] && base_at((uint32_t)a[1]))
             n++;
         if (a[8] && base_at((uint32_t)a[2]))
@@ -606,8 +602,8 @@ void __cdecl find_alternate_bases(void)
     if (n >= 4)
         return;
     DebugStr((const char *)ORIG_PTR(0x1013a130));
-    for (; k && k[0] != 2; k = list_next(ta_kts, k))
-        for (int32_t *a = list_first(ta_aoas); a; a = list_next(ta_aoas, a))
+    for (; k && k[0] != 2; k = dlist_next(ta_kts, k))
+        for (int32_t *a = dlist_first(ta_aoas); a; a = dlist_next(ta_aoas, a))
             if (k[1] == a[1] || k[1] == a[2])
                 base_at((uint32_t)k[1]);
 }
@@ -620,7 +616,7 @@ void __cdecl aoa_log_sectors(const int32_t *a)
     DebugStr((const char *)ORIG_PTR(0x1013a158));
     DebugStr((const char *)ORIG_PTR(0x1013a160), a[4], a[3], a[5], a[1], a[2]);
     void *l = (void *)(uintptr_t)a[0];
-    for (int32_t *e = list_first(l); e; e = list_next(l, e))
+    for (int32_t *e = dlist_first(l); e; e = dlist_next(l, e))
         DebugStr((const char *)ORIG_PTR(0x1013a194), e[0], e[1], e[2]);
 }
 
@@ -638,7 +634,7 @@ void __cdecl aoas_log(int32_t sectors)
 {
     if (!ta_aoas)
         return;
-    for (int32_t *a = list_first(ta_aoas); a; a = list_next(ta_aoas, a)) {
+    for (int32_t *a = dlist_first(ta_aoas); a; a = dlist_next(ta_aoas, a)) {
         if (!sectors)
             aoa_log(a);
         else
@@ -651,7 +647,7 @@ void __cdecl kts_log(void)
 {
     if (!ta_kts)
         return;
-    for (int32_t *k = list_first(ta_kts); k; k = list_next(ta_kts, k))
+    for (int32_t *k = dlist_first(ta_kts); k; k = dlist_next(ta_kts, k))
         DebugStr((const char *)ORIG_PTR(0x1013a1f8), k[0], SECTOR_ROW(k[1]), SECTOR_COL(k[1]), k[2]);
 }
 
@@ -708,7 +704,7 @@ int32_t __stdcall kt_nearest(uint32_t from, int32_t type, int32_t(__cdecl *test)
     if (type == 3)
         type = 0;
     int32_t *best = NULL, least = 10000;
-    for (int32_t *k = list_first(ta_kts); k; k = list_next(ta_kts, k)) {
+    for (int32_t *k = dlist_first(ta_kts); k; k = dlist_next(ta_kts, k)) {
         if (k[0] != type || (test && !test(from, k[1])))
             continue;
         int x, y;
@@ -750,7 +746,7 @@ int32_t __stdcall IsoGetTerrainTypeC(uint8_t *iso, int32_t sector)
         DebugStr((const char *)ORIG_PTR(0x1013a3b0));
         return -1;
     }
-    for (int32_t *k = list_first(ta_kts); k; k = list_next(ta_kts, k))
+    for (int32_t *k = dlist_first(ta_kts); k; k = dlist_next(ta_kts, k))
         if (k[1] == sector)
             return k[0];
     return -1;
@@ -768,11 +764,11 @@ int32_t __cdecl ta_write(HMMIO f)
     ta_run(g_iso);
     wsprintfA(line, (const char *)ORIG_PTR(0x1013a424));
     put_line(f, line);
-    for (int32_t *a = list_first(ta_aoas); a; a = list_next(ta_aoas, a)) {
+    for (int32_t *a = dlist_first(ta_aoas); a; a = dlist_next(ta_aoas, a)) {
         wsprintfA(line, (const char *)ORIG_PTR(0x1013a474), a[4], a[5], a[6], a[7], a[8]);
         put_line(f, line);
         void *l = (void *)(uintptr_t)a[0];
-        for (int32_t *e = list_first(l); e; e = list_next(l, e)) {
+        for (int32_t *e = dlist_first(l); e; e = dlist_next(l, e)) {
             wsprintfA(line, (const char *)ORIG_PTR(0x1013a490), e[0]);
             put_line(f, line);
         }
@@ -781,7 +777,7 @@ int32_t __cdecl ta_write(HMMIO f)
     }
     wsprintfA(line, (const char *)ORIG_PTR(0x1013a49c));
     put_line(f, line);
-    for (int32_t *k = list_first(ta_kts); k; k = list_next(ta_kts, k)) {
+    for (int32_t *k = dlist_first(ta_kts); k; k = dlist_next(ta_kts, k)) {
         wsprintfA(line, (const char *)ORIG_PTR(0x1013a4c8), k[1], k[0], k[2]);
         put_line(f, line);
     }

@@ -2,18 +2,17 @@
  * vectors. */
 #include "iso_core.h"
 #include "patrollegs.h"
+#include "unitlead.h"
+#include "aim.h"
+#include "vecscore.h"
 
-#define fn_100e5a4d ORIG(void(__cdecl *)(uint32_t, int, int32_t *, int32_t *), 0x100e5a4d)
-#define vec_sqrt2 ORIG(long double(__cdecl *)(float), 0x1007e780)
-#define vec_direction ORIG(void(__cdecl *)(const float *, const float *, float *), 0x1007e720)
-#define vec_angle ORIG(long double(__cdecl *)(const float *, const float *), 0x1008c990)
 
 /* 0x100cb9d8: how far unit `u` patrols: the length of the vector 0x100e5a4d gives for its
  * patrol (+0x1cb, passed with the record pointer's upper half above it) */
 long double __cdecl patrol_range(uint8_t *u)
 {
     int32_t a, b;
-    fn_100e5a4d(((uint32_t)(uintptr_t)u & 0xffff0000) | P(uint16_t, u, 0x1cb), 0, &a, &b);
+    unit_step_reach(((uint32_t)(uintptr_t)u & 0xffff0000) | P(uint16_t, u, 0x1cb), 0, &a, &b);
     float sq = (float)(b * b + a * a);
     return vec_sqrt2(sq);
 }

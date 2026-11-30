@@ -5,17 +5,18 @@
 #include "netflags.h"
 #include "status.h"
 #include "netstart.h"
+#include "startpos.h"
+#include "playerset.h"
+#include "vision.h"
+#include "imports.h"
 
 #define NET_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
 #define PAUSE_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bcc0))
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define dp_max_buf_len ORIG(uint32_t(__cdecl *)(uint32_t), 0x10112068)
-#define dp_num_players ORIG(uint32_t(__cdecl *)(uint32_t), 0x1011206e)
-#define IsoPlaceEggStartsRemote ORIG(void(__cdecl *)(uint8_t *, const uint8_t *), 0x1005462c)
-#define fade_out ORIG(void(__cdecl *)(void *, int), 0x100f49ca)   /* RtFadeOut */
-#define run_msg ORIG(int(__cdecl *)(void *, void *), 0x100f48ec)  /* RtRunMsg */
-#define reveal_around ORIG(void(__cdecl *)(int, int, uint32_t, int, uint32_t, uint16_t, int), 0x10090223)
-#define game_over ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100562e2)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define dp_max_buf_len ((uint32_t(__cdecl *)(uint32_t))imp_DPGetMaxBufLen)
+#define dp_num_players ((uint32_t(__cdecl *)(uint32_t))imp_DPGetNumPlayers)
+#define fade_out ((void(__cdecl *)(void *, int))imp_RtFadeOut)   /* RtFadeOut */
+#define run_msg ((int(__cdecl *)(void *, void *))imp_RtRunMsg)  /* RtRunMsg */
 
 #define NET_SESSION I(uint32_t, 0x1816)
 #define IS_HOST I(int32_t, 0x148)
@@ -47,7 +48,7 @@ uint32_t __cdecl net_receive_start_positions(uint8_t *iso, int32_t from, const u
         START_X(e[10]) = P(int16_t, e, 5);
         START_Y(e[10]) = P(int16_t, e, 7);
     }
-    IsoPlaceEggStartsRemote(iso, msg);
+    IsoPlaceEggStartsRemote(iso, (void *)msg);
     return 1;
 }
 
@@ -135,7 +136,7 @@ uint32_t __cdecl net_start(uint8_t *iso, int32_t from, const uint32_t *msg)
     rec[9] = 0;
     run_msg(I(void *, ISO_APP), rec);
     int32_t me = I(int32_t, ISO_LOCAL_PLAYER);
-    reveal_around(START_X(me), START_Y(me), (uint32_t)me, 8, 0xffffffff, 0, 0);
+    iso_reveal(START_X(me), START_Y(me), (uint32_t)me, 8, 0xffffffff, 0, 0);
     view_scroll_to(START_X(me), START_Y(me));
     I(uint8_t, 0xd90f) = 1;
     I(uint32_t, 0xd88b) = dp_num_players(NET_SESSION);

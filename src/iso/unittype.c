@@ -6,9 +6,9 @@
 #include "unitlists.h"
 #include "unitcolor.h"
 #include "unittype.h"
+#include "groundobj.h"
 
 #define FAIL G(uint8_t, 0x1017df58)
-#define building_footprint_set ORIG(void(__cdecl *)(uint8_t *, uint32_t), 0x100f3c43)
 typedef void(__cdecl *setup_fn)(uint32_t, uint32_t, uint32_t, int32_t, int32_t, uint32_t, uint32_t, uint32_t);
 
 /* `fresh` 0 re-applies a unit's type (keeping its place, look and level); 0, or 0x20 without
@@ -72,6 +72,6 @@ uint32_t __stdcall IsoAddUnitTypeC(uint8_t *iso, int32_t fresh, uint32_t id, uin
     if (setup)
         setup(id, a6, player, x, y, look, level, flags & 2);
     if (P(int32_t, u, 0x10) > 0x3f)
-        building_footprint_set(u, fresh == 0);
+        structure_ground_object(u, fresh == 0);
     return 0;
 }

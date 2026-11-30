@@ -10,6 +10,8 @@
 #include "orig.h"
 #include "iso.h" /* prototypes of everything in ported.h */
 #include "statelog.h"
+
+void crtcheck_run(void); /* crtcheck.c */
 #include <stdarg.h>
 
 uint8_t *g_orig;
@@ -275,6 +277,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
             return FALSE;
         }
         install_hooks();
+        crtcheck_run();
         {
             char path[MAX_PATH];
             if (GetEnvironmentVariableA("DOMINION_ISO_TRACE", path, sizeof path))

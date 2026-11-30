@@ -2,9 +2,11 @@
  * tab sets, graphics quality, the copy protection, fabs. */
 #include "iso_core.h"
 #include "prefs.h"
+#include "pathinit.h"
+#include "crt.h"
 
-#define orig_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
-#define cd_check ORIG(int32_t(__cdecl *)(void), 0x100c6d20) /* returns 1 */
+#define orig_rand crt_rand
+#define cd_check ((int32_t(__cdecl *)(void))(void *)&cd_check) /* returns 1 */
 
 /* 0x1005c5b7: every unit of the player gets type = class + offset (another race's
  * units) */

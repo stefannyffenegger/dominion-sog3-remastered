@@ -1,9 +1,9 @@
 /* The game logic, 0x100dcda0-0x100dcf34: the tables of rings of cells around a cell. */
 #include "iso_core.h"
 #include "ringinit.h"
+#include "ringbuild.h"
 
 #define RINGS ((int32_t *)ORIG_PTR(0x10181328))
-#define ring_build ORIG(void(__cdecl *)(int32_t, int32_t, int32_t, int32_t), 0x100dcf34)
 
 /* 0x100dced2: the point (*x, *y) moved to its tile: the tile's corner plus (32, 16); the
  * tile's row in *row; returns its cell */

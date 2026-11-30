@@ -13,8 +13,6 @@
 #include "playerstate.h"
 
 #define OBJ(k) (I(uint8_t *, 0x192c) + (k) * 0x12)
-#define game_over ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100562e2)
-#define players_left ORIG(uint32_t(__cdecl *)(void), 0x100b1e8d)
 
 static int counted(uint8_t kind) { return (kind < 0x84 || kind > 0x87) && kind < 0x88; }
 
@@ -59,7 +57,7 @@ void __cdecl player_check_lost(uint8_t p)
     I(uint16_t, p * ISO_PLAYER_SIZE + 0x2fc7) |= 0x100;
     iso_debug_print();
     player_beaten_mark(p);
-    uint32_t left = players_left();
+    uint32_t left = game_continues();
     iso_debug_print();
     net_send_defeat(p, 1, 0);
     net_send_player_out(p, I(uint32_t, p * ISO_PLAYER_SIZE + 0x1b93) != 0, left);

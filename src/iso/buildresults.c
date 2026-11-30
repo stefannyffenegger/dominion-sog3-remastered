@@ -3,9 +3,10 @@
 #include <string.h>
 #include "iso_core.h"
 #include "buildresults.h"
+#include "crt.h"
 
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define g_strcat ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)
+#define g_strcpy crt_strcpy
+#define g_strcat crt_strcat
 
 #define TABLE_ROW(off, row) (*I(int32_t **, off) + I(int32_t *, off)[0xb] * (row))
 #define UNIT_NAME(side, type) ((const char *)ORIG_PTR(0x1013b548) + (side) * 0x267 + (type) * 0xf)

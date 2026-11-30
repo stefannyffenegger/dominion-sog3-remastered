@@ -4,12 +4,13 @@
 #include "unitboard.h"
 #include "netflags.h"
 #include "netboard.h"
+#include "sector.h"
+#include "unitorder.h"
+#include "unitsettarget.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define unit_is_local ORIG(int(__cdecl *)(uint32_t), 0x10010a60)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_set_target ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
-#define receive_board_request ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t, BoardMsg *), 0x1003e398)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define receive_board_request ((uint32_t(__cdecl *)(uint8_t *, int32_t, BoardMsg *))(void *)&net_receive_board_request)
 #define MSG_BOARD_REQUEST 0xc44
 #define MSG_BOARD 0xc45
 

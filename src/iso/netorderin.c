@@ -7,10 +7,10 @@
 #include "unitsettarget.h"
 #include "unitstand.h"
 #include "unitorder.h"
+#include "flight.h"
+#include "sector.h"
 
-#define unit_is_local ORIG(int(__cdecl *)(uint32_t), 0x10010a60)
-#define unit_order ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t), 0x1009cc91)
-#define aircraft_halt ORIG(void(__cdecl *)(uint32_t), 0x1008a1e1)
+#define aircraft_halt ((void(__cdecl *)(uint32_t))(void *)&flight_release)
 typedef uint32_t(__cdecl *OrderReceiver)(uint32_t id, uint32_t order, uint32_t serial, uint32_t x, uint32_t y,
                                          uint32_t facing, uint32_t a, uint32_t b);
 #define ORDER_RECEIVER(o) G(OrderReceiver, 0x10136614 + (o) * 8)

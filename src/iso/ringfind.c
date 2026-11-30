@@ -3,13 +3,14 @@
 #include "ringfind.h"
 #include "ringinit.h"
 #include "ringstart.h"
+#include "ringtest.h"
 
 #define RING(n, k) (((int32_t *)ORIG_PTR(0x10181328))[(n) * 4 + (k)])
 #define REC_CELL(t, i) P(int32_t, (t), (i) * 8)
 #define REC_X(t, i) P(int16_t, (t), (i) * 8 + 4)
 #define REC_Y(t, i) P(int16_t, (t), (i) * 8 + 6)
-#define cell_taken ORIG(int32_t(__cdecl *)(int32_t), 0x100ddeda)
-#define point_free ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100dde66)
+#define cell_taken ((int32_t(__cdecl *)(int32_t))(void *)&ring_cell_taken)
+#define point_free ((int32_t(__cdecl *)(int32_t, int32_t))(void *)&ring_point_free)
 
 /* whether entry `i` of the ring is free to stand on */
 static int entry_free(const uint8_t *t, int32_t i, int32_t base, int32_t ox, int32_t oy, int32_t *cell)

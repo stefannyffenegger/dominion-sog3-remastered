@@ -15,29 +15,24 @@
 #include "display.h"
 #include "unitscan.h"
 #include "pathstart.h"
+#include "aievent.h"
+#include "carry.h"
+#include "shade.h"
+#include "netflags.h"
+#include "netpath.h"
+#include "pathrelease.h"
+#include "ailists.h"
+#include "unitfind.h"
+#include "unitfollow.h"
+#include "unitorder.h"
+#include "unitsettarget.h"
+#include "crt.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define F (P(uint32_t, u, 0x10e))
 #define CUR (P(int16_t, u, 0x11b))
 #define FIRST (P(int16_t, u, 0x119))
-#define cell_lower ORIG(void(__cdecl *)(int32_t, int), 0x10067214)
-#define vector_new ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x100e98de)
-#define vector_free ORIG(void(__cdecl *)(uint32_t), 0x100e9bbc)
-#define vector_link ORIG(void(__cdecl *)(int32_t, int32_t, int), 0x100d4450)
-#define net_delay ORIG(int(__cdecl *)(void), 0x1003f390)
-#define direction_between ORIG(int(__cdecl *)(int16_t, int16_t, int16_t, int16_t), 0x1009188a)
-#define unit_path_follow ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t), 0x100e9260)
-#define unit_find_path ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, int, int32_t, int32_t, uint32_t), 0x100b72e6)
-#define unit_path_set ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t, int), 0x100d559a)
-#define unit_hold ORIG(void(__cdecl *)(uint32_t, int), 0x100db98e)
-#define player_is_ai ORIG(int(__cdecl *)(int), 0x100e2df0)
-#define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
-#define unit_set_target ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
-#define unit_set_state ORIG(void(__cdecl *)(uint32_t, int), 0x1009ce9f)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define fn_100be084 ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t, int), 0x100be084)
-#define net_send_patrol ORIG(void(__cdecl *)(uint32_t, int), 0x1003254c)
-#define occ_unit_raise ORIG(void(__cdecl *)(uint32_t, int), 0x10067316)
+#define unit_hold ((void(__cdecl *)(uint32_t, int))(void *)&unit_end_attack)
 
 /* gives back the map cell's mark of waypoint `k` (unless it has none: flag bit 9) */
 static void waypoint_unmark(int32_t k)
@@ -45,7 +40,7 @@ static void waypoint_unmark(int32_t k)
     if (!I(int32_t, 0xe113) || (P(uint16_t, VEC(k), 0xa) >> 9 & 1))
         return;
     int vx = P(int16_t, VEC(k), 4), vy = P(int16_t, VEC(k), 6), sx, sy;
-    cell_lower(IsoVTilePos(g_iso, &vx, &vy, &sx, &sy), 1);
+    occ_cell_lower(IsoVTilePos(g_iso, &vx, &vy, &sx, &sy), 1);
 }
 
 /* the original passes a word with the record pointer's upper half above it */
@@ -218,7 +213,7 @@ int32_t __cdecl path_start(uint32_t unit, int32_t keep, int32_t a3, int32_t forc
     }
     if (result <= 0 && ai_unit) {
         /* an AI unit gives up at once and tells the AI */
-        unit_path_set(unit, -1, 1, 0);
+        path_release(unit, -1, 1, 0);
         P(int16_t, u, 0x74) = P(int16_t, u, 0x52);
         P(int16_t, u, 0x76) = P(int16_t, u, 0x54);
         if (F & 1)
@@ -241,7 +236,7 @@ int32_t __cdecl path_start(uint32_t unit, int32_t keep, int32_t a3, int32_t forc
                     waypoint_unmark(CUR);
                     P(int8_t, u, 0x178)++;
                 } else {
-                    unit_path_set(unit, -1, 1, 0);
+                    path_release(unit, -1, 1, 0);
                     if (F & 1) {
                         unit_hold(unit, 1);
                         if (!I(int32_t, 0x175) && player_is_ai(P(uint8_t, u, 0x14)))
@@ -306,16 +301,16 @@ int32_t __cdecl path_start(uint32_t unit, int32_t keep, int32_t a3, int32_t forc
         (P(uint8_t, u, 0x196) == 0x42 || P(uint8_t, u, 0x196) == 0x41) && P(int16_t, VEC(CUR), 0xe) <= 0)
         path_trim_end(unit);
     if (result > 0 && CUR > 0 && !(P(uint16_t, VEC(CUR), 0xa) >> 7 & 1))
-        fn_100be084(unit, P(uint16_t, VEC(CUR), 4), P(uint16_t, VEC(CUR), 6), 0);
+        dest_claim(unit, P(uint16_t, VEC(CUR), 4), P(uint16_t, VEC(CUR), 6), 0);
     if (result > 0 && I(int32_t, 0x175) && P(int16_t, u, 0x113) > 0)
-        net_send_patrol(unit & 0xffff, P(uint16_t, u, 0x17d) == 0);
+        net_send_path(unit & 0xffff);
     if (result > 0 && P(int16_t, u, 0x113) > 0 && I(int32_t, 0xe113))
         occ_unit_raise(unit, 2);
     return result;
 }
 
-#define g_strcpy_ ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define g_strcat_ ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)
+#define g_strcpy_ crt_strcpy
+#define g_strcat_ crt_strcat
 #define VN(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 
 /* 0x100b31e0: a unit's patrol re-joins its path at vector +0x370 (when that vector is on

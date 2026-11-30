@@ -2,10 +2,11 @@
  * faces its target. */
 #include "iso_core.h"
 #include "unitfacing.h"
+#include "crt.h"
+#include "imports.h"
 
 #define UNIT(id) (I(uint8_t **, ISO_UNITS)[(id) & 0xffff])
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
-#define get_angle ORIG(int32_t(__stdcall *)(int32_t, int32_t), 0x100f4a90)
+#define get_angle ((int32_t(__stdcall *)(int32_t, int32_t))imp_GetAngle)
 
 /* 0x100d9b26: whether unit `tid` is within unit `id`'s weapon range (500 without one), with
  * y counting double. The distance goes to +0xc2 */

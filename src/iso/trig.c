@@ -3,8 +3,8 @@
  * loading the player colour map. */
 #include "iso_core.h"
 #include "trig.h"
+#include "crt.h"
 
-#define crt_atan2 ORIG(long double(__cdecl *)(double, double), 0x100f74a8)
 #define SINE ((uint16_t *)ORIG_PTR(0x10140760)) /* sin * 10000 for 0-90 degrees in tenths */
 
 /* 0x1007042c: the direction of (dx, dy) as the game's sprites face: atan2 in tenths of a

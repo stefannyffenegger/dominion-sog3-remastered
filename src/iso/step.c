@@ -12,37 +12,33 @@
 #include "combat.h"
 #include "unit.h"
 #include "step.h"
+#include "unitdelete.h"
+#include "carry.h"
+#include "debugtime.h"
+#include "netpath.h"
+#include "threatmap.h"
+#include "unitstepmove.h"
+#include "pathstart.h"
+#include "unitstepto.h"
+#include "unitbusy.h"
+#include "weapons.h"
+#include "effecthit.h"
+#include "eject.h"
+#include "unitrange.h"
+#include "unitorder.h"
+#include "unitpose.h"
+#include "playerinfo.h"
+#include "pathnodes.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define IsoDeleteUnit ORIG(int(__stdcall *)(uint8_t *, uint32_t, int), 0x100ab4aa)
-#define unit_busy ORIG(int(__cdecl *)(uint32_t), 0x100e8836)
-#define unit_timer_1b3 ORIG(void(__cdecl *)(uint32_t), 0x1006d516)
-#define unit_timer_1c9 ORIG(void(__cdecl *)(uint32_t), 0x1006a5c1)
-#define unit_near ORIG(int(__cdecl *)(uint32_t, int, int, int, uint32_t), 0x100d979f)
-#define cell_claim ORIG(int(__cdecl *)(uint32_t, int), 0x100be4d2)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_next_waypoint ORIG(int(__cdecl *)(uint32_t, int, int, int), 0x100b5897)
-#define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
-#define unit_face ORIG(void(__cdecl *)(uint8_t *, char), 0x100a2200)
-#define path_turn                                                                            \
-    ORIG(uint32_t(__cdecl *)(uint32_t, char, int16_t, uint8_t, uint8_t, uint8_t *, int, void *, void *), 0x100e4c70)
-#define path_plan                                                                            \
-    ORIG(int(__cdecl *)(uint32_t, int16_t, int16_t, uint8_t, uint8_t, uint8_t, int16_t, uint8_t, int,     \
-                        char *, int, int16_t *, int *),                                                     \
-         0x100e5c00)
-#define path_step                                                                            \
-    ORIG(int(__cdecl *)(uint32_t, int, int16_t *, int16_t *, int16_t *, int16_t *, int16_t *), 0x100e6328)
-#define path_move                                                                            \
-    ORIG(int(__cdecl *)(int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int32_t *, int32_t *), \
-         0x100e64f3)
-#define unit_dying ORIG(void(__cdecl *)(uint32_t), 0x100e83f5)
-#define unit_moved ORIG(void(__cdecl *)(uint32_t), 0x100bdbeb)
-#define debug_log ORIG(void(__cdecl *)(int, const char *, ...), 0x10095f64)
-#define debug_printf ORIG(void(__cdecl *)(int, const char *, ...), 0x10095e98)
-#define action_set ORIG(void(__cdecl *)(uint32_t, uint8_t), 0x1009cc60)
-#define order_free ORIG(void(__cdecl *)(uint16_t), 0x100e9bbc)
-#define cell_mark ORIG(void(__cdecl *)(int32_t, int), 0x10067214)
-#define unit_path_send ORIG(void(__cdecl *)(uint32_t), 0x10032a32)
+#define IsoDeleteUnit ((int(__stdcall *)(uint8_t *, uint32_t, int))(void *)&IsoDeleteUnitC)
+#define unit_timer_1c9 ((void(__cdecl *)(uint32_t))(void *)&unit_emp_recover)
+#define cell_claim ((int(__cdecl *)(uint32_t, int))(void *)&dest_release)
+#define unit_next_waypoint ((int(__cdecl *)(uint32_t, int, int, int))(void *)&path_start)
+#define unit_set_anim ((void(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_order)
+#define unit_dying ((void(__cdecl *)(uint32_t))(void *)&unit_in_plant)
+#define unit_moved ((void(__cdecl *)(uint32_t))(void *)&carried_follow)
+#define action_set ((void(__cdecl *)(uint32_t, uint8_t))(void *)&unit_set_order_lock)
 
 #define U_FLAGS2 0x10e
 #define U_TYPEINFO 0x32
@@ -75,12 +71,12 @@ static void cell2_free(uint8_t *u)
     }
 }
 
-/* path_turn and its animation; with_out: whether the second result sets 10e bit 30 */
+/* unit_pose and its animation; with_out: whether the second result sets 10e bit 30 */
 static void turn(uint8_t *u, uint32_t id, int mode, int keep_dir, int with_out)
 {
     uint32_t tmp, out;
-    uint32_t anim = path_turn(id, P(char, u, U_ACTION), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
-                              P(uint8_t, u, 0x7a), u + 0x7b, mode, &tmp, &out);
+    uint32_t anim = unit_pose(id, P(char, u, U_ACTION), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
+                              P(uint8_t, u, 0x7a), u + 0x7b, mode, (uint8_t *)&tmp, (int32_t *)&out);
     unit_set_anim(id, anim, 1, 0);
     if (keep_dir) {
         P(uint8_t, u, 0x7b) = P(uint8_t, u, 0x79);
@@ -116,16 +112,16 @@ int __cdecl unit_path_next(uint32_t id, int set)
     uint8_t *u = iso_unit((int)(id & 0xffff));
     if (!u)
         return 0;
-    debug_log(4, (const char *)ORIG_PTR(0x1013655c));
+    iso_debug_log(4, (const char *)ORIG_PTR(0x1013655c));
     if (P(int16_t, u, 0x113) > 0 && I(int32_t, 0xe113)) {
         int32_t x = P(int16_t, ORDER(P(int16_t, u, 0x113)), 4), y = P(int16_t, ORDER(P(int16_t, u, 0x113)), 6);
         int32_t cx, cy;
         int32_t cell = IsoVTilePos(g_iso, &x, &y, &cx, &cy);
-        cell_mark(cell, 2);
+        occ_cell_lower(cell, 2);
     }
     if (P(int16_t, u, 0x113) < 1 || P(int16_t, ORDER(P(int16_t, u, 0x113)), 0xe) == -3) {
         if (P(int16_t, u, 0x113) > 0) {
-            order_free(P(uint16_t, u, 0x113));
+            vector_free(P(uint16_t, u, 0x113));
             P(int16_t, u, 0x113) = 0;
         }
         if (P(int16_t, u, 0x6c) == P(int16_t, u, U_X) && P(int16_t, u, 0x6e) == P(int16_t, u, U_Y)) {
@@ -164,25 +160,25 @@ int __cdecl unit_path_next(uint32_t id, int set)
         P(int16_t, u, 0x6a) = P(int16_t, ORDER(cur), 6);
     }
     P(int16_t, u, 0x113) = next;
-    order_free((uint16_t)cur);
+    vector_free((uint16_t)cur);
     if (set) {
         P(int16_t, u, 0x6c) = P(int16_t, ORDER(next), 4);
         P(int16_t, u, 0x6e) = P(int16_t, ORDER(next), 6);
         P(uint8_t, u, 0x7a) = P(uint8_t, ORDER(next), 9);
         P(uint32_t, u, 0x149) = P(uint32_t, ORDER(next), 0);
         uint8_t *v = iso_unit((int)(id & 0xffff));
-        debug_printf(0, (const char *)ORIG_PTR(0x10136580), id, P(int16_t, v, 0x6c), P(int16_t, v, 0x6e),
+        iso_debug_print(0, (const char *)ORIG_PTR(0x10136580), id, P(int16_t, v, 0x6c), P(int16_t, v, 0x6e),
                      P(uint8_t, v, 0x7a), P(int16_t, v, U_X), P(int16_t, v, U_Y), P(uint8_t, v, 0x79));
-        debug_printf(4, (const char *)ORIG_PTR(0x101365c0), id, P(int16_t, u, 0x6c), P(int16_t, u, 0x6e),
+        iso_debug_print(4, (const char *)ORIG_PTR(0x101365c0), id, P(int16_t, u, 0x6c), P(int16_t, u, 0x6e),
                      P(uint8_t, u, 0x7a));
         uint32_t tmp, out;
-        uint32_t anim = path_turn(id, P(char, u, U_ACTION), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
-                                  P(uint8_t, u, 0x7a), u + 0x7b, P(uint8_t, u, 0x79) != P(uint8_t, u, 0x7a), &tmp,
-                                  &out);
+        uint32_t anim = unit_pose(id, P(char, u, U_ACTION), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
+                                  P(uint8_t, u, 0x7a), u + 0x7b, P(uint8_t, u, 0x79) != P(uint8_t, u, 0x7a), (uint8_t *)&tmp,
+                                  (int32_t *)&out);
         unit_set_anim(id, anim, 1, 0);
         P(uint32_t, u, U_FLAGS2) = (P(uint32_t, u, U_FLAGS2) & 0xbfffffff) | (out & 1) << 0x1e;
         if (I(int, 0x175) && P(uint8_t, u, U_PLAYER) == I(uint32_t, 0x1b65))
-            unit_path_send(id & 0xffff);
+            net_send_waypoint(id & 0xffff);
     }
     return 1;
 }
@@ -228,8 +224,8 @@ void __cdecl unit_action_done(uint32_t id)
                 now == 2 && dir == 3)
                 action_set(id, 0x14);
             if (I(uint8_t, 0xeea) & 1)
-                debug_log(4, (const char *)ORIG_PTR(0x101365e8), P(uint8_t, u, U_ACTION));
-            unit_face(u, 1);
+                iso_debug_log(4, (const char *)ORIG_PTR(0x101365e8), P(uint8_t, u, U_ACTION));
+            unit_set_flag_2a(u, 1);
             P(uint32_t, u, U_FLAGS2) |= 0x40000000;
             break;
         case 1: case 2: case 3: case 4: case 5: case 6: case 0xd: case 0xe: case 0xf: case 0x10:
@@ -250,7 +246,7 @@ void __cdecl unit_action_done(uint32_t id)
                     P(uint32_t, u, U_FLAGS2) |= 0x40000000;
                     break;
                 }
-                unit_face(u, 1);
+                unit_set_flag_2a(u, 1);
             } else if (a == 3 || a == 5 || a == 2) {
                 action_set(id, 0x12);
             } else {
@@ -260,8 +256,8 @@ void __cdecl unit_action_done(uint32_t id)
         }
     }
     if (I(uint8_t, 0xeea) & 1)
-        debug_log(4, (const char *)ORIG_PTR(0x101365f8));
-    unit_face(u, 1);
+        iso_debug_log(4, (const char *)ORIG_PTR(0x101365f8));
+    unit_set_flag_2a(u, 1);
     P(uint8_t, u, U_STATE) = 1;
 }
 
@@ -286,7 +282,7 @@ void __cdecl unit_action_tick2(uint32_t id)
             return;
         if (P(int16_t, u, 0x1b3) >= 0) {
             if (!P(int16_t, u, 0x1b3)) {
-                unit_timer_1b3(id);
+                unit_effects_clear(id);
                 P(int16_t, u, 0x1b3) = -1;
             } else {
                 P(int16_t, u, 0x1b3)--;
@@ -403,10 +399,10 @@ void __cdecl unit_action_tick2(uint32_t id)
         if ((P(uint32_t, u, U_FLAGS2) >> 0x18 & 1) && !(P(uint32_t, u, U_FLAGS2) >> 0x1e & 1)) {
             /* a new path step */
             int next;
-            P(int16_t, u, U_STEPS) = (int16_t)path_plan(
+            P(int16_t, u, U_STEPS) = (int16_t)path_steps_to(
                 id, P(int16_t, u, U_X), P(int16_t, u, U_Y), P(uint8_t, u, 0x79), P(uint8_t, u, 0x7a),
                 P(uint8_t, u, U_ACTION), P(int16_t, u, 0x113), P(uint8_t, u, 0x15a), P(uint8_t, u, U_FRAMES),
-                P(char *, u, U_ANIM), P(int16_t, u, U_STEPS), (int16_t *)(u + 0x127), &next);
+                P(const uint8_t *, u, U_ANIM), P(int16_t, u, U_STEPS), (int16_t *)(u + 0x127), &next);
             path_step(id, next, (int16_t *)(u + U_STEPS), (int16_t *)(u + 0x127), (int16_t *)(u + 0x133),
                       (int16_t *)(u + 299), (int16_t *)(u + 0x12f));
             P(uint32_t, u, U_FLAGS2) &= 0xfeffffff;
@@ -459,12 +455,12 @@ void __cdecl unit_action_tick2(uint32_t id)
         }
         case 1:
             unit_set_anim(id, 5, 1, 0);
-            unit_face(u, 1);
+            unit_set_flag_2a(u, 1);
             P(uint32_t, u, U_FLAGS2) |= 0x1000000;
             break;
         case 2:
             unit_set_anim(id, 6, 1, 0);
-            unit_face(u, 1);
+            unit_set_flag_2a(u, 1);
             P(uint32_t, u, U_FLAGS2) |= 0x1000000;
             break;
         case 5:
@@ -514,7 +510,7 @@ void __cdecl unit_action_tick2(uint32_t id)
                         } else {
                             unit_set_anim(id, 1, 1, 0);
                         }
-                        unit_face(u, 1);
+                        unit_set_flag_2a(u, 1);
                     }
                 } else {
                     uint8_t d = P(uint8_t, u, 0x79);
@@ -568,7 +564,7 @@ void __cdecl unit_action_tick2(uint32_t id)
             unit_set_anim(id, 0x47, 1, 0);
             break;
         case 0x47:
-            unit_face(u, 0);
+            unit_set_flag_2a(u, 0);
             unit_set_anim(id, 0x47, 1, 0);
             if (P(uint8_t, u, U_SEL_STATE) > 1)
                 P(uint8_t, u, U_SEL_STATE) = 2;
@@ -587,7 +583,7 @@ void __cdecl unit_action_tick2(uint32_t id)
             /* original: with the upper bytes of the unit's address */
             unit_set_anim(id, ((uint32_t)(uintptr_t)u & 0xffffff00) | P(uint8_t, u, 0x14d), 1, 0);
             if (I(uint8_t, 0xeea) & 1)
-                debug_log(4, (const char *)ORIG_PTR(0x1013654c));
+                iso_debug_log(4, (const char *)ORIG_PTR(0x1013654c));
             if (P(int8_t, u, 0x14e) == -1) {
                 P(uint8_t, u, 0x14d) = 0xff;
             } else {

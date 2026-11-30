@@ -13,17 +13,14 @@
 #include "radarmap.h"
 #include "debugtime.h"
 #include "vehcargo.h"
+#include "spot.h"
+#include "netflags.h"
+#include "netcargo.h"
+#include "sector.h"
+#include "unitmove.h"
+#include "unitorder.h"
+#include "unitsettarget.h"
 
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_order ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
-#define unit_set_target ORIG(void(__cdecl *)(uint32_t, int), 0x100dcabd)
-#define net_delay ORIG(int32_t(__cdecl *)(void), 0x1003f390)
-#define unit_is_local ORIG(int(__cdecl *)(uint32_t), 0x10010a60)
-#define formation_spot                                                                             \
-    ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int, int32_t *, int32_t *, int32_t *, int, int), 0x100ba61f)
-#define unit_move_order                                                                            \
-    ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, uint32_t, uint32_t, int, int32_t, int, int, uint32_t), 0x100b4ba4)
-#define net_send_cargo ORIG(void(__cdecl *)(uint16_t, uint16_t, uint8_t), 0x10040706)
 
 #define UNIT(id) (I(uint8_t **, ISO_UNITS)[(id) & 0xffff])
 #define CAPACITY(u) P(int32_t, P(uint8_t *, u, 0x32), 0xe0)

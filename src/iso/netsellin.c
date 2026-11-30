@@ -5,8 +5,9 @@
 #include "unitinfo.h"
 #include "netflags.h"
 #include "netsellin.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define MSG_SOLD 0xc3b
 #define MSG_UNIT_STATE 0xc3c
 

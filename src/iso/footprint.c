@@ -14,12 +14,13 @@
 #include "screen.h"
 #include "tilepos.h"
 #include "trig.h"
+#include "tilemarks.h"
+#include "crt.h"
 
 #define FP_ROWS 9
 #define FP_COLS 5
-#define g_srand ORIG(void(__cdecl *)(uint32_t), 0x100f4d60)
-#define g_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
-#define fn_100f34a5 ORIG(int32_t(__cdecl *)(uint32_t), 0x100f34a5)
+#define g_srand crt_srand
+#define g_rand crt_rand
 
 /* the footprint table (+0x18f8): rows of 5 values for each footprint */
 static int32_t fp_value(int32_t shape, int32_t row, int32_t col)
@@ -62,7 +63,7 @@ static void cell_remove(uint32_t *cell, uint8_t *u, uint32_t id, int32_t idx, in
                         uint32_t vy, int at_anchor, int next_to_anchor)
 {
     if (burn && marks && (uint8_t)(g_rand() & 0x1f) < 0x14 && !marks[idx] &&
-        !fn_100f34a5(I(uint32_t *, 0x1904)[idx] & 0x7fff))
+        !tile_takes_no_marks(I(uint32_t *, 0x1904)[idx] & 0x7fff))
         marks[idx] = (uint8_t)(g_rand() % 5 + 0x37);
     if (P(int32_t, P(uint8_t *, u, 0x32), 0x74) == 3) {
         *cell &= 0xffffefff;

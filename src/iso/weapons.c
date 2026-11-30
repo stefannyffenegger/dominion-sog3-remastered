@@ -7,17 +7,18 @@
 #include "threatmap.h"
 #include "debugtime.h"
 #include "weapons.h"
+#include "vision.h"
+#include "unitlists.h"
+#include "orders2.h"
+#include "unitrange.h"
+#include "crt.h"
 
 #define ISO_EFFECTS 0xd6db
 #define ISO_FX_SPRITES 0xd6e9   /* 0xe-byte records: an id (+0), the sprite (+6), flags (+10) */
 #define ISO_FX_SPRITES_N 0xd6e7 /* ushort */
 #define ISO_FX_NEXT 0x1ac1      /* ushort: where the search for a free sprite starts */
 
-#define crt_srand ORIG(void(__cdecl *)(uint32_t), 0x100f4d60)
-#define crt_rand ORIG(int32_t(__cdecl *)(void), 0x100f4d80)
-#define effect_free ORIG(void(__cdecl *)(uint32_t), 0x100a7742)
-#define unit_near ORIG(int(__cdecl *)(uint32_t, int, int, int, uint32_t), 0x100d979f)
-#define structure_can_target ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x100d9855)
+#define structure_can_target ((int(__cdecl *)(uint32_t, uint32_t))(void *)&unit_in_range)
 #define UNIT_HIT_HANDLERS ((uint8_t *)ORIG_PTR(0x101545c8)) /* per unit type, 0x44 apart */
 
 typedef void(__cdecl *unit_hit_fn)(uint32_t, int, uint32_t, int32_t);
@@ -145,7 +146,7 @@ int32_t __cdecl weapon_hit_instant(uint32_t id, uint32_t unit, int32_t x, int32_
             hit(target, 0, id, spread);
     }
     memset(I(uint8_t *, ISO_EFFECTS) + (id & 0xffff) * 0x44, 0, 0x44);
-    effect_free(id);
+    object_list_remove(id);
     return 1;
 }
 
@@ -288,10 +289,7 @@ int32_t __cdecl selection_can_attack(uint32_t target, int no_structures, int all
 
 /* ---- 0x1006be2a-0x1006c6f6 (part 71): the weapon table and firing ---- */
 
-#define effect_alloc ORIG(uint32_t(__cdecl *)(void), 0x100a751c)
-#define effect_ready ORIG(void(__cdecl *)(uint32_t), 0x100a76e3)
-#define unit_set_anim ORIG(void(__cdecl *)(uint32_t, int), 0x10076d00)
-#define attack_alert ORIG(void(__cdecl *)(int32_t, int32_t, uint32_t, int, int, int, int), 0x10090223)
+#define effect_alloc ((uint32_t(__cdecl *)(void))(void *)&object_slot_free)
 #define LAUNCHERS ((uint8_t *)ORIG_PTR(0x10157148)) /* per effect kind, 0x18 apart */
 #define STEPPERS ((uint8_t *)ORIG_PTR(0x1015714c))
 
@@ -357,7 +355,7 @@ static int fire(uint8_t *u, uint32_t attacker, uint32_t target, uint32_t x, uint
         launch_fn launch = P(launch_fn, LAUNCHERS, P(int32_t, w, 0x50) * 0x18);
         if (launch && !launch(fx, attacker, x, y, target, weapon))
             return 0;
-        effect_ready(fx);
+        object_list_add(fx);
     }
     return 1;
 }
@@ -373,13 +371,13 @@ int32_t __stdcall weapon_fire_at_unit(uint8_t *iso, int32_t attacker, int32_t ta
         return 0;
     uint32_t hi = (uint32_t)(uintptr_t)a & 0xffff0000;
     P(uint32_t, a, 0x10e) &= 0xffff7fff;
-    unit_set_anim(hi | P(uint16_t, a, 0x1cb), 2);
+    unit_buildup_set(hi | P(uint16_t, a, 0x1cb), 2);
     if (P(int16_t, a, 0xe6) < 0)
         return 0;
     if (!fire(a, (uint32_t)attacker, (uint32_t)target, x, y, hi | P(uint16_t, a, 0xe6)))
         return 0;
     if (!I(int, 0x175) && !(P(uint8_t, a, 0x2f) & 1 << (P(uint8_t, t, 0x14) & 0x1f)))
-        attack_alert(P(int16_t, a, 0x52), P(int16_t, a, 0x54),
+        iso_reveal(P(int16_t, a, 0x52), P(int16_t, a, 0x54),
                      ((uint32_t)(uintptr_t)t & 0xffff0000) | P(uint8_t, t, 0x14), 2, -1, 0, 0);
     return 1;
 }
@@ -390,7 +388,7 @@ int32_t __stdcall weapon_fire_at_point(uint8_t *iso, int32_t attacker, uint32_t 
     g_iso = iso;
     uint8_t *a = P(uint8_t **, iso, ISO_UNITS)[attacker];
     P(uint32_t, a, 0x10e) &= 0xffff7fff;
-    unit_set_anim(((uint32_t)(uintptr_t)a & 0xffff0000) | P(uint16_t, a, 0x1cb), 2);
+    unit_buildup_set(((uint32_t)(uintptr_t)a & 0xffff0000) | P(uint16_t, a, 0x1cb), 2);
     int16_t weapon = P(int16_t, a, 0xe6);
     if (weapon == -1 || weapon < 0)
         return 0;
@@ -430,7 +428,7 @@ void __stdcall IsoWeaponMovementLoop(uint8_t *iso, uint32_t unused)
     if (P(uint8_t, iso, 0x17e) || P(uint8_t, iso, 0x180))
         return;
     if (P(int32_t, iso, 0xe020))
-        ORIG(void *(__cdecl *)(void *, const void *, uint32_t), 0x100f5530)(0, 0, 1);
+        memcpy(0, 0, 1);
     uint32_t ticks = I(uint32_t, 0x17f1) - I(uint32_t, 0x17ed);
     for (uint16_t k = 0; k < I(int32_t, 0x1b47); k++) {
         uint32_t fx = I(uint32_t *, 0xd6e3)[k];
@@ -713,7 +711,7 @@ void __cdecl effect_start(void *sprite, int32_t level, int32_t x, int32_t y, uin
 {
     if (!sprite || !frames || I(uint8_t, 0x181) || I(int32_t, 0xbeda) < 5)
         return;
-    if (I(int32_t, 0xbeda) < 10 && ORIG(int32_t(__cdecl *)(void), 0x100f4d80)() % 100 < 50)
+    if (I(int32_t, 0xbeda) < 10 && crt_rand() % 100 < 50)
         return;
     SpriteSetLevel(I(void *, ISO_HSL), sprite, level);
     SpriteReplaceCellRange(I(void *, ISO_HSL), I(void *, 0x1822), sprite, cel, 0, (uint32_t)frames);

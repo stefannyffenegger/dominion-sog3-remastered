@@ -17,13 +17,13 @@
 #include "unit.h"
 #include "weapons.h"
 #include "projectile.h"
+#include "crt.h"
 
 #define ISO_EFFECTS 0xd6db
 #define ISO_FX_SPRITES 0xd6e9   /* 0xe-byte records, the sprite at +6 */
 #define ISO_FX_SPRITES_N 0xd6e7 /* ushort */
 
-#define g_hypot ORIG(long double(__cdecl *)(double, double), 0x100f4fc0)
-#define effect_slot_take ORIG(uint32_t(__cdecl *)(uint8_t, uint16_t), 0x1006bbee)
+#define g_hypot crt_hypot
 
 /* a table of the original's: a pointer to the rows (+0), the row length in ints (+0x2c) */
 static uint8_t *table_row(uint32_t off, int32_t row, int32_t size)
@@ -172,15 +172,6 @@ int32_t __cdecl projectile_launch(uint32_t id, uint32_t unit, uint32_t x, uint32
     return 1;
 }
 
-#define crt_srand ORIG(void(__cdecl *)(uint32_t), 0x100f4d60)
-#define crt_rand ORIG(int32_t(__cdecl *)(void), 0x100f4d80)
-#define iso_angle ORIG(int32_t(__stdcall *)(uint8_t *, int32_t, int32_t), 0x1007042c)
-#define iso_sin ORIG(int32_t(__stdcall *)(uint8_t *, int32_t), 0x10070757)
-#define iso_cos ORIG(int32_t(__stdcall *)(uint8_t *, int32_t), 0x10070380)
-#define effect_end ORIG(void(__cdecl *)(uint32_t, int, void *), 0x1006b00a)
-#define unit_hit_flash ORIG(void(__cdecl *)(uint32_t, int), 0x10076de9)
-#define effect_start                                                                         \
-    ORIG(void(__cdecl *)(void *, int, int, int, uint32_t, int, int, int, int, uint32_t, uint32_t), 0x1006d9bd)
 #define UNIT_HIT_HANDLERS ((uint8_t *)ORIG_PTR(0x101545c8)) /* per unit type, 0x44 apart */
 #define EFFECT_END_HANDLERS ((uint8_t *)ORIG_PTR(0x10157158)) /* per effect kind, 0x18 apart */
 
@@ -231,13 +222,13 @@ int32_t __cdecl projectile_fly(uint32_t id, int32_t trail)
                     else
                         spread = 0;
                 }
-                unit_hit_flash(hi | P(uint16_t, t, 0x1cb), 1);
+                structure_set_anim(hi | P(uint16_t, t, 0x1cb), 1);
                 unit_hit_fn hit = P(unit_hit_fn, UNIT_HIT_HANDLERS, P(int32_t, t, 0xc) * 0x44);
                 if (hit && !(P(uint8_t, e, 0x43) >> 1 & 1))
                     hit(((uint32_t)(uintptr_t)e & 0xffff0000) | P(uint16_t, e, 0xa), 0, id, spread);
             }
             if (!(P(uint8_t, e, 0x43) >> 1 & 1))
-                effect_end(id, 1, 0);
+                effect_area_hit(id, 1, 0);
         }
         on_end = P(effect_end_fn, EFFECT_END_HANDLERS, P(int32_t, w, 0x50) * 0x18);
         if (on_end && !(P(uint8_t, e, 0x43) >> 1 & 1)) {
@@ -246,7 +237,7 @@ int32_t __cdecl projectile_fly(uint32_t id, int32_t trail)
         }
     }
     if (P(int32_t, w, 4) <= P(int16_t, e, 0x3a) || P(int16_t, e, 0x3c) <= P(int16_t, e, 0x3a)) {
-        effect_end(id, 0, 0);
+        effect_area_hit(id, 0, 0);
         ground_mark(P(int16_t, e, 0x22), P(int16_t, e, 0x24), P(uint16_t, e, 0xa), 0);
         on_end = P(effect_end_fn, EFFECT_END_HANDLERS, P(int32_t, w, 0x50) * 0x18);
         if (on_end) {
@@ -344,9 +335,6 @@ int32_t __cdecl projectile_fly(uint32_t id, int32_t trail)
     return 1;
 }
 
-#define unit_attach_slot ORIG(int(__cdecl *)(uint32_t, int32_t *), 0x1006cc29)
-#define effect_slot_for ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x1006bbee)
-#define effect_free ORIG(void(__cdecl *)(uint32_t), 0x100a7742)
 
 /* a shot's end with an explosion (kinds with an explosion animation, +0x34): the explosion
  * sprite is started where the shot is (and, if the target unit has a free attachment slot,
@@ -361,7 +349,7 @@ static void explode(uint32_t id, int report)
     if (report)
         unit_set_report_kind(P(uint16_t, e, 0xa));
     if (P(int32_t, w, 0x34) > 0 && unit_attach_slot(target, &attach)) {
-        int32_t slot = (int32_t)effect_slot_for(0, target);
+        int32_t slot = (int32_t)effect_slot_take(0, target);
         if (slot >= 0 && slot < P(uint16_t, g_iso, ISO_FX_SPRITES_N)) {
             uint8_t **units = I(uint8_t **, ISO_UNITS);
             if (P(uint16_t, e, 0xa) && units[P(uint16_t, e, 0xa)] && attach >= 0)
@@ -382,7 +370,7 @@ static void explode(uint32_t id, int report)
     SpriteEmptyQueue(I(void *, ISO_HSL), P(void *, e, 0));
     SpriteSetProcessMsgs(I(void *, ISO_HSL), P(void *, e, 0), 0);
     memset(I(uint8_t *, ISO_EFFECTS) + (id & 0xffff) * 0x44, 0, 0x44);
-    effect_free(id);
+    object_list_remove(id);
 }
 
 /* 0x10069010: a shot's end with an explosion */
@@ -510,13 +498,13 @@ int32_t __cdecl projectile_beam_step(uint32_t id)
     if (kind == 2) {
         uint8_t *t = units[P(uint16_t, e, 0xa)];
         if (!t) {
-            effect_end(id, 0, 0);
+            effect_area_hit(id, 0, 0);
         } else {
             int32_t dx = P(int16_t, e, 0xe) - P(int16_t, t, 0x52);
             int32_t dy = P(int16_t, e, 0x10) - P(int16_t, t, 0x54);
             int too_far = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy) > P(int32_t, P(uint8_t *, e, 0x16), 0x40);
             if (!P(uint16_t, e, 0xa) || too_far) {
-                effect_end(id, 0, 0);
+                effect_area_hit(id, 0, 0);
             } else {
                 int32_t spread;
                 uint8_t *firer = units[P(uint16_t, e, 8)];
@@ -531,7 +519,7 @@ int32_t __cdecl projectile_beam_step(uint32_t id)
                 unit_hit_fn hit = P(unit_hit_fn, UNIT_HIT_HANDLERS, P(int32_t, units[P(uint16_t, e, 0xa)], 0xc) * 0x44);
                 if (hit)
                     hit(((uint32_t)(uintptr_t)e & 0xffff0000) | P(uint16_t, e, 0xa), 0, id, spread);
-                effect_end(id, 1, 0);
+                effect_area_hit(id, 1, 0);
             }
         }
     }
@@ -616,12 +604,12 @@ int32_t __cdecl homing_arrive(uint32_t id)
             if (P(int32_t, P(uint8_t *, firer, 0x32), 0x34) < roll)
                 spread = P(int32_t, w, 0x40) / 2 + (100 - roll);
         }
-        unit_hit_flash(((uint32_t)(uintptr_t)t & 0xffff0000) | P(uint16_t, t, 0x1cb), 1);
+        structure_set_anim(((uint32_t)(uintptr_t)t & 0xffff0000) | P(uint16_t, t, 0x1cb), 1);
         unit_hit_fn hit = P(unit_hit_fn, UNIT_HIT_HANDLERS, P(int32_t, t, 0xc) * 0x44);
         if (hit)
             hit(((uint32_t)(uintptr_t)e & 0xffff0000) | P(uint16_t, e, 0xa), 0, id, spread);
     }
-    effect_end(id, 1, 0);
+    effect_area_hit(id, 1, 0);
     effect_end_fn on_end = P(effect_end_fn, EFFECT_END_HANDLERS, P(int32_t, w, 0x50) * 0x18);
     if (on_end)
         on_end(id);
@@ -636,7 +624,7 @@ int32_t __cdecl homing_timeout(uint32_t id)
     uint8_t *w = P(uint8_t *, e, 0x16);
     if (P(int16_t, e, 0x3a) < P(int32_t, w, 4) * 2 && P(int16_t, e, 0x3a) < P(int16_t, e, 0x3c))
         return 0;
-    effect_end(id, 0, 0);
+    effect_area_hit(id, 0, 0);
     ground_mark(P(int16_t, e, 0x22), P(int16_t, e, 0x24), P(uint16_t, e, 0xa), 0);
     effect_end_fn on_end = P(effect_end_fn, EFFECT_END_HANDLERS, P(int32_t, w, 0x50) * 0x18);
     if (on_end)
@@ -872,7 +860,7 @@ int32_t __cdecl arc_fly(uint32_t id)
     P(int16_t, e, 0x24) = P(int16_t, e, 0x20);
     uint8_t *t = I(uint8_t **, ISO_UNITS)[P(uint16_t, e, 10)];
     if (!t) {
-        effect_end(id, 0, 0);
+        effect_area_hit(id, 0, 0);
     } else {
         uint32_t hi = (uint32_t)(uintptr_t)t & 0xffff0000;
         if (!(P(uint32_t, t, 0x3e) >> 6 & 1))
@@ -881,7 +869,7 @@ int32_t __cdecl arc_fly(uint32_t id)
             SpriteGetBounds(I(void *, ISO_HSL), P(void *, t, 4), (RECT *)(t + 0xc6));
         if (P(int16_t, e, 0x22) < P(int32_t, t, 0xc6) || P(int32_t, t, 0xce) <= P(int16_t, e, 0x22) ||
             P(int16_t, e, 0x24) < P(int32_t, t, 0xca) || P(int32_t, t, 0xd2) <= P(int16_t, e, 0x24)) {
-            effect_end(id, 0, 0);
+            effect_area_hit(id, 0, 0);
         } else {
             int32_t spread;
             if (!firer || !P(int32_t, P(uint8_t *, firer, 0x32), 0x34)) {
@@ -892,11 +880,11 @@ int32_t __cdecl arc_fly(uint32_t id)
                 int32_t roll = crt_rand() % 100 + 1;
                 spread = P(int32_t, P(uint8_t *, firer, 0x32), 0x34) < roll ? 100 - roll : 0;
             }
-            unit_hit_flash(hi | P(uint16_t, t, 0x1cb), 1);
+            structure_set_anim(hi | P(uint16_t, t, 0x1cb), 1);
             unit_hit_fn hit = P(unit_hit_fn, UNIT_HIT_HANDLERS, P(int32_t, t, 0xc) * 0x44);
             if (hit)
                 hit(((uint32_t)(uintptr_t)e & 0xffff0000) | P(uint16_t, e, 10), 0, id, spread);
-            effect_end(id, 1, 0);
+            effect_area_hit(id, 1, 0);
         }
     }
     effect_end_fn on_end = P(effect_end_fn, EFFECT_END_HANDLERS, P(int32_t, P(uint8_t *, e, 0x16), 0x50) * 0x18);

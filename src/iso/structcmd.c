@@ -13,11 +13,12 @@
 #include "playerinfo.h"
 #include "power.h"
 #include "netupgrade.h"
+#include "structrepair.h"
+#include "debugtime.h"
 
-#define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define wall_repair ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100ee5e3)
-#define repair_start ORIG(void(__cdecl *)(uint32_t), 0x100ee418)
-#define wall_auto_repair ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100eea00)
+#define wall_repair ((void(__cdecl *)(uint32_t, int32_t))(void *)&bridge_repair_toggle)
+#define repair_start ((void(__cdecl *)(uint32_t))(void *)&repair_setup)
+#define wall_auto_repair ((void(__cdecl *)(uint32_t, uint32_t))(void *)&unit_auto_repair_anim)
 
 #define UNIT(id) I(uint8_t **, 0xd656)[(id) & 0xffff]
 #define FLAGS(u) P(uint32_t, u, U_FLAGS)
@@ -49,7 +50,7 @@ int __cdecl struct_sell(uint32_t id)
 void __cdecl struct_set_repair(uint32_t id, uint32_t on, uint32_t automatic)
 {
     uint8_t *u = UNIT(id);
-    debug_print(0x12, (const char *)ORIG_PTR(0x1013efd4), id & 0xffff, on, automatic);
+    iso_debug_print(0x12, (const char *)ORIG_PTR(0x1013efd4), id & 0xffff, on, automatic);
     if (net_sale_pending(id))
         return;
     FLAGS(u) = (FLAGS(u) & ~1u) | (on & 1);
@@ -68,7 +69,7 @@ void __cdecl struct_set_repair(uint32_t id, uint32_t on, uint32_t automatic)
 void __cdecl struct_repair(uint32_t id, int32_t quiet)
 {
     uint8_t *u = UNIT(id);
-    debug_print(0x12, (const char *)ORIG_PTR(0x1013eff4), id & 0xffff, quiet);
+    iso_debug_print(0x12, (const char *)ORIG_PTR(0x1013eff4), id & 0xffff, quiet);
     if (net_sale_pending(id) || P(int32_t, u, U_CLASS) <= 0x3f || P(int32_t, u, U_CLASS) >= 0xa0)
         return;
     if (!I(int32_t, 0xd797) || quiet) {

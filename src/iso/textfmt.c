@@ -2,9 +2,10 @@
  * reached by a test. */
 #include "iso_core.h"
 #include "textfmt.h"
+#include "crt.h"
 
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define g_strrev ORIG(char *(__cdecl *)(char *), 0x100f7460)
+#define g_strcpy crt_strcpy
+#define g_strrev crt_strrev
 
 /* 0x1005cc4a: milliseconds as hours, minutes and seconds */
 void __cdecl time_split(uint32_t ms, uint32_t *h, uint32_t *m, uint32_t *s)

@@ -4,11 +4,12 @@
  * or the like: filled, empty). */
 #include "iso_core.h"
 #include "healthbar.h"
+#include "weapons.h"
+#include "playerinfo.h"
+#include "crt.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
-#define unit_report_damage ORIG(void(__cdecl *)(uint32_t), 0x1006cff3)
-#define orig_memset ORIG(void *(__cdecl *)(void *, int, uint32_t), 0x100f4c10)
+#define orig_memset memset
 
 #define DIB_W(d) P(int32_t, d, 8)
 #define DIB_H(d) P(int32_t, d, 0xc)
@@ -25,10 +26,10 @@ void __cdecl unit_health_bar(uint32_t id, int32_t hit)
         (P(int16_t, u, 0x1bd) == 0x40 || P(int16_t, u, 0x1bd) == 0x46)) {
         int32_t t = P(int32_t, u, U_ID_TYPE);
         if (P(int16_t, u, 0x1b3) < 0 && ((t > 0x4f && t < 0x88) || (t > 0x3f && t < 0x50))) {
-            unit_report_damage(id);
+            unit_damage_effects(id);
             P(int16_t, u, 0x1b3) = 500;
         } else if (P(int16_t, u, 0x1b3) < 0 && t > 0x27 && t < 0x30) {
-            unit_report_damage(id);
+            unit_damage_effects(id);
             P(int16_t, u, 0x1b3) = 500;
         }
     }

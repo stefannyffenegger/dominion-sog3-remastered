@@ -14,32 +14,30 @@
 #include "combat.h"
 #include "unit.h"
 #include "action.h"
+#include "unitdelete.h"
+#include "vehcargo.h"
+#include "carry.h"
+#include "unitstepmove.h"
+#include "pathstart.h"
+#include "unitstepto.h"
+#include "vecscore.h"
+#include "unitbusy.h"
+#include "unitrange.h"
+#include "unitorder.h"
+#include "unitpose.h"
+#include "unitheal.h"
+#include "playerinfo.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define IsoDeleteUnit ORIG(int(__stdcall *)(uint8_t *, uint32_t, int), 0x100ab4aa)
-#define unit_busy ORIG(int(__cdecl *)(uint32_t), 0x100e8836)
-#define unit_near ORIG(int(__cdecl *)(uint32_t, int, int, int, uint32_t), 0x100d979f)
-#define cell_claim ORIG(int(__cdecl *)(uint32_t, int), 0x100be4d2)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_board ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10071e81)
+#define IsoDeleteUnit ((int(__stdcall *)(uint8_t *, uint32_t, int))(void *)&IsoDeleteUnitC)
+#define cell_claim ((int(__cdecl *)(uint32_t, int))(void *)&dest_release)
+#define unit_board ((void(__cdecl *)(uint32_t, uint32_t))(void *)&cargo_board)
 #define unit_remove_from_map unit_kill
-#define score_unit_lost ORIG(void(__cdecl *)(uint32_t, uint8_t, uint8_t), 0x1007e870)
-#define unit_next_waypoint ORIG(int(__cdecl *)(uint32_t, int, int, int), 0x100b5897)
-#define action_set ORIG(void(__cdecl *)(uint32_t, uint8_t), 0x1009cc60)
-#define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
-#define unit_face ORIG(void(__cdecl *)(uint8_t *, char), 0x100a2200)
-#define path_turn                                                                            \
-    ORIG(uint32_t(__cdecl *)(uint32_t, char, int16_t, uint8_t, uint8_t, uint8_t *, int, void *, void *), 0x100e4c70)
-#define path_plan                                                                            \
-    ORIG(int(__cdecl *)(uint32_t, int16_t, int16_t, uint8_t, uint8_t, uint8_t, int16_t, uint8_t, int,     \
-                        char *, int, int16_t *, int *),                                                     \
-         0x100e5c00)
-#define path_step                                                                            \
-    ORIG(int(__cdecl *)(uint32_t, int, int16_t *, int16_t *, int16_t *, int16_t *, int16_t *), 0x100e6328)
-#define path_move                                                                            \
-    ORIG(int(__cdecl *)(int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int32_t *, int32_t *), \
-         0x100e64f3)
-#define unit_fire_at ORIG(void(__cdecl *)(uint8_t *), 0x100dbdae)
+#define score_unit_lost ((void(__cdecl *)(uint32_t, uint8_t, uint8_t))(void *)&score_unit_killed)
+#define unit_next_waypoint ((int(__cdecl *)(uint32_t, int, int, int))(void *)&path_start)
+#define action_set ((void(__cdecl *)(uint32_t, uint8_t))(void *)&unit_set_order_lock)
+#define unit_set_anim ((void(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_order)
+#define unit_fire_at ((void(__cdecl *)(uint8_t *))(void *)&unit_rest_heal)
 
 #define U_FLAGS2 0x10e
 #define U_TYPEINFO 0x32
@@ -80,8 +78,8 @@ static void face_stored(uint8_t *u, uint32_t id, int second_too)
 static void turn_to_path(uint8_t *u, uint32_t id)
 {
     uint8_t tmp[4];
-    uint32_t tmp2;
-    uint32_t anim = path_turn(id, P(char, u, U_ACTION), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
+    int32_t tmp2;
+    uint32_t anim = unit_pose(id, P(char, u, U_ACTION), P(int16_t, u, 0x113), P(uint8_t, u, 0x79),
                               P(uint8_t, u, 0x7a), u + 0x7b, 0, tmp, &tmp2);
     unit_set_anim(id, anim, 1, 0); /* original: the whole register, not just the byte */
     P(uint8_t, u, 0x7b) = P(uint8_t, u, 0x7a);
@@ -255,7 +253,7 @@ void __cdecl unit_action_tick(uint32_t id)
                     action_set(id, 8);
                     P(uint32_t, u, U_FLAGS2) |= 0x1000000;
                     P(uint8_t, u, 0x7b) = P(uint8_t, u, 0x7a);
-                    unit_face(u, 1);
+                    unit_set_flag_2a(u, 1);
                     P(uint8_t, u, U_STATE) = 1;
                 }
             } else {
@@ -280,10 +278,10 @@ void __cdecl unit_action_tick(uint32_t id)
         if ((P(uint32_t, u, U_FLAGS2) >> 0x18 & 1) && !(P(uint32_t, u, U_FLAGS2) >> 0x1e & 1)) {
             /* a new path step */
             int next;
-            P(int16_t, u, U_STEPS) = (int16_t)path_plan(
+            P(int16_t, u, U_STEPS) = (int16_t)path_steps_to(
                 id, P(int16_t, u, U_X), P(int16_t, u, U_Y), P(uint8_t, u, 0x79), P(uint8_t, u, 0x7a),
                 P(uint8_t, u, U_ACTION), P(int16_t, u, 0x113), P(uint8_t, u, 0x15a), P(uint8_t, u, U_FRAMES),
-                P(char *, u, U_ANIM), P(int16_t, u, U_STEPS), (int16_t *)(u + 0x127), &next);
+                P(const uint8_t *, u, U_ANIM), P(int16_t, u, U_STEPS), (int16_t *)(u + 0x127), &next);
             path_step(id, next, (int16_t *)(u + U_STEPS), (int16_t *)(u + 0x127), (int16_t *)(u + 0x133),
                       (int16_t *)(u + 299), (int16_t *)(u + 0x12f));
             P(uint32_t, u, U_FLAGS2) &= 0xfeffffff;
@@ -311,7 +309,7 @@ void __cdecl unit_action_tick(uint32_t id)
         switch (a) {
         case 0: { /* standing */
             face_stored(u, id, 1);
-            unit_face(u, 0);
+            unit_set_flag_2a(u, 0);
             unit_set_anim(id, 0, 1, 0);
             int32_t kind = P(int32_t, P(uint8_t *, u, U_TYPEINFO), 4);
             KindAction idle;
@@ -340,12 +338,12 @@ void __cdecl unit_action_tick(uint32_t id)
         case 1:
             unit_set_anim(id, 5, 1, 0);
             P(uint32_t, u, U_FLAGS2) |= 0x1000000;
-            unit_face(u, 1);
+            unit_set_flag_2a(u, 1);
             break;
         case 2:
             unit_set_anim(id, 6, 1, 0);
             P(uint32_t, u, U_FLAGS2) |= 0x1000000;
-            unit_face(u, 1);
+            unit_set_flag_2a(u, 1);
             break;
         case 5:
             unit_set_anim(id, 6, 1, 0);
@@ -381,7 +379,7 @@ void __cdecl unit_action_tick(uint32_t id)
         case 0x4b: {
             uint32_t anim = a == 0xb ? 0xb : a == 0x22 ? 0x22 : 0x4b;
             face_stored(u, id, a == 0x22);
-            unit_face(u, 0);
+            unit_set_flag_2a(u, 0);
             unit_set_anim(id, anim, 1, 0);
             if (P(uint8_t, u, U_SEL_STATE) == 4)
                 P(uint8_t, u, U_SEL_STATE) = 2;

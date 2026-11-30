@@ -4,12 +4,14 @@
 #include "iso_core.h"
 #include "groups.h"
 #include "idle.h"
+#include "playerinfo.h"
+#include "unitorder.h"
+#include "crt.h"
 
 /* the original's C library: the same random sequence */
-#define orig_srand ORIG(void(__cdecl *)(unsigned), 0x100f4d60)
-#define orig_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
-#define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
-#define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
+#define orig_srand crt_srand
+#define orig_rand crt_rand
+#define unit_set_anim ((void(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_order)
 
 #define U_FACING 0x79
 #define U_IDLE_WAIT 0x16b /* ticks until the next idle animation */

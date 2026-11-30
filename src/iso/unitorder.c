@@ -4,6 +4,7 @@
 #include "sector.h"
 #include "netflags.h"
 #include "unitorder.h"
+#include "playerstate.h"
 
 typedef void(__cdecl *order_fn)(uint32_t unit, uint32_t order, uint32_t arg, uint32_t flag);
 #define ORDER_FN(o) G(order_fn, 0x10136610 + (o) * 8)
@@ -53,7 +54,6 @@ void __cdecl unit_set_state(uint32_t unit, uint8_t state)
 
 typedef void(__cdecl *action_fn)(uint32_t action, uint32_t unit, uint32_t arg, int, int, int, int, uint32_t, int);
 #define ACTION_FN(a) G(action_fn, 0x101368a8 + (a) * 8)
-#define player_unit_built ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100b1dcb)
 
 /* 0x1009cf5b: sets the unit's action (+0x197), unless in a network game an action 0xb or
  * 0x18 is still waiting for its time (+0x199). A unit leaving state '#' (being built) counts

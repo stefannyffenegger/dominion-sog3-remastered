@@ -5,6 +5,12 @@
 #include "aiactivate.h"
 #include "aievent.h"
 #include "ailists.h"
+#include "debugtime.h"
+#include "squadlist.h"
+#include "targets.h"
+#include "aisquads.h"
+#include "aibuild.h"
+#include "unitinfo.h"
 
 #define AI G(uint8_t *, 0x1018b604)
 #define PLAYER(k) (AI + (k) * 0x143 + 0xc)
@@ -12,17 +18,7 @@
 #define TASK_STATE(t) P(int32_t, G(uint8_t *, 0x1018b600) + (t) * 0x74, 0x2c)
 #define SQUAD(s) (G(uint8_t *, 0x1018b608) + (s) * 0x130)
 #define STR(a) ((const char *)ORIG_PTR(a))
-#define LOG(...) debug_print(0x10, __VA_ARGS__)
-#define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define target_new ORIG(void(__cdecl *)(uint32_t), 0x10072550)
-#define unit_target_free ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10072aa5)
-#define target_tell_players ORIG(void(__cdecl *)(int32_t), 0x1004cd09)
-#define target_unlink_all ORIG(void(__cdecl *)(int32_t, int32_t), 0x10072eea)
-#define target_link_other ORIG(void(__cdecl *)(int32_t, int32_t), 0x10072c45)
-#define unit_squad_count ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10073598)
-#define task_type_done ORIG(void(__cdecl *)(int32_t, uint32_t, int32_t), 0x1005d326)
-#define squad_new_raw ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, int32_t), 0x100c0462)
-#define unit_stop ORIG(void(__cdecl *)(uint32_t), 0x1009f861)
+#define LOG(...) iso_debug_print(0x10, __VA_ARGS__)
 
 /* a unit went cloaked: its target record is taken out of all tasks and squads and linked
  * again as an "other" target for every other computer player */
@@ -87,7 +83,7 @@ void __cdecl ai_event(int32_t k, uint32_t ev, uint32_t unit, uint32_t arg)
         task_type_done(k, unit >> 2, 1);
         break;
     case 3:
-        unit_squad_count(unit, arg);
+        unit_squad_count(unit); /* (the original passes a second argument it never reads) */
         break;
     case 4:
         digger_unloaded(k, unit, target);
@@ -115,7 +111,7 @@ void __cdecl ai_event(int32_t k, uint32_t ev, uint32_t unit, uint32_t arg)
         virus_count(k, u, -1);
         break;
     case 13: {
-        int32_t s = squad_new_raw(k, 2, 1, 0);
+        int32_t s = squad_new(k, 2, 1, 0);
         squad_take(target, s);
         P(int32_t, SQUAD(s), 0x14) = 9;
         LOG(STR(0x1015b470), k, unit);

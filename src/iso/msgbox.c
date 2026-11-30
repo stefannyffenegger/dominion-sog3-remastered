@@ -6,12 +6,14 @@
 #include "misc.h"
 #include "netexports.h"
 #include "msgbox.h"
+#include "crt.h"
+#include "imports.h"
 
-#define show_gdi ORIG(void(__cdecl *)(void *), 0x100f4a24)    /* RtShowGDISurface */
-#define restore_gdi ORIG(void(__cdecl *)(void *), 0x100f4a1e) /* RtRestoreFromGDISurface */
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define g_strlen ORIG(uint32_t(__cdecl *)(const char *), 0x100f5750)
-#define g_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
+#define show_gdi ((void(__cdecl *)(void *))imp_RtShowGDISurface)    /* RtShowGDISurface */
+#define restore_gdi ((void(__cdecl *)(void *))imp_RtRestoreFromGDISurface) /* RtRestoreFromGDISurface */
+#define g_strcpy crt_strcpy
+#define g_strlen crt_strlen
+#define g_rand crt_rand
 
 /* 0x1005c515: a task-modal Windows message box over the game's window (+0xd7c3), with the
  * screen handed to GDI meanwhile; in a network game the player counts as away. Its answer */
@@ -69,7 +71,7 @@ void __cdecl cd_check_later(uint32_t unused, int32_t side, int32_t net)
     (void)unused;
     if (!IsoCheckForCDC(g_iso, net, side, 0, 0)) {
         int32_t args[3] = {0, 0, 0};
-        timer_set(0x29a, I(int32_t, 0x17dd) + 0x40, 0, ORIG_PTR(0x100562c2), args);
+        timer_set(0x29a, I(int32_t, 0x17dd) + 0x40, 0, FN(0x100562c2), args);
     }
 }
 
@@ -80,7 +82,7 @@ int32_t __cdecl cd_check_schedule(uint32_t a)
 {
     int32_t args[3] = {(int32_t)a, I(uint8_t, I(int32_t, 0x1b65) * ISO_PLAYER_SIZE + 0x1b9f), I(int32_t, 0x175)};
     if (!I(int32_t, 0x170))
-        timer_set(0x14d, I(int32_t, 0x17dd) + g_rand() % 0x140 + 1, 0, ORIG_PTR(0x1005c137), args);
+        timer_set(0x14d, I(int32_t, 0x17dd) + g_rand() % 0x140 + 1, 0, FN(0x1005c137), args);
     return 1;
 }
 

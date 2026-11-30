@@ -22,6 +22,11 @@ extern uint8_t *g_orig; /* where ISO_orig.dll is loaded */
 #define ORIG(type, addr) ((type)ORIG_PTR(addr))
 #define G(type, addr) (*(type *)ORIG_PTR(addr))
 
+/* A function of the original as a value (a callback, a handler table, a timer, or compared
+ * with one stored in the original's data): for now its address in the original, whose jump
+ * patch leads to our rewrite; once the original's code is gone (step 3a), our function. */
+#define FN(addr) ORIG_PTR(addr)
+
 void rt_debug(const char *fmt, ...);
 
 /* Calls a stdcall (or cdecl) function of the original that may change EBX, ESI or EDI;

@@ -8,15 +8,13 @@
 #include "sector.h"
 #include "waypoints.h"
 #include "unitmove.h"
+#include "waypath.h"
+#include "pathrelease.h"
+#include "pathstart.h"
+#include "patrol.h"
+#include "pathnodes.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
-#define vector_new ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x100e98de)
-#define vector_free ORIG(void(__cdecl *)(uint32_t), 0x100e9bbc)
-#define patrol_order ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, int, int, int, int, int32_t, int), 0x100b7a66)
-#define path_insert ORIG(uint32_t(__cdecl *)(uint32_t, int32_t, int32_t, int32_t, int32_t, uint32_t, uint32_t), 0x100b54c7)
-#define path_append ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100d4e05)
-#define unit_path_set ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t, int), 0x100d559a)
-#define path_start ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, int32_t, int), 0x100b5897)
 
 static void copy_flag(uint8_t *to, const uint8_t *from, int bit)
 {
@@ -59,7 +57,7 @@ int32_t __cdecl unit_move_order(uint32_t unit, int16_t x, int16_t y, uint32_t ho
     }
     if (P(int16_t, u, 0x119) < 1 || (how && how != 3)) {
         if (how == 2)
-            unit_path_set(unit, -1, 1, 0);
+            path_release(unit, -1, 1, 0);
         if (how == 1) {
             int16_t cur = P(int16_t, u, 0x11b);
             if (cur > 0) {

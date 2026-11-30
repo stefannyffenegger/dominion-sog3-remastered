@@ -10,9 +10,13 @@
 #include "debugtime.h"
 #include "aircraft.h"
 #include "buildinfo.h"
+#include "buildqueue.h"
+#include "mining.h"
+#include "netchat.h"
+#include "imports.h"
 
 #define bf_draw_text_shadow                                                                        \
-    ORIG(int(__cdecl *)(void *, uint32_t, int32_t, int32_t, int, int, int, uint32_t, int, int), 0x101120bc)
+    ((int(__cdecl *)(void *, uint32_t, int32_t, int32_t, int, int, int, uint32_t, int, int))imp_BFDrawTextShadow)
 #define MSG ((uint32_t *)ORIG_PTR(0x101572c0))
 
 static void counter(uint32_t var, uint32_t value, uint32_t fmt, uint32_t pos)
@@ -83,7 +87,7 @@ int32_t __cdecl interface_message4(void)
     return RtRunMsg(I(void *, ISO_APP), msg);
 }
 
-#define production ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x100a36d6)
+#define production ((uint32_t(__cdecl *)(uint32_t, uint32_t))(void *)&building_output)
 #define TYPE_VALUE(u, off) P(uint32_t, P(uint8_t *, I(uint8_t *, 0x18ec), 0), (off) + P(int32_t, I(uint8_t *, 0x18ec), 0x2c) * P(int32_t, u, 0xc) * 4)
 
 /* 0x100a2d71: a building's men production, when its time (+0xa0) has come and it is
@@ -116,8 +120,6 @@ int32_t __cdecl building_produce_men(uint32_t unit)
     return 1;
 }
 
-#define intf_button_off ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100a3ef9)
-#define player_message ORIG(void(__cdecl *)(uint32_t, const char *, int), 0x1003ba11)
 #define TABLE_ROW(off, k) (P(int32_t *, I(uint8_t *, off), 0) + P(int32_t, I(uint8_t *, off), 0x2c) * (k))
 
 /* IsoUpdateIntfOptions: which of the 40 build buttons the player may use. A button (table
@@ -186,10 +188,10 @@ int32_t __stdcall IsoUpdateIntfOptionsC(uint8_t *iso, uint32_t player)
                     *state = 10;
             } else {
                 *state = 5;
-                intf_button_off(player, (uint32_t)kind);
+                build_slot_cancel(player, (uint32_t)kind);
             }
         } else if (!on) {
-            intf_button_off(player, (uint32_t)kind);
+            build_slot_cancel(player, (uint32_t)kind);
         }
     }
     if (I(uint32_t, 0x1b65) != player)
@@ -201,7 +203,7 @@ int32_t __stdcall IsoUpdateIntfOptionsC(uint8_t *iso, uint32_t player)
             player_announce(player, 0x29, 1);
     }
     if (full) {
-        player_message(player, (const char *)ORIG_PTR(0x10153cd4), 0);
+        net_chat_send(player, (const char *)ORIG_PTR(0x10153cd4), 0);
         status_text((const char *)ORIG_PTR(0x10153cf4), 0);
     }
     return interface_message4();

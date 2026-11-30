@@ -4,14 +4,14 @@
 #include "iso_core.h"
 #include "orders2.h"
 #include "unitsettarget.h"
+#include "tilepos.h"
+#include "aievent.h"
+#include "spot.h"
+#include "pathrelease.h"
+#include "patrol.h"
+#include "unitmove.h"
+#include "unitorder.h"
 
-#define IsoSnapTilePos ORIG(int32_t(__stdcall *)(uint8_t *, int *, uint32_t *, int *, uint32_t *), 0x100aeebb)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define path_request ORIG(int(__cdecl *)(uint32_t, int, int, int, int *, uint32_t *, int *, int, int), 0x100ba61f)
-#define unit_order_go ORIG(int(__cdecl *)(uint32_t, uint32_t, int, int, int, int, int, int), 0x100b7a66)
-#define path_release ORIG(int(__cdecl *)(uint32_t, int32_t, int, int), 0x100d559a)
-#define unit_add_waypoint ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t, int, int32_t, int, int, int, int, int), 0x100b4ba4)
-#define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
 
 static uint8_t *unit_ptr(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id]; }
 
@@ -47,17 +47,17 @@ void __cdecl unit_move_to(uint32_t unit, int32_t x, uint32_t y, uint16_t flag)
     P(uint16_t, u, 0x193) = (uint16_t)((P(uint16_t, u, 0x193) & 0xffdf) | (flag & 1) << 5);
     int px = x, tx, tmp;
     uint32_t py = y, ty;
-    IsoSnapTilePos(g_iso, &px, &py, &tx, &ty);
+    IsoSnapTilePosC(g_iso, &px, &py, &tx, (int *)&ty);
     P(int16_t, u, 0x74) = (int16_t)tx;
     P(int16_t, u, 0x76) = (int16_t)ty;
     if (P(int16_t, u, 0x52) != tx || P(int16_t, u, 0x54) != (int32_t)ty || P(int16_t, u, 0x113) > 0) {
-        path_request(unit, 3, 1, 0, &tx, &ty, &tmp, 0, 0);
-        if (!unit_order_go(unit, 0xffffffff, 1, 1, 0, 0, 0, 1))
+        formation_spot(unit, 3, 1, 0, &tx, (int32_t *)&ty, &tmp, 0, 0);
+        if (!patrol_order(unit, 0xffffffff, 1, 1, 0, 0, 0, 1))
             path_release(unit, P(int16_t, u, 0x113) > 0 ? P(int16_t, u, 0x11b) : -1, 1, P(int16_t, u, 0x113) > 0);
     }
     P(int16_t, u, 0x187) = (int16_t)tx;
     P(int16_t, u, 0x189) = (int16_t)ty;
-    unit_add_waypoint(unit, tx, (int32_t)ty, 3, 0, 0, 1, 0, 0, 0);
+    unit_move_order(unit, tx, (int32_t)ty, 3, 0, 0, 1, 0, 0, 0);
 }
 
 static void patrol_point(uint32_t unit, const int32_t *points, const int32_t *delays, int k, int *pt)
@@ -66,9 +66,9 @@ static void patrol_point(uint32_t unit, const int32_t *points, const int32_t *de
     uint32_t py = (uint32_t)points[k * 2 + 1];
     P(int16_t, unit_ptr(unit & 0xffff), 0x74) = (int16_t)pt[0];
     P(int16_t, unit_ptr(unit & 0xffff), 0x76) = (int16_t)py;
-    path_request(unit, 0, 1, 0, &pt[0], &py, &pt[1], 0, 0);
-    unit_add_waypoint(unit, pt[0], (int32_t)py, 3, delays[k], 0, 1, 0, 0, 0);
-    path_request(0, 2, 0, 0, 0, 0, 0, 0, 0);
+    formation_spot(unit, 0, 1, 0, &pt[0], (int32_t *)&py, &pt[1], 0, 0);
+    unit_move_order(unit, pt[0], (int32_t)py, 3, delays[k], 0, 1, 0, 0, 0);
+    formation_spot(0, 2, 0, 0, 0, 0, 0, 0, 0);
 }
 
 /* 0x100764b2: a patrol over up to 6 points with a delay at each; mode 2000 ("LINEAR") goes
@@ -76,7 +76,7 @@ static void patrol_point(uint32_t unit, const int32_t *points, const int32_t *de
 void __cdecl unit_patrol(uint32_t unit, const int32_t *points, const int32_t *delays, int32_t count, int32_t mode)
 {
     int pt[2] = { 0, 0 }; /* the third output stays from point to point, as in the original */
-    if (!unit_order_go(unit, 0xffffffff, 1, 1, 0, 0, 0, 1))
+    if (!patrol_order(unit, 0xffffffff, 1, 1, 0, 0, 0, 1))
         path_release(unit, -1, 1, 0);
     if (!(unit & 0xffff) || count >= 7 || !points || !delays)
         return;

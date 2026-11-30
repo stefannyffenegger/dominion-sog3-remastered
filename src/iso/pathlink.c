@@ -2,12 +2,12 @@
  * at +0xe), 0x100d4450, 0x100d45f7, 0x100d4947 and 0x100d4bfa. */
 #include "iso_core.h"
 #include "pathlink.h"
+#include "threatmap.h"
+#include "pathnodes.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define NEXT(k) P(int16_t, VEC(k), 0xe)
 #define UNIT(id) (I(uint8_t **, ISO_UNITS)[(id) & 0xffff])
-#define occ_lower ORIG(void(__cdecl *)(int32_t, int32_t), 0x10067214)
-#define node_free ORIG(void(__cdecl *)(int32_t), 0x100e9bbc)
 
 /* 0x100d4450: sets node `k`'s next node (the third argument has no effect) */
 void __cdecl vector_link(int32_t k, int32_t next, int32_t unused)
@@ -56,11 +56,11 @@ int32_t __cdecl path_stop(uint32_t id, int32_t after)
             int32_t x = P(int16_t, VEC(k), 4), y = P(int16_t, VEC(k), 6), a, b;
             int32_t cell = IsoVTilePos(g_iso, &x, &y, &a, &b);
             if (!(P(uint16_t, VEC(k), 0xa) >> 9 & 1))
-                occ_lower(cell, 2);
+                occ_cell_lower(cell, 2);
         }
         int32_t old = k;
         k = NEXT(k);
-        node_free(old);
+        vector_free(old);
     }
     if (after > 0)
         vector_link(after, k, 1);

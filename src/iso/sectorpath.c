@@ -11,10 +11,9 @@
 #include "aim.h"
 #include "pathtable.h"
 #include "sectorpath.h"
+#include "crt.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
 #define FROM ((int16_t *)ORIG_PTR(0x1017c7a0)) /* x, y, sector, links, then sector/distance pairs */
 #define TO ((int16_t *)ORIG_PTR(0x1017c7f8))

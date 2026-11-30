@@ -1,0 +1,8 @@
+; Functions ISO.R32 calls in BmpFont.r32, by their export names (imports.h). Generated from
+; the original game logic's own imports when its import stubs were replaced (step 3a).
+LIBRARY BmpFont.r32
+EXPORTS
+    BFDrawTextShadow
+    BFStringPixelWidth
+    BF_BlastText
+    BF_DrawTextShadow

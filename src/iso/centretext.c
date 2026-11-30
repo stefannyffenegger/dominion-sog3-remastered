@@ -3,11 +3,13 @@
 #include "iso_core.h"
 #include "events.h"
 #include "centretext.h"
+#include "crt.h"
+#include "imports.h"
 
 #define HSL I(void *, 0x181e)
-#define BF_BlastText ORIG(int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int), 0x101120b6)
-#define set_scrollable ORIG(void(__stdcall *)(void *, void *, int32_t), 0x100f4a0c) /* SpriteSetScrollable */
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
+#define BF_BlastText ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
+#define set_scrollable ((void(__stdcall *)(void *, void *, int32_t))imp_SpriteSetScrollable) /* SpriteSetScrollable */
+#define g_strcpy crt_strcpy
 
 /* 0x100589a9 (a timer's callback): the message sprites (+0xd9b6, +0xd9c2) are emptied and
  * hidden, and their flags (+0xd9aa, +0xd9ae) cleared */
@@ -56,5 +58,5 @@ void __cdecl show_text(const char *text, int32_t timed)
     SpritePostMessage(HSL, spr, 4, (const uint32_t *)ORIG_PTR(0x101572c0));
     I(int32_t, 0xd9aa) = 1;
     int32_t args[3] = {0, 0, 0}; /* (unset in the original) */
-    timer_set(0xf0, I(int32_t, 0x17dd) + 0xa0, 0, ORIG_PTR(0x100589a9), args); /* hide_text, as the original stores it */
+    timer_set(0xf0, I(int32_t, 0x17dd) + 0xa0, 0, FN(0x100589a9), args); /* hide_text, as the original stores it */
 }

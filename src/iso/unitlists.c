@@ -4,8 +4,9 @@
 #include "iso_core.h"
 #include "status.h"
 #include "unitlists.h"
+#include "crt.h"
 
-#define g_memmove ORIG(void *(__cdecl *)(void *, const void *, size_t), 0x100f5bd0)
+#define g_memmove memmove
 
 /* 0x100a7447: a free unit id (1-2000), searching on from 250 past the last one used
  * (iso+0xd67e); 0 if none */

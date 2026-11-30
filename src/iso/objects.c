@@ -12,15 +12,15 @@
 #include "radarmap.h"
 #include "footprint.h"
 #include "wells.h"
+#include "tilepos.h"
+#include "playerstate.h"
+#include "mining.h"
 
 #define MSG ((uint32_t *)ORIG_PTR(0x101572c0))
 #define OBJ(k) (I(uint8_t *, 0x192c) + (k) * 0x12)
 #define TYPE(t, off) P(int32_t, P(uint8_t *, I(uint8_t *, 0x1930), 0), (off) + P(int32_t, I(uint8_t *, 0x1930), 0x2c) * (t) * 4)
-#define IsoSnapTilePos ORIG(int32_t(__stdcall *)(uint8_t *, int *, uint32_t *, int *, int *), 0x100aeebb)
-#define effect_start                                                                         \
-    ORIG(void(__cdecl *)(void *, int, int, int, uint32_t, int, int, int, int, uint32_t, uint32_t), 0x1006d9bd)
+#define IsoSnapTilePos ((int32_t(__stdcall *)(uint8_t *, int *, uint32_t *, int *, int *))(void *)&IsoSnapTilePosC)
 
-#define object_radar ORIG(void(__cdecl *)(uint32_t, int), 0x100b2623)
 
 void __stdcall object_cells_mark(uint8_t *iso, uint32_t k);
 
@@ -108,7 +108,7 @@ int32_t __stdcall IsoAddObjectC(uint8_t *iso, int32_t type, int32_t x, int32_t y
     object_cells_mark(iso, k);
     if (I(int32_t, ISO_HAVE_SPRITES) && !(flags & 4))
         SpriteSetProcessMsgs(I(void *, 0x181e), s, 0);
-    object_radar(k, 1);
+    object_sector(k, 1);
     if (type == 0x10b)
         IsoAddObjectC(iso, 0x118, x + 4, y - 0x44, flags, -1, P(int32_t, s, 0x98) + 1);
     if (type == 0x118 && I(int32_t, 0x13c))
@@ -117,7 +117,7 @@ int32_t __stdcall IsoAddObjectC(uint8_t *iso, int32_t type, int32_t x, int32_t y
 }
 
 #define NEIGHBOUR5(k, parity) G(int32_t, 0x1017c4f0 + (k) * 8 + (parity) * 4)
-#define well_fill_frame_o ORIG(uint32_t(__cdecl *)(uint8_t *, int32_t, int32_t), 0x100a35ab)
+#define well_fill_frame_o ((uint32_t(__cdecl *)(uint8_t *, int32_t, int32_t))(void *)&well_fill_frame)
 
 /* 0x100ad5f2: marks the map cells an object covers (only objects with flags bit 0): its
  * cell blocked (bits 0 and 1), and by its type's footprint (+0x10): 0 just that cell, 1 the
@@ -261,7 +261,7 @@ void __stdcall object_kill(uint8_t *iso, uint32_t k, int32_t quiet, int32_t noti
 int32_t __stdcall IsoDeleteObjectC(uint8_t *iso, uint32_t k)
 {
     g_iso = iso;
-    object_radar(k, 2);
+    object_sector(k, 2);
     if (!I(uint8_t *, 0x192c))
         return 0;
     uint16_t type = P(uint16_t, OBJ(k), 8);

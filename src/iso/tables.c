@@ -3,16 +3,17 @@
  * offsets, the short unit type names and the file-name comparator. */
 #include "iso_core.h"
 #include "tables.h"
+#include "crt.h"
 
 /* the original's C library */
-#define orig_access ORIG(int(__cdecl *)(const char *, int), 0x100f7250)
-#define orig_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define orig_strlen ORIG(uint32_t(__cdecl *)(const char *), 0x100f5750)
-#define orig_strchr ORIG(char *(__cdecl *)(const char *, int), 0x100f6b70)
-#define orig_strtok ORIG(char *(__cdecl *)(char *, const char *), 0x100f5fc0)
-#define orig_isalpha ORIG(int(__cdecl *)(int), 0x100f64f0)
-#define orig_atoi ORIG(int(__cdecl *)(const char *), 0x100f6260)
-#define orig_strcmpi ORIG(int(__cdecl *)(const char *, const char *), 0x100f5680)
+#define orig_access crt_access
+#define orig_strcpy crt_strcpy
+#define orig_strlen crt_strlen
+#define orig_strchr crt_strchr
+#define orig_strtok crt_strtok
+#define orig_isalpha crt_isalpha
+#define orig_atoi crt_atoi
+#define orig_strcmpi crt_strcmpi
 
 #define TEXT_BUF ((char *)(g_iso + 0xdea))
 

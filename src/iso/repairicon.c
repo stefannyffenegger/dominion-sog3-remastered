@@ -2,13 +2,14 @@
 #include "iso_core.h"
 #include "power.h"
 #include "repairicon.h"
+#include "imports.h"
 
 #define HSL I(uint32_t, 0x181e)
 #define ICON(slot) I(uint32_t, (slot) * 14 + 0xcf5c)
-#define sprite_send ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t, void *), 0x100f48bc)
-#define sprite_post ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t, void *), 0x100f48ce)
-#define sprite_level ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t), 0x100f48d4)
-#define sprite_process ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x100f48da)
+#define sprite_send ((void(__stdcall *)(uint32_t, uint32_t, int32_t, void *))imp_SpriteSendMessage)
+#define sprite_post ((void(__stdcall *)(uint32_t, uint32_t, int32_t, void *))imp_SpritePostMessage)
+#define sprite_level ((void(__stdcall *)(uint32_t, uint32_t, int32_t))imp_SpriteSetLevel)
+#define sprite_process ((void(__cdecl *)(uint32_t, uint32_t, int32_t))imp_SpriteSetProcessMsgs)
 
 /* 0x100f365b: unit `id`'s repair icon (+0x4e, a slot of the icon sprites) is put away, and
  * with `show` a new one is taken and placed over the unit at level 23000, blinking between

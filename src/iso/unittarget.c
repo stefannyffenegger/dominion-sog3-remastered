@@ -5,15 +5,17 @@
 #include "unitorder.h"
 #include "unitstand.h"
 #include "unittarget.h"
+#include "flight.h"
+#include "netcargo.h"
+#include "unitsettarget.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 #define NET I(int32_t, 0x175)
 #define S193(u) P(uint16_t, u, 0x193)
 #define TYPE(u) P(int32_t, u, 0xc)
 #define IS_HOVER(u) (TYPE(u) >= 0x30 && TYPE(u) <= 0x37)
-#define fn_1008a1e1 ORIG(void(__cdecl *)(uint32_t), 0x1008a1e1)
-#define fn_100dcabd ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
-#define net_40c27 ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x10040c27)
+#define fn_1008a1e1 ((void(__cdecl *)(uint32_t))(void *)&flight_release)
+#define fn_100dcabd ((void(__cdecl *)(uint32_t, uint32_t))(void *)&unit_set_target)
 
 /* 0x100dc75c: unit `id` gets target `tid`, attacking after `delay` ticks (in a network game
  * after the network delay as well). An old target is dropped first. Types 0x10-0x13 work on
@@ -55,7 +57,7 @@ void __cdecl unit_attack_target(uint32_t id, uint32_t tid, int32_t delay, uint32
         int32_t wait = net_delay();
         P(uint32_t, u, 0x199) = I(uint32_t, 0x17dd) + wait + delay;
         if (IS_HOVER(u)) {
-            net_40c27(id, tid, 0);
+            net_send_attack(id, tid, 0);
         } else {
             P(uint16_t, u, 0x17f) = (uint16_t)tid;
             S193(u) |= 0x800;

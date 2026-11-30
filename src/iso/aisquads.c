@@ -8,26 +8,18 @@
 #include "aisquads.h"
 #include "targets.h"
 #include "unitinfo.h"
+#include "ailists.h"
+#include "aiactivate.h"
+#include "debugtime.h"
+#include "squadlist.h"
+#include "squadtarget.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define unit_name ORIG(const char *(__cdecl *)(int32_t, void *), 0x1009ddd0)
-#define debug_printf ORIG(void(__cdecl *)(int, const char *, ...), 0x10095e98)
-#define ai_timing_start ORIG(void(__cdecl *)(void), 0x10096250)
-#define ai_timing_log ORIG(void(__cdecl *)(int, const char *, uint32_t), 0x1009626b)
-#define tl_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x10072212)  /* the player's target list */
-#define sq_next_target ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x1007225e)
-#define sq_set_next_target ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x1007234a)
-#define sq_prev_target ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x1007240a)
-#define sq_set_prev_target ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x10072505)
-#define target_known ORIG(void(__cdecl *)(int32_t, int32_t), 0x10073175)
-#define unit_can_hit ORIG(int32_t(__cdecl *)(uint8_t *, uint8_t *), 0x1007364c)
-#define unit_spotted_by ORIG(int32_t(__cdecl *)(uint16_t, uint8_t), 0x1009efda)
-#define unit_is_dead ORIG(int32_t(__cdecl *)(uint16_t), 0x1009ebb9)
-#define squad_next ORIG(int32_t(__cdecl *)(int32_t), 0x100c038c)
-#define squad_new ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, int32_t), 0x100c0462)
-#define squad_target_changed ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x100c0eab)
-#define ai_player_active ORIG(int32_t(__cdecl *)(uint32_t), 0x100e2db2)
-#define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
+#define tl_next ((int32_t(__cdecl *)(int32_t, int32_t))(void *)&target_prev_by_player)  /* the player's target list */
+#define sq_next_target ((int32_t(__cdecl *)(int32_t, int32_t))(void *)&target_field70)
+#define sq_prev_target ((int32_t(__cdecl *)(int32_t, int32_t))(void *)&target_fieldf0)
+#define target_known ((void(__cdecl *)(int32_t, int32_t))(void *)&target_unlink_other)
+#define unit_can_hit ((int32_t(__cdecl *)(uint8_t *, uint8_t *))(void *)&units_near_sectors)
 
 #define SQ(i, type, off) P(type, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
 #define TG(i, type, off) P(type, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
@@ -49,24 +41,24 @@ int32_t __cdecl squad_add_target(int32_t squad, int32_t target)
 {
     if (target == -1 || squad == -1)
         return target;
-    uint8_t name[0x1c];
-    debug_printf(0x10, (const char *)ORIG_PTR(0x1013a550), unit_name(TG(target, int32_t, 0x24), name), target,
+    char name[0x1c];
+    iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013a550), unit_type_name(TG(target, int32_t, 0x24), name), target,
                  squad);
     int32_t last = SQ(squad, int32_t, 0x28);
     int32_t player = SQ(squad, int32_t, 0x20);
     if (last == -1) {
         SQ(squad, int32_t, 0x24) = target;
-        sq_set_next_target(player, target, -1);
-        sq_set_prev_target(player, target, -1);
+        target_set_field70(player, target, -1);
+        target_set_fieldf0(player, target, -1);
     } else {
-        sq_set_next_target(player, last, target);
-        sq_set_prev_target(player, target, last);
-        sq_set_next_target(player, target, -1);
+        target_set_field70(player, last, target);
+        target_set_fieldf0(player, target, last);
+        target_set_field70(player, target, -1);
     }
     TG(target, int32_t, 0x90 + player * 4) = squad;
     squad_target_changed(squad, target, 1);
     SQ(squad, int32_t, 0x28) = target;
-    debug_printf(0x10, (const char *)ORIG_PTR(0x1013a57c), squad, SQ(squad, uint16_t, 0x34));
+    iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013a57c), squad, SQ(squad, uint16_t, 0x34));
     return target;
 }
 
@@ -83,17 +75,17 @@ void __cdecl squad_drop_target(int32_t player, int32_t target)
         if (next == -1)
             SQ(squad, int32_t, 0x28) = -1;
         else
-            sq_set_prev_target(player, next, -1);
+            target_set_fieldf0(player, next, -1);
     } else {
-        sq_set_next_target(player, prev, next);
+        target_set_field70(player, prev, next);
         if (next == -1)
             SQ(squad, int32_t, 0x28) = prev;
         else
-            sq_set_prev_target(player, next, prev);
+            target_set_fieldf0(player, next, prev);
     }
     squad_target_changed(squad, target, 0);
-    sq_set_prev_target(player, target, -1);
-    sq_set_next_target(player, target, -1);
+    target_set_fieldf0(player, target, -1);
+    target_set_field70(player, target, -1);
     TG(target, int32_t, 0x90 + player * 4) = -1;
     if (!SQ(squad, int16_t, 0x34))
         squad_idle(squad);
@@ -148,9 +140,9 @@ int32_t __cdecl target_assign(int32_t player, int32_t target, int32_t force)
     uint8_t *u = iso_unit(id);
     if (TG(target, int32_t, 0x90 + player * 4) != -1)
         return -1;
-    if (P(int32_t, AI, 0xa2c) && !force && !unit_spotted_by((uint16_t)id, (uint8_t)player))
+    if (P(int32_t, AI, 0xa2c) && !force && !unit_takes_orders_from((uint16_t)id, (uint8_t)player))
         return -1;
-    if (unit_is_dead((uint16_t)id))
+    if (unit_being_built((uint16_t)id))
         return -1;
     if ((1 << (player & 0x1f)) & I(uint8_t, P(uint8_t, u, U_PLAYER) * 0x1461 + 0x1ba0))
         return -1;

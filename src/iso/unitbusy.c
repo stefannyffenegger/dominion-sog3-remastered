@@ -8,15 +8,16 @@
 #include "unitbusy.h"
 #include "unitorder.h"
 #include "vecscore.h"
+#include "trig.h"
+#include "netunitmsg.h"
+#include "netsellin.h"
+#include "imports.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 #define NET I(int32_t, 0x175)
 #define OCC I(uint32_t *, 0x1934)
-#define sprite_message ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t, void *), 0x100f48bc)
-#define order_lock ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1009cc60)
-#define cell_clear_unit ORIG(void(__cdecl *)(uint32_t *), 0x10070a64)
-#define net_health ORIG(void(__cdecl *)(uint32_t), 0x1003d00d)
-#define net_order ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t), 0x10033842)
+#define sprite_message ((void(__stdcall *)(uint32_t, uint32_t, int32_t, void *))imp_SpriteSendMessage)
+#define cell_clear_unit ((void(__cdecl *)(uint32_t *))(void *)&flags_clear_field16)
 
 /* order 0x4d: the unit hides, leaves its cell and hands over to its partner (+0x9a) */
 static int start_swap(uint32_t id, uint8_t *u)
@@ -26,7 +27,7 @@ static int start_swap(uint32_t id, uint8_t *u)
     P(uint8_t, u, 0x2d) = 1;
     P(uint32_t, u, 0x10e) |= 0x8000;
     sprite_message(I(uint32_t, 0x181e), P(uint32_t, u, 4), 1, ORIG_PTR(0x10157324));
-    order_lock(id, 0x4d);
+    unit_set_order_lock(id, 0x4d);
     int32_t c = P(int32_t, u, 0x56);
     OCC[c] &= 0xfffffff7;
     if ((OCC[c] >> 16 & 0xfff) == (id & 0xffff) && !(OCC[c] >> 12 & 1) && !(OCC[c] >> 14 & 1))
@@ -40,7 +41,7 @@ static int start_swap(uint32_t id, uint8_t *u)
         P(uint16_t, u, 0xd6) = (uint16_t)unit_max_health(u, 0);
         unit_health_bar(id, 0);
         if (NET && unit_is_local_u(u))
-            net_health(id);
+            net_send_unit_state(id);
         unit_show(UNIT(P(uint16_t, u, 0x9a)), 1);
     }
     P(uint16_t, UNIT(old), 0x9a) = 0;
@@ -52,7 +53,7 @@ static int start_swap(uint32_t id, uint8_t *u)
         if (!NET || unit_is_local_u(u)) {
             unit_order(id, 0x26, P(int32_t, u, 0x1a3), 0);
             if (NET)
-                net_order(id, 0x26, 0, 0);
+                net_send_order(id, 0x26, 0, 0);
         }
     } else {
         P(uint16_t, u, 0x9a) = 0;

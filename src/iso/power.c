@@ -8,15 +8,16 @@
 #include "power.h"
 #include "view.h"
 #include "relay.h"
+#include "movement.h"
+#include "aievent.h"
+#include "sound.h"
+#include "msgbox.h"
+#include "threatmap.h"
+#include "structshow.h"
+#include "structtick.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define unit_distance ORIG(int(__cdecl *)(int, int, int, int), 0x10067620)
-#define alert_add ORIG(void(__cdecl *)(uint32_t, int, int, int), 0x100e42a6)
-#define unit_power_state ORIG(void(__cdecl *)(uint32_t, int), 0x100ed2ba)
-#define hint_show ORIG(void(__cdecl *)(int, int, int, int, int), 0x1001bbfc)
-#define unit_after_power ORIG(void(__cdecl *)(uint32_t), 0x100ebb44)
-#define iso_message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
-#define IsoPauseGame ORIG(void(__stdcall *)(uint8_t *, int, int), 0x1008dac1)
+#define unit_after_power ((void(__cdecl *)(uint32_t))(void *)&structure_tick)
 
 #define ISO_ICONS 0xcf5c       /* 128 power icons of 0xe bytes: sprite, flags (bit 0 used) */
 
@@ -201,7 +202,7 @@ void __cdecl power_flag_near(uint32_t id)
             !g_power_radius[P(int32_t, iso_unit((int)other), U_ID_TYPE) >> 2 & 0xffff])
             continue;
         uint8_t *a = iso_unit((int)(id & 0xffff)), *b = iso_unit((int)other);
-        if (unit_distance(P(int16_t, a, U_X), P(int16_t, a, U_Y), P(int16_t, b, U_X), P(int16_t, b, U_Y)) < 0x578)
+        if (point_distance(P(int16_t, a, U_X), P(int16_t, a, U_Y), P(int16_t, b, U_X), P(int16_t, b, U_Y)) < 0x578)
             P(uint32_t, b, U_FLAGS) |= 0x4000;
     }
 }
@@ -325,7 +326,7 @@ uint32_t __cdecl power_check(int16_t id)
                 left = 0;
             if (left < 0x32) {
                 icon = 0;
-                alert_add(P(uint8_t, u, U_PLAYER), 6, id, 0);
+                ai_event(P(uint8_t, u, U_PLAYER), 6, id, 0);
                 if (!(I(uint8_t, ISO_FLAGS) & 1)) {
                     player_announce(P(uint8_t, u, U_PLAYER), 0x25, 1);
                     I(uint8_t, ISO_FLAGS) |= 1;
@@ -575,14 +576,14 @@ void __cdecl power_unit_update(uint32_t id)
     int16_t r = (int16_t)power_check((int16_t)id);
     int local = P(uint8_t, u, U_PLAYER) == I(uint32_t, ISO_LOCAL_PLAYER);
     if (r == (int16_t)0x8002) {
-        unit_power_state(id, 0);
+        structure_show(id, 0);
         if (local) {
             I(uint8_t, ISO_FLAGS) &= 0xfe;
             I(uint8_t, ISO_FLAGS) &= 0xf7;
             if (!(I(uint8_t, ISO_FLAGS) >> 4 & 1) && P(uint32_t, u, 0x46)) {
                 player_announce(P(uint8_t, u, U_PLAYER), 0x44, 1);
                 I(uint8_t, ISO_FLAGS) |= 0x10;
-                hint_show(0xc, 0, 0, 0, 1);
+                general_sound(0xc, 0, 0, 0, 1);
             }
             P(uint32_t, u, 0x46) = 0;
         }
@@ -590,14 +591,14 @@ void __cdecl power_unit_update(uint32_t id)
             !repair_icon_is(P(int16_t, u, 0x4e), 4 - !(P(uint32_t, u, U_FLAGS) >> 1 & 1)))
             repair_icon_set((uint16_t)id, P(uint32_t, u, U_FLAGS) >> 1 & 1, 1, 1);
     } else if (r == (int16_t)0x8003) {
-        unit_power_state(id, P(int32_t, u, U_CLASS) == 0x5c ? 2 : 1);
+        structure_show(id, P(int32_t, u, U_CLASS) == 0x5c ? 2 : 1);
         if (local) {
             if (P(int16_t, u, U_POWER) == -1) {
                 if (!(I(uint8_t, ISO_FLAGS) >> 3 & 1)) {
                     player_announce(P(uint8_t, u, U_PLAYER), 0x43, 1);
                     I(uint8_t, ISO_FLAGS) |= 8;
                     P(uint32_t, u, 0x46) = 1;
-                    hint_show(0xb, 0, 0, 0, 1);
+                    general_sound(0xb, 0, 0, 0, 1);
                 }
                 if ((P(uint8_t, u, U_FLAGS) & 1) &&
                     !repair_icon_is(P(int16_t, u, 0x4e), 6 - !(P(uint32_t, u, U_FLAGS) >> 1 & 1)))
@@ -662,7 +663,7 @@ int __cdecl IsoDisplayPowerInfo(uint8_t *iso)
               type_value(P(int32_t, u, U_ID_TYPE), TYPE_GIVES), type_value(P(int32_t, u, U_ID_TYPE), TYPE_USES),
               P(int16_t, u, 0x42), P(int16_t, u, U_POWER_ICON), 100 - pct, P(uint32_t, u, U_FLAGS) >> 12 & 1,
               P(int16_t, u, 0x4c));
-    iso_message_box(0, text, title, 0);
+    message_box(0, text, title, 0);
     IsoPauseGame(iso, 0, 1);
     return 1;
 }

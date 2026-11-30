@@ -4,16 +4,18 @@
 #include "iso_core.h"
 #include "playerinfo.h"
 #include "aiconds.h"
+#include "ailists.h"
+#include "aibase.h"
+#include "squadlist.h"
+#include "targets.h"
+#include "unitinfo.h"
 
 #define SQUADS G(uint8_t *, 0x1018b608)
 #define TARGETS G(uint8_t *, 0x1018b610)
 
-#define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
-#define squad_next ORIG(int32_t(__cdecl *)(int32_t), 0x100c038c)
-#define target_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x1007223b)
-#define squad_of_kind ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x10092060)
-#define unit_under_attack ORIG(uint32_t(__cdecl *)(uint32_t), 0x1009e5d8)
-#define difficulty ORIG(uint32_t(__cdecl *)(void), 0x100a04f4)
+#define squad_of_kind ((int32_t(__cdecl *)(int32_t, int32_t))(void *)&ai_squad_of_kind)
+#define unit_under_attack ((uint32_t(__cdecl *)(uint32_t))(void *)&unit_valid_target)
+#define difficulty ((uint32_t(__cdecl *)(void))(void *)&game_difficulty)
 #define AI_PLAYER(p, type, off) P(type, G(uint8_t *, 0x1018b604), (p) * 0x143 + (off))
 
 /* 0x1006f4d0: a OP b, for OP 0 <, 1 <=, 2 >, 3 >=, 4 ==, 5 != (others: false) */

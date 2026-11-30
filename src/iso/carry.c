@@ -9,6 +9,9 @@
 #include "view.h"
 #include "unit.h"
 #include "carry.h"
+#include "spot.h"
+#include "unitfacing.h"
+#include "unitmove.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 
@@ -47,7 +50,7 @@ void __cdecl carried_follow(uint32_t unit)
 int32_t __cdecl dest_claim(uint32_t unit, uint32_t x, uint32_t y, int32_t check)
 {
     uint8_t *u = UNIT(unit & 0xffff);
-    if (G(uint32_t, 0x101545bc + P(int32_t, u, 0xc) * 0x44) != (uint32_t)(uintptr_t)ORIG_PTR(0x1000a86b))
+    if (G(uint32_t, 0x101545bc + P(int32_t, u, 0xc) * 0x44) != (uint32_t)(uintptr_t)FN(0x1000a86b))
         return 0;
     int vx = (int16_t)x, vy = (int16_t)y, sx, sy;
     int32_t cell = IsoVTilePos(g_iso, &vx, &vy, &sx, &sy);
@@ -86,14 +89,6 @@ int32_t __cdecl dest_claim(uint32_t unit, uint32_t x, uint32_t y, int32_t check)
 }
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
-#define formation_spot                                                                       \
-    ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, int32_t, uint32_t, int32_t *, int32_t *, int32_t *, int32_t, int32_t), \
-         0x100ba61f)
-#define unit_move_order                                                                      \
-    ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, uint32_t, uint32_t, uint32_t, uint32_t, int32_t, int32_t,     \
-                            uint32_t),                                                       \
-         0x100b4ba4)
-#define unit_dir_from ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t *), 0x100d9cb5)
 
 /* 0x100be4d2: gives up unit `unit`'s claimed destination. With `push_off` (and unless the
  * unit is busy, +0x10e bits 4-5), the units of this side that are standing still with the
@@ -153,7 +148,7 @@ int32_t __cdecl dest_release(uint32_t unit, int32_t push_off)
         }
         int32_t x = P(int16_t, o, 0x70), y = P(int16_t, o, 0x72), at, dir = 0;
         if (P(uint16_t, o, 0x17d)) {
-            unit_dir_from(other, P(uint16_t, o, 0x17d), &dir);
+            unit_faces_unit(other, P(uint16_t, o, 0x17d), &dir);
             dir = G(int32_t, 0x10157350 + dir * 4);
         }
         uint32_t slot = P(uint32_t, o, 0x10e) >> 10 & 3;

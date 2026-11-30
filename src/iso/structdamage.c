@@ -12,8 +12,8 @@
 #include "structshow.h"
 #include "debugtime.h"
 #include "structdamage.h"
+#include "crt.h"
 
-#define crt_rand ORIG(int32_t(__cdecl *)(void), 0x100f4d80)
 #define MSG ((uint32_t *)ORIG_PTR(0x101572c0))
 
 /* 0x100eb610, "ISO_BlowUpBuilding": structure `id` blows up: its explosion sound, the

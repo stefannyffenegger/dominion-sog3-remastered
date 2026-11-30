@@ -25,17 +25,16 @@
 #include "buildinfo.h"
 #include "unitlists.h"
 #include "unitdelete.h"
+#include "footprint.h"
+#include "aievent.h"
+#include "pathrelease.h"
+#include "playerstate.h"
+#include "waypath.h"
+#include "ringstart.h"
+#include "pathclear.h"
+#include "unitsettarget.h"
 
-#define unit_free_links ORIG(void(__cdecl *)(uint32_t), 0x100dd5db)
-#define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, uint32_t), 0x100e42a6)
-#define unit_stop_targeting ORIG(void(__cdecl *)(uint32_t, int), 0x100dcabd)
-#define IsoUpdateFootprint ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t), 0x100ef91a)
-#define unit_forget_1 ORIG(void(__cdecl *)(uint32_t), 0x100e9c85)
-#define unit_forget_2 ORIG(void(__cdecl *)(uint32_t), 0x100e9e85)
-#define unit_forget_3 ORIG(void(__cdecl *)(uint32_t, int, int, int), 0x100d559a)
-#define saved_path_drop ORIG(void(__cdecl *)(uint32_t, int), 0x100b56aa)
-#define player_unit_lost ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100b1e2c)
-#define player_check_lost ORIG(void(__cdecl *)(uint32_t), 0x100b2340)
+#define IsoUpdateFootprint ((int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t))(void *)&IsoUpdateFootprintC)
 #define KILLED(p) G(int32_t, 0x1017df88 + (p) * 4)
 typedef void(__cdecl *kind_fn2)(uint32_t, int);
 typedef void(__cdecl *kind_fn1)(uint32_t);
@@ -114,13 +113,13 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
         if (o <= 0 || !ou || (uint32_t)o == id)
             continue;
         if (P(uint16_t, ou, 0x17d) == id)
-            unit_stop_targeting((uint32_t)o, 0);
+            unit_set_target((uint32_t)o, 0);
         if (P(uint16_t, ou, 0x18b) == id)
             P(uint16_t, ou, 0x18b) = 0;
         if (P(uint16_t, ou, 0xf4) == id)
             P(uint16_t, ou, 0xf4) = 0;
     }
-    unit_stop_targeting(id, 0);
+    unit_set_target(id, 0);
     unit_groups_drop((int32_t)id);
     player_replace_d6cb(id, P(uint8_t, u, 0x14));
     player_replace_d6f9(id, P(uint8_t, u, 0x14));
@@ -226,9 +225,9 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
     uint32_t owner = P(uint8_t, u, 0x14);
     uint8_t ev = P(uint8_t, u, 0x2b);
     uint8_t kind = (uint8_t)P(uint32_t, u, 0xc);
-    unit_forget_1(id);
-    unit_forget_2(id);
-    unit_forget_3(id, -1, 1, 0);
+    unit_path_clear(id);
+    unit_saved_path_clear(id);
+    path_release(id, -1, 1, 0);
     saved_path_drop(id, 1);
     if (P(void *, u, 0x39d)) {
         hover_pad_free(id);

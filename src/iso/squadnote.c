@@ -4,6 +4,13 @@
 #include "iso_core.h"
 #include "squadlist.h"
 #include "squadnote.h"
+#include "aigroup.h"
+#include "ailists.h"
+#include "aibase.h"
+#include "aibuild.h"
+#include "walls.h"
+#include "power.h"
+#include "squadtarget.h"
 
 #define SQUAD(k) (G(uint8_t *, 0x1018b608) + (k) * 0x130)
 
@@ -11,13 +18,8 @@
 
 #define TARGET(t) (G(uint8_t *, 0x1018b610) + (t) * 0x120)
 #define TASK(k) (G(uint8_t *, 0x1018b600) + (k) * 0x74)
-#define task_wake ORIG(void(__cdecl *)(int32_t), 0x1005df77)
-#define ai_squad_new ORIG(int32_t(__cdecl *)(int32_t, uint32_t, int), 0x10092102)
-#define squad_add_target ORIG(void(__cdecl *)(int32_t, int32_t), 0x100c1344)
-#define ai_squads_changed ORIG(int32_t(__cdecl *)(int32_t, int), 0x100e48de)
-#define ai_group_done ORIG(void(__cdecl *)(uint32_t), 0x100e4969)
-#define power_check ORIG(uint32_t(__cdecl *)(int16_t), 0x10001f74)
-#define unit_kill_quiet ORIG(void(__cdecl *)(uint32_t), 0x1007d323)
+#define ai_squads_changed ((int32_t(__cdecl *)(int32_t, int))(void *)&ai_player_hold)
+#define unit_kill_quiet ((void(__cdecl *)(uint32_t))(void *)&post_find_walls)
 
 /* 0x100c07c0: computer player `player` takes note of target `t` (one of its own units: +0x20
  * the unit, +0x24 its kind in the low 30 bits). Unless `quiet` (or the player's +0x106 is
@@ -48,7 +50,7 @@ int32_t __cdecl target_note_new(int32_t player, int32_t t, int32_t quiet)
     }
     if (task != -1) {
         P(int32_t, TASK(task), 0x48) = t;
-        task_wake(task);
+        build_task_done(task);
     } else if ((type >= 0x40 && type <= 0x87) || (type >= 0x88 && type <= 0x9f)) {
         int32_t base = P(int16_t, pb, 0x115);
         if (base == -1)
@@ -58,7 +60,7 @@ int32_t __cdecl target_note_new(int32_t player, int32_t t, int32_t quiet)
             P(int16_t, pb, 0x117) = (int16_t)base;
             P(int16_t, pb, 0x115) = (int16_t)base;
         }
-        squad_add_target(base, t);
+        squad_add_unit(base, t);
     } else if (type >= 0x10 && type <= 0x13) {
         squad = P(int32_t, pb, 0x121);
     } else if (type / 4 == 8) {
@@ -72,7 +74,7 @@ int32_t __cdecl target_note_new(int32_t player, int32_t t, int32_t quiet)
         squad = P(int16_t, pb, 0x119);
     }
     if (squad != -1) {
-        squad_add_target(squad, t);
+        squad_add_unit(squad, t);
         task = P(int32_t, SQUAD(squad), 0x1c);
         if (task != -1)
             P(int32_t, TASK(task), 0x48) = t;
@@ -87,9 +89,6 @@ int32_t __cdecl target_note_new(int32_t player, int32_t t, int32_t quiet)
 
 /* ---- 0x100c0d5a-0x100c0eab ---- */
 
-#define ai_list_last ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2e62)
-#define ai_list_set_first ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x100e2f15)
-#define ai_list_set_last ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x100e2e92)
 
 /* 0x100c0d5a: takes squad `k` off the free list and appends it to computer player
  * `player`'s list of squads of its kind (+0xc). When that list is empty, the original

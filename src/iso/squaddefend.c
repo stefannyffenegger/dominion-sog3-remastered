@@ -7,13 +7,13 @@
 #include "squadmerge.h"
 #include "unitinfo.h"
 #include "squaddefend.h"
+#include "ailists.h"
+#include "debugtime.h"
+#include "squadlist.h"
+#include "targets.h"
 
 #define SQUAD(k) (G(uint8_t *, 0x1018b608) + (k) * 0x130)
 #define TARGET(t) (G(uint8_t *, 0x1018b610) + (t) * 0x120)
-#define ai_timing_start ORIG(void(__cdecl *)(void), 0x10096250)
-#define ai_timing_log ORIG(void(__cdecl *)(int, const char *, uint32_t), 0x1009626b)
-#define unit_stop ORIG(void(__cdecl *)(int32_t), 0x1009f861)
-#define target_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x1007223b)
 
 /* 0x100c25d2: the units of squad `s` that are guarding (+0x196 0x1e) guard the squad's
  * target, or stop when it has none; the squad's state becomes 6 (with a target) or 7. The
@@ -41,9 +41,6 @@ int32_t __cdecl squad_setup_defense(int32_t s)
 
 /* ---- 0x100c2d66-0x100c2f86 ---- */
 
-#define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
-#define squad_next ORIG(int32_t(__cdecl *)(int32_t), 0x100c038c)
-#define target_find ORIG(int32_t(__cdecl *)(int32_t, int32_t, int, int, int, int, int), 0x1004e212)
 
 /* 0x100c2d66: computer player `player`'s detached attack squads (its list 2, task 2, no
  * task record +0x1c): an empty one is let go (squad_idle); one without a squad to attack

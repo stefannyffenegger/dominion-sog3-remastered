@@ -4,17 +4,15 @@
  * original. */
 #include "iso_core.h"
 #include "wallcross.h"
+#include "unitrel.h"
+#include "legbox.h"
+#include "patrollegs.h"
+#include "pathsmooth.h"
+#include "walls.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 #define LEG(u, i) ((u) + 0x1e9 + (i) * 25)
-#define leg_vector ORIG(void(__cdecl *)(uint32_t, float *), 0x100cba36)
-#define leg_step ORIG(long double(__cdecl *)(uint32_t), 0x100cc0b9)
-#define ignores_marks ORIG(int(__cdecl *)(uint8_t *), 0x100d26fb)
-#define players_allied ORIG(int(__cdecl *)(uint16_t, uint16_t), 0x100d25a3)
-#define segment_cross                                                                        \
-    ORIG(int32_t(__cdecl *)(float *, float *, const float *, const float *, const float *, const float *), 0x10090030)
-#define fn_1007abf1 ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x1007abf1)
-#define walls_connect_new ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1007aa2b)
+#define fn_1007abf1 ((int(__cdecl *)(uint32_t, uint32_t))(void *)&wall_drop_unless_down)
 
 /* a word with the record pointer's upper half above it, as the original passes it */
 static uint32_t hi(const void *p, uint16_t v)

@@ -15,9 +15,16 @@
 #include "sector.h"
 #include "combat.h"
 #include "eject.h"
+#include "netrequest.h"
+#include "aigroup.h"
+#include "debugtime.h"
+#include "netcargo.h"
+#include "unitfacing.h"
+#include "unitinfo.h"
+#include "crt.h"
 
 
-#define g_rand_eject ORIG(int(__cdecl *)(void), 0x100f4d80)
+#define g_rand_eject crt_rand
 
 /* 0x1005a56d: unit `id` takes a free spot near where it is (`formation_spot`, facing
  * `dir`) and moves there at a random speed 1-4. Not reached by a test. */
@@ -51,27 +58,11 @@ void __cdecl IsoDetonateSelectionC(uint8_t *iso)
     }
 }
 /* not rewritten yet (names ours, provisional) */
-#define unit_set_target ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
-#define unit_face ORIG(void(__cdecl *)(uint8_t *, char), 0x100a2200)
-#define action_set ORIG(void(__cdecl *)(uint32_t, uint8_t), 0x1009cc60)
-#define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
-#define unit_set_mode ORIG(void(__cdecl *)(uint32_t, uint8_t), 0x1009ce9f)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define score_unit_lost ORIG(void(__cdecl *)(uint32_t, uint8_t, uint8_t), 0x1007e870)
-#define building_exit ORIG(void(__cdecl *)(uint32_t, uint32_t, int), 0x10040c27)
-#define unit_name ORIG(const char *(__cdecl *)(int32_t, void *), 0x1009ddd0)
-#define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
-#define unit_dir_from ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t *), 0x100d9cb5)
-#define ai_player_hold ORIG(void(__cdecl *)(uint32_t, int), 0x100e48de)
-#define ai_group_done ORIG(void(__cdecl *)(uint32_t), 0x100e4969)
-#define IsoAddUnit                                                                                     \
-    ORIG(int(__stdcall *)(uint8_t *, uint32_t, uint32_t, uint32_t, int32_t, int32_t, uint32_t, int, int, int), \
-         0x100aa140)
-#define IsoRequestAddUnit                                                                              \
-    ORIG(int(__stdcall *)(uint8_t *, uint32_t, uint32_t, uint32_t, int32_t, int32_t, uint32_t, int, int, int), \
-         0x10042d4f)
-#define debug_printf ORIG(void(__cdecl *)(int, const char *, ...), 0x10095e98)
-#define orig_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
+#define action_set ((void(__cdecl *)(uint32_t, uint8_t))(void *)&unit_set_order_lock)
+#define unit_set_anim ((void(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_order)
+#define unit_set_mode ((void(__cdecl *)(uint32_t, uint8_t))(void *)&unit_set_state)
+#define score_unit_lost ((void(__cdecl *)(uint32_t, uint8_t, uint8_t))(void *)&score_unit_killed)
+#define orig_rand crt_rand
 
 #define ALLIES(p) I(uint8_t, (p) * 0x1461 + 0x1ba0)
 
@@ -104,7 +95,7 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
                 P(int16_t, v, 0x18b) = 0;
                 P(int16_t, v, 0x183) = 0;
                 P(int16_t, v, 0x185) = 0;
-                unit_face(v, 0);
+                unit_set_flag_2a(v, 0);
                 P(int32_t, v, 0x56) = 0;
                 P(uint32_t, v, 0x10e) &= 0xffff7fff;
                 if (P(int32_t, u, 0x56) && (I(uint8_t *, 0x1934)[P(int32_t, u, 0x56) * 4] & 1)) {
@@ -124,7 +115,7 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
                     if (killer && !((1 << (P(uint8_t, v, U_PLAYER) & 0x1f)) & ALLIES(P(uint8_t, killer, U_PLAYER)))) {
                         unit_set_target((uint16_t)p, hi16 | P(uint16_t, u, 0x18b));
                         if (P(uint16_t, v, 0x17d) && I(int32_t, 0x175))
-                            building_exit((uint16_t)p, ((uint32_t)(uintptr_t)v & 0xffff0000) | P(uint16_t, v, 0x17d), 2);
+                            net_send_attack((uint16_t)p, ((uint32_t)(uintptr_t)v & 0xffff0000) | P(uint16_t, v, 0x17d), 2);
                     }
                 }
                 p = P(int16_t, v, 0xf6);
@@ -149,9 +140,9 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
     if (P(int32_t, u, 0x10) == 0x5c)
         return 0;
     /* the survivors of a structure */
-    uint8_t name[0x1c];
-    debug_printf(0x10, (const char *)ORIG_PTR(0x1013eef8), P(uint8_t, u, U_PLAYER),
-                 id & 0xffff, unit_name(P(int32_t, u, 0x10) / 4, name));
+    char name[0x1c];
+    iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013eef8), P(uint8_t, u, U_PLAYER),
+                 id & 0xffff, unit_type_name(P(int32_t, u, 0x10) / 4, name));
     uint8_t dir = (uint8_t)(orig_rand() & 7);
     unit_max_health(u, 0);
     uint32_t player = P(uint8_t, u, U_PLAYER);
@@ -171,7 +162,7 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
         for (uint8_t n = 0; n < count; n++) {
             if (killer) {
                 int32_t d;
-                unit_dir_from(hi16 | P(uint16_t, u, 0x18b), id, &d);
+                unit_faces_unit(hi16 | P(uint16_t, u, 0x18b), id, &d);
                 if (d >= 0)
                     dir = (uint8_t)d;
             } else {
@@ -184,7 +175,7 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
                                                P(int16_t, u, U_X), P(int16_t, u, U_Y), dir, 0, 0, 4);
             } else {
                 ai_player_hold(P(uint8_t, u, U_PLAYER), 1);
-                s = (int16_t)IsoAddUnit(g_iso, P(uint8_t, u, U_PLAYER), type, P(uint8_t, u, 0x16),
+                s = (int16_t)IsoAddUnitC(g_iso, P(uint8_t, u, U_PLAYER), type, P(uint8_t, u, 0x16),
                                         P(int16_t, u, U_X), P(int16_t, u, U_Y), dir, 0, 0, 4);
             }
             uint8_t *w = iso_unit(s);
@@ -194,7 +185,7 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
                 if (killer && !((1 << (P(uint8_t, w, U_PLAYER) & 0x1f)) & ALLIES(P(uint8_t, killer, U_PLAYER)))) {
                     unit_set_target((uint16_t)s, hi16 | P(uint16_t, u, 0x18b));
                     if (P(uint16_t, w, 0x17d) && I(int32_t, 0x175))
-                        building_exit((uint16_t)s, ((uint32_t)(uintptr_t)w & 0xffff0000) | P(uint16_t, w, 0x17d), 2);
+                        net_send_attack((uint16_t)s, ((uint32_t)(uintptr_t)w & 0xffff0000) | P(uint16_t, w, 0x17d), 2);
                 }
             }
             I(uint32_t *, 0x1934)[cell] |= 0xf00;
@@ -203,7 +194,7 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
     I(uint32_t *, 0x1934)[cell] &= 0xfffff0ff;
     ai_group_done(player);
     I(uint32_t *, 0x1934)[cell] = old;
-    debug_printf(0x10, (const char *)ORIG_PTR(0x1013ef3c), player);
+    iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013ef3c), player);
     return rc;
 }
 

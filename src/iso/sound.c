@@ -3,12 +3,13 @@
  * IsoGetSectorCoordinates. */
 #include "iso_core.h"
 #include "sound.h"
+#include "playerinfo.h"
+#include "imports.h"
 
 /* not rewritten yet */
-#define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
 /* WAVEPLAY.R32's play function (ordinal 47), through the original's import thunk */
 #define wave_play \
-    ORIG(int(__cdecl *)(void *, const char *, int, int, int, int, int, int, int, int), 0x1011203e)
+    ((int(__cdecl *)(void *, const char *, int, int, int, int, int, int, int, int))imp_rdfPlayWave)
 
 #define ISO_SCROLL_X 0xcd82
 #define ISO_SCROLL_Y 0xcd86

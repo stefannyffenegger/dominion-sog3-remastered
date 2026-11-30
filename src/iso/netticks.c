@@ -7,11 +7,13 @@
 #include "movement.h"
 #include "mainloop.h"
 #include "netticks.h"
+#include "mappath.h"
+#include "netleave.h"
+#include "imports.h"
 
 #define NET_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define net_clock ORIG(uint32_t(__cdecl *)(void), 0x10048230)
-#define net_player_dropped ORIG(void(__cdecl *)(uint32_t), 0x10041c26)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define net_clock ((uint32_t(__cdecl *)(void))(void *)&match_clock)
 
 #define NET_SESSION I(uint32_t, 0x1816)
 #define IS_HOST I(int32_t, 0x148)

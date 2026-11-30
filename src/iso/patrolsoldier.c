@@ -3,16 +3,16 @@
 #include "patrolactive.h"
 #include "patrolend.h"
 #include "patrolsoldier.h"
+#include "patrolcell.h"
+#include "patrolstep.h"
+#include "soldierway.h"
+#include "patrolblock.h"
+#include "crt.h"
 
 #define S(u) P(uint16_t, u, 0x1cd)
 #define STUCK ((uint32_t *)ORIG_PTR(0x10180358)) /* 8 bytes each: the unit, a sort key */
-#define patrol_active ORIG(int(__cdecl *)(uint8_t *), 0x100cef5d)
-#define patrol_reset ORIG(void(__cdecl *)(uint8_t *), 0x100cb37a)
-#define patrol_cell_taken ORIG(void(__cdecl *)(uint8_t *, uint32_t *), 0x100cf5a1)
-#define unit_set_hold ORIG(void(__cdecl *)(uint8_t *, uint32_t), 0x100ce71f)
-#define soldier_way_clear ORIG(int(__cdecl *)(uint8_t *), 0x100d0270)
-#define orig_qsort ORIG(void(__cdecl *)(void *, size_t, size_t, void *), 0x100f57d0)
-#define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
+#define soldier_way_clear ((int(__cdecl *)(uint8_t *))(void *)&patrols_collide)
+#define orig_qsort crt_qsort
 
 /* 0x100cfb0d: for each soldier (+0x28 == 1): while its patrol runs (0x100cef5d) it plans its
  * legs again and moves its held cell along (+0x368, 0x100cf5a1); otherwise it stops at its
@@ -75,7 +75,7 @@ void __cdecl soldiers_patrol_update(void)
     }
     if (cnt <= 0)
         return;
-    orig_qsort(STUCK, cnt, 8, ORIG_PTR(0x100cb254));
+    orig_qsort(STUCK, cnt, 8, FN(0x100cb254));
     for (int32_t i = 0; i < cnt; i++) {
         uint8_t *u = I(uint8_t **, ISO_UNITS)[STUCK[i * 2]];
         if (!soldier_way_clear(u)) {

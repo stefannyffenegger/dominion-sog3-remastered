@@ -9,22 +9,24 @@
 #include "sound.h"
 #include "sector.h"
 #include "orders.h"
+#include "vehcargo.h"
+#include "netflags.h"
+#include "netcargo.h"
+#include "patrol.h"
+#include "unittarget.h"
+#include "weapons.h"
+#include "unitrange.h"
+#include "playerinfo.h"
+#include "unitorder.h"
+#include "unitsettarget.h"
+#include "crt.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define net_unit_order ORIG(void(__cdecl *)(uint16_t, uint16_t, uint8_t), 0x10040706)
-#define unit_set_target ORIG(void(__cdecl *)(uint16_t, uint16_t), 0x100dcabd)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_attack_target ORIG(void(__cdecl *)(uint32_t, uint16_t, int, uint16_t), 0x100dc75c)
-#define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
-#define action_delay ORIG(int(__cdecl *)(void), 0x1003f390)
-#define unit_in_range ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x100d9855)
-#define unit_wants_follow ORIG(int(__cdecl *)(uint32_t), 0x1009530a)
-#define vehicle_take ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x100715b7)
-#define vehicle_can_leave ORIG(int(__cdecl *)(uint16_t, uint32_t), 0x10071766)
-#define unit_order_go ORIG(void(__cdecl *)(uint32_t, int, int, int, int, int, int, int), 0x100b7a66)
-#define unit_leave_vehicle ORIG(void(__cdecl *)(uint32_t, int), 0x100db98e)
-#define unit_can_reach ORIG(int(__cdecl *)(uint32_t, uint32_t, int, int), 0x1006b6d3)
-#define g_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
+#define net_unit_order ((void(__cdecl *)(uint16_t, uint16_t, uint8_t))(void *)&net_send_cargo)
+#define action_delay ((int(__cdecl *)(void))(void *)&net_delay)
+#define unit_leave_vehicle ((void(__cdecl *)(uint32_t, int))(void *)&unit_end_attack)
+#define unit_can_reach ((int(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_can_attack)
+#define g_rand crt_rand
 
 #define TICK I(int32_t, 0x17dd)
 #define U_VEHICLE 0x17d /* short: the unit it is in or is going to */
@@ -55,15 +57,15 @@ int __cdecl order_board(uint32_t id, uint32_t into, int *voice)
     if (I(int, 0x175) && unit_is_local(into))
         net_unit_order((uint16_t)id, (uint16_t)into, 0);
     if (!(P(uint8_t, u, U_INSIDE) & 1) && P(uint16_t, u, U_VEHICLE) && P(uint16_t, u, U_VEHICLE) != (into & 0xffff) &&
-        vehicle_can_leave(P(uint16_t, u, U_VEHICLE), id)) {
-        unit_order_go(id, -1, 1, 1, 0, 0, 0, 1);
+        cargo_queue_remove(P(uint16_t, u, U_VEHICLE), id)) {
+        patrol_order(id, -1, 1, 1, 0, 0, 0, 1);
         unit_set_action(id, 0xf, 1, 0);
     }
     if (P(uint8_t, u, U_INSIDE) & 1)
         unit_leave_vehicle(id, 1);
     unit_set_target((uint16_t)id, (uint16_t)into);
     int first = P(uint16_t, v, 0xfa) == 0;
-    result = vehicle_take(into, id);
+    result = cargo_queue_add(into, id);
     if (!result)
         return 0;
     if (first) {
@@ -209,7 +211,7 @@ int __cdecl order_attack(uint32_t id, uint32_t target, int *voice, int *stagger)
                 P(int32_t, u, 0xc2) = 0;
                 if (P(uint8_t, u, 0x195) & 2)
                     P(uint8_t, u, 0x195) ^= 2;
-                if (unit_wants_follow(id & 0xffff) > 0)
+                if (unit_group_slot(id & 0xffff) > 0)
                     unit_follow_target(id & 0xffff, target & 0xffff);
             }
         }

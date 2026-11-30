@@ -6,6 +6,11 @@
  * step's direction, and turns every change of direction into a waypoint vector. */
 #include "iso_core.h"
 #include "pathfind.h"
+#include "display.h"
+#include "threatmap.h"
+#include "pfhelp.h"
+#include "pathnodes.h"
+#include "crt.h"
 
 #define MSG ((char *)(g_iso + 0xdea))
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
@@ -21,16 +26,6 @@
 #define BEST G(int32_t, 0x10158d70)
 #define DIR G(int32_t, 0x10158d74)
 #define SHIFT (I(uint8_t, 0x1aa0))
-#define debug_sprite_show ORIG(void(__cdecl *)(int), 0x10005bb1)
-#define debug_sprite_hide ORIG(void(__cdecl *)(int), 0x10005bf1)
-#define occ_get ORIG(uint32_t(__cdecl *)(int32_t), 0x100672b3)
-#define vector_new ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x100e98de)
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
-#define pf_step ORIG(void(__cdecl *)(void), 0x100c9a00)
-#define pf_cost ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, int32_t), 0x100c9a50)
-#define pf_rotate ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100c9aa0)
-#define pf_blocked ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, uint32_t), 0x100c9ae0)
-#define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
 
 static int32_t fail(int32_t code)
 {
@@ -391,7 +386,7 @@ int32_t __cdecl pathfind_free(void)
     return 1;
 }
 
-#define crt_sqrt_ ORIG(long double(__cdecl *)(double), 0x100f4dd0)
+#define crt_sqrt_ crt_sqrt
 
 /* 0x100c8773: whether (x2, y2) is close to (x1, y1): the distance with y scaled by
  * 0x10113254 below 0x10113258 (the x87 steps of the original: y's offset once unrounded,

@@ -22,6 +22,10 @@
 #include "structtick.h"
 #include "unitdelete.h"
 #include "vecscore.h"
+#include "groundobj.h"
+#include "powericon.h"
+#include "weapons.h"
+#include "imports.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 #define NET I(int32_t, 0x175)
@@ -41,16 +45,12 @@
     P(uint32_t, P(uint8_t *, I(uint8_t *, 0x18ec), 0), P(int32_t, I(uint8_t *, 0x18ec), 0x2c) * TYPE(u) * 4 + (off))
 #define IS_WALL(u) (CLASS(u) >= 0x88 && CLASS(u) <= 0x9f)
 
-#define res_get ORIG(uint32_t *(__cdecl *)(uint32_t, uint32_t), 0x100f48a4)
-#define sprite_empty ORIG(void(__stdcall *)(uint32_t, uint32_t), 0x100f48c2)
-#define sprite_hide ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t), 0x100f48c8)
-#define sprite_post ORIG(void(__stdcall *)(uint32_t, uint32_t, int32_t, void *), 0x100f48ce)
-#define sprite_process ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x100f48da)
-#define unit_after_tick ORIG(void(__cdecl *)(uint32_t), 0x100f308b)
-#define fn_100f3c43 ORIG(void(__cdecl *)(uint8_t *, int32_t), 0x100f3c43)
-#define show_stage ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100ed2ba)
-#define fn_1006c6f6 ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t), 0x1006c6f6)
-#define fn_100ee5e3 ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100ee5e3)
+#define res_get ((uint32_t *(__cdecl *)(uint32_t, uint32_t))imp_RtGetResource)
+#define sprite_empty ((void(__stdcall *)(uint32_t, uint32_t))imp_SpriteEmptyQueue)
+#define sprite_hide ((void(__stdcall *)(uint32_t, uint32_t, int32_t))imp_SpriteHide)
+#define sprite_post ((void(__stdcall *)(uint32_t, uint32_t, int32_t, void *))imp_SpritePostMessage)
+#define sprite_process ((void(__cdecl *)(uint32_t, uint32_t, int32_t))imp_SpriteSetProcessMsgs)
+#define fn_100ee5e3 ((void(__cdecl *)(uint32_t, int32_t))(void *)&bridge_repair_toggle)
 
 /* the sprite of map object `obj` */
 static uint32_t object_sprite(int32_t obj)
@@ -109,11 +109,11 @@ static void pose_running(uint32_t id, uint8_t *u, uint32_t old_frame)
             sprite_color_set(s, PL(u, 0x1ba2), TYPE(u), 0, 0);
     }
     if (P(int16_t, u, 0x42) || CLASS(u) == 0x50)
-        show_stage(id, 0);
+        structure_show(id, 0);
     else if (CLASS(u) == 0x5c)
-        show_stage(id, 2);
+        structure_show(id, 2);
     else
-        show_stage(id, 1);
+        structure_show(id, 1);
 }
 
 /* pose 0: being built, a frame at a time */
@@ -146,11 +146,11 @@ static void pose_upgraded(uint32_t id, uint8_t *u, uint32_t info_off, int32_t le
     struct_attachments_adjust(id);
     if (CLASS(u) == 0x80)
         power_grid_sum(P(uint8_t, u, 0x14));
-    fn_1006c6f6(id, 0, level);
-    fn_1006c6f6(id, 1, level);
+    unit_weapon_effect(id, 0, level);
+    unit_weapon_effect(id, 1, level);
     if (level) {
-        fn_1006c6f6(id, 2, 0);
-        fn_1006c6f6(id, 3, 0);
+        unit_weapon_effect(id, 2, 0);
+        unit_weapon_effect(id, 3, 0);
     }
 }
 
@@ -205,7 +205,7 @@ static int pose_going(uint32_t id, uint8_t *u, int starting, uint32_t old_pose)
                 sprite_hide(I(uint32_t, 0x181e), s, 1);
             }
         }
-        show_stage(id, 2);
+        structure_show(id, 2);
         uint8_t *v = UNIT(id & 0xffff);
         if (P(uint32_t, v, 0x102))
             sprite_hide(I(uint32_t, 0x181e), P(uint32_t, v, 0x102), 1);
@@ -324,13 +324,13 @@ void __cdecl structure_tick(uint32_t id)
             return;
         P(uint32_t, u, 0x149) = 0;
         if (!NEXT_POSE(u)) {
-            fn_100f3c43(u, 0);
+            structure_ground_object(u, 0);
             unit_voice(u, 7, 0, 0);
         }
         P(uint32_t, u, 0x10e) &= 0xffff7fff;
     }
     P(uint8_t, u, 0x2f) = (uint8_t)(I(uint32_t *, 0x1904)[P(int32_t, u, 0x56)] >> 24);
-    unit_after_tick(id);
+    unit_power_icon(id);
     uint32_t old_frame = FRAME(u);
     switch (POSE(u)) {
     case 0:

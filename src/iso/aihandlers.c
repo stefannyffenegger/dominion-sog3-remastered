@@ -28,13 +28,13 @@
 #include "buildtick.h"
 #include "netupgrade.h"
 #include "aihandlers.h"
+#include "ailists.h"
+#include "crt.h"
 
 #define TASK(i, off) P(int32_t, G(uint8_t *, 0x1018b600), (i) * 0x74 + (off))
 #define SQUAD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
 #define TARGET(i, off) P(int32_t, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
 #define AIP(p, type, off) P(type, G(uint8_t *, 0x1018b604), (p) * 0x143 + (off))
-#define crt_abs ORIG(int32_t(__cdecl *)(int32_t), 0x100f4f80)
-#define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
 #define ECON(row, off) P(uint32_t, P(uint8_t *, I(uint8_t *, 0x18ec), 0), (off) + P(int32_t, I(uint8_t *, 0x18ec), 0x2c) * (row) * 4)
 
 /* 0x100616d4: the player's upgrade task (type 0xd) for `target`, a new one (in list 7,

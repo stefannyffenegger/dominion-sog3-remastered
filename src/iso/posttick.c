@@ -21,6 +21,9 @@
 #include "unitsettarget.h"
 #include "vecscore.h"
 #include "walls.h"
+#include "powericon.h"
+#include "weapons.h"
+#include "imports.h"
 
 #define INFO(u) P(uint8_t *, u, 0x32)
 #define TYPE(u) P(int32_t, u, 0xc)
@@ -34,10 +37,8 @@
 #define OBJ_FLAGS(t) \
     P(uint32_t, P(uint8_t *, I(uint8_t *, 0x1930), 0), P(int32_t, I(uint8_t *, 0x1930), 0x2c) * (t) * 4 + 0xc)
 
-#define res_get ORIG(uint32_t *(__cdecl *)(uint32_t, uint32_t), 0x100f48a4)
-#define sprite_process ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x100f48da)
-#define fn_100f308b ORIG(void(__cdecl *)(uint32_t), 0x100f308b)
-#define fn_1006c6f6 ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t), 0x1006c6f6)
+#define res_get ((uint32_t *(__cdecl *)(uint32_t, uint32_t))imp_RtGetResource)
+#define sprite_process ((void(__cdecl *)(uint32_t, uint32_t, int32_t))imp_SpriteSetProcessMsgs)
 
 /* pose 1: standing, with its top object added when one is due */
 static void pose_running(uint32_t id, uint8_t *u)
@@ -86,7 +87,7 @@ static void pose_stage(uint32_t id, uint8_t *u, uint32_t off, int32_t which)
     FRAME(u) = (uint16_t)P(uint32_t, INFO(u), off);
     P(uint8_t, u, 0x2d) = 2;
     structure_show(id, 2);
-    fn_1006c6f6(id, which, 0);
+    unit_weapon_effect(id, which, 0);
 }
 
 /* poses 0x4c and 0x4f: the countdown, then the post is deleted. Returns 1 when it is */
@@ -202,7 +203,7 @@ void __cdecl post_tick(uint32_t id)
         }
     }
     P(uint8_t, u, 0x2f) = (uint8_t)(I(uint32_t *, 0x1904)[P(int32_t, u, 0x56)] >> 24);
-    fn_100f308b(id);
+    unit_power_icon(id);
     switch (POSE(u)) {
     case 0:
         pose_building(u);

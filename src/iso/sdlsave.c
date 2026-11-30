@@ -4,19 +4,20 @@
 #include "aiglue.h"
 #include "sdlsave.h"
 #include "terrain.h"
+#include "msgbox.h"
+#include "crt.h"
 
 #define S(a) ((const char *)ORIG_PTR(a))
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define g_strncpy ORIG(char *(__cdecl *)(char *, const char *, uint32_t), 0x100f5430)
-#define g_strlen ORIG(uint32_t(__cdecl *)(const char *), 0x100f5750)
-#define g_strcmp ORIG(int(__cdecl *)(const char *, const char *), 0x100f53a0)
-#define g_strstr ORIG(char *(__cdecl *)(const char *, const char *), 0x100f6aa0)
-#define g_memset ORIG(void *(__cdecl *)(void *, int, uint32_t), 0x100f4c10)
-#define g_qsort ORIG(void(__cdecl *)(void *, uint32_t, uint32_t, int32_t(__cdecl *)(const int16_t *, const int16_t *)), 0x100f57d0)
-#define g_fseek ORIG(int(__cdecl *)(void *, long, int), 0x100f6d80)
-#define g_fgets ORIG(char *(__cdecl *)(char *, int, void *), 0x100f6c30)
-#define g_fclose ORIG(int(__cdecl *)(void *), 0x100f5e60)
-#define message_box ORIG(int(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
+#define g_strcpy crt_strcpy
+#define g_strncpy crt_strncpy
+#define g_strlen crt_strlen
+#define g_strcmp crt_strcmp
+#define g_strstr crt_strstr
+#define g_memset memset
+#define g_qsort crt_qsort
+#define g_fseek crt_fseek
+#define g_fgets crt_fgets
+#define g_fclose crt_fclose
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 
 /* the text in `line`, written out; the number of bytes written */

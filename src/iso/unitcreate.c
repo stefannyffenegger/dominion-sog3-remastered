@@ -1,6 +1,6 @@
 /* The game logic, 0x100aa238-0x100ab4aa: creating a unit in its slot (called by IsoAddUnit
  * and when units are built). Bridges (kinds 0x88-0x9f) are made by bridge_add (bridgeadd.c); other
- * units get their record (0x3a9 bytes) and are set up by IsoAddUnitType, then counted,
+ * units get their record (0x3a9 bytes) and are set up by IsoAddUnitTypeC, then counted,
  * linked and announced. Units built by the player (flags bit 0) come out of the player's
  * main plant (iso+0xd6cb), which takes damage when it is marked (+0x3e bit 12). The result
  * is the unit's id; 0 or a negative code when it fails (the reason in 0x1017df58). */
@@ -25,16 +25,17 @@
 #include "unitlists.h"
 #include "bridgeadd.h"
 #include "unitcreate.h"
+#include "unittype.h"
+#include "tilepos.h"
+#include "aievent.h"
+#include "netbatch.h"
+#include "netchat.h"
+#include "netunitmsg.h"
+#include "netupgrade.h"
+#include "playerstate.h"
 
 #define FAIL G(uint8_t, 0x1017df58)
-#define IsoSnapTilePos ORIG(int32_t(__stdcall *)(uint8_t *, int *, uint32_t *, int *, int *), 0x100aeebb)
-#define IsoAddUnitType ORIG(uint32_t(__stdcall *)(uint8_t *, int, uint32_t, uint32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t, int32_t, uint32_t, int32_t, uint32_t), 0x100b2d8c)
-#define player_message ORIG(void(__cdecl *)(uint32_t, const char *, int), 0x1003ba11)
-#define net_send_new_unit ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t), 0x100332af)
-#define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
-#define player_unit_built ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100b1dcb)
-#define net_send_upgrade ORIG(void(__cdecl *)(uint32_t), 0x1003ca26) /* netupgrade.c, through the original address for the trace */
-#define net_send_damage ORIG(void(__cdecl *)(uint32_t, int), 0x10034aef)
+#define IsoSnapTilePos ((int32_t(__stdcall *)(uint8_t *, int *, uint32_t *, int *, int *))(void *)&IsoSnapTilePosC)
 
 static uint8_t *U(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
 #define PLANT(p) I(uint16_t, 0xd6cb + (p) * 2)
@@ -85,7 +86,7 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
     if (I(int32_t, ISO_HAVE_SPRITES) && (flags & 1) && (int32_t)kind < 0x40) {
         if (!PLANT(player) || !U(PLANT(player))) {
             FAIL = 2;
-            player_message(I(uint32_t, 0x1b65), (const char *)ORIG_PTR(0x101578b0), 0);
+            net_chat_send(I(uint32_t, 0x1b65), (const char *)ORIG_PTR(0x101578b0), 0);
             return 0;
         }
         uint8_t pk = (uint8_t)P(uint32_t, U(PLANT(player)), 0xc);
@@ -151,7 +152,7 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
         P(uint32_t, U(id), 0x3e) |= 0x8000000;
     }
     P(int32_t, U(id), 0x149) = (a8 && (flags & 1)) ? a8 : 0;
-    uint32_t r = IsoAddUnitType(g_iso, 1, id, player, kind, a4, x, y, a7, a8, level, a10, flags);
+    uint32_t r = IsoAddUnitTypeC(g_iso, 1, id, player, kind, a4, x, y, a7, a8, level, a10, flags);
     if (r)
         return r;
     if ((int32_t)kind >= 0x40 && (int32_t)kind <= 0x4f) {
@@ -210,7 +211,7 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
                 /* the original passes the id with a stack leftover in its upper half */
                 structure_damaged(pid);
                 if (I(int32_t, 0x175))
-                    net_send_damage(pid, 0);
+                    net_batch_health(pid, 0);
             }
         }
     }

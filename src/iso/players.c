@@ -5,11 +5,12 @@
 #include "players.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define game_over ORIG(void(__cdecl *)(int32_t, uint8_t), 0x100562e2)
 #include "tilemarks.h"
-#define orig_srand ORIG(void(__cdecl *)(uint32_t), 0x100f4d60)
-#define orig_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
-#define debug_log ORIG(void(__cdecl *)(int, const char *, ...), 0x10095f64)
+#include "playerset.h"
+#include "debugtime.h"
+#include "crt.h"
+#define orig_srand crt_srand
+#define orig_rand crt_rand
 
 #define TEXT_BUF ((char *)(g_iso + 0xdea))
 
@@ -100,7 +101,7 @@ void __cdecl IsoEnableAlliances(uint8_t *iso, int32_t on, int32_t value)
     I(int32_t, 0x118) = on;
     I(int32_t, 0xd9d2) = value;
     wsprintfA(TEXT_BUF, (const char *)ORIG_PTR(0x1013e954), (const char *)ORIG_PTR(on ? 0x1013e940 : 0x1013e948));
-    debug_log(6, TEXT_BUF);
+    iso_debug_log(6, TEXT_BUF);
     if (!on && I(int32_t, 0x175)) {
         I(int32_t, 0xd9d2) = 0;
         for (int p = 0; p < 8; p++) {

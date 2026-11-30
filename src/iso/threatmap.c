@@ -3,6 +3,7 @@
  * and the timed animation steps of the effects list. */
 #include "iso_core.h"
 #include "threatmap.h"
+#include "crt.h"
 
 #define OCC 0xe117 /* the map: {int cells; short h, w; uint8_t *v} */
 #define OCC_N (*I(int32_t *, OCC))
@@ -11,7 +12,7 @@
 #define ISO_CELL_LIST 0x1984 /* 0x12-byte records: x (+4), y (+6), next (+0xe) */
 #define ISO_EFFECTS 0xd6db   /* 0x44 bytes each */
 
-#define g_hypot ORIG(long double(__cdecl *)(double, double), 0x100f4fc0)
+#define g_hypot crt_hypot
 #define EFFECT_STEPS ((uint8_t *)ORIG_PTR(0x10157154)) /* per effect kind, 0x18 apart */
 #define EFFECT_MSG ((uint32_t *)ORIG_PTR(0x101572c0))
 

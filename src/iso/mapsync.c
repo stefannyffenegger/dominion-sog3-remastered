@@ -5,16 +5,18 @@
 #include "iso_core.h"
 #include "mapsync.h"
 #include "misc.h"
+#include "mappath.h"
+#include "msgbox.h"
+#include "crt.h"
+#include "imports.h"
 
-#define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define map_path ORIG(void(__cdecl *)(const char *, char *, int), 0x100480f7)
-#define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define g_strcat ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)
-#define g_malloc ORIG(void *(__stdcall *)(size_t, int), 0x100f4976)
-#define g_free ORIG(void(__stdcall *)(void *), 0x100f499a)
-#define strlen ORIG(size_t(__cdecl *)(const char *), 0x100f5750)
-#define strcmp ORIG(int(__cdecl *)(const char *, const char *), 0x100f53a0)
+#define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
+#define g_strcpy crt_strcpy
+#define g_strcat crt_strcat
+#define g_malloc ((void *(__stdcall *)(size_t, int))imp_winmalloc)
+#define g_free ((void(__stdcall *)(void *))imp_winfree)
+#define strlen crt_strlen
+#define strcmp crt_strcmp
 
 #define NET_SESSION I(uint32_t, 0x1816)
 #define MAP_NAME I(char *, 0x18f0)     /* the chosen map's name, 260 bytes */
@@ -34,11 +36,11 @@ void __cdecl file_missing(const char *name)
 {
     char *sys = NULL, text[256];
     FormatMessageA(0x1100, NULL, GetLastError(), 0x400, (LPSTR)&sys, 0, NULL);
-    ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)(text, (const char *)ORIG_PTR(0x10139e08));
-    ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)(text, name);
-    ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)(text, (const char *)ORIG_PTR(0x10139e18));
-    ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)(text, sys);
-    ORIG(int(__cdecl *)(int, const char *, const char *, int), 0x1005c515)(0, text, (const char *)ORIG_PTR(0x10139e20), 0);
+    crt_strcpy(text, (const char *)ORIG_PTR(0x10139e08));
+    crt_strcat(text, name);
+    crt_strcat(text, (const char *)ORIG_PTR(0x10139e18));
+    crt_strcat(text, sys);
+    message_box(0, text, (const char *)ORIG_PTR(0x10139e20), 0);
     LocalFree(sys);
 }
 /* what the host sends about its files */

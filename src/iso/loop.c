@@ -17,20 +17,21 @@
 #include "screen.h"
 #include "statelog.h"
 #include "popup.h"
+#include "misc.h"
+#include "devinfo.h"
+#include "objshow.h"
+#include "buildinfo.h"
+#include "orders2.h"
+#include "weapons.h"
+#include "playerinfo.h"
+#include "unitselectable.h"
+#include "imports.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define IsoBriefingScreen ORIG(void(__cdecl *)(uint8_t *, int), 0x1005b438)
-#define IsoShowObjects ORIG(void(__stdcall *)(uint8_t *, int), 0x100ae0ae)
-#define IsoSetFollowUnit ORIG(void(__cdecl *)(uint8_t *, int), 0x10055f9f)
 #define BF_BlastText                                                                         \
-    ORIG(int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int), 0x101120b6)
-#define radar_update ORIG(int(__cdecl *)(void), 0x100a25d0)
-#define unit_shade ORIG(int(__cdecl *)(uint16_t), 0x10076ca3)
-#define unit_shade_done ORIG(int(__cdecl *)(uint16_t), 0x10076af2)
-#define structure_shade ORIG(int(__cdecl *)(uint16_t), 0x10076e53)
-#define unit_effects ORIG(int(__cdecl *)(uint32_t), 0x1006d672)
-#define unit_selectable ORIG(int(__cdecl *)(uint16_t), 0x100f4167)
-#define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
+    ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
+#define radar_update ((int(__cdecl *)(void))(void *)&counters_update)
+#define unit_effects ((int(__cdecl *)(uint32_t))(void *)&unit_effects_follow)
 
 #define HSL I(void *, ISO_HSL)
 #define APP I(void *, ISO_APP)
@@ -61,7 +62,7 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
         /* the first frame: the briefing goes, the map comes */
         IsoCheckRadarScreenAreaUpdate(iso);
         IsoBriefingScreen(g_iso, 0);
-        IsoShowObjects(g_iso, 1);
+        IsoShowObjectsC(g_iso, 1);
         IsoRefreshScreen(g_iso);
         RtFadeIn(APP, 0);
         if (!I(int, 0x175)) {
@@ -111,11 +112,11 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
         if (P(int32_t, u, 0x84) == 1 && !allied)
             visible = 0;
         if (type < 0x40 || type > 0x9f) {
-            int shade = unit_shade(P(uint16_t, u, 0x1cb));
+            int shade = unit_buildup(P(uint16_t, u, 0x1cb));
             SpriteSetBlitFX(P(void *, u, 4), shade < 1 ? 0 : 1, 0);
-            unit_shade_done(P(uint16_t, u, 0x1cb));
+            unit_buildup_step(P(uint16_t, u, 0x1cb));
         } else {
-            int shade = structure_shade(P(uint16_t, u, 0x1cb));
+            int shade = structure_anim_step(P(uint16_t, u, 0x1cb));
             if (shade < 0)
                 SpriteSetBlitFX(P(void *, u, 4), 0, 0);
             else
@@ -379,7 +380,7 @@ int __stdcall IsoFindNextUnit(uint8_t *iso, uint32_t start, uint32_t player, int
             P(uint8_t, u, U_SELECTED) = 1;
             unit_health_bar(id, 0);
             P(uint8_t, u, U_SEL_STATE) = 2;
-            IsoSetFollowUnit(g_iso, 1);
+            IsoSetFollowUnitC(g_iso, 1);
             pass = 0;
             goto done;
         }

@@ -6,16 +6,14 @@
 #include "ailists.h"
 #include "lineofsight.h"
 #include "patrolblock.h"
+#include "patrolcells.h"
+#include "patrollegs.h"
+#include "popupinit.h"
+#include "walls.h"
+#include "crt.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define OCC (I(uint32_t *, 0x1934))
-#define ignores_marks ORIG(int(__cdecl *)(uint8_t *), 0x100d26fb)
-#define players_allied ORIG(int(__cdecl *)(uint16_t, uint16_t), 0x100d25a3)
-#define leg_vector ORIG(void(__cdecl *)(uint32_t, float *), 0x100cba36)
-#define cells_between ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, uint32_t), 0x100ce796)
-#define on_map_px ORIG(int(__cdecl *)(int, int), 0x100d2a70)
-#define object_at ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t *), 0x1007883c)
-#define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
 /* two shorts packed into a dword, as the original passes a point */
 static uint32_t pack(int16_t x, int16_t y)
@@ -63,9 +61,10 @@ int32_t __cdecl patrol_blocked(uint8_t *u)
             int32_t cell = cell_of(px, py);
             if (P(int32_t, u, 0x56) == cell || !(OCC[cell] >> 14 & 1))
                 continue;
-            int tx = px, ty = py, a, b, extra;
+            int tx = px, ty = py, a, b;
+            int16_t extra;
             IsoVTilePos(g_iso, &tx, &ty, &a, &b);
-            int16_t obj = (int16_t)object_at(tx, ty, &extra);
+            int16_t obj = (int16_t)wall_post_near(tx, (uint32_t)ty, &extra);
             if (obj <= 0 || obj >= 0x7d0 || !id_is_post(obj))
                 continue;
             uint8_t *o = I(uint8_t **, ISO_UNITS)[obj];

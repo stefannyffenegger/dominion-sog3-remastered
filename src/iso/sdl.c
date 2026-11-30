@@ -9,24 +9,25 @@
 #include "sdl.h"
 #include "sdlexec.h"
 #include "sdcget.h"
+#include "msgbox.h"
+#include "crt.h"
 
-#define g_fopen ORIG(void *(__cdecl *)(const char *, const char *), 0x100f5e30)
-#define g_fclose ORIG(int(__cdecl *)(void *), 0x100f5e60)
-#define g_fseek ORIG(int(__cdecl *)(void *, long, int), 0x100f6d80)
-#define g_fgets ORIG(char *(__cdecl *)(char *, int, void *), 0x100f6c30)
-#define g_fputs ORIG(int(__cdecl *)(const char *, void *), 0x100f69b0)
-#define g_strchr ORIG(char *(__cdecl *)(const char *, int), 0x100f6b70)
-#define g_strpbrk ORIG(char *(__cdecl *)(const char *, const char *), 0x100f6aa0)
-#define g_strncmp ORIG(int(__cdecl *)(const char *, const char *, size_t), 0x100f6b20)
-#define g_strlen ORIG(size_t(__cdecl *)(const char *), 0x100f5750)
-#define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
-#define g_strtok ORIG(char *(__cdecl *)(char *, const char *), 0x100f5fc0)
-#define g_strcmpi ORIG(int(__cdecl *)(const char *, const char *), 0x100f5680)
-#define g_atoi ORIG(int(__cdecl *)(const char *), 0x100f6260)
-#define g_isalpha ORIG(int(__cdecl *)(int), 0x100f64f0)
-#define g_bsearch ORIG(void *(__cdecl *)(const void *, const void *, size_t, size_t, void *), 0x100f63d0)
-#define g_memset ORIG(void *(__cdecl *)(void *, int, size_t), 0x100f4c10)
-#define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
+#define g_fopen crt_fopen
+#define g_fclose crt_fclose
+#define g_fseek crt_fseek
+#define g_fgets crt_fgets
+#define g_fputs crt_fputs
+#define g_strchr crt_strchr
+#define g_strpbrk crt_strstr
+#define g_strncmp crt_strncmp
+#define g_strlen crt_strlen
+#define g_strcpy crt_strcpy
+#define g_strtok crt_strtok
+#define g_strcmpi crt_strcmpi
+#define g_atoi crt_atoi
+#define g_isalpha crt_isalpha
+#define g_bsearch crt_bsearch
+#define g_memset memset
 #define sdl_record_check sdl_exec
 #define sdl_load_client sdc_load
 
@@ -206,7 +207,7 @@ int __cdecl sdl_load(char *file, char *dir, int check)
                         } else {
                             int named = 0, value = 0;
                             void *e;
-                            if (g_isalpha(*v) && (e = g_bsearch(v, ORIG_PTR(0x10132860), 0xc9, 0x28, ORIG_PTR(0x100256ef)))) {
+                            if (g_isalpha(*v) && (e = g_bsearch(v, ORIG_PTR(0x10132860), 0xc9, 0x28, FN(0x100256ef)))) {
                                 named = 1;
                                 value = P(int32_t, e, 0x24);
                             }

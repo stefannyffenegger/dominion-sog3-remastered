@@ -5,13 +5,12 @@
 #include "iso_core.h"
 #include "pathappend.h"
 #include "waypath.h"
+#include "threatmap.h"
+#include "pathsmooth.h"
+#include "pathnodes.h"
+#include "pathlink.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
-#define path_build ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, int32_t, int32_t, int, int, int), 0x1008fc3d)
-#define path_append ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100d4e05)
-#define cell_lower ORIG(void(__cdecl *)(int32_t, int), 0x10067214)
-#define vector_free ORIG(void(__cdecl *)(uint32_t), 0x100e9bbc)
-#define vector_link ORIG(void(__cdecl *)(int32_t, int32_t, int), 0x100d4450)
 
 /* 0x100b54c7: builds the waypoints from (x, y) to waypoint `to`'s point and puts them into
  * unit `unit`'s path: `how` 1 after waypoint `after`, otherwise at the path's end (`how` 0
@@ -29,7 +28,7 @@ int32_t __cdecl path_insert(uint32_t unit, int32_t x, int32_t y, int32_t after, 
             k = P(int16_t, VEC(k), 0xe);
         after = k;
     }
-    int32_t first = path_build(unit, x, y, P(uint16_t, VEC(to), 4), P(uint16_t, VEC(to), 6), (how & 0xffff) == 3, 0,
+    int32_t first = unit_path_build(unit, x, y, P(uint16_t, VEC(to), 4), P(uint16_t, VEC(to), 6), (how & 0xffff) == 3, 0,
                                P(uint16_t, VEC(to), 0xa) >> 8 & 1);
     if (first > 0) {
         P(uint16_t, VEC(first), 0xc) = (uint16_t)spread;
@@ -66,7 +65,7 @@ void __cdecl saved_path_drop(uint32_t unit, int32_t all)
             int vx = P(int16_t, VEC(cur), 4), vy = P(int16_t, VEC(cur), 6), sx, sy;
             int32_t cell = IsoVTilePos(g_iso, &vx, &vy, &sx, &sy);
             if (!(P(uint16_t, VEC(cur), 0xa) >> 9 & 1))
-                cell_lower(cell, 1);
+                occ_cell_lower(cell, 1);
         }
         /* the original passes the waypoint with stack leftovers above it */
         vector_free((uint16_t)cur);

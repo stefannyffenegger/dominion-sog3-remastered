@@ -2,8 +2,9 @@
  * small exports for the scripts: unit names, sliders, DIB sizes, races, campaign data. */
 #include "iso_core.h"
 #include "exports.h"
+#include "crt.h"
 
-#define orig_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
+#define orig_strcpy crt_strcpy
 
 static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 

@@ -6,21 +6,20 @@
 #include "pathadvance.h"
 #include "sector.h"
 #include "unitfind.h"
+#include "footprint.h"
+#include "shade.h"
+#include "netflags.h"
+#include "threatmap.h"
+#include "pathfind.h"
+#include "pathlink.h"
+#include "unitblocked.h"
+#include "patrolstep.h"
+#include "unitfollow.h"
+#include "pathnodes.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define F (P(uint32_t, u, 0x10e))
-#define cell_lower ORIG(void(__cdecl *)(int32_t, int), 0x10067214)
-#define vector_new ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x100e98de)
-#define vector_free ORIG(void(__cdecl *)(uint32_t), 0x100e9bbc)
-#define net_delay ORIG(int(__cdecl *)(void), 0x1003f390)
-#define direction_between ORIG(int(__cdecl *)(int16_t, int16_t, int16_t, int16_t), 0x1009188a)
-#define slot_offset ORIG(void(__cdecl *)(uint32_t, int16_t, int32_t *), 0x10091860)
-#define path_find ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, int32_t, int16_t *, int, uint32_t, int), 0x100c70bc)
-#define path_stop ORIG(int(__cdecl *)(uint32_t, int), 0x100d4947)
-#define unit_path_follow ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t), 0x100e9260)
-#define unit_blocked ORIG(int(__cdecl *)(uint32_t), 0x100d2319)
-#define unit_moved ORIG(void(__cdecl *)(uint32_t), 0x100cb2b2)
-#define IsoUpdateFootprint ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t), 0x100ef91a)
+#define IsoUpdateFootprint ((int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t))(void *)&IsoUpdateFootprintC)
 
 /* puts waypoint `k` on the middle of its map cell (+0x20, +0x10), moved by the unit's
  * place in a formation (bits 10-11, for types with +0xb0) */
@@ -28,7 +27,7 @@ static void waypoint_centre(uint8_t *u, int16_t k, int32_t px, int32_t py)
 {
     if (P(int32_t, P(uint8_t *, u, 0x32), 0xb0)) {
         int32_t off[2];
-        slot_offset(0, (int16_t)(F >> 10 & 3), off);
+        table_10150d68_get(0, (int16_t)(F >> 10 & 3), off);
         P(int16_t, VEC(k), 4) = (int16_t)((int16_t)off[0] + px + 0x20);
         P(int16_t, VEC(k), 6) = (int16_t)((int16_t)off[1] + py + 0x10);
     } else {
@@ -56,7 +55,7 @@ int32_t __cdecl unit_find_path(uint32_t unit, int32_t tx, int32_t ty, int32_t pa
                 int vx = P(int16_t, VEC(k), 4), vy = P(int16_t, VEC(k), 6), sx, sy;
                 int32_t cell = IsoVTilePos(g_iso, &vx, &vy, &sx, &sy);
                 if (!(P(uint16_t, VEC(k), 0xa) >> 9 & 1))
-                    cell_lower(cell, 2);
+                    occ_cell_lower(cell, 2);
             }
             int16_t done = k;
             k = P(int16_t, VEC(done), 0xe);

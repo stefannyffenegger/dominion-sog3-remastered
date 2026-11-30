@@ -6,9 +6,20 @@
 #include "unitinfo.h"
 #include "aibase.h"
 #include "aiglue.h"
+#include "aigroup.h"
+#include "ailists.h"
+#include "aislots.h"
+#include "playerset.h"
+#include "vision.h"
+#include "squadlist.h"
+#include "squadpick.h"
+#include "targets.h"
+#include "aitask2.h"
+#include "aitask1.h"
+#include "aitasks.h"
+#include "crt.h"
 
 #define g_ai_players G(uint8_t *, 0x1018b604) /* 0x143 bytes a player */
-#define ai_unit_order ORIG(void(__cdecl *)(int, uint32_t), 0x100562e2)
 
 /* an AI callback: +4 the number of arguments after the first, +8 the function */
 struct Callback { int32_t unused, argc; void *fn; };
@@ -41,31 +52,24 @@ void __cdecl ai_set_6a(int p, uint32_t v)
 void __cdecl ai_unit_order_cb(uint32_t unused, int a, uint32_t b)
 {
     (void)unused;
-    ai_unit_order(a, b);
+    game_over(a, b);
 }
 
 /* AI script commands, 0x100241a0-0x10024acc (names by address: what they stand for
  * is not worked out yet; the debug log lines between are silent in the shipped game) */
 #define g_ai_tasks G(uint8_t *, 0x1018b600) /* 0x74 bytes a task */
 #define TASK(t, off) P(int32_t, g_ai_tasks + (t) * 0x74, off)
-#define ai_group_of ORIG(int(__cdecl *)(uint32_t, int), 0x10092060)
-#define ai_name ORIG(void(__cdecl *)(int, char *), 0x1009ddd0)
-#define ai_group_take ORIG(void(__cdecl *)(uint32_t, int), 0x100e487c)
-#define ai_group_done ORIG(void(__cdecl *)(uint32_t), 0x100e4969)
-#define ai_task_first ORIG(int(__cdecl *)(uint32_t, int), 0x100e2ee5)
-#define ai_task_next ORIG(int(__cdecl *)(int), 0x1004bb2c)
-#define ai_task_add ORIG(int(__cdecl *)(uint32_t, int, int, int, int, int, int), 0x1005d140)
-#define ai_62630 ORIG(int(__cdecl *)(int, int), 0x10062630)
-#define ai_unit_record ORIG(uint8_t *(__cdecl *)(int), 0x1009c887)
-#define ai_4d8a6 ORIG(int(__cdecl *)(uint32_t, int, int), 0x1004d8a6)
-#define ai_638c3 ORIG(int(__cdecl *)(uint32_t, int, uint32_t, int), 0x100638c3)
-#define ai_4dd72 ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x1004dd72)
+#define ai_task_next ((int(__cdecl *)(int))(void *)&task_next)
+#define ai_62630 ((int(__cdecl *)(int, int))(void *)&task_new_reserves)
+#define ai_unit_record ((uint8_t *(__cdecl *)(int))(void *)&ai_record)
+#define ai_4d8a6 ((int(__cdecl *)(uint32_t, int, int))(void *)&squad_pick_attack)
+#define ai_4dd72 ((int(__cdecl *)(uint32_t, uint32_t))(void *)&squad_pick_with)
 
 /* the first of AI player p's tasks of kind 7 whose type (0x30) is `type` */
 static int task_of_type(uint32_t p, int32_t type)
 {
     int t;
-    for (t = ai_task_first(p, 7); t != -1 && TASK(t, 0x30) != type; t = ai_task_next(t))
+    for (t = ai_list_first(p, 7); t != -1 && TASK(t, 0x30) != type; t = ai_task_next(t))
         ;
     return t;
 }
@@ -74,8 +78,8 @@ static int task_of_type(uint32_t p, int32_t type)
 void __cdecl ai_script_241a0(uint32_t p, int g, int target, uint32_t a, int b)
 {
     char name[0x30];
-    int group = ai_group_of(p, g);
-    ai_name(target, name);
+    int group = ai_squad_of_kind(p, g);
+    unit_type_name(target, name);
     if (group == -1)
         return;
     ai_group_take(p, group);
@@ -87,13 +91,13 @@ void __cdecl ai_script_241a0(uint32_t p, int g, int target, uint32_t a, int b)
 void __cdecl ai_script_24267(uint32_t p, int g, int target, int32_t a, int32_t b)
 {
     char name[0x30];
-    int group = ai_group_of(p, g);
-    ai_name(target, name);
+    int group = ai_squad_of_kind(p, g);
+    unit_type_name(target, name);
     if (group == -1)
         return;
     ai_set_base_squad(p, group);
     int t = task_of_type(p, 0xb);
-    int n = ai_task_add(p, 4, target, 7, t, 0, 4);
+    int n = ai_request_unit(p, 4, target, 7, t, 0, 4);
     if (n == -1)
         return;
     TASK(n, 0x38) = group;
@@ -104,12 +108,12 @@ void __cdecl ai_script_24267(uint32_t p, int g, int target, int32_t a, int32_t b
 /* 0x100243d6 */
 void __cdecl ai_script_243d6(uint32_t p, int g, int target)
 {
-    int group = ai_group_of(p, g);
+    int group = ai_squad_of_kind(p, g);
     if (group == -1)
         return;
     int t = task_of_type(p, 0xb);
     ai_set_base_squad(p, group);
-    int n = ai_task_add(p, 4, target, 7, t, 0, 4);
+    int n = ai_request_unit(p, 4, target, 7, t, 0, 4);
     if (n != -1)
         TASK(n, 0x38) = P(int16_t, g_ai_players + p * 0x143, 0x121);
 }
@@ -119,11 +123,11 @@ void __cdecl ai_script_244f6(uint32_t p, int target)
 {
     char name[0x80];
     int kind = 5;
-    ai_name(target, name);
+    unit_type_name(target, name);
     int t = task_of_type(p, 0xe);
     if (target < 6)
         kind = 6;
-    int n = ai_task_add(p, kind, target, 5, t, 0, 10);
+    int n = ai_request_unit(p, kind, target, 5, t, 0, 10);
     if (n != -1)
         TASK(n, 0x38) = P(int16_t, g_ai_players + p * 0x143, 0x135);
 }
@@ -146,7 +150,7 @@ void __cdecl ai_script_246b2(int p, int g)
 {
     if (g == 0)
         g = 1;
-    int group = ai_group_of((uint32_t)p, g);
+    int group = ai_squad_of_kind((uint32_t)p, g);
     if (g == -10)
         squads_new_defend(p, 10);
     else
@@ -156,7 +160,7 @@ void __cdecl ai_script_246b2(int p, int g)
 /* 0x1002478b */
 void __cdecl ai_script_2478b(uint32_t p, int n)
 {
-    for (int t = ai_task_first(p, 7); t != -1; t = ai_task_next(t))
+    for (int t = ai_list_first(p, 7); t != -1; t = ai_task_next(t))
         if (!TASK(t, 0x4c))
             n--;
     if (n < 1)
@@ -165,7 +169,7 @@ void __cdecl ai_script_2478b(uint32_t p, int n)
         int u = ai_4d8a6(p, 1, 0);
         if (u == -1)
             return;
-        ai_638c3(p, u, 0, 4);
+        task_new_attack(p, u, 0, 4);
         n--;
     }
 }
@@ -174,21 +178,21 @@ void __cdecl ai_script_2478b(uint32_t p, int n)
 void __cdecl ai_script_248c3(uint32_t p, uint32_t what)
 {
     char name[0x80];
-    ai_name((int)what, name);
-    for (int t = ai_task_first(p, 7); t != -1; t = ai_task_next(t))
+    unit_type_name((int)what, name);
+    for (int t = ai_list_first(p, 7); t != -1; t = ai_task_next(t))
         if (TASK(t, 0x30) == 8 && (uint32_t)TASK(t, 0x4c) == what)
             return;
     int u = ai_4dd72(p, what);
     if (u != -1)
-        ai_638c3(p, u, what, 4);
+        task_new_attack(p, u, what, 4);
 }
 
 /* 0x100249e0 */
 void __cdecl ai_script_249e0(uint32_t p, int what)
 {
     char name[0x80];
-    ai_name(what, name);
-    int t = ai_task_first(p, 7);
+    unit_type_name(what, name);
+    int t = ai_list_first(p, 7);
     while (t >= 0) {
         int next = ai_task_next(t);
         if (TASK(t, 0x30) == 8 && TASK(t, 0x4c) == what) {
@@ -200,8 +204,8 @@ void __cdecl ai_script_249e0(uint32_t p, int what)
 }
 
 #define g_ai_squads G(uint8_t *, 0x1018b608) /* 0x130 bytes a squad */
-#define ai_60d40 ORIG(int(__cdecl *)(int, uint32_t, int), 0x10060d40)
-#define ai_squad_next ORIG(int(__cdecl *)(int), 0x100c038c)
+#define ai_60d40 ((int(__cdecl *)(int, uint32_t, int))(void *)&task_new_recon)
+#define ai_squad_next ((int(__cdecl *)(int))(void *)&squad_next)
 
 /* 0x10024acc */
 void __cdecl ai_script_24acc(uint32_t unused, int n)
@@ -219,7 +223,7 @@ void __cdecl ai_script_24b10(void)
 void __cdecl ai_script_24b57(int p, int32_t a, uint32_t b)
 {
     int t;
-    for (t = ai_task_first((uint32_t)p, 7); t != -1; t = ai_task_next(t))
+    for (t = ai_list_first((uint32_t)p, 7); t != -1; t = ai_task_next(t))
         if (TASK(t, 0x30) == 1) {
             TASK(t, 0x50) = a;
             TASK(t, 0x4c) = (int32_t)b;
@@ -239,7 +243,7 @@ void __cdecl ai_script_24c5c(int p)
 void __cdecl ai_script_24c8d(int p, int what)
 {
     char name[0x80];
-    ai_name(what, name);
+    unit_type_name(what, name);
     task_new_cure(p, 10);
 }
 
@@ -247,7 +251,7 @@ void __cdecl ai_script_24c8d(int p, int what)
 void __cdecl ai_script_24cd5(int p, int n)
 {
     char name[0x84];
-    ai_name(n, name);
+    unit_type_name(n, name);
     if (!n)
         n = 0x14;
     task_new_rush(p, n, 3);
@@ -257,7 +261,7 @@ void __cdecl ai_script_24cd5(int p, int n)
 void __cdecl ai_script_24d38(int p, int n)
 {
     char name[0x84];
-    ai_name(n, name);
+    unit_type_name(n, name);
     if (!n)
         n = 0x14;
     int t = task_new_strike(p, 10);
@@ -269,7 +273,7 @@ void __cdecl ai_script_24d38(int p, int n)
  * (0x123), -20 the first, -10 all, otherwise those of type `type` */
 void __cdecl ai_script_24dbb(int p, int type, int v)
 {
-    for (int s = ai_task_first((uint32_t)p, 3); s != -1;) {
+    for (int s = ai_list_first((uint32_t)p, 3); s != -1;) {
         if (type == -30) {
             if (P(int16_t, g_ai_players + p * 0x143, 0x123) == s)
                 task_new_sell(p, s, -v, 1);
@@ -291,14 +295,14 @@ void __cdecl ai_script_24dbb(int p, int type, int v)
 void __cdecl ai_script_24f1a(int p, int type, int v)
 {
     char name[0x80];
-    ai_name(v, name);
+    unit_type_name(v, name);
     ai_script_24dbb(p, type, -v);
 }
 
 /* 0x10024f74: squad mode 1-4 (as 3, 4, 5, 2) for group `g`, or all squads (-10) */
 void __cdecl ai_script_24f74(int p, int g, int32_t how)
 {
-    int group = ai_group_of((uint32_t)p, g);
+    int group = ai_squad_of_kind((uint32_t)p, g);
     int mode;
     switch (how) {
     case 1: mode = 3; break;
@@ -308,7 +312,7 @@ void __cdecl ai_script_24f74(int p, int g, int32_t how)
     default: mode = 3; break;
     }
     if (g == -10) {
-        for (int s = ai_task_first((uint32_t)p, 3); s != -1; s = ai_squad_next(s)) {
+        for (int s = ai_list_first((uint32_t)p, 3); s != -1; s = ai_squad_next(s)) {
             P(int32_t, g_ai_squads + s * 0x130, 300) = mode != 2;
             squad_repair_mode(s, mode);
         }
@@ -319,8 +323,6 @@ void __cdecl ai_script_24f74(int p, int g, int32_t how)
 }
 
 #define g_ai_units G(uint8_t *, 0x1018b610) /* 0x120 bytes an AI unit entry */
-#define ai_squad_unit_next ORIG(int(__cdecl *)(uint32_t, int), 0x1007223b)
-#define ai_616d4 ORIG(void(__cdecl *)(int, int, int, int), 0x100616d4)
 #define AIUNIT(u, off) P(int32_t, g_ai_units + (u) * 0x120, off)
 
 /* 0x1002511b */
@@ -333,12 +335,12 @@ void __cdecl ai_script_2511b(uint32_t unused, int32_t v)
 /* 0x10025151: group g's first unit of type 0x14 or 0x19 */
 void __cdecl ai_script_25151(uint32_t p, int g)
 {
-    int group = ai_group_of(p, g);
+    int group = ai_squad_of_kind(p, g);
     if (group == -1)
         return;
     int u = P(int32_t, g_ai_squads + group * 0x130, 0x24);
     while (u != -1 && AIUNIT(u, 0x24) != 0x14 && AIUNIT(u, 0x24) != 0x19)
-        u = ai_squad_unit_next(p, u);
+        u = target_next(p, u);
     if (u != -1 && AIUNIT(u, 0x20)) {
         ai_unit_mark(p, (uint32_t)AIUNIT(u, 0x20));
         P(int16_t, g_ai_players + p * 0x143, 0x123) = (int16_t)ai_set_base_squad(p, group);
@@ -349,35 +351,34 @@ void __cdecl ai_script_25151(uint32_t p, int g)
 void __cdecl ai_script_2528c(int p, int g, int type)
 {
     char name[0x30];
-    ai_name(type, name);
+    unit_type_name(type, name);
     if (!P(int16_t, g_ai_players + p * 0x143, 0xac + type * 2) ||
         !can_rebuild(p, type, P(uint8_t, g_ai_players + p * 0x143, 0xd)))
         return;
-    int group = ai_group_of((uint32_t)p, g);
+    int group = ai_squad_of_kind((uint32_t)p, g);
     if (group == -1)
         return;
-    for (int u = P(int32_t, g_ai_squads + group * 0x130, 0x24);; u = ai_squad_unit_next((uint32_t)p, u)) {
+    for (int u = P(int32_t, g_ai_squads + group * 0x130, 0x24);; u = target_next((uint32_t)p, u)) {
         if (u == -1 || !AIUNIT(u, 0x20))
             return;
         if (AIUNIT(u, 0x24) == type && !unit_repair_blocked((uint16_t)AIUNIT(u, 0x20))) {
-            ai_616d4(p, u, -1, 10);
+            task_new_upgrade(p, u, -1, 10);
             return;
         }
     }
 }
 
-#define ai_6671b ORIG(int(__cdecl *)(int, int, int), 0x1006671b)
-#define ai_90223 ORIG(void(__cdecl *)(int, uint32_t, uint32_t, uint32_t, int, int, int), 0x10090223)
-#define g_fopen ORIG(void *(__cdecl *)(const char *, const char *), 0x100f5e30)
-#define g_fclose ORIG(int(__cdecl *)(void *), 0x100f5e60)
-#define g_strcmpi ORIG(int(__cdecl *)(const char *, const char *), 0x100f5680)
-#define g_qsort ORIG(void(__cdecl *)(void *, size_t, size_t, void *), 0x100f57d0)
+#define ai_6671b ((int(__cdecl *)(int, int, int))(void *)&task_new_virus)
+#define g_fopen crt_fopen
+#define g_fclose crt_fclose
+#define g_strcmpi crt_strcmpi
+#define g_qsort crt_qsort
 
 /* 0x1002540b */
 void __cdecl ai_script_2540b(int p, int what)
 {
     char name[0x80];
-    ai_name(what, name);
+    unit_type_name(what, name);
     task_new_transport(p, what, 0x14);
 }
 
@@ -385,7 +386,7 @@ void __cdecl ai_script_2540b(int p, int what)
 void __cdecl ai_script_2547b(int p, int what)
 {
     char name[0x80];
-    ai_name(what, name);
+    unit_type_name(what, name);
     ai_6671b(p, what, 0x14);
 }
 
@@ -393,7 +394,7 @@ void __cdecl ai_script_2547b(int p, int what)
 void __cdecl ai_script_254eb(uint32_t unused, uint32_t a, int b, uint32_t c, uint32_t d)
 {
     (void)unused;
-    ai_90223(b, c, a, d, -1, 0, 1);
+    iso_reveal(b, c, a, d, -1, 0, 1);
 }
 
 /* 0x10025540: the map editor's AI temp file n (0-8): "_AITemp<n>.txt", new (mode 0),

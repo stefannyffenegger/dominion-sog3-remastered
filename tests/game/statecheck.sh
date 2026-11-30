@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: statecheck.sh - runs tests/game/statelog.sh with scripted orders on our build and
 # compares the unit state, tick by tick, with the original's runs (work/cmp/state_o*.log,
-# from DOMINION_ISO_ORIGINAL=all,-IsoDisplayLoop runs of tests/game/statelog.sh with
+# from DOMINION_ISO_ORIGINAL=all runs of tests/game/statelog.sh with
 # DOMINION_ISO_STATELOG_ORDERS=1 DOMINION_ISO_STATELOG_CLOCK=15; our display loop drives the
 # virtual clock).
 # The original runs agree with each other up to about tick 950 (the engine's own timers

@@ -2,13 +2,13 @@
 #include "iso_core.h"
 #include "pathrelease.h"
 #include "pathlink.h"
+#include "threatmap.h"
+#include "pathnodes.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define NEXT(k) P(int16_t, VEC(k), 0xe)
 #define HEAD(u) P(int16_t, u, 0x119)
 #define CURSOR(u) P(int16_t, u, 0x11b)
-#define occ_lower ORIG(void(__cdecl *)(int32_t, int32_t), 0x10067214)
-#define node_free ORIG(void(__cdecl *)(int32_t), 0x100e9bbc)
 
 /* 0x100d559a: frees unit `id`'s second path (+0x119) after node `at`, or all of it when `at`
  * is 0 or less; with `from_list` the walk starts at the head and `at` itself stays. It ends
@@ -68,9 +68,9 @@ int32_t __cdecl path_release(uint32_t id, int32_t at, int32_t all, int32_t from_
             int32_t x = P(int16_t, VEC(n), 4), y = P(int16_t, VEC(n), 6), a, b;
             int32_t cell = IsoVTilePos(g_iso, &x, &y, &a, &b);
             if (!(P(uint16_t, VEC(n), 0xa) >> 9 & 1))
-                occ_lower(cell, 1);
+                occ_cell_lower(cell, 1);
         }
-        node_free(n);
+        vector_free(n);
     }
     if (HEAD(u) > 0 && P(int8_t, VEC(HEAD(u)), 8) <= 0)
         HEAD(u) = -1;

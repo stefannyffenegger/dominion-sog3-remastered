@@ -8,6 +8,15 @@
 #include "aisquads.h"
 #include "aibuild.h"
 #include "aitask1.h"
+#include "ailists.h"
+#include "ailogplayer.h"
+#include "debugtime.h"
+#include "playerinfo.h"
+#include "walls.h"
+#include "squadtarget.h"
+#include "squadlist.h"
+#include "targets.h"
+#include "unitorder.h"
 
 #define TASKS G(uint8_t *, 0x1018b600)
 #define AI G(uint8_t *, 0x1018b604)
@@ -18,19 +27,11 @@
 #define TARGET(t, off) P(int32_t, TARGETS, (t) * 0x120 + (off))
 #define PLAYER(p, type, off) P(type, AI, (p) * 0x143 + (off))
 
-#define debug_print ORIG(void(__cdecl *)(int, const char *), 0x10095e98)
-#define ai_timing_start ORIG(void(__cdecl *)(void), 0x10096250)
-#define ai_timing_log ORIG(void(__cdecl *)(int, const char *, uint32_t), 0x1009626b)
-#define ai_request_unit ORIG(void(__cdecl *)(int32_t, int, int, int, int32_t, int, int), 0x1005d140)
-#define target_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x1007223b)
-#define unit_kill_quiet ORIG(void(__cdecl *)(uint32_t), 0x1007d323)
-#define base_check_buildings ORIG(void(__cdecl *)(int32_t, int32_t), 0x10092ade)
-#define base_check_repairs ORIG(void(__cdecl *)(int32_t, int32_t), 0x10092c44)
-#define unit_set_order ORIG(void(__cdecl *)(uint32_t, int), 0x1009ce9f)
-#define player_men ORIG(uint32_t(__cdecl *)(int32_t), 0x100a04d3)
-#define squad_new ORIG(int32_t(__cdecl *)(int32_t, int, int, int), 0x100c0462)
-#define squad_add_target_ ORIG(void(__cdecl *)(int32_t, int32_t), 0x100c1344)
-#define ai_type16_run ORIG(void(__cdecl *)(int32_t), 0x100e3f0d)
+#define unit_kill_quiet ((void(__cdecl *)(uint32_t))(void *)&post_find_walls)
+#define base_check_buildings ((void(__cdecl *)(int32_t, int32_t))(void *)&ai_rebuild_lost)
+#define base_check_repairs ((void(__cdecl *)(int32_t, int32_t))(void *)&ai_build_list_step)
+#define player_men ((uint32_t(__cdecl *)(int32_t))(void *)&player_unseen)
+#define ai_type16_run ((void(__cdecl *)(int32_t))(void *)&ai_log_player)
 
 /* 0x10060d40: a recon task for `player` wanting `wanted` men, with its squad */
 int32_t __cdecl task_new_recon(int32_t player, uint32_t wanted, int32_t steps)
@@ -77,7 +78,7 @@ int32_t __cdecl task_recon(int32_t t)
         SQUAD(squad, 0x14) = 4;
     }
     if (target != -1 && squad != -1) {
-        squad_add_target_(squad, target);
+        squad_add_unit(squad, target);
         TASK(t, 0x48) = -1;
         TASK(t, 0x58)--;
     }
@@ -101,7 +102,7 @@ int32_t __cdecl task_recon(int32_t t)
         for (int32_t k = SQUAD(squad, 0x24); k != -1 && TARGET(k, 0x20); k = target_next(player, k)) {
             uint8_t *u = I(uint8_t **, ISO_UNITS)[TARGET(k, 0x20)];
             if (P(uint8_t, u, 0x196) == 0x1e || P(uint8_t, u, 0x196) == 0x23) {
-                unit_set_order((uint32_t)TARGET(k, 0x20), '(');
+                unit_set_state((uint32_t)TARGET(k, 0x20), '(');
                 unit_action_on_off((uint32_t)TARGET(k, 0x20), 1);
                 sent = 1;
             }
@@ -149,9 +150,9 @@ int32_t __cdecl task_new_16(int32_t player, int32_t steps) { return new_task_sta
 int32_t __cdecl task_16(int32_t t)
 {
     int32_t player = TASK(t, 8);
-    debug_print(0x10, (const char *)ORIG_PTR(0x1013f9b0));
+    iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013f9b0));
     ai_type16_run(player);
-    debug_print(0x10, (const char *)ORIG_PTR(0x1013f9e8));
+    iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013f9e8));
     return 1;
 }
 
@@ -187,7 +188,7 @@ int32_t __cdecl task_base(int32_t t)
     int32_t player = TASK(t, 8);
     int32_t target = TASK(t, 0x48);
     if (target != -1) {
-        squad_add_target_(PLAYER(player, int16_t, 0x121), target);
+        squad_add_unit(PLAYER(player, int16_t, 0x121), target);
         TASK(t, 0x48) = -1;
         uint32_t kind = (uint32_t)TARGET(target, 0x24);
         if ((kind & 0x3fffffff) > 0xf && kind << 2 < 0x50)
@@ -201,11 +202,8 @@ int32_t __cdecl task_base(int32_t t)
 
 /* ---- 0x10062630-0x10062b12 (part 66) ---- */
 
-#define task_next_ ORIG(int32_t(__cdecl *)(int32_t), 0x1004bb2c)
-#define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
-#define squad_review ORIG(void(__cdecl *)(int32_t, int32_t, int), 0x100933da)
-#define ai_build_done ORIG(void(__cdecl *)(int32_t), 0x1005e21d)
-#define player_men_total ORIG(int32_t(__cdecl *)(int32_t), 0x100a0285)
+#define task_next_ ((int32_t(__cdecl *)(int32_t))(void *)&task_next)
+#define player_men_total ((int32_t(__cdecl *)(int32_t))(void *)&player_count_1b9b)
 
 /* 0x10062630: the reserves task (type 0xe), unless the player has one already (-1) */
 int32_t __cdecl task_new_reserves(int32_t player, int32_t steps)
@@ -233,7 +231,7 @@ int32_t __cdecl task_reserves(int32_t t)
     int32_t state = TASK(t, 0x2c);
     int32_t target = TASK(t, 0x48);
     if (target != -1) {
-        squad_add_target_(TASK(t, 0x38), target);
+        squad_add_unit(TASK(t, 0x38), target);
         uint32_t n = (uint32_t)TASK(t, 0x64);
         TASK(t, 0x64)++;
         ai_send_to_base(target, base_squad, n, TASK(t, 0x64) % 6, 1);
@@ -261,7 +259,7 @@ int32_t __cdecl task_reserves(int32_t t)
         return 0;
     }
     if (TASK(t, 0x58) % 10 == 0)
-        squad_review(squad, base_squad, 0);
+        ai_squad_review(squad);
     if (!ai_can_afford(player) || P(uint16_t, ai, 0x76) > P(uint16_t, ai, 0x78)) {
         ai_set_lethality(player, 0);
         ai_timing_log(0x10, (const char *)ORIG_PTR(0x1013fc68), start);

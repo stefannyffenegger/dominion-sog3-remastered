@@ -5,12 +5,14 @@
 #include "sector.h"
 #include "commands.h"
 #include "buttons.h"
+#include "netcargo.h"
+#include "unitface.h"
+#include "unitorder.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
-#define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_set_behaviour ORIG(int(__cdecl *)(uint32_t, uint32_t, int, int), 0x100b6e66)
-#define net_unit_order ORIG(void(__cdecl *)(uint16_t, uint16_t, uint8_t), 0x10040706)
+#define unit_set_anim ((void(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_order)
+#define unit_set_behaviour ((int(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_face)
+#define net_unit_order ((void(__cdecl *)(uint16_t, uint16_t, uint8_t))(void *)&net_send_cargo)
 
 #define U_FLAGS2 0x10e
 #define CRAWLING (1u << 0x11)

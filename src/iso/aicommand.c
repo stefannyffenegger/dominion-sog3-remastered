@@ -5,13 +5,13 @@
 #include "aibase.h"
 #include "aicommand.h"
 #include "squadlist.h"
+#include "aiplayer.h"
+#include "aigroup.h"
+#include "aiorder.h"
+#include "debugtime.h"
 
-#define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define fn_100e25ba ORIG(int32_t(__cdecl *)(void), 0x100e25ba)
-#define fn_100e4969 ORIG(void(__cdecl *)(int32_t), 0x100e4969)
-#define fn_100f4430 ORIG(void(__cdecl *)(int32_t), 0x100f4430)
-#define fn_100f44db ORIG(void(__cdecl *)(int32_t, int32_t, int32_t, int32_t, int32_t, int32_t), 0x100f44db)
-#define fn_100f457c ORIG(void(__cdecl *)(void), 0x100f457c)
+#define fn_100e25ba ((int32_t(__cdecl *)(void))(void *)&ai_current_value)
+#define fn_100f4430 ((void(__cdecl *)(int32_t))(void *)&ai_order_begin)
 
 /* 0x100e1073: one AI command with its arguments; nothing in a network game (0). 2: select a
  * player's new base; 3: end it (always for player 0, see HIDDEN_AND_UNUSED); 4: a new squad;
@@ -40,18 +40,18 @@ int32_t __cdecl ai_command(int32_t cmd, ...)
         squad_new(player, 2, 1, 0);
         break;
     case 5:
-        fn_100e4969(fn_100e25ba());
+        ai_group_done(fn_100e25ba());
         break;
     case 6:
         fn_100f4430(va_arg(ap, int32_t));
         break;
     case 7:
-        fn_100f457c();
+        ai_order_send();
         break;
     case 8: {
         int32_t k = va_arg(ap, int32_t), b = va_arg(ap, int32_t), c = va_arg(ap, int32_t);
         int32_t d = va_arg(ap, int32_t), e = va_arg(ap, int32_t);
-        fn_100f44db(G(int32_t, 0x101594d8 + k * 8), G(int32_t, 0x101594dc + k * 8), b, c, d, e);
+        ai_order_add(G(int32_t, 0x101594d8 + k * 8), G(int32_t, 0x101594dc + k * 8), b, c, d, e);
         break;
     }
     case 10:
@@ -59,7 +59,7 @@ int32_t __cdecl ai_command(int32_t cmd, ...)
         break;
     case 13:
         result = ai_data_write(va_arg(ap, int32_t));
-        debug_print(0x1d, (const char *)ORIG_PTR(0x1015a6a4), result);
+        iso_debug_print(0x1d, (const char *)ORIG_PTR(0x1015a6a4), result);
         break;
     case 14:
         ai_shutdown();

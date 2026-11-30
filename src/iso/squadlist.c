@@ -3,6 +3,8 @@
  * G(0x1018b604)). */
 #include "iso_core.h"
 #include "squadlist.h"
+#include "aigroup.h"
+#include "squadnote.h"
 
 #define SQUAD(k) (G(uint8_t *, 0x1018b608) + (k) * 0x130)
 
@@ -45,8 +47,6 @@ int32_t __cdecl squad_set_prev(int32_t k, int32_t prev)
     return P(int32_t, SQUAD(k), 8);
 }
 
-#define squad_link ORIG(void(__cdecl *)(int32_t, int32_t), 0x100c0d5a)
-#define ai_group_take ORIG(void(__cdecl *)(uint32_t, int), 0x100e487c)
 
 /* 0x100c0462: makes a new squad of kind `kind` for computer player `player` (its block:
  * 0x143 bytes each at G(0x1018b604), +0x72 the number of squads made) with task `task` and

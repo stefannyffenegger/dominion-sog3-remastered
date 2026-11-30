@@ -5,16 +5,16 @@
 #include "ailogplayer.h"
 #include "ailogstate.h"
 #include "unitinfo.h"
+#include "debugtime.h"
+#include "playerinfo.h"
+#include "squadlist.h"
 
 #define AI G(uint8_t *, 0x1018b604)
 #define TASK_KIND(t) P(int32_t, G(uint8_t *, 0x1018b600) + (t) * 0x74, 0x4c)
 #define STR(a) ((const char *)ORIG_PTR(a))
-#define LOG(...) debug_print(0x10, __VA_ARGS__)
-#define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define attitude_name ORIG(const char *(__cdecl *)(int32_t, char *), 0x1009e26a)
-#define count_1b9b ORIG(int32_t(__cdecl *)(int32_t), 0x100a0285)
-#define count_1b97 ORIG(int32_t(__cdecl *)(int32_t), 0x100a02b6)
-#define squad_next ORIG(int32_t(__cdecl *)(int32_t), 0x100c038c)
+#define LOG(...) iso_debug_print(0x10, __VA_ARGS__)
+#define count_1b9b ((int32_t(__cdecl *)(int32_t))(void *)&player_count_1b9b)
+#define count_1b97 ((int32_t(__cdecl *)(int32_t))(void *)&player_count_1b97)
 
 /* the unit type of the task in field `off`, or the text at `none` */
 static const char *slot_name(const uint8_t *p, uint32_t off, char *buf, uint32_t none)
@@ -30,7 +30,7 @@ void __cdecl ai_log_player(int32_t k)
     uint8_t *p = AI + k * 0x143 + 0xc;
     char a[0x1c], b[0x1c], c[0x1c], d[0x1c];
     LOG(STR(0x1015b10c), k, I(int32_t, 0x17dd));
-    LOG(STR(0x1015b128), attitude_name(P(int32_t, p, 0x5e), b));
+    LOG(STR(0x1015b128), ai_attitude_name(P(int32_t, p, 0x5e), b));
     LOG(STR(0x1015b138), (uint32_t)P(uint16_t, p, 0x66), (uint32_t)P(uint8_t, p, 0x10a),
         (int32_t)P(int16_t, p, 0x117), (int32_t)P(int16_t, p, 0x115));
     LOG(STR(0x1015b170), (uint32_t)P(uint16_t, p, 0x94), (uint32_t)P(uint16_t, p, 0x96),

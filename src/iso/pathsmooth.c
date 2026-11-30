@@ -11,8 +11,9 @@
 #include "sectorpath.h"
 #include "threatmap.h"
 #include "pathsmooth.h"
+#include "pathlink.h"
+#include "pathnodes.h"
 
-#define sector_at ORIG(uint32_t(__cdecl *)(int32_t, int32_t), 0x100987c8)
 
 static int16_t ftol16(long double v) { return (int16_t)(int64_t)v; }
 
@@ -39,7 +40,7 @@ static void edge_settle(int32_t k, uint8_t *sector, int32_t flags, int16_t *pt, 
 
 int32_t __cdecl path_smooth(int16_t x1, int16_t y1, int16_t x2, int16_t y2, int32_t flags, int32_t *path)
 {
-    if (sector_at(x1, y1) == sector_at(x2, y2)) {
+    if (path_cell_at(x1, y1) == path_cell_at(x2, y2)) {
         path[0] = 1;
         P(int16_t, path, 0x68) = x2;
         P(int16_t, path, 0x6a) = y2;
@@ -131,8 +132,8 @@ int32_t __cdecl path_smooth(int16_t x1, int16_t y1, int16_t x2, int16_t y2, int3
 
 /* ---- 0x1008fc3d-0x10090120 (part 89) ---- */
 
-#define path_cell_alloc ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x100e98de)
-#define path_cell_link ORIG(void(__cdecl *)(int32_t, int32_t, int), 0x100d4450)
+#define path_cell_alloc ((int32_t(__cdecl *)(uint32_t, uint32_t))(void *)&vector_new)
+#define path_cell_link ((void(__cdecl *)(int32_t, int32_t, int))(void *)&vector_link)
 
 /* 0x1008ff50: the turn between two directions in degrees (0-180) */
 long double __cdecl vec_turn_angle(const float *a, const float *b)

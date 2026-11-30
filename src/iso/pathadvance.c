@@ -6,11 +6,11 @@
 #include "pathnodes.h"
 #include "sector.h"
 #include "unitorder.h"
+#include "netpath.h"
+#include "threatmap.h"
 
 #define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define NEXT(k) P(int16_t, NODE(k), 0xe)
-#define occ_lower ORIG(void(__cdecl *)(int32_t, int32_t), 0x10067214)
-#define net_path_step ORIG(void(__cdecl *)(uint32_t), 0x10032a32)
 
 /* the animation that ends pose `pose` */
 static uint32_t stop_pose(uint8_t pose)
@@ -52,7 +52,7 @@ int32_t __cdecl unit_next_node(uint32_t id, int32_t full)
         int32_t x = P(int16_t, NODE(k), 4), y = P(int16_t, NODE(k), 6), a, b;
         int32_t cell = IsoVTilePos(g_iso, &x, &y, &a, &b);
         if (!(P(uint16_t, NODE(k), 0xa) >> 9 & 1))
-            occ_lower(cell, 2);
+            occ_cell_lower(cell, 2);
     }
     if (k <= 0 || NEXT(k) == -3) {
         if (k > 0) {
@@ -79,7 +79,7 @@ int32_t __cdecl unit_next_node(uint32_t id, int32_t full)
         P(int32_t, u, 0x149) = P(int32_t, NODE(n), 0);
     }
     if (I(int32_t, 0x175) && unit_is_local(id))
-        net_path_step(id & 0xffff);
+        net_send_waypoint(id & 0xffff);
     return 1;
 }
 

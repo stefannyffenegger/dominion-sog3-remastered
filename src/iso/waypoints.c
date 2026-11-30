@@ -5,13 +5,12 @@
 #include "iso_core.h"
 #include "sector.h"
 #include "waypoints.h"
+#include "pathrelease.h"
+#include "unitmove.h"
+#include "pathlink.h"
+#include "pathnodes.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
-#define unit_path_set ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t, int), 0x100d559a)
-#define unit_path_join ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t, int), 0x100d4bfa)
-#define vector_new ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x100e98de)
-#define vector_link ORIG(void(__cdecl *)(int32_t, int32_t, int), 0x100d4450)
-#define unit_move ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t, int, int, int, int, int, int, uint32_t), 0x100b4ba4)
 
 /* `suspend` 0 resumes the saved path (moving on to its current waypoint), else the path is
  * saved and the unit sent along a one-point path to its current waypoint. In a network game
@@ -33,7 +32,7 @@ int32_t __cdecl unit_path_suspend(uint32_t unit, int32_t suspend, int32_t forced
         P(uint32_t, u, 0x10e) &= 0xfffffffd;
         int go = P(int16_t, u, 0x11b) >= 1 && P(int16_t, u, 0x113) >= 1;
         int32_t at = P(int16_t, u, 0x113) < 1 ? -1 : P(int16_t, u, 0x11b);
-        unit_path_set(unit, at, P(int16_t, u, 0x113) > 0, 0);
+        path_release(unit, at, P(int16_t, u, 0x113) > 0, 0);
         int16_t was = P(int16_t, u, 0x11b);
         P(int16_t, u, 0x11b) = P(int16_t, u, 0x11d);
         P(int16_t, u, 0x119) = P(int16_t, u, 0x11f);
@@ -47,7 +46,7 @@ int32_t __cdecl unit_path_suspend(uint32_t unit, int32_t suspend, int32_t forced
             P(int16_t, u, 0x11b) = P(int16_t, u, 0x119);
         if (go) {
             uint8_t *v = VEC(P(int16_t, u, 0x11b));
-            unit_move(unit, P(int16_t, v, 4), P(int16_t, v, 6), 1, 0, 0, 1, 0, 0, P(uint16_t, v, 0xa) >> 8 & 1);
+            unit_move_order(unit, P(int16_t, v, 4), P(int16_t, v, 6), 1, 0, 0, 1, 0, 0, P(uint16_t, v, 0xa) >> 8 & 1);
         } else if (P(int16_t, u, 0x11b) < 1) {
             if (P(int16_t, u, 0x119) > 0)
                 P(uint32_t, u, 0x10e) |= 0x4000;
@@ -65,7 +64,7 @@ int32_t __cdecl unit_path_suspend(uint32_t unit, int32_t suspend, int32_t forced
     }
     P(uint32_t, u, 0x10e) |= 2;
     if (P(int16_t, u, 0x11b) < 1) {
-        unit_path_set(unit, -1, 0, 0);
+        path_release(unit, -1, 0, 0);
         P(int16_t, u, 0x11f) = P(int16_t, u, 0x119);
         P(int16_t, u, 0x11d) = -1;
         P(int16_t, u, 0x119) = -1;
@@ -80,7 +79,7 @@ int32_t __cdecl unit_path_suspend(uint32_t unit, int32_t suspend, int32_t forced
         P(int16_t, VEC(n), 6) = P(int16_t, cur, 6);
         P(uint8_t, VEC(n), 9) = P(uint8_t, cur, 9);
         vector_link(n, -1, 1);
-        unit_path_set(unit, -1, 0, 0);
+        path_release(unit, -1, 0, 0);
         P(int16_t, u, 0x11f) = P(int16_t, u, 0x119);
         P(int16_t, u, 0x11d) = P(int16_t, u, 0x11b);
         P(int16_t, u, 0x11b) = n;

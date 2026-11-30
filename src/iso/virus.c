@@ -68,13 +68,13 @@ void __cdecl virus_implant(uint32_t by, uint32_t id, int32_t direct)
                 continue;
             if (d < 800) {
                 args[0] = (int32_t)(o & 0xffff);
-                timer_set((uint16_t)((int16_t)o + 100), at, 0, ORIG_PTR(0x10056276), args);
+                timer_set((uint16_t)((int16_t)o + 100), at, 0, FN(0x10056276), args);
                 at += step;
             }
         }
     } else if (k == 0x84) {
         args[0] = (int32_t)(id & 0xffff);
-        timer_set((uint16_t)((int16_t)id + 100), I(int32_t, 0x17dd) + 0x10, 0, ORIG_PTR(0x10056276), args);
+        timer_set((uint16_t)((int16_t)id + 100), I(int32_t, 0x17dd) + 0x10, 0, FN(0x10056276), args);
     }
     if (k != 0x84) {
         if (owner == I(uint32_t, 0x1b65)) {
