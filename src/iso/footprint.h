@@ -10,4 +10,8 @@ int32_t __stdcall IsoCheckFootprintC(uint8_t *iso, uint32_t type, int32_t x, uin
 
 void __cdecl wall_unlink_at(int32_t x, uint32_t y);
 
+int32_t __stdcall IsoUnitCanEnter(uint8_t *iso, uint32_t id);
+
+int32_t __cdecl transpad_land(uint32_t id);
+
 #endif

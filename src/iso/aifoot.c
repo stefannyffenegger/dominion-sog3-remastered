@@ -75,7 +75,7 @@ static int32_t fp_cell(int32_t shape, int32_t r, int32_t c)
  * fails (the file is deleted). The original keeps the table in a 0xa1d8-byte stack buffer,
  * so its last entries land beyond it; ours is a full, zeroed buffer. A direction where no
  * place is ever found would make it search forever, as in the original. */
-int32_t __cdecl ai_footprints(uint8_t *iso)
+int32_t __stdcall ai_footprints(uint8_t *iso)
 {
     static const int16_t dirs[16] = {0x40, 0, 0x20, 0x10, 0, 0x20, -0x20, 0x10, -0x40, 0, -0x20, -0x10, 0, -0x20, 0x20, -0x10};
     static uint8_t table[0xa200];

@@ -126,3 +126,67 @@ int32_t __cdecl structure_show(uint32_t id, int32_t mode)
     }
     return 1;
 }
+
+#define DMSG(k) G(uint32_t, 0x10157288 + (k) * 4)
+
+/* 0x100f1eb2 (a draw handler in one of the original's tables): a structure's sprite brought
+ * up to date (unless it is a just-shown one with fog of war, +0x2d 1, not flagged +0x193
+ * bit 4): its level (y + 10000), its frames (+0x145), and for one at work (+0x147 set and
+ * not 0x14/0x16) the working frames from 0xc + the turret facing (doubled, plus one when
+ * flagged, for kinds 0x44 and 0x4c), its place, and the shared draw message 0x10157288:
+ * its overlay (0xe while working), for a selected one its health bar frame (+0x8c by
+ * +0x159) and owner mark (1, plus 1 for another player's, plus 2 in a network game), and
+ * the debug mark 0xb (+0xeea bit 3). An idle one loses +0xdc (unless +0x148 is 1) and the
+ * bit 4. A shown one (+0x2d 2) is marked drawn after the first ticks. Not reached by a
+ * test. */
+void __cdecl structure_draw(uint32_t id)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    int32_t level = P(int16_t, u, 0x54) + 10000;
+    if (P(uint8_t, u, 0x2d) == 1 && !(P(uint16_t, u, 0x193) >> 4 & 1) && I(int32_t, 0x154))
+        return;
+    void *hsl = I(void *, ISO_HSL);
+    if (P(int16_t, u, 0x66) != level) {
+        P(int16_t, u, 0x66) = (int16_t)level;
+        SpriteSetLevel(hsl, P(void *, u, 4), level);
+    }
+    SpriteReplaceCellRange(hsl, P(void *, u, 8), P(void *, u, 4), P(uint16_t, u, 0x145), 0, 1);
+    DMSG(1) = 0;
+    uint8_t st = P(uint8_t, u, 0x147);
+    if (!st || st == 0x14 || st == 0x16) {
+        if (P(uint8_t, u, 0x148) != 1)
+            P(uint16_t, u, 0xdc) = 0;
+        DMSG(2) = 0xffffffff;
+        P(uint16_t, u, 0x193) &= 0xffef;
+    } else {
+        uint32_t first;
+        if (P(int32_t, u, 0x10) == 0x44 || P(int32_t, u, 0x10) == 0x4c) {
+            uint32_t f = (uint32_t)P(uint8_t, u, 0x7c) * 2;
+            first = f + 0xc;
+            if (P(uint16_t, u, 0x193) >> 4 & 1) {
+                first = f + 0xd;
+                if (P(uint8_t, u, 0x2d) == 1)
+                    P(uint8_t, u, 0x2d) = 2;
+            }
+        } else {
+            first = P(uint8_t, u, 0x7c) + 0xcu;
+        }
+        SpriteReplaceCellRange(hsl, P(void *, u, 8), P(void *, u, 4), first, 0xe, 1);
+        DMSG(2) = 0xe;
+    }
+    DMSG(3) = DMSG(2);
+    if (!P(uint8_t, u, 0x2e)) {
+        DMSG(3) = 0xffffffff;
+        DMSG(4) = 0xffffffff;
+    } else {
+        uint32_t other = P(uint8_t, u, 0x14) != I(uint32_t, 0x1b65);
+        DMSG(2) = DMSG(1);
+        DMSG(4) = (uint32_t)(int32_t)P(int16_t, u, 0x8c + P(uint8_t, u, 0x159) * 2);
+        DMSG(1) = (I(int32_t, 0x175) ? 2u : 0u) + other + 1;
+    }
+    SpriteSetPosition(hsl, P(void *, u, 4), P(int16_t, u, 0x52), P(int16_t, u, 0x54), 0);
+    DMSG(5) = (I(uint8_t, 0xeea) & 8) ? 0xb : 0xffffffff;
+    SpriteSendMessage(hsl, P(void *, u, 4), 8, (const uint32_t *)ORIG_PTR(0x10157288));
+    if (P(uint8_t, u, 0x2d) == 2 && !(P(uint16_t, u, 0x193) >> 4 & 1) && I(uint32_t, 0x17dd) > 2)
+        P(uint8_t, u, 0x2d) = 1;
+}

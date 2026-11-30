@@ -1,6 +1,7 @@
 /* The game logic, 0x1005d140-0x1005e5e0: the AI's building requests and tasks (list 8)
  * and whether a player can afford something. */
 #include "iso_core.h"
+#include "bridgeadd.h"
 #include "buildtick.h"
 #include "aitasks.h"
 #include "footprint.h"
@@ -298,8 +299,6 @@ int32_t __cdecl ai_can_afford(int32_t player)
     return 0;
 }
 
-#define IsoCheckBridgeFootprint                                                                                     \
-    ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int32_t, uint32_t, int32_t, uint32_t, int32_t *, int32_t), 0x100f1079)
 #define SQUAD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
 #define TARGET(i, off) P(int32_t, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
 #define PLAYER(p, type, off) P(type, G(uint8_t *, 0x1018b604), (p) * 0x143 + (off))
@@ -435,7 +434,7 @@ void __cdecl build_place(uint32_t player, int32_t kind, int32_t side, int32_t x,
     uint32_t type = (uint32_t)(kind * 4 + side);
     if (check) {
         int32_t r = (type < 0x88 || type > 0x9f) ? IsoCheckFootprintC(g_iso, type, x, y, 1, player, 0, 1)
-                                                 : IsoCheckBridgeFootprint(g_iso, type, x, y, 1, player, 0, 1);
+                                                 : (int32_t)IsoCheckBridgeFootprint(g_iso, type, x, y, 1, player, 0, 1);
         if (!r)
             return;
     }

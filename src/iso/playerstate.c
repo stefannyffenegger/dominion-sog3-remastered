@@ -3,6 +3,7 @@
  * (each sector's first object at +4, the objects' links at +0xe/+0x10), and the path
  * sectors joined across a bridge. */
 #include "iso_core.h"
+#include "playerset.h"
 #include "savegame.h"
 #include "netexports.h"
 #include "netbatch.h"
@@ -118,7 +119,6 @@ void __cdecl object_sector(uint32_t k, int16_t how)
         object_link(o, s);
 }
 
-#define sector_remove_pair ORIG(void(__cdecl *)(int32_t, int32_t, int32_t, int32_t), 0x10099feb)
 #define BRIDGE_END(a) G(int16_t, a)
 
 /* 0x100b2953: in single player, joins (`destroyed` 0) or parts the path sectors at a
@@ -179,4 +179,42 @@ void __cdecl bridge_link(uint32_t id, int32_t destroyed)
         sector_add_pair(x1, y1, x2, y2);
         wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1015826c), x1, y1, x2, y2);
     }
+}
+
+/* 0x100b1e8d: whether the game goes on (under the lock 0x1017bc28 while the network thread
+ * runs): the players still in (+0x2fc7 bit 9 set, bits 3 and 8 clear, +0x1b93) are the
+ * mask; when one of them has a player outside its alliance (+0x1ba0) among them: 1. Else the
+ * game is over for everyone: the local player wins when +0x1b69 is 1, the others are told
+ * they are out (won), and +0x164 is set: 0. Not reached by a test. */
+int32_t __cdecl game_continues(void)
+{
+    uint8_t mask = 0xff;
+    int32_t fight = 0;
+    if (I(int32_t, 0xd813))
+        EnterCriticalSection((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28));
+#define STILL_IN(p) ((I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7) >> 9 & 1) && !(I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7) >> 3 & 1) && \
+               !(I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7) >> 8 & 1) && I(int32_t, (p) * ISO_PLAYER_SIZE + 0x1b93))
+    for (int32_t p = 0; p < I(int32_t, 0x1b1f); p++)
+        if (STILL_IN(p))
+            mask &= (uint8_t)~(1u << (p & 0x1f));
+    for (int32_t p = 0; p < I(int32_t, 0x1b1f); p++)
+        if (STILL_IN(p) && (uint8_t)(I(uint8_t, p * ISO_PLAYER_SIZE + 0x1ba0) | mask) != 0xff)
+            fight = 1;
+#undef STILL_IN
+    if (!fight) {
+        for (int32_t p = 0; p < I(int32_t, 0x1b1f); p++) {
+            if (!I(int32_t, p * ISO_PLAYER_SIZE + 0x1b93))
+                continue;
+            if (I(int32_t, 0x1b65) == p) {
+                if (I(int32_t, I(int32_t, 0x1b65) * ISO_PLAYER_SIZE + 0x1b69) == 1)
+                    game_over(1, 0);
+            } else {
+                net_send_player_out((uint8_t)p, 1, 0);
+            }
+        }
+        I(int32_t, 0x164) = 1;
+    }
+    if (I(int32_t, 0xd813))
+        LeaveCriticalSection((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28));
+    return fight;
 }

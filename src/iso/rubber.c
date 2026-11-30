@@ -2,6 +2,7 @@
  * sprite paint hooks that keep the box on screen, the script's keyboard hooks, and the map
  * editor's path mouse handling. */
 #include "iso_core.h"
+#include "editpath.h"
 #include "relay.h"
 #include "wndproc.h"
 #include "rubber.h"
@@ -18,12 +19,6 @@
 
 #define debug_print ORIG(void(__cdecl *)(int, const char *, ...), 0x10095e98)
 #define IsoHideBeaconDirections ORIG(void(__cdecl *)(uint8_t *), 0x1007c111)
-#define editpath_redraw ORIG(void(__cdecl *)(void), 0x1009b4fc)
-#define editpath_pick ORIG(int(__cdecl *)(POINT *, uint32_t), 0x1009b0fd)
-#define editpath_add ORIG(void(__cdecl *)(int, int), 0x1009b2c0)
-#define editpath_drag ORIG(void(__cdecl *)(int, int), 0x1009b30c)
-#define editpath_drop ORIG(void(__cdecl *)(int, int), 0x1009b3cb)
-#define editpath_picked ORIG(int(__cdecl *)(void), 0x1009b8b4)
 
 typedef void(__stdcall *paint_hook_fn)(uint32_t, HDC, RECT *, int);
 

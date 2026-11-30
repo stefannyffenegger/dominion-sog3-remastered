@@ -55,7 +55,35 @@ void __cdecl sprite_color_set(uint32_t s, uint32_t color, int32_t kind, int32_t 
         SpriteSetColorMap(I(void *, 0x181e), (void *)s, 0);
 }
 
-#define change_colour ORIG(void(__cdecl *)(uint8_t *, uint32_t, int32_t), 0x100b18a7) /* in-game colour change */
+
+/* 0x100b18a7 (IsoInGameChangeColor, stdcall): `player`'s colour (+0x1ba2) set: -1 picks 3
+ * (or, when it is 3 already, as for any other negative value: 0 for the local player, 1 for
+ * its allies, 2 for the rest); every object of the player takes it. Not reached by a test.
+ * (Our callers declared it cdecl before part 447; it pops its arguments.) */
+void __stdcall change_colour(uint8_t *iso, uint32_t player, int32_t colour)
+{
+    g_iso = iso;
+    DebugStr((const char *)ORIG_PTR(0x10157fb8), player, colour);
+    int32_t c = colour;
+    if (colour == -1 && I(int32_t, player * ISO_PLAYER_SIZE + 0x1ba2) != 3) {
+        c = 3;
+    } else if (colour < 0) {
+        uint32_t me = I(uint32_t, 0x1b65);
+        if (me == player)
+            c = 0;
+        else if (1u << (me & 0x1f) & I(uint8_t, player * ISO_PLAYER_SIZE + 0x1ba0))
+            c = 1;
+        else
+            c = 2;
+    }
+    I(int32_t, player * ISO_PLAYER_SIZE + 0x1ba2) = c;
+    for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
+        uint32_t id = I(uint32_t *, 0xd67a)[i];
+        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        if (u && P(uint8_t, u, 0x14) == player)
+            unit_color_change(g_iso, id, (uint32_t)c, I(uint8_t, P(uint8_t, u, 0x14) * ISO_PLAYER_SIZE + 0x1b9f));
+    }
+}
 
 /* 0x10070c3b (exported): in a network game, switches the colour mode (+0xe098). Off: the
  * players of each side (+0x2fc7 bit 9, side +0x1b9f) get two fixed colours (side 0: 2 and

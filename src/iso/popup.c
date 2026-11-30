@@ -2,6 +2,7 @@
  * (which items it has and which are ticked), the mouse over a unit, and telling a click
  * from a drag. */
 #include "iso_core.h"
+#include "footprint.h"
 #include "unitselectable.h"
 #include "buildtick.h"
 #include "power.h"
@@ -14,7 +15,6 @@
 
 /* not rewritten yet (names ours, provisional) */
 #define unit_locked ORIG(int(__cdecl *)(uint32_t), 0x10042ef3)
-#define IsoUnitCanEnter ORIG(int(__stdcall *)(uint8_t *, uint32_t), 0x100f0c6c)
 #define IsoShowPopupMenu \
     ORIG(void(__stdcall *)(uint8_t *, uint64_t, uint64_t, uint64_t, int, int, uint32_t), 0x100d2e41)
 

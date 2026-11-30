@@ -46,8 +46,6 @@
 #define fn_100720d1 ORIG(void(__cdecl *)(uint32_t), 0x100720d1)
 #define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
 #define debug_log ORIG(int32_t(__cdecl *)(int32_t, const char *), 0x10095f64)
-#define fn_100bb729 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bb729)
-#define fn_100bbaa3 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bbaa3)
 #define fn_100c6bd6 ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100c6bd6)
 #define fn_100d9855 ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x100d9855)
 #define fn_100d9c57 ORIG(int32_t(__cdecl *)(uint32_t, int32_t *), 0x100d9c57)
@@ -295,13 +293,13 @@ void __cdecl unit_ai_state2(uint32_t id)
         break;
     case 0x12:
         if (target && P(int32_t, INFO(u), 0x78))
-            fn_100bb729(id, tid);
+            unit_go_into_plant(id, tid);
         else
             ACT(IDLE_ACT);
         break;
     case 0x13:
         if (target && P(int32_t, INFO(u), 0x78))
-            fn_100bbaa3(id, tid);
+            unit_reach_plant(id, tid);
         else
             ACT(IDLE_ACT);
         break;

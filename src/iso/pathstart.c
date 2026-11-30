@@ -9,6 +9,11 @@
 #include "pathtrim.h"
 #include "sector.h"
 #include "status.h"
+#include "threatmap.h"
+#include "pathnodes.h"
+#include "pathlink.h"
+#include "display.h"
+#include "unitscan.h"
 #include "pathstart.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
@@ -26,12 +31,10 @@
 #define unit_path_set ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t, int), 0x100d559a)
 #define unit_hold ORIG(void(__cdecl *)(uint32_t, int), 0x100db98e)
 #define player_is_ai ORIG(int(__cdecl *)(int), 0x100e2df0)
-#define ai_path_failed ORIG(void(__cdecl *)(uint32_t, uint32_t, int16_t, int16_t), 0x100daa82)
 #define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
 #define unit_set_target ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100dcabd)
 #define unit_set_state ORIG(void(__cdecl *)(uint32_t, int), 0x1009ce9f)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define patrol_check ORIG(int32_t(__cdecl *)(uint8_t *), 0x100b31e0)
 #define fn_100be084 ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t, int), 0x100be084)
 #define net_send_patrol ORIG(void(__cdecl *)(uint32_t, int), 0x1003254c)
 #define occ_unit_raise ORIG(void(__cdecl *)(uint32_t, int), 0x10067316)
@@ -310,3 +313,77 @@ int32_t __cdecl path_start(uint32_t unit, int32_t keep, int32_t a3, int32_t forc
         occ_unit_raise(unit, 2);
     return result;
 }
+
+#define g_strcpy_ ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
+#define g_strcat_ ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)
+#define VN(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+
+/* 0x100b31e0: a unit's patrol re-joins its path at vector +0x370 (when that vector is on
+ * its path from +0x113): the vectors after it are freed (those without bit 1; their cells'
+ * occupancy lowered unless bit 9, with a path table), it ends the path, and a copy of it
+ * (a new vector, +8 counted) goes in before the path's last vector +0x11b (taking over the
+ * last one's +0..+3 and +0xc, which are cleared): it becomes the last (and with a one-vector
+ * path the first, +0x119). +0x370 is cleared: 1. No vector free: "NO NEW VECTORS" in +0xdea
+ * and the debug output, +0x1b59 -20: -20. Not reached by a test. */
+int32_t __cdecl patrol_check(uint8_t *u)
+{
+    if (P(int16_t, u, 0x370) < 0)
+        return 1;
+    int found = 0;
+    for (int16_t k = P(int16_t, u, 0x113); k > 0; k = P(int16_t, VN(k), 0xe))
+        if (P(int16_t, u, 0x370) == k) {
+            found = 1;
+            break;
+        }
+    if (found) {
+        for (int16_t k = P(int16_t, VN(P(int16_t, u, 0x370)), 0xe); k > 0;) {
+            int16_t next = P(int16_t, VN(k), 0xe);
+            if (!(P(uint16_t, VN(k), 10) >> 1 & 1)) {
+                if (I(void *, 0xe113)) {
+                    int x = P(int16_t, VN(k), 4), y = P(int16_t, VN(k), 6), a, b;
+                    int32_t c = IsoVTilePos(g_iso, &x, &y, &a, &b);
+                    if (!(P(uint16_t, VN(k), 10) >> 9 & 1))
+                        occ_cell_lower(c, 1);
+                }
+                vector_free((uint16_t)k);
+            }
+            k = next;
+        }
+        vector_link(P(int16_t, u, 0x370), -3, 1);
+        uint8_t *own = I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x1cb)];
+        int16_t n = (int16_t)vector_new(own ? P(uint8_t, own, 0x14) : 0, (uint8_t)P(int32_t, u, 0xc));
+        if (n < 0) {
+            g_strcpy_((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x101582c0));
+            g_strcat_((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x101582e0));
+            OutputDebugStringA((const char *)(g_iso + 0xdea));
+            if (I(uint8_t, 0xeeb) & 0x20)
+                debug_sprite_hide(4);
+            I(int32_t, 0x1b59) = -20;
+            return -20;
+        }
+        int16_t old = P(int16_t, u, 0x370);
+        P(int16_t, VN(n), 4) = P(int16_t, VN(old), 4);
+        P(int16_t, VN(n), 6) = P(int16_t, VN(old), 6);
+        P(uint8_t, VN(n), 9) = P(uint8_t, VN(old), 9);
+        P(int16_t, u, 0x370) = n;
+        P(uint8_t, VN(n), 8)++;
+        int16_t last = P(int16_t, u, 0x11b);
+        if (P(int16_t, u, 0x119) == last) {
+            P(int16_t, u, 0x119) = n;
+        } else {
+            int32_t prev = P(int16_t, u, 0x119);
+            for (int32_t k = prev; last != k; k = P(int16_t, VN(k), 0xe))
+                prev = k;
+            vector_link(prev, n, 1);
+        }
+        vector_link(n, last, 1);
+        P(uint32_t, VN(n), 0) = P(uint32_t, VN(last), 0);
+        P(uint16_t, VN(n), 0xc) = P(uint16_t, VN(last), 0xc);
+        P(uint32_t, VN(last), 0) = 0;
+        P(uint16_t, VN(last), 0xc) = 0;
+        P(int16_t, u, 0x11b) = n;
+    }
+    P(int16_t, u, 0x370) = -1;
+    return 1;
+}
+#undef VN

@@ -6,7 +6,6 @@
 #include "unitcreate.h"
 #include "engineexp.h"
 
-#define markers_show ORIG(void(__cdecl *)(uint32_t), 0x100f3b0d)
 
 
 /* IsoInitReconnectAndPauseWindow */
@@ -90,4 +89,22 @@ uint32_t __stdcall IsoAddUnitC(uint8_t *iso, uint32_t player, uint32_t kind, uin
     /* the original passes the id with a stack leftover in its upper half, which the callee
      * masks off; ours passes 0 there */
     return unit_create(id, player, kind, a4, a5, a6, a7, a8, a9, 0, flags);
+}
+
+/* 0x100f3b0d: every structure's marker object (+0x18 in the object table +0x192c) shown or
+ * (`show` 0) hidden. Not reached by a test. */
+void __cdecl markers_show(uint32_t show)
+{
+    for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
+        uint8_t *u = I(uint8_t **, ISO_UNITS)[I(uint32_t *, 0xd67a)[i] & 0xffff];
+        if (!u || P(int32_t, u, 0xc) <= 0x3f || P(int32_t, u, 0xc) >= 0xa0 || P(int32_t, u, 0x18) < 0)
+            continue;
+        void *spr = ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, I(uint8_t *, 0x192c), P(int32_t, u, 0x18) * 0x12)))[1];
+        if (!show) {
+            SpriteEmptyQueue(I(void *, ISO_HSL), spr);
+            SpriteHide(I(void *, ISO_HSL), spr, 1);
+        } else {
+            SpriteShow(I(void *, ISO_HSL), spr, P(uint32_t, spr, 0x74), 1);
+        }
+    }
 }

@@ -1,6 +1,7 @@
 /* The game logic, 0x100ef91a-0x100f0c6a: a structure's footprint on the map cells, and
  * whether a structure can be built at a place. */
 #include "iso_core.h"
+#include "unitorder.h"
 #include "lineofsight.h"
 #include "footprint.h"
 #include "aievent.h"
@@ -311,4 +312,68 @@ void __cdecl wall_unlink_at(int32_t x, uint32_t y)
     int16_t b = (int16_t)wall_post_along(x, y, (int16_t)((dir[0] - 4) & 7));
     if (b > 0)
         wall_unlink((uint16_t)a, (uint16_t)b);
+}
+
+/* 0x100f0c6c (IsoUnitCanEnter): whether a transpad (unit `id`) may set down: its footprint
+ * (the type's +0x88 row of the footprint table +0x18f8: 9 rows of 5, odd rows offset by 32,
+ * the corner cell, value 2/4/6/8, giving the offset) stays inside the map ("Transpad base
+ * is obstructed" on the status line otherwise, and the beacon arrows hidden) and every cell
+ * of it is free: not blocked, not taken by another unit, no wall, building, mark or
+ * reservation bits (1, 2, 8-11, 12-14). Not reached by a test. */
+int32_t __stdcall IsoUnitCanEnter(uint8_t *iso, uint32_t id)
+{
+    g_iso = iso;
+    int32_t x0 = 0x20 - I(int32_t, 0xd709), y0 = 0x10 - I(int32_t, 0xd71e), x1 = I(int32_t, 0xd709) - 0x20, y1 = I(int32_t, 0xd71e) - 0x10;
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    int32_t ux = P(int16_t, u, 0x52), uy = P(int16_t, u, 0x54);
+    uint8_t *ft = I(uint8_t *, 0x197c);
+    int32_t row = P(int32_t, P(uint8_t *, ft, 0), 0x88 + P(int32_t, u, 0xc) * P(int32_t, ft, 0x2c) * 4);
+    uint8_t *fp = I(uint8_t *, 0x18f8);
+#define FOOT(r, c) P(int32_t, P(uint8_t *, fp, 0), P(int32_t, fp, 0x30) * (r) * 4 + P(int32_t, fp, 0x2c) * P(int32_t, fp, 0x30) * row * 4 + (c) * 4)
+    int32_t ox = 0, oy = 0;
+    for (int32_t r = 0; r < 9; r++)
+        for (int32_t c = 0; c < 5; c++) {
+            int32_t v = FOOT(r, c);
+            if (v == 2 || v == 4 || v == 6 || v == 8) {
+                oy = r << 4;
+                ox = (r % 2 == 0) ? c << 6 : c * 0x40 + 0x20;
+            }
+        }
+    for (int32_t r = 0; r < 9; r++)
+        for (int32_t c = 0; c < 5; c++) {
+            if (FOOT(r, c) <= 0)
+                continue;
+            int x = ((r % 2 == 0) ? c * 0x40 + ux : c * 0x40 + ux + 0x20) - ox;
+            int y = r * 0x10 + uy - oy;
+            if (x < x0 || x1 < x || y < y0 || y1 < y) {
+                IsoHideBeaconDirections(iso);
+                status_text((const char *)ORIG_PTR(0x1015bb90), 0);
+                return 0;
+            }
+            int sx, sy;
+            IsoVTilePos(iso, &x, &y, &sx, &sy);
+            uint32_t f = I(uint32_t *, 0x1934)[((uint32_t)y << (I(uint8_t, 0x1aa0) & 0x1f)) + x];
+            uint32_t who = f >> 16 & 0xfff;
+            if ((f & 1) || (f >> 1 & 1) || (who && who != (id & 0xffff)) || (f >> 8 & 0xf) || (f >> 2 & 1) ||
+                (f >> 12 & 1) || (f >> 13 & 1) || (f >> 14 & 1))
+                return 0;
+        }
+#undef FOOT
+    return 1;
+}
+
+/* 0x100c6737 (a handler in one of the original's tables): a transpad that has set down
+ * (state 'E') takes order 0x43; otherwise, when it may and has no state yet, it sets down
+ * (action 0x11). 1, or 0 when it may not. Not reached by a test. */
+int32_t __cdecl transpad_land(uint32_t id)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    if (P(uint8_t, u, 0x147) == 'E') {
+        unit_order(id, 0x43, 1, 0);
+        return 1;
+    }
+    if (!IsoUnitCanEnter(g_iso, id) || P(uint8_t, I(uint8_t **, ISO_UNITS)[id & 0xffff], 0x147))
+        return 0;
+    unit_set_action(id, 0x11, 1, 0);
+    return 1;
 }

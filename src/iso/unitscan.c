@@ -1,4 +1,4 @@
-/* The game logic, 0x100da072-0x100daa82: a unit looking for a target in the sectors around
+/* The game logic, 0x100da072-0x100dafc7: a unit looking for a target in the sectors around
  * it (30-byte records at iso+0xc2eb: the first unit at +2, the neighbours from +6). */
 #include "iso_core.h"
 #include "groups.h"
@@ -155,4 +155,74 @@ int32_t __cdecl unit_scan_group(uint32_t id, uint32_t sector, uint32_t count, in
     if (!pick && P(int32_t, u, 0xc) < 0x40)
         P(uint8_t, u, 0x198) = 2;
     return (int32_t)pick;
+}
+
+/* 0x100daa82: unit `id` whose path failed picks a target around the point `at` (x in the
+ * low word, y in the high one; its sector from both / 256): in the 9 sectors there (and the
+ * ring further out for a weapon range of 0x140 or more) the visible, not allied units it
+ * can attack and reach (not structures 0x40-0x43 or kind 4 unless its player attacks
+ * everything, +0x1b69 2; not dying), a gate (0x84-0x87) at once, else the one with the
+ * least health; without one `a` or else `b`. The pick becomes its target (+0x193 bit 8; bit
+ * 0 when the player attacks everything). The pick, or 0. Not reached by a test. */
+uint32_t __cdecl ai_path_failed(uint32_t id, uint32_t at, int16_t a, int16_t b)
+{
+    int16_t least = 10000;
+    uint32_t pick = 0;
+    int full = 0;
+    uint8_t *u = UNIT(id & 0xffff);
+    if (!u || P(int16_t, u, 0xe6) < 0)
+        return 0;
+    int32_t centre = ((int32_t)(int16_t)(at >> 16) >> 8 << (I(uint8_t, 0xc2f5) & 0x1f)) + ((int32_t)(int16_t)at >> 8);
+    uint8_t *t = I(uint8_t *, 0x1990);
+    int32_t range = P(int32_t, P(uint8_t *, t, 0), 4 + P(int32_t, t, 0x2c) * P(int16_t, u, 0xe6) * 4);
+    uint32_t player = P(uint8_t, u, 0x14);
+    for (int32_t i = 0; i < 9; i++) {
+        int16_t s = i ? P(int16_t, SECTORS, i * 2 + 4 + centre * 0x1e) : (int16_t)centre;
+        if (s <= 0 || s >= SECTOR_COUNT)
+            continue;
+        for (int32_t j = 0; j < (range < 0x140 ? 1 : 2); j++) {
+            if (j > 0)
+                s = P(int16_t, SECTORS, G(int16_t, 0x10159248 + i * 2) * 2 + 6 + s * 0x1e);
+            if (s <= 0 || s >= SECTOR_COUNT)
+                continue;
+            int gate = 0;
+            for (uint16_t oid = P(uint16_t, SECTORS, 2 + s * 0x1e); oid;) {
+                uint8_t *o = UNIT(oid);
+                if (!o)
+                    break;
+                int allied = I(uint8_t, player * ISO_PLAYER_SIZE + 0x1ba0) & (1u << (P(uint8_t, o, 0x14) & 0x1f));
+                int visible = (P(uint8_t, o, 0x2f) & (1u << (player & 0x1f))) && P(int32_t, o, 0x84) != 1;
+                int structure = P(int16_t, o, 0x28) == 4 || (P(int32_t, o, 0xc) > 0x3f && P(int32_t, o, 0xc) < 0x44);
+                uint8_t state = P(uint8_t, o, 0x196);
+                int32_t can = unit_can_attack(id, oid, 0, 0);
+                full = I(int32_t, player * ISO_PLAYER_SIZE + 0x1b69) == 2;
+                if (!allied && visible && (!structure || full) && state != 0x23 && can && unit_weapon_reach(id, oid)) {
+                    if (P(int32_t, o, 0xc) > 0x83 && P(int32_t, o, 0xc) < 0x88) {
+                        pick = oid;
+                        gate = 1;
+                        break;
+                    }
+                    if (P(int16_t, o, 0xd6) < least) {
+                        least = P(int16_t, o, 0xd6);
+                        pick = oid;
+                    }
+                }
+                oid = P(uint16_t, o, 0x393);
+            }
+            (void)gate; /* (a gate only ends this sector's list, as in the original) */
+        }
+    }
+    if (!pick) {
+        if (a >= 1 && UNIT(a))
+            pick = (uint32_t)a;
+        else if (b > 0 && UNIT(b))
+            pick = (uint32_t)b;
+    }
+    if (pick) {
+        set_target(id, pick & 0xffff, 0, 1, 0);
+        P(uint16_t, u, 0x193) |= 0x100;
+        if (full)
+            P(uint16_t, u, 0x193) |= 1;
+    }
+    return pick;
 }

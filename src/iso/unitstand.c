@@ -1,6 +1,7 @@
 /* The game logic, 0x100db98e-0x100dbdae: a unit ending its attack, and stopping going for
  * its target. */
 #include "iso_core.h"
+#include "netsmall.h"
 #include "groups.h"
 #include "sector.h"
 #include "unitorder.h"
@@ -73,4 +74,31 @@ void __cdecl unit_stop_attack(uint32_t id)
     P(uint16_t, u, 0x193) &= 0xfff7;
     P(uint16_t, u, 0x193) &= 0xffbf;
     P(uint16_t, u, 0x193) &= 0xffdf;
+}
+
+/* 0x100c6bd6: a unit's stance (+0x7e) asked to change: 2 (not from 1) and 3 (not from 0)
+ * are taken, a local unit telling the others (0xc59: 1 or 0) when it changes; 4 only from
+ * 1. The stance, or 0 for any other request. Not reached by a test. */
+int32_t __cdecl unit_stance_set(uint32_t id, int32_t want)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    if (want == 2) {
+        if (P(int32_t, u, 0x7e) != 1) {
+            if (I(int32_t, 0x175) && unit_is_local(id) && P(int32_t, u, 0x7e) != 2)
+                net_send_c59((uint16_t)id, 1);
+            P(int32_t, u, 0x7e) = 2;
+        }
+    } else if (want == 3) {
+        if (P(int32_t, u, 0x7e) != 0) {
+            if (I(int32_t, 0x175) && unit_is_local(id) && P(int32_t, u, 0x7e) != 3)
+                net_send_c59((uint16_t)id, 0);
+            P(int32_t, u, 0x7e) = 3;
+        }
+    } else if (want == 4) {
+        if (P(int32_t, u, 0x7e) == 1)
+            P(int32_t, u, 0x7e) = 4;
+    } else {
+        return 0;
+    }
+    return P(int32_t, u, 0x7e);
 }

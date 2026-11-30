@@ -4,6 +4,10 @@
  * segments are chained: +0xf8 the one before, +0xf6 the one after. The result is the
  * first segment's id; 0 or a negative code when it fails (the reason in 0x1017df58). */
 #include "iso_core.h"
+#include "footprint.h"
+#include "walls.h"
+#include "tilemarks.h"
+#include "status.h"
 #include "netids.h"
 #include "netunitmsg.h"
 #include "tilepos.h"
@@ -25,8 +29,6 @@
 #define NETBUILT G(int32_t, 0x1017df50)
 #define TYPES I(uint8_t *, 0x197c)
 #define TYPE_VALUE(kind, off) P(uint32_t, P(uint8_t *, TYPES, 0), (off) + P(int32_t, TYPES, 0x2c) * (kind) * 4)
-#define IsoCheckBridgeFootprint                                                                                     \
-    ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int32_t, uint32_t, int32_t, uint32_t, int32_t *, int32_t), 0x100f1079)
 typedef void(__cdecl *setup_fn)(uint32_t, uint32_t, uint32_t, int32_t, int32_t, uint32_t, uint32_t, uint32_t);
 
 static uint8_t *U(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
@@ -191,4 +193,185 @@ uint32_t __cdecl bridge_add(uint32_t player, uint32_t kind, uint32_t a3, int32_t
     if (I(int32_t, 0x154) && player_is_ai((int32_t)player))
         struct_set_repair(id, 0, 1);
     return id;
+}
+
+/* 0x100f1079 (exported, stdcall): whether a bridge of `type` can be placed with its
+ * footprint's corner cell (value 8) at (x, y) for `player`, and in which direction it runs
+ * (`*dir`: 7 and 3 for types 0x88-0x90, 5 and 1 for 0x94-0x9c; the highest one left).
+ * The placing cursor (+0x182a) is shown unless placing (`placing`; hidden with +0x17d and
+ * +0x174 not negative: -1). Every footprint cell must be inside the map ("bridge base is
+ * obstructed"), seen by a local player with fog ("Unable to build on fogged terrain"),
+ * and free. From the edge cells (values 8/0x1b or 0xd/0x17 for one way, 8/0x19 or 0xb/0x15
+ * for the other) the way over water is followed up to 24 cells: it must reach water (a
+ * blocked cell whose tile takes no marks) and then three free cells beyond; a structure or
+ * wall in the way ("bPathBlocked = TRUE" in +0xdea) blocks it. With `power`, the place must
+ * be in reach of the player's power (unless the cheat 0x10118030): "Structure out of power
+ * range", "Insufficient power upon placement". The result: the longest way found in that
+ * direction (its cell count), or 0 ("unable to build bridge here", "bridge path blocked") */
+uint32_t __stdcall IsoCheckBridgeFootprint(uint8_t *iso, uint32_t type, int32_t x, uint32_t y, int32_t power,
+                                           uint32_t player, int32_t *dir, int32_t placing)
+{
+    g_iso = iso;
+    int32_t no_dir;
+    if (!dir)
+        dir = &no_dir; /* (the AI's site test passes none; the original then writes to address 0) */
+    char open[8] = {0};
+    uint8_t len[9] = {0};
+    int32_t blocked = 0, in_reach = 0, horizontal = 0;
+    if (I(int32_t, 0x154) && *I(int32_t *, 0x182a) != -1) {
+        if (I(uint8_t, 0x17d) && !placing && I(int8_t, 0x174) >= 0) {
+            SpriteHide(I(void *, ISO_HSL), ((void **)RtGetResource(I(void *, ISO_APP), *I(uint32_t *, 0x182a)))[1], 1);
+            return 0xffffffff;
+        }
+        if (!placing) {
+            void *spr = ((void **)RtGetResource(I(void *, ISO_APP), *I(uint32_t *, 0x182a)))[1];
+            P(uint32_t, spr, 0xec) = 0;
+            SpriteShow(I(void *, ISO_HSL), spr, P(uint32_t, spr, 0x74), 1);
+        }
+    }
+    int32_t x0 = 0x20 - I(int32_t, 0xd709), y0 = 0x10 - I(int32_t, 0xd71e), x1 = I(int32_t, 0xd709) - 0x20, y1 = I(int32_t, 0xd71e) - 0x10;
+    int32_t kind = (int32_t)(type & 0xfffffffc);
+    if (kind > 0x87 && kind < 0x91) {
+        open[7] = open[3] = 1;
+        horizontal = 0;
+    }
+    if (kind > 0x93 && kind < 0x9d) {
+        open[5] = open[1] = 1;
+        horizontal = 1;
+    }
+    uint8_t *ft = I(uint8_t *, 0x197c), *fp = I(uint8_t *, 0x18f8);
+    int32_t row = P(int32_t, P(uint8_t *, ft, 0), 0x88 + P(int32_t, ft, 0x2c) * (int32_t)type * 4);
+#define FOOT(r, c) P(int32_t, P(uint8_t *, fp, 0), P(int32_t, fp, 0x30) * (r) * 4 + P(int32_t, fp, 0x2c) * P(int32_t, fp, 0x30) * row * 4 + (c) * 4)
+    int32_t oy = 0, ox = 0;
+    for (int32_t r = 0; r < 9; r++)
+        for (int32_t c = 0; c < 5; c++)
+            if (FOOT(r, c) == 8) {
+                oy = r << 4;
+                ox = (r % 2 == 0) ? c << 6 : c * 0x40 + 0x20;
+            }
+    if (x < x0 || x1 < x || (int32_t)y < y0 || y1 < (int32_t)y) {
+        status_text((const char *)ORIG_PTR(0x1015bbac), 0);
+        return 0;
+    }
+    int px = x, a, b;
+    int py = (int)y;
+    IsoVTilePos(iso, &px, &py, &a, &b);
+    uint8_t pl = (uint8_t)player;
+    int rx = px;
+    uint32_t ry = (uint32_t)py;
+    if (!power || G(int32_t, 0x10118030)) {
+        in_reach = 1;
+    } else {
+        in_reach = power_reachable(&rx, &ry, (int16_t)type, pl);
+        if (in_reach)
+            DebugStr((const char *)ORIG_PTR(0x1015bbc8), rx, ry);
+    }
+    const int8_t *step = (const int8_t *)ORIG_PTR(0x1013b468);
+    for (int32_t r = 0; r < 9; r++)
+        for (int32_t c = 0; c < 5; c++) {
+            int32_t v = FOOT(r, c);
+            if (v <= 0)
+                continue;
+            int cx = ((r % 2 == 0) ? c * 0x40 + x : c * 0x40 + x + 0x20) - ox;
+            int cy = r * 0x10 + (int32_t)y - oy;
+            if (cx < x0 || x1 < cx || cy < y0 || y1 < cy) {
+                status_text((const char *)ORIG_PTR(0x1015bbf4), 0);
+                return 0;
+            }
+            int32_t cell = IsoVTilePos(iso, &cx, &cy, &a, &b);
+            if (I(uint32_t, 0x1b65) == player && I(int32_t, 0x154) &&
+                !((uint8_t)(I(uint32_t *, 0x1904)[cell] >> 24) & (uint8_t)(1 << (pl & 0x1f)))) {
+                status_text((const char *)ORIG_PTR(0x1015bc10), 0);
+                return 0;
+            }
+            uint32_t f = I(uint32_t *, 0x1934)[((uint32_t)cy << (I(uint8_t, 0x1aa0) & 0x1f)) + cx];
+            if ((f & 1) || (f >> 1 & 1) || (f >> 16 & 0xfff) || (f >> 2 & 1) || (f >> 12 & 1) || (f >> 14 & 1) || (f >> 13 & 1)) {
+                status_text((const char *)ORIG_PTR(0x1015bc34), 0);
+                return 0;
+            }
+            int32_t d;
+            if (!horizontal)
+                d = (v == 8 || v == 0x1b) ? 7 : (v == 0xd || v == 0x17) ? 3 : -1;
+            else
+                d = (v == 8 || v == 0x19) ? 5 : (v == 0xb || v == 0x15) ? 1 : -1;
+            if (d < 0 || open[d] != 1)
+                continue;
+            int32_t wx = cx;
+            uint32_t wy = (uint32_t)cy;
+            int water = 0, dry_first = 0, wall = 0;
+            uint16_t beyond = 0;
+            len[8] = 0;
+            for (int32_t k = 0; k < 0x18; k++) {
+                wx += step[(wy & 1) * 2 + d * 4];
+                wy = (uint32_t)((int32_t)wy + step[(wy & 1) * 2 + d * 4 + 1]);
+                if (wx < 0 || wx >= I(int32_t, 0x1a9c) || (int32_t)wy < 0 || (int32_t)wy >= I(int32_t, 0x1a98))
+                    continue;
+                uint32_t g = I(uint32_t *, 0x1934)[(wy << (I(uint8_t, 0x1aa0) & 0x1f)) + wx];
+                len[8]++;
+                uint32_t tile = I(uint32_t *, 0x1904)[(wy << (I(uint8_t, 0x1aa0) & 0x1f)) + wx] & 0x7fff;
+                uint32_t who = g >> 16 & 0xfff;
+                int in_way = (g >> 12 & 1) || (g >> 13 & 1) ||
+                             (who && I(uint8_t **, ISO_UNITS)[who] && P(int32_t, I(uint8_t **, ISO_UNITS)[who], 0x10) > 0x3f);
+                if (!(g & 1)) {
+                    if (!water) {
+                        dry_first = 1;
+                    } else if (!(g >> 1 & 1) && !(g >> 2 & 1) && !(g >> 3 & 1) && !(g >> 12 & 1) && !(g >> 13 & 1) &&
+                               !(g >> 14 & 1) && !(g >> 15 & 1)) {
+                        beyond++;
+                        if (len[d] < len[8])
+                            len[d] = len[8];
+                        if (beyond > 2)
+                            break;
+                    } else {
+                        wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1015bc50));
+                        status_text((const char *)(g_iso + 0xdea), 0);
+                        if (in_way)
+                            wall = 1;
+                    }
+                } else {
+                    if (tile_takes_no_marks((int32_t)tile)) {
+                        water = 1;
+                        beyond = 0;
+                    }
+                    if (in_way)
+                        wall = 1;
+                }
+            }
+            if (!water || dry_first || beyond < 3) {
+                open[d] = 0;
+            } else if (wall) {
+                open[d] = 0;
+                blocked = 1;
+            }
+        }
+#undef FOOT
+    int found = 0;
+    for (int32_t k = 7; k >= 0; k--)
+        if (open[k]) {
+            found = 1;
+            *dir = k;
+            break;
+        }
+    if (!found) {
+        *dir = -1;
+        status_text((const char *)ORIG_PTR(blocked ? 0x1015bc6c : 0x1015bc80), 0);
+        return 0;
+    }
+    if (power) {
+        if (!in_reach) {
+            IsoHideBeaconDirections(iso);
+            status_text((const char *)ORIG_PTR(0x1015bc9c), 0);
+            return 0;
+        }
+        if (!G(int32_t, 0x10118030))
+            in_reach = power_reach_x(rx, ry, pl, (int)type, 0, 1);
+        if (!in_reach) {
+            IsoHideBeaconDirections(iso);
+            status_text((const char *)ORIG_PTR(0x1015bcbc), 0);
+            return 0;
+        }
+    }
+    if (I(uint32_t, 0x1b65) == player)
+        status_text(0, 0);
+    return len[*dir];
 }

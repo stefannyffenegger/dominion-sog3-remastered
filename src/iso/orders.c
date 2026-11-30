@@ -2,6 +2,7 @@
  * clicks another unit: board a vehicle, enter a structure, attack it, an engineer's
  * capture or repair. The first unit to take the order speaks (*voice: its voice handle). */
 #include "iso_core.h"
+#include "mainplant.h"
 #include "unitinfo.h"
 #include "groups.h"
 #include "unitstand.h"
@@ -15,7 +16,6 @@
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
 #define unit_attack_target ORIG(void(__cdecl *)(uint32_t, uint16_t, int, uint16_t), 0x100dc75c)
 #define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
-#define unit_set_d6f9 ORIG(void(__cdecl *)(uint32_t, int), 0x100e8f48)
 #define action_delay ORIG(int(__cdecl *)(void), 0x1003f390)
 #define unit_in_range ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x100d9855)
 #define unit_wants_follow ORIG(int(__cdecl *)(uint32_t), 0x1009530a)

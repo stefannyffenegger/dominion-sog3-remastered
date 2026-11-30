@@ -4,6 +4,7 @@
 #include "healthbar.h"
 #include "playerinfo.h"
 #include "sector.h"
+#include "power.h"
 #include "unitbusy.h"
 #include "unitorder.h"
 #include "vecscore.h"
@@ -15,7 +16,6 @@
 #define order_lock ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1009cc60)
 #define cell_clear_unit ORIG(void(__cdecl *)(uint32_t *), 0x10070a64)
 #define net_health ORIG(void(__cdecl *)(uint32_t), 0x1003d00d)
-#define unit_show ORIG(void(__cdecl *)(uint8_t *, int32_t), 0x100f3e10)
 #define net_order ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t, int32_t), 0x10033842)
 
 /* order 0x4d: the unit hides, leaves its cell and hands over to its partner (+0x9a) */
@@ -92,4 +92,46 @@ int32_t __cdecl unit_busy(uint32_t id)
         unit_show(UNIT(P(uint16_t, u, 0x9a)), 0);
     }
     return 0;
+}
+
+/* 0x100f3e10: a structure's busy icon (+0x50, one of the icon sprites at +0xcf5c) taken
+ * down, and with `show` put up again: above the structure past its other icons (+0x4a,
+ * +0x4c, +0x4e: 0x12 each), a level 100 over it, blinking (frame 7, the original's shared
+ * messages 0x10157278, 0x101572c0 and 0x10157348 with 250). Not reached by a test. */
+void __cdecl unit_show(uint8_t *u, int32_t show)
+{
+    if (!u)
+        return;
+    if (P(int16_t, u, 0x50) > -1) {
+        power_icon_hide(P(uint16_t, u, 0x50));
+        P(int16_t, u, 0x50) = -1;
+    }
+    if (!show)
+        return;
+    P(int16_t, u, 0x50) = power_icon_alloc();
+    if (P(int16_t, u, 0x50) < 0)
+        return;
+    void *hsl = I(void *, ISO_HSL), *spr = I(void *, 0xcf5c + P(int16_t, u, 0x50) * 0xe);
+    SpriteSetProcessMsgs(hsl, spr, 1);
+    int32_t dy = 0;
+    if (P(int16_t, u, 0x4e) > -1)
+        dy = 0x12;
+    if (P(int16_t, u, 0x4c) > -1)
+        dy += 0x12;
+    if (P(int16_t, u, 0x4a) > -1)
+        dy += 0x12;
+    G(int32_t, 0x1015727c) = P(int16_t, u, 0x52);
+    G(int32_t, 0x10157280) = P(int16_t, u, 0x54) + dy;
+    SpriteSendMessage(hsl, spr, 4, (const uint32_t *)ORIG_PTR(0x10157278));
+    SpriteSetLevel(hsl, spr, P(int16_t, u, 0x66) + 100);
+    SpriteSendMessage(hsl, spr, 1, (const uint32_t *)ORIG_PTR(0x10157334));
+    G(int32_t, 0x101572c4) = 7;
+    G(int32_t, 0x101572c8) = 7;
+    G(int32_t, 0x101572cc) = 0;
+    SpritePostMessage(hsl, spr, 4, (const uint32_t *)ORIG_PTR(0x101572c0));
+    G(int32_t, 0x1015734c) = 0xfa;
+    SpritePostMessage(hsl, spr, 2, (const uint32_t *)ORIG_PTR(0x10157348));
+    SpritePostMessage(hsl, spr, 1, (const uint32_t *)ORIG_PTR(0x10157324));
+    SpritePostMessage(hsl, spr, 2, (const uint32_t *)ORIG_PTR(0x10157348));
+    SpritePostMessage(hsl, spr, 4, (const uint32_t *)ORIG_PTR(0x10157338));
 }

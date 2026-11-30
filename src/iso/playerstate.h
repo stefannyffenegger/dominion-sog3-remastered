@@ -12,4 +12,6 @@ void __cdecl object_link(uint8_t *o, uint32_t sector);
 void __cdecl bridge_link(uint32_t id, int32_t destroyed);
 void __cdecl object_sector(uint32_t k, int16_t how);
 
+int32_t __cdecl game_continues(void);
+
 #endif

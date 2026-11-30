@@ -1,6 +1,7 @@
 /* The game logic, 0x10052df4-0x10053a65: the cheat codes (IsoCheckCheatCodes). The list
  * and what is switched on are in HIDDEN_AND_UNUSED.md. Not reached by a test. */
 #include "iso_core.h"
+#include "unitcolor.h"
 #include "buildinfo.h"
 #include "buildinfo.h"
 #include "buildqueue.h"
@@ -20,7 +21,6 @@
 #define g_strcmpi ORIG(int(__cdecl *)(const char *, const char *), 0x100f5680)
 #define g_strlen ORIG(uint32_t(__cdecl *)(const char *), 0x100f5750)
 #define table_sum ORIG(uint32_t(__cdecl *)(const void *, uint32_t), 0x10112044) /* WAVEPLAY ordinal 48 */
-#define change_colour ORIG(void(__cdecl *)(uint8_t *, uint32_t, int32_t), 0x100b18a7) /* in-game colour change */
 #define MEN(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x1b97)
 #define MAT(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x1b9b)
 

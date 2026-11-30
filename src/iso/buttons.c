@@ -1,6 +1,11 @@
 /* The game logic, 0x10016aa0-0x1001782a: the action buttons of the interface
  * (IsoProcessAction) and the check state of the toggle buttons. */
 #include "iso_core.h"
+#include "netsmall.h"
+#include "netchat.h"
+#include "power.h"
+#include "structrepair.h"
+#include "groupmove.h"
 #include "groups.h"
 #include "selhandlers.h"
 #include "eject.h"
@@ -17,16 +22,11 @@
 /* not rewritten yet (names ours, provisional) */
 #define unit_locked ORIG(int(__cdecl *)(uint32_t), 0x10042ef3)
 #define unit_set_repair ORIG(void(__cdecl *)(uint32_t, uint32_t, uint32_t), 0x1005af3f)
-#define unit_auto_repair_anim ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100eea00)
 #define unit_sell ORIG(int(__cdecl *)(uint32_t, int), 0x1005ae71)
 #define unit_repair ORIG(void(__cdecl *)(uint32_t, int), 0x1005b007)
 #define unit_1005b314 ORIG(int(__cdecl *)(uint32_t, int), 0x1005b314)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
 #define net_unit_order ORIG(void(__cdecl *)(uint16_t, uint16_t, uint8_t), 0x10040706)
-#define unit_set_d6f9 ORIG(void(__cdecl *)(uint32_t, int), 0x100e8f48)
-#define unit_set_flag1a ORIG(void(__cdecl *)(uint32_t, int, uint32_t), 0x100e8d86)
-#define player_100bfc73 ORIG(void(__cdecl *)(int), 0x100bfc73)
-#define unit_100a6903 ORIG(void(__cdecl *)(uint8_t, uint16_t), 0x100a6903)
 
 #define IsoActivateSelectionMode ORIG(void(__cdecl *)(uint8_t *, int, uint32_t, uint32_t), 0x10073acc)
 #define IsoTogglePlayerColorMode ORIG(void(__cdecl *)(uint8_t *), 0x10070c3b)
@@ -286,7 +286,7 @@ void __stdcall IsoProcessAction(uint8_t *iso, int action)
         IsoSetSelectedUnitState(iso, 3000);
         break;
     case 0x1c:
-        player_100bfc73((int)player);
+        scatter_group((int)player);
         break;
     case 0x1e:
         IsoGotoCommandPoint(iso, player, 1);
@@ -297,7 +297,63 @@ void __stdcall IsoProcessAction(uint8_t *iso, int action)
         break;
     case 0x20: case 0x21: case 0x22: case 0x23:
     case 0x24: case 0x25: case 0x26: case 0x27:
-        unit_100a6903((uint8_t)(action - 0x20), I(uint16_t, ISO_FOCUS_UNIT));
+        give_to_ally((uint8_t)(action - 0x20), I(uint16_t, ISO_FOCUS_UNIT));
         break;
+    }
+}
+
+/* 0x100a6903: the local player gives ally `to` resources through its structure `id`
+ * (connected to the ally's power, `power_player_reach`): a refinery 1000 materials (the ally
+ * at most 99999), a colony (0x7c) 50 men (at most 9999); without enough the ally hears 0x23
+ * or 0x24. Both get a chat line ("Received ... from", "... transferred to"); in a network
+ * game the local player hears 0x3b, both new amounts are sent and +0xd696 is set. Not
+ * reached by a test. */
+void __cdecl give_to_ally(uint8_t to, uint16_t id)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint32_t me = I(uint32_t, 0x1b65);
+    if (!id || !u || !(1u << (to & 0x1f) & I(uint8_t, me * ISO_PLAYER_SIZE + 0x1ba0)) || !(power_player_reach(u) & 1u << (to & 0x1f)))
+        return;
+    char text[128];
+    int32_t men = 0, mat = 0, given = 0;
+    char *my_name = (char *)(g_iso + me * ISO_PLAYER_SIZE + 0x1b6d), *its_name = (char *)(g_iso + to * ISO_PLAYER_SIZE + 0x1b6d);
+    if (P(int32_t, u, 0x10) == 0x5c) {
+        if (I(int32_t, me * ISO_PLAYER_SIZE + 0x1b9b) - 1000 < 0) {
+            player_announce(to, 0x23, 1);
+        } else {
+            men = 0;
+            mat = 1000;
+            I(int32_t, to * ISO_PLAYER_SIZE + 0x1b9b) += 1000;
+            if (I(uint32_t, to * ISO_PLAYER_SIZE + 0x1b9b) > 99999)
+                I(uint32_t, to * ISO_PLAYER_SIZE + 0x1b9b) = 99999;
+            I(int32_t, me * ISO_PLAYER_SIZE + 0x1b9b) -= 1000;
+            wsprintfA(text, (const char *)ORIG_PTR(0x10154518), 1000, my_name);
+            net_chat_send(to, text, 0);
+            wsprintfA(text, (const char *)ORIG_PTR(0x10154540), 1000, its_name);
+            net_chat_send(me, text, 0);
+            given = 1;
+        }
+    } else if (P(int32_t, u, 0x10) == 0x7c) {
+        if (I(int32_t, me * ISO_PLAYER_SIZE + 0x1b97) - 0x32 < 0) {
+            player_announce(to, 0x24, 1);
+        } else {
+            men = 0x32;
+            mat = 0;
+            I(int32_t, to * ISO_PLAYER_SIZE + 0x1b97) += 0x32;
+            if (I(uint32_t, to * ISO_PLAYER_SIZE + 0x1b97) > 9999)
+                I(uint32_t, to * ISO_PLAYER_SIZE + 0x1b97) = 9999;
+            I(int32_t, me * ISO_PLAYER_SIZE + 0x1b97) -= 0x32;
+            wsprintfA(text, (const char *)ORIG_PTR(0x1015456c), 0x32, my_name);
+            net_chat_send(to, text, 0);
+            wsprintfA(text, (const char *)ORIG_PTR(0x10154590), men, its_name);
+            net_chat_send(me, text, 0);
+            given = 1;
+        }
+    }
+    if (I(int32_t, 0x175) && given) {
+        player_announce(me, 0x3b, 1);
+        net_send_player_res(to, (uint32_t)men, (uint32_t)mat, 1);
+        net_send_player_res(me, (uint32_t)men, (uint32_t)mat, 2);
+        I(uint8_t, 0xd696) = 1;
     }
 }

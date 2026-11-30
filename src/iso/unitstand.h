@@ -7,4 +7,6 @@
 void __cdecl unit_end_attack(uint32_t id, int32_t clear);
 void __cdecl unit_stop_attack(uint32_t id);
 
+int32_t __cdecl unit_stance_set(uint32_t id, int32_t want);
+
 #endif

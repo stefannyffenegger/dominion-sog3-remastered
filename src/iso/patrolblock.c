@@ -3,6 +3,8 @@
  * as in the original. */
 #include "iso_core.h"
 #include "unitrel.h"
+#include "ailists.h"
+#include "lineofsight.h"
 #include "patrolblock.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
@@ -13,7 +15,6 @@
 #define cells_between ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, uint32_t), 0x100ce796)
 #define on_map_px ORIG(int(__cdecl *)(int, int), 0x100d2a70)
 #define object_at ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t *), 0x1007883c)
-#define patrol_meets_post ORIG(void(__cdecl *)(uint8_t *, uint32_t, uint32_t, int32_t), 0x100ce61d)
 #define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
 /* two shorts packed into a dword, as the original passes a point */
@@ -92,4 +93,28 @@ int32_t __cdecl cell_of(int32_t x, int32_t y)
 {
     int tx = x, ty = y, a, b;
     return IsoVTilePos(g_iso, &tx, &ty, &a, &b);
+}
+
+/* 0x100ce61d: a patrolling unit meets a wall post: it holds (+0x1cd bit 5), keeps the spot
+ * (+0x382); a computer player's unit also notes the post (+0x386) and the post's neighbour
+ * in direction `dir` (+0x388), or else the last neighbour found in another direction. Not
+ * reached by a test. */
+void __cdecl patrol_meets_post(uint8_t *u, uint32_t spot, uint32_t post, int32_t dir)
+{
+    P(uint16_t, u, 0x1cd) |= 0x20;
+    unit_set_hold(u, 1);
+    P(uint32_t, u, 0x382) = spot;
+    if (!player_is_ai(P(uint8_t, u, 0x14)))
+        return;
+    int16_t p = (int16_t)post, d = (int16_t)dir;
+    P(int16_t, u, 0x386) = p;
+    P(int16_t, u, 0x388) = -1;
+    int16_t n = (int16_t)route_neighbour(p, d);
+    if (n >= 1) {
+        P(int16_t, u, 0x388) = n;
+        return;
+    }
+    for (int16_t k = 0; k < 8; k++)
+        if (k != d && (n = (int16_t)route_neighbour(p, k)) > 0)
+            P(int16_t, u, 0x388) = n;
 }

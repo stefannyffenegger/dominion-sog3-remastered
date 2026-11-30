@@ -5,6 +5,6 @@
 #include <stdint.h>
 
 void __cdecl sight_mark(uint8_t player, int32_t x, uint32_t y, int16_t radius, int32_t set);
-int32_t __cdecl ai_footprints(uint8_t *iso);
+int32_t __stdcall ai_footprints(uint8_t *iso);
 
 #endif

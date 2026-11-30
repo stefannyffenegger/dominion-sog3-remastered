@@ -133,3 +133,26 @@ void __cdecl ai_repair_start(uint32_t id)
     else
         bridge_repair_toggle(id, 1);
 }
+
+/* 0x100eea00: a bridge's automatic repair (+0x3e bit 1) set to `on` along its pieces from the
+ * first; switched off, a piece stops repairing (bit 0) with its icon; the repair switch is
+ * told for the clicked piece each time (as the original). Not reached by a test. */
+void __cdecl unit_auto_repair_anim(uint32_t id, uint32_t on)
+{
+    uint16_t first = bridge_first((uint16_t)id);
+    uint8_t *p = I(uint8_t **, ISO_UNITS)[first];
+    uint16_t next = P(uint16_t, p, 0xf6);
+    uint16_t k = first;
+    for (;;) {
+        P(uint32_t, p, 0x3e) = (P(uint32_t, p, 0x3e) & 0xfffffffd) | (on & 1) << 1;
+        if (!(P(uint32_t, p, 0x3e) >> 1 & 1)) {
+            P(uint32_t, p, 0x3e) &= ~1u;
+            repair_icon_set(k, P(uint32_t, p, 0x3e) >> 1 & 1, 0, 1);
+        }
+        struct_set_repair(id, P(uint32_t, p, 0x3e) & 1, P(uint32_t, p, 0x3e) >> 1 & 1);
+        if (!next || !(p = I(uint8_t **, ISO_UNITS)[next]))
+            break;
+        k = next;
+        next = P(uint16_t, p, 0xf6);
+    }
+}

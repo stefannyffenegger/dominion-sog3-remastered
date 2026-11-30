@@ -2,6 +2,12 @@
  * unit, +0xf3 how much the carrier holds, each unit's type +0xe4 the room it takes). */
 #include "iso_core.h"
 #include "sector.h"
+#include "netsmall.h"
+#include "unitorder.h"
+#include "playerinfo.h"
+#include "unitsettarget.h"
+#include "view.h"
+#include "unit.h"
 #include "carry.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
@@ -179,4 +185,46 @@ int32_t __cdecl dest_release(uint32_t unit, int32_t push_off)
     if (!first)
         formation_spot(0, 2, 0, 0, 0, 0, 0, 0, 0);
     return 1;
+}
+
+/* 0x100bdd54: unit `id` hidden (`hide`, it is carried: +0x7d set, action 0x1e, +0x10e bit
+ * 15, out of every selection, sprite hidden, its type's hide handler, out of its sector)
+ * or shown again (`hide` 0: +0xf4, its target, +0x18b, +0x183/+0x185 and +0x56 cleared,
+ * order lock and order 0, state and action 0x1e, +0x2a cleared, a redraw mark, the sprite
+ * hidden until drawn, +0x10e bit 15 off). A local unit tells the others in a network game
+ * (0xc40). Not reached by a test. */
+void __cdecl unit_carry_hide(uint32_t id, int8_t hide)
+{
+    if (I(int32_t, 0x175) && unit_is_local(id))
+        net_send_c40((uint16_t)id, (uint8_t)hide);
+#define U I(uint8_t **, ISO_UNITS)[id & 0xffff]
+    if (!hide) {
+        P(int16_t, U, 0xf4) = 0;
+        unit_set_target((uint16_t)id, 0);
+        P(int16_t, U, 0x18b) = 0;
+        P(int16_t, U, 0x183) = 0;
+        P(int16_t, U, 0x185) = 0;
+        unit_set_order_lock(id, 0);
+        unit_order(id, 0, 1, 0);
+        unit_set_state(id, 0x1e);
+        unit_set_action(id, 0x1e, 1, 0);
+        unit_set_flag_2a(U, 0);
+        if (P(uint8_t, U, 0x2d) > 1)
+            P(uint8_t, U, 0x2d) = 2;
+        P(uint32_t, U, 0x56) = 0;
+        SpriteHide(I(void *, ISO_HSL), P(void *, U, 4), 1);
+        P(uint32_t, U, 0x10e) &= ~0x8000u;
+    } else {
+        P(uint8_t, U, 0x7d) = 1;
+        unit_set_action(id, 0x1e, 1, 0);
+        P(uint32_t, U, 0x10e) |= 0x8000;
+        selection_remove(id & 0xffff, P(uint8_t, U, 0x14), 0);
+        SpriteHide(I(void *, ISO_HSL), P(void *, U, 4), 1);
+        typedef void(__cdecl * Hide)(uint32_t, int);
+        Hide h = G(Hide, 0x101545ec + P(int32_t, U, 0xc) * 0x44);
+        if (h)
+            h(id, 2);
+        unit_sector_update(id, 2, 0);
+    }
+#undef U
 }

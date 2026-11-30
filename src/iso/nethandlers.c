@@ -2,6 +2,11 @@
  * (each takes the game state, the sender and the message, and returns 1 when handled).
  * Their addresses are spread over 0x1003194c-0x10042a26. Not reached by a test. */
 #include "iso_core.h"
+#include "playerstate.h"
+#include "unitcolor.h"
+#include "unitstand.h"
+#include "carry.h"
+#include "virus.h"
 #include "flight.h"
 #include "savegame.h"
 #include "effecthit.h"
@@ -38,12 +43,7 @@
 #include "nethandlers.h"
 
 #define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define fn_100bcd2f ORIG(void(__cdecl *)(uint8_t, uint32_t), 0x100bcd2f)
-#define fn_100c6bd6 ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100c6bd6)
-#define fn_100bdd54 ORIG(void(__cdecl *)(uint32_t, int8_t), 0x100bdd54)
 #define net_delay_ticks ORIG(int32_t(__cdecl *)(void), 0x1003f390)
-#define change_colour ORIG(void(__cdecl *)(uint8_t *, uint32_t, int32_t), 0x100b18a7) /* in-game colour change */
-#define fn_100b1e8d ORIG(void(__cdecl *)(void), 0x100b1e8d)
 #define fn_100a2b0a ORIG(void(__cdecl *)(uint8_t, uint8_t), 0x100a2b0a)
 #define CS_NET ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
 #define NETF(p) I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7)
@@ -223,7 +223,7 @@ uint32_t __cdecl net_in_c59(uint8_t *iso, int32_t from, const uint8_t *m)
     (void)from;
     if (!alive(unit_of(m)))
         return 0;
-    fn_100c6bd6(HI_ID(m, 4), (m[6] == 0) + 2);
+    unit_stance_set(HI_ID(m, 4), (m[6] == 0) + 2);
     return 1;
 }
 
@@ -232,7 +232,7 @@ uint32_t __cdecl net_in_c5e(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)iso;
     (void)from;
-    fn_100bcd2f(m[4], HI_ID(m, 5));
+    engineer_use(m[4], HI_ID(m, 5));
     return 1;
 }
 
@@ -333,7 +333,7 @@ uint32_t __cdecl net_in_c40(uint8_t *iso, int32_t from, const uint8_t *m)
     P(uint16_t, u, 0x54) = P(uint16_t, m, 8);
     P(uint8_t, u, 0x79) = m[0xa];
     unit_set_order_lock(HI_ID(m, 4), m[0xb]);
-    fn_100bdd54(HI_ID(m, 4), (int8_t)m[0xc]);
+    unit_carry_hide(HI_ID(m, 4), (int8_t)m[0xc]);
     return 1;
 }
 
@@ -429,7 +429,7 @@ uint32_t __cdecl net_in_ally_accept(uint8_t *iso, int32_t from, const uint8_t *m
         player_announce(I(uint32_t, 0x1b65), 0x3e, 1);
     }
     if (I(int32_t, 0x148))
-        fn_100b1e8d();
+        game_continues();
     radar_redraw_wells();
     return 1;
 }

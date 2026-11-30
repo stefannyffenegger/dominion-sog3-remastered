@@ -282,5 +282,9 @@
 #include "savegame.h"
 #include "smallexp.h"
 #include "shutdown.h"
+#include "virus.h"
+#include "unitenter.h"
+#include "editpath.h"
+#include "mapbitmap.h"
 
 #endif

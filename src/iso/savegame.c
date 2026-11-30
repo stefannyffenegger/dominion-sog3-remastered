@@ -29,6 +29,7 @@
 #include "playerstate.h"
 #include "walls.h"
 #include "misc.h"
+#include "unitbusy.h"
 #include "savegame.h"
 
 #define FILE_H I(HMMIO, 0xe028)
@@ -817,8 +818,6 @@ int32_t __cdecl save_read_hover(const uint8_t *chunk)
     return 1;
 }
 
-#define unit_set_flag1a ORIG(void(__cdecl *)(uint32_t, int, uint32_t), 0x100e8d86)
-#define unit_show ORIG(void(__cdecl *)(uint8_t *, int32_t), 0x100f3e10)
 
 /* the parts of a saved unit copied back as they are (offset, length) */
 static const uint16_t unit_copies[][2] = {

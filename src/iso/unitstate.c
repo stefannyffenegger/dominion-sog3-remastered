@@ -1,6 +1,12 @@
 /* The game logic, 0x100d62a0-0x100d7b3d: one step of a unit's action state machine
  * (+0x196 the state being run, +0x197 the next one). */
 #include "iso_core.h"
+#include "screen.h"
+#include "commands.h"
+#include "unitface.h"
+#include "netunitmsg.h"
+#include "tilepos.h"
+#include "unitsettarget.h"
 #include "pickat.h"
 #include "netsmall.h"
 #include "unitattack.h"
@@ -45,8 +51,6 @@
 #define fn_10071766 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10071766)
 #define fn_10071d66 ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x10071d66)
 #define fn_10071f48 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10071f48)
-#define fn_100bb729 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bb729)
-#define fn_100bbaa3 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bbaa3)
 #define fn_100d979f ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, int32_t, int32_t), 0x100d979f)
 #define fn_100d9855 ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x100d9855)
 #define fn_100d9c57 ORIG(int32_t(__cdecl *)(uint32_t, int32_t *), 0x100d9c57)
@@ -339,13 +343,13 @@ void __cdecl unit_ai_state(uint32_t id)
         break;
     case 0x12:
         if (target)
-            fn_100bb729(id, tid);
+            unit_go_into_plant(id, tid);
         else
             ACT(IDLE_ACT);
         break;
     case 0x13:
         if (target)
-            fn_100bbaa3(id, tid);
+            unit_reach_plant(id, tid);
         else
             ACT(IDLE_ACT);
         break;
@@ -416,4 +420,96 @@ void __cdecl unit_ai_state(uint32_t id)
         ACT(IDLE_ACT);
         break;
     }
+}
+
+/* 0x100bb729: unit `id` heads into plant `plant` (only a local unit in a network game):
+ * when the plant is free or already its, not its player's main plant (unless +0x3e bit
+ * 27), powered (+0x42), and not a repair plant (bit 26) for kinds 0-7 and 0xc-0x17 other
+ * than 0x10-0x13: it moves to the plant's cell (a local unit; otherwise as if moved), takes
+ * the plant (+0x9a, +0x195 bit 1) and action 0x13. When it may not, it drops its target and
+ * takes action 0x1e: 0. Otherwise 1. Not reached by a test. */
+int32_t __cdecl unit_go_into_plant(uint32_t id, uint16_t plant)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff], *pl = I(uint8_t **, ISO_UNITS)[plant];
+    if (I(int32_t, 0x175) && !unit_is_local(id))
+        return 1;
+    if (P(uint16_t, pl, 0x9a) && P(uint16_t, pl, 0x9a) != (id & 0xffff))
+        return 1;
+    int32_t t = P(int32_t, u, 0xc);
+    if ((I(uint16_t, 0xd6cb + P(uint8_t, u, 0x14) * 2) == plant && !(P(uint32_t, pl, 0x3e) >> 27 & 1)) || !P(int16_t, pl, 0x42) ||
+        (((t >= 0 && t < 8) || (t > 0xb && t < 0x18)) && (t < 0x10 || t > 0x13) && (P(uint32_t, pl, 0x3e) >> 26 & 1))) {
+        unit_set_target((uint16_t)id, 0);
+        unit_set_action(id, 0x1e, 1, 0);
+        return 0;
+    }
+    int x = P(int16_t, pl, 0x52), sx, sy;
+    uint32_t y = (uint32_t)(int32_t)P(int16_t, pl, 0x54);
+    IsoSnapTilePosC(g_iso, &x, &y, &sx, &sy);
+    int32_t r = (!I(int32_t, 0x175) || unit_is_local(id)) ? unit_move_order(id, (int16_t)sx, (int16_t)sy, 2, 0, 0, 1, 0, 0, 1) : 1;
+    if (r > 0) {
+        P(uint16_t, pl, 0x9a) = (uint16_t)id;
+        P(uint8_t, u, 0x195) |= 2;
+    }
+    unit_set_action(id, 0x13, 1, 0);
+    return 1;
+}
+
+/* 0x100bbaa3: unit `id` at plant `plant`: a plant that is not its player's +0xd6f9 one,
+ * nor a pad or repair plant (+0x3e bits 27, 26), or one without power (+0x42), sends it
+ * away (no target, the plant's +0x9a cleared, action 0x1e): 0. Otherwise, when the plant is
+ * free or its and the unit is not busy (+0x113, +0x119 below 1): a unit without a state
+ * inside the plant's box goes in (+0x195 bit 1 off; unless +0x195 bit 0: facing 0 it is
+ * hidden inside, +0x9a the plant, order 0x27, sent in a network game; another facing turns
+ * it first) and one outside it is sent away; a kind 0-0xf in state '"' gets command 0. 1.
+ * Not reached by a test. */
+int32_t __cdecl unit_reach_plant(uint32_t id, uint32_t plant)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff], *pl = I(uint8_t **, ISO_UNITS)[plant & 0xffff];
+    if (!u || !pl)
+        return 0;
+    if ((!I(int16_t, 0xd6f9 + P(uint8_t, u, 0x14) * 2) && !(P(uint32_t, pl, 0x3e) >> 27 & 1) && !(P(uint32_t, pl, 0x3e) >> 26 & 1)) ||
+        !P(int16_t, pl, 0x42)) {
+        unit_set_target((uint16_t)id, 0);
+        P(uint16_t, pl, 0x9a) = 0;
+        unit_set_action(id, 0x1e, 1, 0);
+        return 0;
+    }
+    if ((P(uint16_t, pl, 0x9a) && P(uint16_t, pl, 0x9a) != (id & 0xffff)) || P(int16_t, u, 0x113) >= 1 || P(int16_t, u, 0x119) >= 1)
+        return 1;
+    if (P(uint8_t, u, 0x147)) {
+        if (P(int32_t, u, 0x10) >= 0 && P(int32_t, u, 0x10) < 0x10 && P(uint8_t, u, 0x147) == '"')
+            unit_command(id, 0, 0);
+        return 1;
+    }
+    if (!(P(uint32_t, pl, 0x3e) >> 6 & 1))
+        unit_update_bounds(plant);
+    else
+        SpriteGetBounds(I(void *, ISO_HSL), P(void *, pl, 4), (RECT *)(pl + 0xc6));
+    int16_t x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54);
+    if (x < P(int32_t, pl, 0xc6) || P(int32_t, pl, 0xce) <= x || y < P(int32_t, pl, 0xca) || P(int32_t, pl, 0xd2) <= y) {
+        P(uint16_t, pl, 0x9a) = 0;
+        unit_set_action(id, 0x1e, 1, 0);
+        return 1;
+    }
+    P(uint8_t, u, 0x195) &= 0xfd;
+    if (P(uint8_t, u, 0x195) & 1)
+        return 1;
+    P(int16_t, u, 0x70) = x;
+    P(int16_t, u, 0x72) = y;
+    P(int16_t, u, 0x18b) = 0;
+    if (!P(uint8_t, u, 0x79)) {
+        P(uint8_t, u, 0x79) = 0;
+        P(uint8_t, u, 0x7b) = 0;
+        P(uint8_t, u, 0x7a) = 0;
+        P(uint8_t, u, 0x7d) = 1;
+        P(uint32_t, u, 0x10e) |= 0x80000000;
+        P(uint16_t, u, 0x9a) = (uint16_t)plant;
+        unit_set_action(id, 0x1e, 1, 0);
+        unit_order(id, 0x27, 1, 0);
+        if (I(int32_t, 0x175))
+            net_send_order(id, 0x27, 0, 0);
+    } else {
+        unit_face(id, 0, 1, 0);
+    }
+    return 1;
 }

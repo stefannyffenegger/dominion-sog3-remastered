@@ -2,6 +2,12 @@
  * passengers (a vehicle with seats), or the survivors a structure leaves (its type's
  * list of up to four kinds and counts). */
 #include "iso_core.h"
+#include "vecscore.h"
+#include "events.h"
+#include "view.h"
+#include "playerinfo.h"
+#include "unitsettarget.h"
+#include "unitenter.h"
 #include "engineexp.h"
 #include "unitorder.h"
 #include "unitmove.h"
@@ -201,8 +207,6 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
     return rc;
 }
 
-#define unit_entry_point ORIG(void(__cdecl *)(int32_t, int16_t *, int16_t *, int16_t *), 0x100bf0c2)
-#define fn_100e83f5 ORIG(void(__cdecl *)(uint32_t), 0x100e83f5)
 
 /* 0x1005a7d3 (exported): a reinforcement unit (`IsoAddUnitC`: player, kind, a4, place,
  * facing). With `inside` it starts in plant `plant` (order and lock 0x4d, +0x10e bit 15,
@@ -220,7 +224,7 @@ uint32_t __cdecl IsoAddReinforcementC(uint8_t *iso, uint32_t player, uint32_t ki
         uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
         P(uint32_t, u, 0x10e) |= 0x8000;
         P(uint16_t, u, 0x9a) = plant;
-        fn_100e83f5(id);
+        unit_in_plant(id);
         return id;
     }
     int32_t c = I(int32_t, 0xd709) - (x < 0 ? -x : x), d = I(int32_t, 0xd71e) - (y < 0 ? -y : y);
@@ -259,4 +263,51 @@ uint32_t __cdecl IsoAddReinforcementC(uint8_t *iso, uint32_t player, uint32_t ki
     int16_t from[2] = {(int16_t)sx, (int16_t)sy}, to[2] = {(int16_t)x, (int16_t)y}, extra[2] = {a10, a11};
     unit_entry_point((int32_t)id, from, to, extra);
     return id;
+}
+
+/* 0x100e83f5: unit `id` is inside plant +0x9a: nobody targets it any more. In a plant with
+ * a virus it dies (counted once). A pad's (+0x3e bit 27) sends it out (order 0x4c, state
+ * and action 0x1a; same event group: the event counts, +0x3e bit 13). Otherwise it waits
+ * there (+0x1a3: 30, or its missing health for a repair plant, bit 26) out of the
+ * selections. Not reached by a test. */
+void __cdecl unit_in_plant(uint32_t id)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint32_t plant = P(uint16_t, u, 0x9a);
+    uint8_t *pl = I(uint8_t **, ISO_UNITS)[plant];
+    if (!pl)
+        return;
+    for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
+        uint32_t o = I(uint32_t *, 0xd67a)[i];
+        uint8_t *q = I(uint8_t **, ISO_UNITS)[o & 0xffff];
+        if (!(o & 0xffff) || !q || (o & 0xffff) == (id & 0xffff))
+            continue;
+        if (P(uint16_t, q, 0x17d) == (id & 0xffff))
+            unit_set_target((uint16_t)o, 0);
+        if (P(uint16_t, q, 0x18b) == (id & 0xffff))
+            P(uint16_t, q, 0x18b) = 0;
+    }
+    if (P(uint32_t, pl, 0x3e) >> 12 & 1) {
+        unit_kill(id & 0xffff, 0x20, 1, 0);
+        if (!(P(uint32_t, u, 0x3e) >> 30 & 1)) {
+            score_unit_killed(P(uint32_t, u, 0x10), P(uint8_t, u, 0x14), P(uint8_t, u, 0x14));
+            P(uint32_t, u, 0x3e) |= 0x40000000;
+        }
+        P(uint16_t, pl, 0x9a) = 0;
+    } else if (P(uint32_t, pl, 0x3e) >> 27 & 1) {
+        P(uint16_t, pl, 0x9a) = 0;
+        unit_order(id, 0x4c, 1, 0);
+        unit_set_state(id, 0x1a);
+        unit_set_action(id, 0x1a, 1, 0);
+        if (P(uint8_t, u, 0x2c) && P(uint8_t, u, 0x2c) == P(uint8_t, pl, 0x2c)) {
+            event_count(P(uint8_t, u, 0x2c));
+            P(uint32_t, u, 0x3e) |= 0x2000;
+        }
+    } else {
+        if (P(uint32_t, pl, 0x3e) >> 26 & 1)
+            P(int32_t, u, 0x1a3) = (int16_t)unit_max_health(u, 0) - P(int16_t, u, 0xd6);
+        else
+            P(int32_t, u, 0x1a3) = 0x1e;
+        selection_remove(id & 0xffff, P(uint8_t, u, 0x14), 0);
+    }
 }

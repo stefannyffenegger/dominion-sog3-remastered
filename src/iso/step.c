@@ -3,6 +3,7 @@
  * the turning animations 0x13/0x14 and keep no place on their cell. When the current
  * action's steps are used up the next one is chosen; then the unit takes one step. */
 #include "iso_core.h"
+#include "virus.h"
 #include "plantexit.h"
 #include "boarded.h"
 #include "intfwave.h"
@@ -20,7 +21,6 @@
 #define unit_near ORIG(int(__cdecl *)(uint32_t, int, int, int, uint32_t), 0x100d979f)
 #define cell_claim ORIG(int(__cdecl *)(uint32_t, int), 0x100be4d2)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define unit_enter_building ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x100bca4c)
 #define unit_next_waypoint ORIG(int(__cdecl *)(uint32_t, int, int, int), 0x100b5897)
 #define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
 #define unit_face ORIG(void(__cdecl *)(uint8_t *, char), 0x100a2200)

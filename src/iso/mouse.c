@@ -2,6 +2,7 @@
  * current operation and for the unit under the mouse (move, attack, enter, repair, load,
  * ...), whether a cell can take the operation, and the unit name popup's text. */
 #include "iso_core.h"
+#include "footprint.h"
 #include "unitselectable.h"
 #include "buildtick.h"
 #include "power.h"
@@ -11,7 +12,6 @@
 #define IsoTilePos ORIG(int32_t(__stdcall *)(uint8_t *, int *, int *, int *, int *), 0x100af006)
 #define unit_cargo ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t), 0x100a36d6)
 #define unit_reachable ORIG(int(__cdecl *)(uint32_t, int, int), 0x1006b633)
-#define IsoUnitCanEnter ORIG(int(__stdcall *)(uint8_t *, uint32_t), 0x100f0c6c)
 #define BF_BlastText                                                                         \
     ORIG(int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int), 0x101120b6)
 

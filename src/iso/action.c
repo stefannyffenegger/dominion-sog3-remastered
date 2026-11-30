@@ -3,6 +3,8 @@
  * entering and leaving vehicles and buildings, turning, attacking); then the unit takes
  * one step of it. */
 #include "iso_core.h"
+#include "virus.h"
+#include "eject.h"
 #include "netsmall.h"
 #include "plantexit.h"
 #include "boarded.h"
@@ -20,7 +22,6 @@
 #define cell_claim ORIG(int(__cdecl *)(uint32_t, int), 0x100be4d2)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
 #define unit_board ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10071e81)
-#define unit_enter_building ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x100bca4c)
 #define unit_remove_from_map unit_kill
 #define score_unit_lost ORIG(void(__cdecl *)(uint32_t, uint8_t, uint8_t), 0x1007e870)
 #define unit_next_waypoint ORIG(int(__cdecl *)(uint32_t, int, int, int), 0x100b5897)
@@ -39,7 +40,6 @@
     ORIG(int(__cdecl *)(int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int16_t *, int32_t *, int32_t *), \
          0x100e64f3)
 #define unit_fire_at ORIG(void(__cdecl *)(uint8_t *), 0x100dbdae)
-#define unit_dying ORIG(void(__cdecl *)(uint32_t), 0x100e83f5)
 
 #define U_FLAGS2 0x10e
 #define U_TYPEINFO 0x32
@@ -423,7 +423,7 @@ void __cdecl unit_action_tick(uint32_t id)
             if (I(int, 0x17f5) == 4)
                 unit_voice(u, 7, 0, 0);
             unit_set_anim(id, 0x4d, 1, 0);
-            unit_dying(id);
+            unit_in_plant(id);
             break;
         case 0x49:
             P(uint32_t, u, U_FLAGS2) |= 0x800000;

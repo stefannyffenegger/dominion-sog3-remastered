@@ -2,6 +2,7 @@
  * A vehicle on patrol holds a map cell (+0x368, marked with its id in bits 16-27 and bit 3)
  * and remembers where it stood the last time (+0x36c/+0x36e). */
 #include "iso_core.h"
+#include "unitmove.h"
 #include "unitrel.h"
 #include "patrolactive.h"
 #include "patrolveh.h"
@@ -18,7 +19,6 @@
 #define patrol_cell_taken ORIG(void(__cdecl *)(uint8_t *, uint32_t *), 0x100cf5a1)
 #define patrol_stop ORIG(void(__cdecl *)(uint8_t *), 0x100cf9df)
 #define unit_free_links ORIG(void(__cdecl *)(uint32_t), 0x100dd5db)
-#define vehicle_back_out ORIG(void(__cdecl *)(uint8_t *), 0x100caf40)
 #define unit_set_hold ORIG(void(__cdecl *)(uint8_t *, uint32_t), 0x100ce71f)
 #define cell_of ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100ce756)
 #define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
@@ -124,4 +124,53 @@ void __cdecl vehicles_patrol_update(void)
         P(int16_t, u, 0x36c) = P(int16_t, u, 0x52);
         P(int16_t, u, 0x36e) = P(int16_t, u, 0x54);
     }
+}
+
+/* 0x100cb194: whether cell `c` is off the map or taken by a unit that is not a bridge (and
+ * none of the flags 12, 13). Not reached by a test. */
+int32_t __cdecl cell_off_or_taken(int32_t c)
+{
+    int32_t n = I(int32_t, 0x1a98) * I(int32_t, 0x1a9c);
+    if (c < 0 || n <= c)
+        return 1;
+    uint32_t f = I(uint32_t *, 0x1934)[c];
+    return (f >> 16 & 0xfff) && !(f >> 13 & 1) && !(f >> 12 & 1) && !id_is_bridge((int16_t)(f >> 16 & 0xfff));
+}
+
+/* 0x100caf40: a stuck vehicle backs out: one step (the table 0x101590c8 by direction) in
+ * its facing, or the nearest of the directions turning away from it on either side (up to
+ * 3 steps round) whose cell is free; with none it stays. Not reached by a test. */
+void __cdecl vehicle_back_out(uint8_t *u)
+{
+    uint32_t f = P(uint8_t, u, 0x79);
+    int32_t x, y;
+#define STEP(d) do { x = G(int16_t, 0x101590c8 + (d) * 4) + P(int16_t, u, 0x52); \
+                     y = G(int16_t, 0x101590ca + (d) * 4) + P(int16_t, u, 0x54); } while (0)
+#define CELL_OF() ({ int cx = x, cy = y, a_, b_; IsoVTilePos(g_iso, &cx, &cy, &a_, &b_); })
+    STEP(f);
+    int found = 0;
+    if (cell_off_or_taken(CELL_OF()) == 1) {
+        for (int32_t k = 1; !found && k <= 3; k++) {
+            int32_t d = (int32_t)f + k;
+            if (d > 7)
+                d -= 8;
+            STEP(d);
+            if (!cell_off_or_taken(CELL_OF())) {
+                found = 1;
+                break;
+            }
+            d = (int32_t)f - k;
+            if (d < 0)
+                d += 8;
+            STEP(d);
+            if (!cell_off_or_taken(CELL_OF()))
+                found = 1;
+        }
+    } else {
+        found = 1;
+    }
+    if (found)
+        unit_move_order(((uint32_t)(uintptr_t)u & 0xffff0000) | P(uint16_t, u, 0x1cb), (int16_t)x, (int16_t)y, 1, 0, 0, 1, 0, 0, 0);
+#undef STEP
+#undef CELL_OF
 }

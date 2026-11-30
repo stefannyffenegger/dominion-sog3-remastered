@@ -1,6 +1,7 @@
 /* The game logic, 0x10020bea-0x10021667: saving a scenario (IsoSaveScenario, the map
  * editor's save): the counterpart of IsoLoadScenario in scenario.c. Not reached by a test. */
 #include "iso_core.h"
+#include "pathtable.h"
 #include "sdlsave.h"
 #include "scensave.h"
 
@@ -8,7 +9,6 @@
 #define g_strncpy ORIG(char *(__cdecl *)(char *, const char *, uint32_t), 0x100f5430)
 #define g_memset ORIG(void *(__cdecl *)(void *, int, uint32_t), 0x100f4c10)
 #define table_sum ORIG(uint32_t(__cdecl *)(const void *, uint32_t), 0x10112044) /* WAVEPLAY ordinal 48 */
-#define choke_prepare ORIG(int32_t(__cdecl *)(void), 0x100981ec)
 #define choke_free ORIG(void(__cdecl *)(void), 0x100986d3)
 
 /* the AI's choke points (I(0xe113)), as in scenario.c */

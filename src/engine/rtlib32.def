@@ -60,6 +60,7 @@ EXPORTS
     RtRegisterCursorSprite
     RtSetScrollBox
     SpriteGetScrollPos@8
+    SpriteGetComposeBuffer@4
     SpriteScroll@16
     SpriteShow@16
     SpriteAnimate@4

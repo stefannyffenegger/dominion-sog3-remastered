@@ -404,3 +404,189 @@ int32_t __cdecl cells_close(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
     long double d = crt_sqrt_((double)(ty * fy + (long double)dx * dx));
     return d < (long double)G(float, 0x10113258);
 }
+
+/* 0x100c9836: whether a cell is closed to the path table's search: off the map's inner
+ * part, blocked (bit 0) or in a link's band (bit 28). Not reached by a test. */
+int32_t __cdecl band_blocked(int32_t cell, int32_t col, int32_t row)
+{
+    if (col < 1 || I(int32_t, 0x1a9c) <= col || row < 1 || I(int32_t, 0x1a98) <= row)
+        return 1;
+    uint32_t m = I(uint32_t *, 0x1934)[cell];
+    return (m & 1) || (m >> 28 & 1);
+}
+
+static int32_t band_fail(int32_t code)
+{
+    I(int32_t, 0x1b59) = code;
+    return code;
+}
+
+/* Puts the current cell (0x1017e408/40c) on the open list with its cost */
+static void band_open(int32_t at, int32_t scx, int32_t scy, int32_t slot)
+{
+    int16_t *rec = OPEN + slot * 5;
+    if (slot == NOPEN) {
+        rec[2] = (int16_t)CX;
+        rec[3] = (int16_t)CY;
+        rec[0] = (int16_t)((CX - CY) >> 1);
+        rec[1] = (int16_t)(CY + CX);
+        rec[4] = (int16_t)DIR;
+    }
+    int32_t cost = pf_cost(CX, CY, scx, scy);
+    OPEN_COST[slot] = (uint16_t)(GRID[at] + (int16_t)cost);
+    if (slot == NOPEN)
+        NOPEN++;
+}
+
+/* 0x100c8a5f: the path table builder's search for a way from (x0, y0) to (x1, y1) around
+ * blocked cells and other links' bands, like `path_find` (no unit; a cheaper cell found
+ * later lowers a visited one's cost; the costs from 0x10158d78), turned into waypoint
+ * vectors, the first in *head. The number of waypoints; -10 without the buffers, -0x32 on
+ * the same cell, -0x1e without a way, -0x14 when too long or out of vectors, -0x28
+ * without `head`, -0x3c for a cell out of range (also kept at iso+0x1b59). Not reached by
+ * a test. */
+int32_t __cdecl path_find_band(int32_t x0, uint32_t y0, int32_t x1, uint32_t y1, int16_t *head)
+{
+    int32_t st[2], gt[2], tx, ty, wx, wy, i, n, dir = 0, last = 0;
+    if (!G(void *, 0x1017e414) || !G(void *, 0x1017e3f8) || !G(void *, 0x1017e400))
+        return band_fail(-10);
+    tx = x1;
+    ty = (int32_t)y1;
+    int32_t goal_cell = IsoVTilePos(g_iso, &tx, &ty, &wx, &wy);
+    gt[0] = tx;
+    gt[1] = ty;
+    tx = x0;
+    ty = (int32_t)y0;
+    IsoVTilePos(g_iso, &tx, &ty, &wx, &wy);
+    st[0] = tx;
+    st[1] = ty;
+    if (st[0] == gt[0] && gt[1] == st[1])
+        return band_fail(-0x32);
+    if (band_blocked(goal_cell, gt[0], gt[1]))
+        pf_goal_near(st, gt);
+    int32_t gcx = pf_rotate(gt[0], gt[1]), gcy = (gt[1] >> 1) - gt[0];
+    int32_t scx = pf_rotate(st[0], st[1]), scy = (st[1] >> 1) - st[0];
+    memset(GRID, 0xff, I(int32_t, 0x17fa) * I(int32_t, 0x17fe) * 2);
+    memset(OPEN, 0, 20000);
+    memset(OPEN_COST, 0xff, 4000);
+    NOPEN = 1;
+    OPEN[0] = (int16_t)gt[0];
+    OPEN[1] = (int16_t)gt[1];
+    OPEN[2] = (int16_t)gcx;
+    OPEN[3] = (int16_t)gcy;
+    OPEN_COST[0] = (uint16_t)pf_cost(gcx, gcy, scx, scy);
+    GRID[I(int32_t, 0x17fe) * gt[1] + gt[0]] = 0;
+    int32_t stuck = 0;
+    FOUND = 0;
+    while (!FOUND && stuck != 1) {
+        if (NOPEN > 1999)
+            return band_fail(-0x14);
+        BEST = 0;
+        for (i = 0; i < NOPEN - 1; i++)
+            if (OPEN_COST[i] < OPEN_COST[BEST])
+                BEST = i;
+        int32_t cx = OPEN[BEST * 5 + 2], cy = OPEN[BEST * 5 + 3];
+        int16_t *lastrec = OPEN + (NOPEN - 1) * 5, *best = OPEN + BEST * 5;
+        for (i = 0; i < 5; i++)
+            best[i] = lastrec[i];
+        OPEN_COST[BEST] = OPEN_COST[NOPEN - 1];
+        NOPEN--;
+        DIR = 5;
+        CY = cy - 1;
+        CX = cx - 1;
+        for (i = 0; i < 8; i++) {
+            int32_t cell = ((CY + CX) << SHIFT) + ((CX - CY) >> 1);
+            if (!band_blocked(cell, (CX - CY) >> 1, CY + CX)) {
+                int32_t at = ((CY + CX) << (SHIFT + 1)) + ((CX - CY) >> 1);
+                if (at < 0)
+                    return band_fail(-0x3c);
+                if (GRID[at] == 0xffff) {
+                    GRID[at] = (uint16_t)(GRID[((cx + cy) << (SHIFT + 1)) + ((cx - cy) >> 1)] + G(int32_t, 0x10158d78 + DIR * 4));
+                    band_open(at, scx, scy, NOPEN);
+                } else if (!band_blocked(((cx + cy) << SHIFT) + ((cx - cy) >> 1), (cx - cy) >> 1, cx + cy)) {
+                    int32_t from = ((cx + cy) << (SHIFT + 1)) + ((cx - cy) >> 1);
+                    if (from < 0)
+                        return band_fail(-0x3c);
+                    uint16_t c = (uint16_t)(GRID[from] + G(int32_t, 0x10158d78 + DIR * 4));
+                    if (c < GRID[at]) {
+                        GRID[at] = c;
+                        int32_t k;
+                        for (k = 0; k < NOPEN; k++)
+                            if (OPEN[k * 5 + 2] == CX && OPEN[k * 5 + 3] == CY)
+                                break;
+                        band_open(at, scx, scy, k < NOPEN ? k : NOPEN);
+                    }
+                }
+            }
+            if (CX == scx && CY == scy) {
+                FOUND = 1;
+                break;
+            }
+            pf_step();
+        }
+        if (!NOPEN)
+            stuck = 1;
+    }
+    if (FOUND != 1)
+        return band_fail(-0x1e);
+    n = 0;
+    int32_t cx = scx, cy = scy;
+    while ((cx != gcx || gcy != cy) && n < 2000) {
+        CX = cx;
+        int32_t bx = cx, by = cy;
+        uint16_t low = 0xffff;
+        DIR = 6;
+        CY = cy - 1;
+        for (i = 0; i < 8; i++) {
+            int32_t col = (CX - CY) >> 1, row = CY + CX;
+            if (col > 0 && col < I(int32_t, 0x1a9c) - 1 && row > 0 && row < I(int32_t, 0x1a98) - 1) {
+                int32_t at = (row << (SHIFT + 1)) + col;
+                if (GRID[at] < low) {
+                    low = GRID[at];
+                    bx = CX;
+                    by = CY;
+                    dir = DIR;
+                }
+            }
+            pf_step();
+        }
+        CX = bx;
+        CY = by;
+        cx = bx;
+        cy = by;
+        DIRS[n] = G(int32_t, 0x10158c88 + dir * 4);
+        n++;
+    }
+    if (!head)
+        return band_fail(-0x28);
+    cx = x0 + (I(int32_t, 0xd6f1) >> 1);
+    cy = (int32_t)y0 + (I(int32_t, 0xd6f5) >> 1);
+    for (i = 0; i < n; i++) {
+        int32_t d = DIRS[i] < 7 ? DIRS[i] + 1 : 0;
+        cx += G(int32_t, 0x10158ca8 + d * 8);
+        cy += G(int32_t, 0x10158cac + d * 8);
+        P(int16_t, STEPS + i * 0x12, 4) = (int16_t)(cx - (I(int32_t, 0xd6f1) >> 1));
+        P(int16_t, STEPS + i * 0x12, 6) = (int16_t)(cy - (I(int32_t, 0xd6f5) >> 1));
+        P(uint8_t, STEPS + i * 0x12, 9) = (uint8_t)d;
+    }
+    if (n == 2000)
+        return band_fail(-0x14);
+    int32_t made = 0;
+    for (i = 0; i < n; i++) {
+        if (P(uint8_t, STEPS + (i + 1) * 0x12, 9) == P(uint8_t, STEPS + i * 0x12, 9) && i != n - 1)
+            continue;
+        int32_t k = vector_new(0, 0);
+        if (k < 0)
+            return band_fail(-0x14);
+        P(int16_t, VEC(k), 4) = P(int16_t, STEPS + i * 0x12, 4);
+        P(int16_t, VEC(k), 6) = P(int16_t, STEPS + i * 0x12, 6);
+        P(uint8_t, VEC(k), 9) = P(uint8_t, STEPS + i * 0x12, 9);
+        if (!made)
+            *head = (int16_t)k;
+        else
+            P(int16_t, VEC(last), 0xe) = (int16_t)k;
+        last = k;
+        made++;
+    }
+    return made;
+}

@@ -13,4 +13,6 @@ void __stdcall IsoEnableAmbientsC(uint8_t *iso, uint32_t unused, uint32_t on);
 uint32_t __stdcall IsoAddUnitC(uint8_t *iso, uint32_t player, uint32_t kind, uint32_t a4, int32_t a5, uint32_t a6,
                                uint32_t a7, int32_t a8, uint32_t a9, uint32_t flags);
 
+void __cdecl markers_show(uint32_t show);
+
 #endif

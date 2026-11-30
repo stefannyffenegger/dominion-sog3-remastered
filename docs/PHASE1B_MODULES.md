@@ -1519,7 +1519,7 @@ Checked (parts 291-321): the 2-player matches stay within the earlier baselines 
 Checked (parts 322-337, the ones a test reaches being 322-329): the 2-player matches stay within the earlier baselines, except one fight run's position gap of 87 (baseline up to 84). Single player came out at 847 three times, but an all-original run made right after also splits from the saved original runs at 847 (and the base test's live original runs split from each other at 843-847), so the saved runs no longer match this machine (TESTING.md).
 
 ### From part 330 on: functions no test reaches
-Every function a test reaches is ours from part 329 on. The rest are ported in address order without a test to check them, so that the original ISO.R32 can go (the user's decision of 2026-11-29). Each part below that is not reached by a test says so; when later scenarios reach one, its part is the place to check first, and `DOMINION_ISO_ORIGINAL` can still switch any of them back to the original. `tools/iso/needed.py` lists the unported functions the game still needs (exported, named by our code, referenced by address in the original, called by the C library, or called by another needed one); `--dead` lists the rest, which nothing can run any more and which are not ported (see the list at the end of this file).
+Every function a test reaches is ours from part 329 on. The rest are ported in address order without a test to check them, so that the original ISO.R32 can go (the user's decision of 2026-11-29). Each part below that is not reached by a test says so; when later scenarios reach one, its part is the place to check first, and `DOMINION_ISO_ORIGINAL` can still switch any of them back to the original. `tools/iso/needed.py` lists the unported functions the game still needs (exported, named by our code, referenced by address in the original, called by the C library, or called by another needed one); `--dead` lists the rest, which nothing can run any more and which are not ported (see the list at the end of this file). `tools/iso/convcheck.py` checks every `ORIG` macro and ported function against the original's calling convention (part 447).
 
 ### Part 330: an empty export, the unit at a place (`mapedit.c`, `sdlexec.c`, 2 functions, 0x1001d225 and 0x10028549). Not reached by a test.
 * **`IsoClearScreenC` (0x1001d225, exported):** does nothing and returns 0. The old note that it was too short to hook was wrong: the hook needs 5 bytes and it has 20.
@@ -2039,6 +2039,103 @@ The original keeps a sender and a receiver per order (table 0x10136610) and per 
 
 ### Part 434: three helpers (`patrolsoldier.c`, `vehstate.c`, `footprint.c`). Not reached by a test.
 * `way_entry_compare` (0x100cb254, the qsort comparator for stuck soldiers) and `vehicle_burst_step` (0x100d96f6, counting a burst's shots and playing its sound on the first) are new. So is `wall_unlink_at` (0x100f40e2), which removes the wall segment through a cell.
+
+### Part 435: viruses (new `virus.c`, 3 functions). Not reached by a test.
+* `engineer_use` (0x100bcd2f, network message 0xc5e) covers an engineer at a structure. It cures or repairs its own or an ally's; it captures an enemy's that has no power or already carries a virus; and it infects the rest.
+* `virus_implant` (0x100bcfde): what a virus does depends on the kind of structure. A wall post drops its links; a radar fogs its owner's map; kinds 0x6c, 0x80 and 0x84 set timers that hit the owner's buildings.
+* `IsoInstantVirusC` (0x100f39ac) is the developers' instant infect/cure.
+
+### Part 436: a carried unit hidden or shown (`carry.c`, `unit_carry_hide`, 0x100bdd54; network message 0xc40). Not reached by a test.
+* Hiding takes the unit out of selections and its sector and hides its sprite; showing clears its orders and targets and takes state and action 0x1e. A local unit tells the others.
+
+### Part 437: a unit entering from the map's edge (new `unitenter.c`, `unit_entry_point`, `entry_cell_taken`, 0x100bf0c2, 0x100beffa). Not reached by a test.
+* A reinforcement or script unit is placed outside the map facing its entry point. When that cell is taken, the entry point moves sideways (by 32/64 or 64/128 by facing). The unit gets a three-vector path in and on to its destination. `IsoAddReinforcementC` and the scripts' `sdlexec.c` now call it directly.
+
+### Part 438: the scatter order (`groupmove.c`, 4 functions from 0x100bfc73). Not reached by a test.
+* `scatter_group` (0x100bfc73, a button): every selected unit that can move runs away from the group's middle, turned 45° or 315° by its id's parity, and goes nearer when that spot or the way is blocked. A unit right at the middle picks one of four directions at random, after the original reseeds the shared random numbers from the clock. That reseed is kept; it makes the order's outcome depend on the time. Helpers: `scatter_can_move`, `clamp_to_map`, `scatter_way_free`.
+
+### Part 439: a unit's stance; a patrol meeting a wall post (`unitstand.c`, `patrolblock.c`). Not reached by a test.
+* `unit_stance_set` (0x100c6bd6, network message 0xc59): stance changes, told to the others by a local unit. `patrol_meets_post` (0x100ce61d): a patrolling unit holds at a wall post; a computer player's unit notes the post's neighbour to go round.
+
+### Part 440: a stuck vehicle backs out (`patrolveh.c`, `vehicle_back_out`, `cell_off_or_taken`, 0x100caf40, 0x100cb194). Not reached by a test.
+* One step in its facing, or the nearest free direction up to three steps round on either side; with none free it stays.
+
+### Part 441: a wall across a patrol's way (`patrolcell.c`, `wall_post_ahead`, 0x100cf7cf). Not reached by a test.
+* Whether the wall segment between two posts crosses the line across a patrolling unit's facing, in the original's float steps.
+
+### Part 442: a pad's flag and the local player's chosen aircraft (`mainplant.c`, `unit_set_flag1a`, `unit_set_d6f9`, 0x100e8d86, 0x100e8f48; network messages 0xc5f and 0xc3d). Not reached by a test.
+
+### Part 443: a bridge's automatic repair; structure markers (`structrepair.c`, `engineexp.c`). Not reached by a test.
+* `unit_auto_repair_anim` (0x100eea00) sets the automatic repair along a bridge's pieces, telling the clicked piece's repair switch each time, as the original does. `markers_show` (0x100f3b0d) shows or hides every structure's marker object.
+
+### Part 444: a structure's blinking busy icon (`unitbusy.c`, `unit_show`, 0x100f3e10). Not reached by a test.
+
+### Part 445: a unit inside a plant (`eject.c`, `unit_in_plant`, 0x100e83f5; `action.c` called it `unit_dying`). Not reached by a test.
+* Nobody targets the unit any more. In a plant with a virus it dies. A pad sends it out again (order 0x4c, state and action 0x1a). Otherwise it waits inside, for 30 ticks or, in a repair plant, its missing health, out of the selections.
+
+### Part 446: a transpad setting down (`footprint.c`, `IsoUnitCanEnter`, `transpad_land`, 0x100f0c6c, 0x100c6737). Not reached by a test.
+* `IsoUnitCanEnter` checks that a transpad's footprint is inside the map ("Transpad base is obstructed") and that every cell in it is free. `mouse.c` and `popup.c` now call it directly. `transpad_land`, a table handler, sets the transpad down when it can.
+
+### Part 447: the in-game colour change; two calling-convention fixes (`unitcolor.c`, `aifoot.c`). Not reached by a test.
+* `change_colour` (0x100b18a7, the original's IsoInGameChangeColor) sets a player's colour and recolours its objects. A negative colour picks one by alliance; -1 picks 3 unless the colour is 3 already.
+* **Fixes:** the original pops its arguments (`ret 0xc`, stdcall), but our callers (`cheats.c`, `nethandlers.c` and the colour mode toggle of part 403) had declared it cdecl, which leaves the stack 12 bytes off after each call. `ai_footprints` (part 371) had the same mistake the other way round: the original is stdcall (`ret 4`), ours was cdecl. An audit of every `ORIG` macro and every `PORTED` function against the original's `ret` found no other mismatch.
+
+### Part 448: an engineer unit at a structure (`virus.c`, `unit_enter_building`, 0x100bca4c). Not reached by a test.
+* The same as `engineer_use` (part 435), done by an engineer unit: friendly means its own player's or its player's ally's, and the virus goes in through the unit. The two now share their code.
+
+### Part 449: a unit heading into a plant (`unitstate.c`, `unit_go_into_plant`, 0x100bb729). Not reached by a test.
+* When the plant is free (or already the unit's), powered, not its player's main plant, and not a repair plant for kinds that may not use one, the unit moves to it and takes it (+0x9a, action 0x13). Otherwise it drops its target.
+
+### Part 450: a unit reaching a plant (`unitstate.c`, `unit_reach_plant`, 0x100bbaa3). Not reached by a test.
+* A unit inside a usable plant's box goes in (order 0x27, sent in a network game), after turning to facing 0 if needed. A plant it may not use sends it away.
+
+### Part 451: whether a network game goes on (`playerstate.c`, `game_continues`, 0x100b1e8d). Not reached by a test.
+* After an alliance changes: when all players still in are allied, the game ends. The local player wins when +0x1b69 is 1, the others are told they are out, and +0x164 is set.
+
+### Part 452: giving resources to an ally (`buttons.c`, `give_to_ally`, 0x100a6903). Not reached by a test.
+* Through a structure connected to the ally's power: a refinery gives 1000 materials, a colony 50 men, each capped at the ally's maximum. Both players get a chat line, and in a network game the new amounts are sent.
+
+### Part 453: a patrol re-joining its path (`pathstart.c`, `patrol_check`, 0x100b31e0). Not reached by a test.
+* When the patrol's re-join vector (+0x370) is on its path, the vectors after it are freed, lowering their cells' occupancy. A copy of it is then put in before the path's last vector ("NO NEW VECTORS" and -20 when none is free).
+
+### Part 454: a unit picking a target after its path failed (`unitscan.c`, `ai_path_failed`, 0x100daa82). Not reached by a test.
+* Like `unit_scan_group` (0x100da582), it looks around a given point: the 9 sectors there, plus the ring further out for long-range weapons. A gate is taken at once (it only ends that sector's list); otherwise the unit with the least health. Without a pick it falls back to two given units.
+
+### Part 455: removing a path table link; the region view (`pathtable.c`, `path_link_remove`, `sector_remove_pair`, `PATH_NextRegionC`, 0x1009995c, 0x10099feb, 0x1009a03d). Not reached by a test.
+* The link's entry leaves its area or sector lists and its neighbours' lists. The original carries on with a null entry when no link is found; that case is skipped here.
+
+### Part 456: a structure's sprite update (`structshow.c`, `structure_draw`, 0x100f1eb2, a draw handler). Not reached by a test.
+* Sets the level, frames (working frames by turret facing), place and the shared draw message (overlay, health bar frame, owner mark, debug mark) of a structure.
+
+### Part 457: whether a bridge can be placed (`bridgeadd.c`, `IsoCheckBridgeFootprint`, 0x100f1079, exported, stdcall). Not reached by a test.
+* The footprint must be inside the map, seen and free. From its edge cells, the way across must reach water and then three free cells within 24, with no structure or wall in the way. With power, the site must be in reach of the player's power. The result is the length of the way in the direction found.
+* **Fix:** the computer player's site test passes no direction pointer, which the original writes to (address 0, a crash) once a site passes its cell tests; our version writes to a local instead (HIDDEN_AND_UNUSED.md).
+
+### Part 458: the map editor's path editing (`editpath.c`, new; 0x1009a882-0x1009c5c0). Not reached by a test.
+* Key segments: added, set, deleted, hit-tested (box plus distance to the line), picked, dragged, dropped (too short ones are deleted), and drawn with a clipped Bresenham line into the view and on the radar. Also the exported `EDITPATH_BeginEditMode`, `EDITPATH_DeleteAllSelectedKeySegments` and `EDITPATH_DrawKeyPointSegmentsOnRadar`.
+* The clip measures its y moves from the rectangle's bottom and its x moves from the left edge; the results are the same as from the point itself, but in 16 bits, as in the original. The radar drawing reads the scroll position and never uses it.
+* `SpriteGetComposeBuffer` was added to the engine's import list (`src/engine/rtlib32.def`).
+
+### Part 459: building the path table for a saved scenario (`pathtable.c`, `pathfind.c`; 0x100962f0-0x100981ec, 0x10098f27, 0x1009984b, 0x100c8a5f, 0x100c9836). Not reached by a test.
+* `choke_prepare` (0x100981ec) runs the build steps in order:
+  * mark each link's band of cells (`path_mark_link`, three cells wide along the segment);
+  * link each pair of key segments that a way connects (`path_link_all`). The way is found by `path_find_band`, the editor's version of `path_find`: it has no unit, a cheaper cell found later lowers a visited cell's cost, and it uses the cost table at 0x10158d78. The length of the way is kept;
+  * find where each link meets open ground (`path_link_ends`), and the cells it crosses (`path_link_cells`);
+  * flood-fill the open ground into regions and note the links next to each one (`region_fill` with its scanline stack, then `path_regions`).
+* `path_error` is the original's message box for errors. It also builds a "File: … Line: …" text that it never shows.
+* **Changed:** the original flood fill keeps going through cells outside the table and writes there; the port ends the run at such a cell. The original's scan of a link's cells also never stops early.
+
+### Part 460: the map saved as a bitmap (`mapbitmap.c`, new; `IsoMap2Bitmap`, 0x100eacd0, exported; `bitmap_save`, 0x100eb1b4). Not reached by a test.
+* The map is drawn screen by screen and copied from the screen DC into one bitmap, which is shrunk by 2, 4 and so on when Windows cannot make it that big. It is then written to the first free `DomMap<n>.BMP`.
+* The original's oddities are kept:
+  * the pixels are fetched right after the 40-byte header, over the colour table, and the file header says they start at 0x36;
+  * the palette handling selects the view DC's old palette everywhere and deletes it at the end;
+  * neither the new palette nor the buffers are freed;
+  * `DeleteDC` is called on the screen DC.
+
+### Every needed ISO function is ported (as of part 460)
+* `tools/iso/needed.py` lists one function left: 0x10060cfd. It stores the module handle (0x1017c580) and is called by the original DLL's C start-up code, which runs before our hooks are installed, so a hook cannot replace it. It goes away with step 3a, when the globals move into our binary.
+* The other 180 unported functions are dead: nothing calls them, no table points to them and nothing exports them.
 
 ### Open items (as of part 223)
 * **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.

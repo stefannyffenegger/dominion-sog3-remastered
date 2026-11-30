@@ -12,4 +12,7 @@ int32_t __cdecl pathfind_free(void);
 
 int32_t __cdecl cells_close(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
 
+int32_t __cdecl band_blocked(int32_t cell, int32_t col, int32_t row);
+int32_t __cdecl path_find_band(int32_t x0, uint32_t y0, int32_t x1, uint32_t y1, int16_t *head);
+
 #endif

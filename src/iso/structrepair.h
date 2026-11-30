@@ -12,4 +12,6 @@ void __cdecl bridge_repair_toggle(uint32_t id, int32_t on);
 void __cdecl ai_repair_stop(uint32_t id);
 void __cdecl ai_repair_start(uint32_t id);
 
+void __cdecl unit_auto_repair_anim(uint32_t id, uint32_t on);
+
 #endif

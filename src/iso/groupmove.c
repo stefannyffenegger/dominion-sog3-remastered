@@ -11,6 +11,12 @@
 #include "unitorder.h"
 #include "tilepos.h"
 #include "unitai.h"
+#include "pickat.h"
+#include "unitstand.h"
+#include "vecscore.h"
+#include "aim.h"
+#include "spot.h"
+#include "unitmove.h"
 #include "groupmove.h"
 
 #define SEL(p) I(uint16_t *, 0x193c + (p) * 4)
@@ -176,4 +182,110 @@ void __cdecl group_move(int32_t player, int32_t x, uint32_t y, uint32_t a4, uint
     }
     if (!first)
         path_group(0, 2, 0, 0, 0, 0, 0, 0, 0);
+}
+
+#define crt_time_ ORIG(int32_t(__cdecl *)(int32_t *), 0x100f4df0)
+#define crt_srand_ ORIG(void(__cdecl *)(uint32_t), 0x100f4d60)
+#define crt_rand_ ORIG(int32_t(__cdecl *)(void), 0x100f4d80)
+
+/* 0x100c009b: whether a unit can take part in a scatter: it may move (+0x78), is not stopped
+ * by an EMP (+0x10e bit 12), carried (+0x3e bit 25), busy (+0x10e bits 4, 5), of kinds
+ * 0x30-0x37, digging ('F', 'G') or in state ';'. Not reached by a test. */
+int32_t __cdecl scatter_can_move(uint8_t *u)
+{
+    if (!u || !P(int32_t, P(uint8_t *, u, 0x32), 0x78) || (P(uint32_t, u, 0x10e) >> 12 & 1) || (P(uint32_t, u, 0x3e) >> 25 & 1) ||
+        (P(uint32_t, u, 0x10e) >> 4 & 1) || (P(uint32_t, u, 0x10e) >> 5 & 1) || (P(int32_t, u, 0x10) > 0x2f && P(int32_t, u, 0x10) < 0x38) ||
+        P(uint8_t, u, 0x147) == 'F' || P(uint8_t, u, 0x147) == 'G' || P(uint8_t, u, 0x196) == ';')
+        return 0;
+    return 1;
+}
+
+/* 0x100c0174: a point kept inside the map (32 by 16 in from its edges). Not reached by a
+ * test. */
+void __cdecl clamp_to_map(int32_t *x, int32_t *y)
+{
+    int32_t x0 = 0x20 - I(int32_t, 0xd709), y0 = 0x10 - I(int32_t, 0xd71e), x1 = I(int32_t, 0xd709) - 0x20, y1 = I(int32_t, 0xd71e) - 0x10;
+    if (*x < x0)
+        *x = x0;
+    if (x1 < *x)
+        *x = x1;
+    if (*y < y0)
+        *y = y0;
+    if (y1 < *y)
+        *y = y1;
+}
+
+/* the cell of (x + dir * k, y + dir * k) blocked (bit 0) */
+static int scatter_blocked(int32_t x, int32_t y, const float *dir, float k)
+{
+    int cx = (int16_t)(int32_t)((long double)dir[0] * k) + x, cy = (int16_t)(int32_t)((long double)dir[1] * k) + y, a, b;
+    return I(uint32_t *, 0x1934)[IsoVTilePos(g_iso, &cx, &cy, &a, &b)] & 1;
+}
+
+/* 0x100c0227: whether the way out along `dir` is free at both distances 0x10113244 and
+ * 0x1011323c. Not reached by a test. */
+int32_t __cdecl scatter_way_free(int32_t x, int32_t y, const float *dir)
+{
+    if (scatter_blocked(x, y, dir, G(float, 0x10113244)))
+        return 0;
+    return !scatter_blocked(x, y, dir, G(float, 0x1011323c));
+}
+
+/* 0x100bfc73: the scatter order: each unit of the local player's selection that can move
+ * (stopping its escort, +0x1ab, and its attack) runs from the group's middle along the way
+ * away from it (a random one, seeded by the time, for a unit right at the middle), turned
+ * 45 or 315 degrees by its id's parity: 0x10113238 far, or 0x1011323c when that spot or way
+ * is not free; to a free spot near it (the first unit's way differently), a move order. Not
+ * reached by a test. */
+void __cdecl scatter_group(int32_t player)
+{
+    int32_t mx, my;
+    if (!group_middle(&mx, &my, player, 1))
+        return;
+    int first = 1;
+    int16_t k = 0;
+    for (int32_t i = 0; i < I(int32_t, 0x1b23 + player * 4); i++) {
+        int16_t id = I(int16_t *, 0x193c + I(int32_t, 0x1b65) * 4)[i];
+        if (id <= 0)
+            continue;
+        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        if (!scatter_can_move(u))
+            continue;
+        P(uint32_t, u, 0x10e) &= 0xfdfffffb;
+        P(uint16_t, u, 0x193) &= 0xfff3;
+        uint8_t *g = I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x1ab)];
+        if (g)
+            P(uint16_t, g, 0x193) &= 0xfffd;
+        P(int16_t, u, 0x1ab) = 0;
+        unit_end_attack((uint32_t)(uint16_t)id, 1);
+        float dir[2] = {0, 0};
+        if (P(int16_t, u, 0x52) == (int16_t)mx && P(int16_t, u, 0x54) == (int16_t)my) {
+            crt_srand_((uint32_t)crt_time_(0));
+            static const float way[4][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+            int32_t r = crt_rand_() % 4;
+            dir[0] = way[r][0];
+            dir[1] = way[r][1];
+        } else {
+            float a[2] = {(float)mx, (float)my}, b[2] = {(float)P(int16_t, u, 0x52), (float)P(int16_t, u, 0x54)};
+            vec_direction(a, b, dir);
+        }
+        vec_rotate(dir, (id & 1) ? 45.0f : 315.0f);
+        int32_t x = (int16_t)(int32_t)((long double)dir[0] * G(float, 0x10113238)) + P(int16_t, u, 0x52);
+        int32_t y = (int16_t)(int32_t)((long double)dir[1] * G(float, 0x10113238)) + P(int16_t, u, 0x54);
+        int32_t cell;
+        clamp_to_map(&x, &y);
+        P(int16_t, u, 0x74) = (int16_t)x;
+        P(int16_t, u, 0x76) = (int16_t)y;
+        if (!formation_spot((uint32_t)(uint16_t)id, !first, 0, 0, &x, &y, &cell, 0, 0) ||
+            !scatter_way_free(P(int16_t, u, 0x52), P(int16_t, u, 0x54), dir)) {
+            x = (int16_t)(int32_t)((long double)dir[0] * G(float, 0x1011323c)) + P(int16_t, u, 0x52);
+            y = (int16_t)(int32_t)((long double)dir[1] * G(float, 0x1011323c)) + P(int16_t, u, 0x54);
+            clamp_to_map(&x, &y);
+            formation_spot((uint32_t)(uint16_t)id, !first, 0, 0, &x, &y, &cell, 0, 0);
+        }
+        first = 0;
+        unit_move_order((uint32_t)(uint16_t)id, (int16_t)x, (int16_t)y, 1, (uint32_t)k, 0, 0, 0, 0, 1);
+        k++;
+    }
+    formation_spot(0, 2, 0, 0, 0, 0, 0, 0, 0);
 }
