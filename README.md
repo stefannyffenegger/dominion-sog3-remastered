@@ -18,9 +18,9 @@ The original game consists of `dominion.exe`, an engine (`Rtlib32.dll`, the "7th
 | `NETPLAY.R32` | multiplayer | **ours** (TCP/IP, no DirectPlay needed) |
 | `Rtlib32.dll` | the engine: scripts, sprites, display, input, sound | **ours**, completely |
 | `ISO.R32` | the game logic: units, AI, combat, interface | **ours**: none of the original's code runs; its data (the game's tables and texts) is read from the original file, as `ISO_orig.dll` |
-| `dominion.exe` | the launcher | original |
+| `dominion.exe` | the launcher | **ours** |
 
-Until our own executable exists, the game runs under Wine (Linux) with our modules dropped into an installed copy. Next steps: our own executable on SDL3 (native on Windows and Linux, no Wine), then 64-bit, and installers for both. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the status and the plans.
+No original code runs any more; the original files are read as data, and the game still runs under Wine (Linux) with our files dropped into an installed copy. Next steps: SDL3 under our code (native on Windows and Linux, no Wine), then 64-bit, and installers for both. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the status and the plans.
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
 
