@@ -17,6 +17,9 @@ EXPORTS
     ResLoadResource@12
     RtSetTileBackground
     RtGetGameInfo
+    RtStartup
+    RtFree
+    RtService
     RtGetHSL
     RtGetResource
     RtGetString

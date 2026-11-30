@@ -1,0 +1,69 @@
+# Step 3b: our own executable, and the game without Windows
+
+After step 3a (v0.9.0) every module is ours, but two things still tie the game to Windows and Wine:
+* the original `dominion.exe`;
+* our modules' own calls into Windows.
+
+Step 3b removes both. The result is a native 32-bit Linux build, the faithful release v1.0.0 (`ROADMAP.md`). It stays 32-bit because our code addresses the original's structures with 32-bit pointers in them; 64-bit is step 3c.
+
+## Where we stand (measured 2026-12-02)
+
+**`dominion.exe`** (108 KB) is a small launcher; nearly all of its size is the C library. It:
+* makes sure only one copy runs (`FindWindowA`);
+* starts the engine (`RtStartup`);
+* runs the message loop: `PeekMessageA`, `TranslateMessage`, `DispatchMessageA`, with the engine's `RtService` between messages;
+* frees the engine at the end (`RtFree`). It also calls `RtGetGameInfo`.
+
+**Our modules** import 312 different Windows functions, plus the DirectDraw and DirectSound interfaces behind two of those imports:
+
+| Module | Windows functions | Mainly |
+|---|---|---|
+| `Rtlib32.dll`, the engine | 233 | window and messages (user32 75), drawing (gdi32 44, DirectDraw), sound, CD and timers (winmm 45), files and threads (kernel32 55), settings (advapi32 8), printing (winspool 3) |
+| `ISO.R32`, the game logic | 97 | files, threads and the like (kernel32 56), GDI (20, mostly the map bitmap), message boxes and windows (user32 14), time and sound (winmm 7) |
+| `NETPLAY.R32` | 63 | Winsock (24), threads |
+| `WAVEPLAY.R32` | 28 | DirectSound, threads, files |
+| `Smacker.r32` | 23 | DirectDraw, GDI |
+| `BmpFont.r32` | 4 | |
+
+The original files are still needed as data:
+* `Rtlib32_orig.dll` and `ISO_orig.dll` are mapped with Windows' loader (`LoadLibraryEx`), which relocates them, and the engine takes strings, cursors and icons from their resources.
+* The game's data files are opened with Windows paths, and the menu and campaign scripts (`DOMINION.bin`) load the modules by name.
+
+## The plan
+
+### Stage 1: our own launcher (still a Windows program, under Wine)
+A small `dominion.exe` of ours that does what the original's does. After this, no original code runs at all: the original files are only read as data. It is quick, and tested with a normal round (`tests/game/round.sh`).
+
+**Status (2026-12-02):** `src/launcher/main.c`, 9.8 KB, no C library. It imports only `RtStartup`, `RtFree`, `RtService` and `RtGetGameInfo` from the engine, and a few window functions.
+* The original executable's resources (icon, cursors, strings) are not needed: the engine takes its own from `Rtlib32_orig.dll`, and `RtInit` ignores the module it is given.
+* The executable's name still matters: the engine finds the scripts by it (`dominion.exe` → `dominion.bin`).
+* `tools/install_modules.sh` installs it and keeps the original as `dominion.exe.orig`.
+* Like the original's C start-up, it sets the x87 precision to 53 bits.
+* Checked with a full round (`round_launcher1`), passed: single player 847-989, no faults in any match, base and save checks within the original's variation. A first state check on battery power came out at 718 (`TESTING.md`).
+* **Timing:** with our launcher the two-player matches agree more closely. The build chain now differs between host and joiner in one window instead of three, destroying a structure on 0-9 ticks instead of about 9,900, and the boarding gaps went from up to 200 to 9. With the original `dominion.exe` put back, the old windows return. In such a window, only bit 0x20 of every unit's flags (+0x3e) differs: `power_grid_sum` marks all units with it, and it is cleared again elsewhere. Host and joiner doing that a tick apart is the frame-driven timing effect of `TESTING.md` section 3. Our launcher shifts the frames' timing against the ticks a little; positions, health and outcomes agree either way. The 53-bit precision is not the cause (the match with it still showed one window).
+
+### Stage 2: a platform layer, still on Windows
+A thin interface (`src/platform/`) for everything the modules need from the system. Its first implementation calls Windows, as the modules do today. The modules move onto it one subsystem at a time, and each move is tested under Wine with the usual rounds, because nothing may change in behaviour:
+1. **time, timers and threads:** `timeGetTime`, the multimedia timers, threads, critical sections, events;
+2. **files, paths and settings:** a path layer that turns the game's Windows paths into real ones, ignoring case as Windows does. Also the `.ini` files (`GetPrivateProfile*`) and the few registry reads;
+3. **the original files as data:** our own reader for their sections, relocations and resources (strings, cursors, icons), instead of Windows' loader and resource functions;
+4. **modules:** the engine loads plugins by name for the scripts. In a native build all modules are linked into one program, with a table of names instead of `LoadLibrary`/`GetProcAddress`;
+5. **window, messages and input:** the engine's window procedure and the messages it sends itself become an event queue of ours. This includes keyboard, mouse and joystick;
+6. **display:** DirectDraw's 8-bit surfaces, palette and page flips become one frame buffer and palette that the platform presents. The GDI drawing the modules do into surfaces is replaced by our own;
+7. **sound:** waveOut, DirectSound and the CD's MCI become one audio stream. The CD music already plays from ripped files;
+8. **sockets:** Winsock becomes BSD sockets;
+9. **the rest:** message boxes, printing (dropped or stubbed), the shell.
+
+### Stage 3: the SDL3 implementation and the native build
+A second implementation of the platform layer, on SDL3 and POSIX. Then:
+* a native 32-bit Linux build: one executable with every module linked in. It needs `SDL3-devel.i686` and `glibc-devel.i686`;
+* the same code built for Windows with SDL3, which can later replace the Windows implementation;
+* tests: the same harness (a hidden X display, `xdotool`, the state log) runs the native build. The original stays the reference under Wine. A two-player match of the native build against the original under Wine checks that both compute the same battle across platforms.
+
+## Risks
+* **Timing:** some of the game logic runs per displayed frame. A native build paces its frames differently, which can change when things happen. The virtual clock of the state log keeps the tests exact; for play, the frame pacing has to follow the original's.
+* **DirectDraw's details:** palette animation, 8-bit modes, page flips, GDI drawing on surfaces.
+* **The order of window messages** the engine relies on, now in our own queue.
+* **Keyboard layouts and key codes.**
+* **Sound latency and mixing,** compared with DirectSound.
+* **Small differences between Winsock and BSD sockets.**

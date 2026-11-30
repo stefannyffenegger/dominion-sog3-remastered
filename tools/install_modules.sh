@@ -8,7 +8,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 DH=${DOMINION_HOME:-$HOME/.local/share/dominion-remastered}
-MODULES="BmpFont.r32 Smacker.r32 WAVEPLAY.R32 NETPLAY.R32 Rtlib32.dll ISO.R32"
+MODULES="BmpFont.r32 Smacker.r32 WAVEPLAY.R32 NETPLAY.R32 Rtlib32.dll ISO.R32 dominion.exe"
 
 if [ "${1:-}" = --restore ]; then
     GAME=${2:-$DH/game}
@@ -40,6 +40,9 @@ install_one "$BUILD/src/bmpfont/BmpFont.r32" BmpFont.r32
 install_one "$BUILD/src/smacker/Smacker.r32" Smacker.r32
 install_one "$BUILD/src/waveplay/WAVEPLAY.R32" WAVEPLAY.R32
 install_one "$BUILD/src/netplay/NETPLAY.R32" NETPLAY.R32
+# our launcher (the original's resources are not used: the engine takes its own from
+# Rtlib32_orig.dll)
+install_one "$BUILD/src/launcher/dominion.exe" dominion.exe
 # The engine: ours wraps the original, which it loads as Rtlib32_orig.dll. The .orig
 # backup is the unpatched original; patch_game.py patches the wrapped copy.
 if [ -f "$BUILD/src/rtlib/Rtlib32.dll" ]; then

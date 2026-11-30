@@ -21,7 +21,7 @@ The steps were split this way in the plan check of 2026-11-15 (`PHASE0_ANALYSIS.
 
 1. **Step 3a, `ISO.R32` without the original's code** (`STEP3A_ISO_DATA.md`): done. Tagged **v0.9.0**: every module is ours, the game still runs under Wine with the original `dominion.exe`.
 2. **v1.0.0, the faithful release:** tagged once our own executable runs natively (step 3b), still playing exactly like the original. Phase 2 starts after it.
-3. **Step 3b, our own executable:** a replacement for `dominion.exe`, and SDL3 for the window, drawing, sound and input. The engine's DirectDraw, waveOut and window code is the main work. The result is a native 32-bit Linux build, without Wine.
+3. **Step 3b, our own executable** (`STEP3B_NATIVE.md`): a replacement for `dominion.exe`, and SDL3 for the window, drawing, sound and input. The engine's DirectDraw, waveOut and window code is the main work. The result is a native 32-bit Linux build, without Wine.
 4. **Installers for Linux and Windows:** they read the player's discs or disc images, unpack the game's data and install our program. The CD music needs the physical discs once, to rip it, because disc images usually lack the audio tracks. All other game content (graphics, maps, missions, sounds, videos, scripts) comes from the discs too, and can't be shipped with the project.
 5. **Step 3c, 64-bit:** our code addresses the original's structures by offset, with 32-bit pointers inside them. Naming the structures and widening the pointers comes first.
 6. **Tests for the unchecked code:** new scenarios for what no test reaches (`TESTING.md` section 5).
@@ -58,6 +58,7 @@ New renderer, art, UI and sound; the outlook on AI upscaling is in `PHASE3_UPSCA
 | `PHASE1A_WINE.md` | running the original under Wine: the problems and patches |
 | `PHASE1B_MODULES.md` | every rewritten module and part, how it works and what was found |
 | `STEP3A_ISO_DATA.md` | step 3a: the game logic without the original's code |
+| `STEP3B_NATIVE.md` | step 3b: our own executable, and the game without Windows |
 | `TESTING.md` | how the rewrite is checked against the original, and what the tests miss |
 | `HIDDEN_AND_UNUSED.md` | hidden settings, cheats, debug features, unused content and the original's bugs |
 | `PHASE3_UPSCALING.md` | the outlook on AI upscaling of art, cutscenes and sound |
