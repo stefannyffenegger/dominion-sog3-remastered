@@ -8,7 +8,7 @@ The current state of the project and what comes next, in one place. The original
 |---|---|
 | `BmpFont.r32`, `Smacker.r32`, `WAVEPLAY.R32`, `NETPLAY.R32` | ours |
 | `Rtlib32.dll`, the engine | ours; none of the original's code runs, its data (tables, resources) is read from the original file (`Rtlib32_orig.dll`) |
-| `ISO.R32`, the game logic | ours: all 1,811 game functions the game can reach are rewritten. Since step 3a none of the original's code runs; its data is read from the original file (`ISO_orig.dll`) |
+| `ISO.R32`, the game logic | ours: all 1,811 game functions the game can reach are rewritten. Since step 3a (v0.9.0) none of the original's code runs; its data is read from the original file (`ISO_orig.dll`) |
 | `dominion.exe`, the launcher | original |
 
 * The game runs under Wine on Linux, with our modules installed over an installed copy (`README.md`). Windows should work, but is untested.
@@ -19,8 +19,8 @@ The current state of the project and what comes next, in one place. The original
 
 The steps were split this way in the plan check of 2026-11-15 (`PHASE0_ANALYSIS.md` section 6).
 
-1. **Step 3a, `ISO.R32` without the original's code** (`STEP3A_ISO_DATA.md`). Stage A (direct calls, our own C library copies, direct imports) is done and committed. Stage B (the original mapped as data, our own exports, the test-only `ISO_shell.R32` for reference runs) is being tested.
-2. **A faithful release:** a tagged version that plays exactly like the original, before any changes to gameplay.
+1. **Step 3a, `ISO.R32` without the original's code** (`STEP3A_ISO_DATA.md`): done. Tagged **v0.9.0**: every module is ours, the game still runs under Wine with the original `dominion.exe`.
+2. **v1.0.0, the faithful release:** tagged once our own executable runs natively (step 3b), still playing exactly like the original. Phase 2 starts after it.
 3. **Step 3b, our own executable:** a replacement for `dominion.exe`, and SDL3 for the window, drawing, sound and input. The engine's DirectDraw, waveOut and window code is the main work. The result is a native 32-bit Linux build, without Wine.
 4. **Installers for Linux and Windows:** they read the player's discs or disc images, unpack the game's data and install our program. The CD music needs the physical discs once, to rip it, because disc images usually lack the audio tracks. All other game content (graphics, maps, missions, sounds, videos, scripts) comes from the discs too, and can't be shipped with the project.
 5. **Step 3c, 64-bit:** our code addresses the original's structures by offset, with 32-bit pointers inside them. Naming the structures and widening the pointers comes first.
@@ -28,7 +28,7 @@ The steps were split this way in the plan check of 2026-11-15 (`PHASE0_ANALYSIS.
 
 ## Phase 2: changes to the game
 
-Phase 2 builds on main, after the faithful release. Changes that alter gameplay get a switch back to the original's behaviour ("classic" options).
+Phase 2 builds on main, after the faithful release (v1.0.0). Changes that alter gameplay get a switch back to the original's behaviour ("classic" options).
 
 * **Skirmish:** a single-player game against one or more computer players. We found none in the original (the multiplayer lobby offers no computer players), but mission scripts can make any of the 8 slots a computer player (`SET_COMPUTER_PLAYER`), so a generated or custom map may be enough. The AI's terrain analysis (`ta_run`), which such maps need, is ported but untested. Computer players in multiplayer are harder: the original blocks them in network games, and they would have to stay in lockstep.
 * **Saving and resuming multiplayer matches:** the original can't.
