@@ -13,4 +13,6 @@ void __cdecl flags_set_field16(uint32_t *f, int16_t v);
 void __cdecl flags_clear_field16(uint32_t *f);
 int32_t __cdecl colormap_load(void);
 
+int32_t __cdecl colormap_free(void);
+
 #endif

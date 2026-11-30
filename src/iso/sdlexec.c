@@ -3,6 +3,8 @@
  * main records (subtype 0: timers, hot spots, mission info) and the game settings,
  * units, objects, AI and events (by subtype). */
 #include "iso_core.h"
+#include "selhandlers.h"
+#include "unitowner.h"
 #include "centretext.h"
 #include "playerstate.h"
 #include "misc.h"
@@ -32,11 +34,9 @@
 #define ai_player_computer ORIG(void(__cdecl *)(uint32_t, uint8_t, int32_t, int), 0x100e2c82)
 #define ai_player_reset ORIG(void(__cdecl *)(int, int), 0x100e2a64)
 #define ai_init_record ORIG(void(__cdecl *)(int, ...), 0x100e1073)
-#define unit_convoy ORIG(void(__cdecl *)(int32_t, int32_t *, int32_t), 0x10076787)
 #define unit_follow ORIG(void(__cdecl *)(int32_t, int32_t, int), 0x10075f93)
 #define unit_patrol ORIG(void(__cdecl *)(int32_t, int32_t *, int32_t *, int32_t, int32_t), 0x100764b2)
 #define unit_entry_point ORIG(void(__cdecl *)(int32_t, int16_t *, int16_t *, int16_t *), 0x100bf0c2)
-#define unit_change_player ORIG(void(__cdecl *)(uint32_t, int32_t, int), 0x10058bf5)
 #define uncover_fog ORIG(void(__cdecl *)(int32_t, int32_t, uint32_t, int32_t, int, uint32_t, int), 0x10090223)
 #define sdl_8c755 ORIG(void(__cdecl *)(void), 0x1008c755)
 #define IsoAddEnergyWell ORIG(void(__stdcall *)(uint8_t *, int32_t, int32_t, int32_t, int32_t, int32_t, uint32_t, int), 0x100ad1d9)

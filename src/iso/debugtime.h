@@ -10,4 +10,7 @@ int32_t __cdecl IsoDebugFile(void);
 void __cdecl ai_timing_start(void);
 void __cdecl ai_timing_log(int level, const char *what, uint32_t since);
 
+void __cdecl IsoOpenDebugFilesC(void);
+void __cdecl IsoCloseDebugFilesC(void);
+
 #endif

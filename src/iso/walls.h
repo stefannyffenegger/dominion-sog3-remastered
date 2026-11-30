@@ -41,4 +41,18 @@ void __cdecl beacon_arrow_stop(int16_t dir, int32_t second);
 uint32_t __cdecl unit_beside(int32_t x, uint32_t y, int16_t dir);
 int32_t __cdecl beacon_directions(int32_t x, uint32_t y, uint16_t player);
 
+void __cdecl wall_cell_mark(uint32_t id, int32_t x, uint32_t y);
+
+uint32_t __cdecl cell_wall_owner(int32_t x, uint32_t y);
+int32_t __cdecl wall_unlink(uint32_t a, uint32_t b);
+int32_t __cdecl wall_linked(uint32_t a, uint32_t b);
+void __cdecl post_drop(uint32_t id);
+void __cdecl wall_owner_changed(uint32_t id);
+
+void __cdecl beacon_arrow_show(int32_t x, int32_t y, int16_t dir, int32_t alt);
+void __cdecl wall_segment_rebuild(uint32_t a, uint32_t b);
+void __cdecl wall_segments_refresh(void);
+
+void __cdecl walls_free_all(void);
+
 #endif

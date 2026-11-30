@@ -1,6 +1,7 @@
 /* The game logic, 0x100d7b3d-0x100d979f: the second unit state machine (+0x196 the state
  * being run, +0x197 the next one), with the states of carriers and the recon double click. */
 #include "iso_core.h"
+#include "sound.h"
 #include "pickat.h"
 #include "netsmall.h"
 #include "unitattack.h"
@@ -48,7 +49,6 @@
 #define fn_100bb729 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bb729)
 #define fn_100bbaa3 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100bbaa3)
 #define fn_100c6bd6 ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100c6bd6)
-#define fn_100d96f6 ORIG(int32_t(__cdecl *)(uint8_t *, uint8_t *), 0x100d96f6)
 #define fn_100d9855 ORIG(int32_t(__cdecl *)(uint32_t, uint32_t), 0x100d9855)
 #define fn_100d9c57 ORIG(int32_t(__cdecl *)(uint32_t, int32_t *), 0x100d9c57)
 #define fn_100d9ead ORIG(int32_t(__cdecl *)(uint32_t, int32_t *, int32_t), 0x100d9ead)
@@ -180,9 +180,9 @@ static void state_fire(uint32_t id, uint8_t *u, uint8_t *target, uint32_t tid, i
         unit_random_point(id, HW(u, 0x17d), &P(int16_t, u, 0x183), &P(int16_t, u, 0x185));
         uint8_t *w = WEAPON_REC(u);
         if (P(int32_t, INFO(u), 0x74) == 5) {
-            if (P(int16_t, u, 0x42) && (!P(int32_t, w, 0x58) || fn_100d96f6(u, w)))
+            if (P(int16_t, u, 0x42) && (!P(int32_t, w, 0x58) || vehicle_burst_step(u, w)))
                 fire(id, u);
-        } else if (!P(int32_t, w, 0x58) || fn_100d96f6(u, w)) {
+        } else if (!P(int32_t, w, 0x58) || vehicle_burst_step(u, w)) {
             if (TYPE(u) >= 0x2c && TYPE(u) <= 0x2f)
                 fn_100c6bd6(id, 4);
             int still = !P(uint8_t, u, 0x147);
@@ -397,4 +397,20 @@ void __cdecl unit_ai_state2(uint32_t id)
         ACT(IDLE_ACT);
         break;
     }
+}
+
+/* 0x100d96f6: a burst's step: on its first shot (the count +0xea equal to the type's
+ * +0x58) the weapon's sound plays; the count goes down, and at 0 starts again: 1. Else 0.
+ * Not reached by a test. */
+int32_t __cdecl vehicle_burst_step(uint8_t *u, uint8_t *type)
+{
+    if (!u || !type)
+        return 0;
+    if (P(uint32_t, type, 0x58) == P(uint16_t, u, 0xea))
+        weapon_sound((uint32_t)(int32_t)P(int16_t, u, 0xe6), 200, P(int16_t, u, 0x52), P(int16_t, u, 0x54), 0, 0);
+    if (--P(int16_t, u, 0xea) == 0) {
+        P(int16_t, u, 0xea) = (int16_t)P(int32_t, type, 0x58);
+        return 1;
+    }
+    return 0;
 }

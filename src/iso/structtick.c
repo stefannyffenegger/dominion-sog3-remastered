@@ -1,6 +1,7 @@
 /* The game logic, 0x100ebb44-0x100ed2ba: one tick of a structure: being built, running,
  * upgrading, being sold or destroyed, and repairing; and its extra objects when damaged. */
 #include "iso_core.h"
+#include "flight.h"
 #include "structbuild.h"
 #include "repairicon.h"
 #include "structdamage.h"
@@ -49,9 +50,7 @@
 #define fn_100f3c43 ORIG(void(__cdecl *)(uint8_t *, int32_t), 0x100f3c43)
 #define show_stage ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100ed2ba)
 #define fn_1006c6f6 ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t), 0x1006c6f6)
-#define fn_10085da0 ORIG(int32_t(__cdecl *)(uint32_t), 0x10085da0)
 #define fn_100ee5e3 ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100ee5e3)
-#define fn_100ee870 ORIG(int32_t(__cdecl *)(uint32_t), 0x100ee870)
 
 /* the sprite of map object `obj` */
 static uint32_t object_sprite(int32_t obj)
@@ -63,7 +62,7 @@ static uint32_t object_sprite(int32_t obj)
 static void kill_carried(uint8_t *u)
 {
     if (TYPE(u) < 0x60 || TYPE(u) > 0x63 || !P(uint16_t, u, 0x108) || !UNIT(P(uint16_t, u, 0x108)) ||
-        fn_10085da0(HW(u, 0x108)) != 9)
+        hover_pad_c4(HW(u, 0x108)) != 9)
         return;
     unit_kill(P(uint16_t, u, 0x108), 0x20, 1, 0);
     uint8_t *c = UNIT(P(uint16_t, u, 0x108));
@@ -291,7 +290,7 @@ static void damaged(uint32_t id, uint8_t *u)
     }
     if (IS_WALL(u) && !(P(uint8_t, u, 0x3e) & 1) && power_unit_counts(u)) {
         uint32_t other = bridge_first(id);
-        if (fn_100ee870(other))
+        if (bridge_any_repairing(other))
             fn_100ee5e3(other, 1);
     }
     if ((P(uint8_t, u, 0x3e) & 1) && power_unit_counts(u))

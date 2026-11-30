@@ -3,6 +3,7 @@
  * (each sector's first object at +4, the objects' links at +0xe/+0x10), and the path
  * sectors joined across a bridge. */
 #include "iso_core.h"
+#include "savegame.h"
 #include "netexports.h"
 #include "netbatch.h"
 #include "debugtime.h"
@@ -12,7 +13,6 @@
 
 #define OBJ(k) (I(uint8_t *, 0x192c) + (k) * 0x12)
 #define game_over ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100562e2)
-#define player_units_free ORIG(void(__cdecl *)(uint32_t), 0x1007f73e)
 #define players_left ORIG(uint32_t(__cdecl *)(void), 0x100b1e8d)
 
 static int counted(uint8_t kind) { return (kind < 0x84 || kind > 0x87) && kind < 0x88; }
@@ -57,7 +57,7 @@ void __cdecl player_check_lost(uint8_t p)
     iso_debug_print();
     I(uint16_t, p * ISO_PLAYER_SIZE + 0x2fc7) |= 0x100;
     iso_debug_print();
-    player_units_free(p);
+    player_beaten_mark(p);
     uint32_t left = players_left();
     iso_debug_print();
     net_send_defeat(p, 1, 0);

@@ -14,10 +14,11 @@
 #include "unitmove.h"
 #include "unitorder.h"
 #include "debugtime.h"
+#include "unitsettarget.h"
+#include "netstatein.h"
 #include "playerinfo.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[(k) & 0xffff])
-#define unit_send_to_kt ORIG(int32_t(__cdecl *)(uint32_t, int32_t, int32_t, int32_t, int32_t), 0x100a1196)
 
 /* 0x100a0285: the player's +0x1b9b count */
 int32_t __cdecl player_count_1b9b(int32_t p) { return I(int32_t, p * ISO_PLAYER_SIZE + 0x1b9b); }
@@ -130,6 +131,7 @@ void __cdecl unit_set_flag_2a(uint8_t *u, uint8_t v)
     P(uint8_t, u, 0x2a) = v;
 }
 
+#define g_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
 #define BF_BlastText ORIG(int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int), 0x101120b6)
 
 /* IsoBlastText: draws string `text` with the font resource `font` into `dib`, in colour set
@@ -221,4 +223,39 @@ int32_t __cdecl tech_allows(uint8_t player, int32_t kind, int32_t check)
     }
     DebugStr((const char *)ORIG_PTR(0x10153c68));
     return 1;
+}
+
+/* 0x100a1196: unit `id` (a type that may move, +0x78; not in state 0xd) is sent to sector
+ * `sector` offset by (dx, dy): its +0x74/+0x76 the point, a free spot there (way `k`), a
+ * move order (spread rand % 5); a unit with a target or attacker drops them (and a plant's
+ * unit inside, +0x9a, its link; a release is sent in a network game); state and action 0xd.
+ * The sector, or -1. Not reached by a test. */
+int32_t __cdecl unit_send_to_kt(uint32_t id, int32_t sector, int32_t dx, int32_t dy, int32_t k)
+{
+    uint8_t *u = UNIT(id);
+    if (sector < 0 || !(id & 0xffff) || !u || !P(int32_t, P(uint8_t *, u, 0x32), 0x78) || P(uint8_t, u, 0x196) == 0xd)
+        return -1;
+    int32_t r = g_rand();
+    int32_t x, cell;
+    int32_t y;
+    IsoGetSectorCoordinates(g_iso, sector, &x, &y);
+    x += dx;
+    y += dy;
+    P(int16_t, u, 0x74) = (int16_t)x;
+    P(int16_t, u, 0x76) = (int16_t)y;
+    formation_spot(id, 3, k, 0, &x, &y, &cell, 0, 0);
+    unit_move_order(id, (int16_t)x, (int16_t)y, 2, (uint32_t)(int16_t)(r % 5), 0, (uint32_t)k, 0, 0, 1);
+    if (P(int16_t, u, 0x17d) || P(int16_t, u, 0x18b)) {
+        uint8_t *t = P(int16_t, u, 0x17d) ? I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x17d)] : NULL;
+        if (t && P(uint16_t, t, 0x9a) == (id & 0xffff))
+            P(uint16_t, t, 0x9a) = 0;
+        P(uint16_t, u, 0x9a) = 0;
+        unit_set_target((uint16_t)id, 0);
+        P(int16_t, u, 0x18b) = 0;
+        if (I(int32_t, 0x175))
+            net_send_release((uint16_t)id);
+    }
+    unit_set_state(id, 0xd);
+    unit_set_action(id, 0xd, 1, 0);
+    return sector;
 }

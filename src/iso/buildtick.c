@@ -5,6 +5,7 @@
  * men and materials it costs, +0x14/+0x18 what was paid so far, +0x1c set when the
  * interface finishes it, +0x20/+0x24 the tab and bar light sprites, +0x28 the light frame. */
 #include "iso_core.h"
+#include "aibuild.h"
 #include "unitinfo.h"
 #include "intfwave.h"
 #include "debugtime.h"
@@ -14,7 +15,6 @@
 #include "buildtick.h"
 
 #define MSG ((uint32_t *)ORIG_PTR(0x101572c0))
-#define building_place_start ORIG(void(__cdecl *)(uint32_t, int32_t), 0x10092379)
 
 static void light(uint32_t res, uint32_t fail)
 {

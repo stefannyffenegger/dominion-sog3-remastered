@@ -3,11 +3,18 @@
 #include "iso_core.h"
 #include "buildtick.h"
 #include "aitasks.h"
+#include "footprint.h"
+#include "power.h"
+#include "targets.h"
+#include "engineexp.h"
+#include "netrequest.h"
+#include "aibase.h"
+#include "sound.h"
+#include "terrain.h"
 #include "aibuild.h"
 #include "unitinfo.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define build_spot_ok ORIG(int(__cdecl *)(int32_t, int32_t, uint32_t, int32_t, int32_t), 0x100a0403)
 #define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
 #define ai_list_first ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100e2ee5)
 #define player_men ORIG(int32_t(__cdecl *)(int32_t), 0x100a0285)
@@ -289,4 +296,240 @@ int32_t __cdecl ai_can_afford(int32_t player)
     if (P(int32_t, p, 0x10a) <= player_men(player) && P(int32_t, AI + player * 0x143, 0x10e) <= player_materials(player))
         return 1;
     return 0;
+}
+
+#define IsoCheckBridgeFootprint                                                                                     \
+    ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int32_t, uint32_t, int32_t, uint32_t, int32_t *, int32_t), 0x100f1079)
+#define SQUAD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
+#define TARGET(i, off) P(int32_t, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
+#define PLAYER(p, type, off) P(type, G(uint8_t *, 0x1018b604), (p) * 0x143 + (off))
+/* the AI's build offsets: per side 0x2880 bytes, per build kind (from 0x10) 0x20, per target
+ * kind 9 * 0x40; 8 points of two shorts */
+#define OFFSET(side, kind, target, i, k)                                                                            \
+    G(int16_t, 0x10181400 + (side) * 0x2880 + ((kind) - 0x10) * 0x20 + ((target) * 9 - 0x90) * 0x40 + (i) * 4 + (k) * 2)
+
+/* 0x100a0403: whether a structure of kind `kind` and side `side` (type kind * 4 + side) may
+ * be built by `player` at (x, y): a building with occupants (types 0x88-0x9f) as a bridge,
+ * any other with the footprint test (needing power unless kind 0x14). Not reached by a
+ * test. */
+int32_t __cdecl build_spot_ok(uint32_t player, int32_t kind, int32_t side, int32_t x, uint32_t y)
+{
+    uint32_t type = (uint32_t)(kind * 4 + side);
+    int32_t r;
+    if (type < 0x88 || type > 0x9f)
+        r = IsoCheckFootprintC(g_iso, type, x, y, kind != 0x14, player, 0, 1);
+    else
+        r = IsoCheckBridgeFootprint(g_iso, type, x, y, 1, player, 0, 1);
+    return r > 0;
+}
+
+/* 0x1009e4f6, 0x1009e567: a unit's place, 0 without one. Not reached by a test. */
+int32_t __cdecl unit_x(uint16_t id)
+{
+    uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+    return u ? P(int16_t, u, 0x52) : 0;
+}
+int32_t __cdecl unit_y(uint16_t id)
+{
+    uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+    return u ? P(int16_t, u, 0x54) : 0;
+}
+
+/* 0x100ddf63: ring `r` of the AI's search rings (0x10181328, 0x10 bytes each: +4 the
+ * number of points, +8 the points of 8 bytes, +4/+6 their offsets). Not reached by a
+ * test. */
+uint8_t *__cdecl ring_entry(int32_t r) { return (uint8_t *)ORIG_PTR(0x10181328) + r * 0x10; }
+
+/* 0x1007e029: the first of the 8 offsets for building `kind` near a target of kind `target`
+ * (scaled by `scale`, the x87 way) from (x, y) where `player` may build: 1 and the point
+ * in `out`, or 0. Not reached by a test. */
+int32_t __cdecl build_spot_offset(uint8_t player, uint8_t side, int32_t x, int32_t y, uint32_t kind, uint16_t target,
+                                  int16_t *out, double scale)
+{
+    for (int i = 0; i < 8; i++) {
+        int32_t px = x + (int32_t)((long double)OFFSET(side, kind & 0xffff, target, i, 0) * scale);
+        int32_t py = y + (int32_t)((long double)OFFSET(side, kind & 0xffff, target, i, 1) * scale);
+        if (build_spot_ok(player, (int32_t)(kind & 0xffff), side, px, (uint32_t)py)) {
+            out[0] = (int16_t)px;
+            out[1] = (int16_t)py;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* 0x1007daf0: a place for squad `squad`'s player to build `kind` (side +0xd): for kind
+ * 0x17 (a refinery) beside a well that has oil (state 2, +0xc above 0) and power in reach;
+ * otherwise near the squad's first five targets that are not walls, gates (0x84-0x87),
+ * buildings with occupants or pads (100-0x67), skipping kind 0x14 when the squad has more
+ * than one: along the ring picked by the first offset's distance / 64 + 1 (every point,
+ * or about 32 of them for a bigger ring). 1 and the point in `out`, or 0. Not reached by a
+ * test. */
+int32_t __cdecl build_site_find(int32_t squad, uint16_t kind, int16_t *out)
+{
+    uint8_t player = (uint8_t)SQUAD(squad, 0x20);
+    uint8_t side = PLAYER(player, uint8_t, 0xd);
+    if (kind == 0x17) {
+        for (int i = 0; i < 0x28; i++) {
+            uint8_t *w = g_iso + i * 0x2b + 0x1097;
+            if (!P(uint8_t, w, 0x14))
+                continue;
+            int wx = P(int32_t, w, 4), wy = P(int32_t, w, 8), a, b;
+            if (P(uint8_t, w, 0x14) == 2 && P(int32_t, w, 0xc) > 0) {
+                IsoVTilePos(g_iso, &wx, &wy, &a, &b);
+                uint32_t uy = (uint32_t)wy;
+                if (power_reachable(&wx, &uy, 0x5c, player)) {
+                    out[0] = (int16_t)P(int32_t, w, 4);
+                    out[1] = (int16_t)P(int32_t, w, 8);
+                    return 1;
+                }
+            }
+        }
+        return 0;
+    }
+    int32_t k = SQUAD(squad, 0x24);
+    uint16_t members = P(uint16_t, G(uint8_t *, 0x1018b608), squad * 0x130 + 0x34);
+    uint32_t tries = 0;
+    while (k != -1 && TARGET(k, 0x20) && tries < 5) {
+        uint32_t tk = (uint32_t)TARGET(k, 0x24) & 0xffff, t4 = tk * 4;
+        uint16_t unit = (uint16_t)TARGET(k, 0x20);
+        int32_t ux = unit_x(unit), uy = unit_y(unit);
+        if ((t4 >= 0x40 && t4 <= 0x4f) || (t4 >= 0x84 && t4 <= 0x87) || (t4 >= 0x88 && t4 <= 0x9f) || (t4 >= 100 && t4 <= 0x67)) {
+            k = target_next(player, k);
+            continue;
+        }
+        if (tk == 0x14 && members > 1) {
+            k = target_next(player, k);
+            continue;
+        }
+        int16_t d = OFFSET(side, kind, tk, 0, 0);
+        uint8_t *ring = ring_entry((int16_t)(d / 64 + 1));
+        if (!ring)
+            return 0;
+        int32_t n = P(int32_t, ring, 4);
+        volatile float step = 1.0f, f;
+        if (n > 0x20)
+            step = (float)n / G(float, 0x101130dc);
+        for (f = 0.0f; f < (float)n; f = f + step) {
+            int32_t i = (int32_t)f;
+            int32_t px = P(int16_t, P(uint8_t *, ring, 8), 4 + i * 8) + ux;
+            int32_t py = P(int16_t, P(uint8_t *, ring, 8), 6 + i * 8) + uy;
+            if (build_spot_ok(player, kind, side, px, (uint32_t)py)) {
+                out[0] = (int16_t)px;
+                out[1] = (int16_t)py;
+                return 1;
+            }
+        }
+        tries++;
+        k = target_next(player, k);
+    }
+    return 0;
+}
+
+/* 0x1009f112: a structure of kind `kind` and side `side` placed for `player` at (x, y)
+ * (with `check`, only when its footprint allows: bridge test for buildings with
+ * occupants); in a network game asked of the host. Reached by the structures test (the
+ * state log places its power plant with it). */
+void __cdecl build_place(uint32_t player, int32_t kind, int32_t side, int32_t x, uint32_t y, int32_t check)
+{
+    uint32_t type = (uint32_t)(kind * 4 + side);
+    if (check) {
+        int32_t r = (type < 0x88 || type > 0x9f) ? IsoCheckFootprintC(g_iso, type, x, y, 1, player, 0, 1)
+                                                 : IsoCheckBridgeFootprint(g_iso, type, x, y, 1, player, 0, 1);
+        if (!r)
+            return;
+    }
+    if (!I(int32_t, 0x175))
+        IsoAddUnitC(g_iso, player, type, (uint32_t)side, x, y, 0, 0, 1, 1);
+    else
+        IsoRequestAddUnit(g_iso, player, (uint8_t)type, (uint8_t)side, (uint32_t)x, y, 0, 1, 0, 1);
+}
+
+/* 0x10092504: a place for build task `t` to put `kind`: from its squad (+0x38, the player's
+ * +0x117 when none; noted). An empty squad looks from its first target (or the +0x129
+ * squad's, or the player's list 0): only when that target's sector has no key terrain of
+ * kind 2 near (the original then uses sector -1's place: kept) the first offset for a
+ * target of kind 0x21 (scale 1) is taken. A squad with units searches around its targets
+ * (`build_site_find`). The point in +0x54/+0x58: 1; else 0. Not reached by a test. */
+int32_t __cdecl build_site_choose(int32_t t, uint32_t kind)
+{
+    int32_t player = TASK(t, 8);
+    uint8_t side = PLAYER(player, uint8_t, 0xd);
+    int32_t squad = TASK(t, 0x38);
+    int16_t pt[2];
+    int32_t x, y;
+    if (squad == -1)
+        TASK(t, 0x38) = squad = PLAYER(player, int16_t, 0xc + 0x117);
+    if (!P(int16_t, G(uint8_t *, 0x1018b608), squad * 0x130 + 0x34)) {
+        int32_t k = SQUAD(squad, 0x24);
+        if (k == -1) {
+            squad = PLAYER(player, int16_t, 0xc + 0x129);
+            k = SQUAD(squad, 0x24);
+            if (k == -1)
+                k = ai_list_first(player, 0);
+        }
+        int32_t sector = TARGET(k, 0x20) ? P(int16_t, I(uint8_t **, ISO_UNITS)[TARGET(k, 0x20)], 0x1a1) : -1;
+        sector = sector > -1 ? (int32_t)kt_nearest((uint32_t)sector, 2, 0) : -1;
+        if (sector > -1)
+            return 0;
+        IsoGetSectorCoordinates(g_iso, sector, &x, &y);
+        if (!build_spot_offset((uint8_t)player, side, x, y, kind, 0x21, pt, 1.0))
+            return 0;
+        x = pt[0];
+        y = pt[1];
+        TASK(t, 0x54) = x;
+        TASK(t, 0x58) = y;
+    } else {
+        if (!build_site_find(TASK(t, 0x38), (uint16_t)kind, pt))
+            return 0;
+        x = pt[0];
+        y = pt[1];
+    }
+    TASK(t, 0x54) = x;
+    TASK(t, 0x58) = y;
+    return 1;
+}
+
+/* 0x10092818: build task `t` places `kind` at its point (+0x54/+0x58), choosing one first
+ * when it has none; where it cannot, the player drops the build (`task_type_done`). A
+ * refinery clears the player's +0x14b. Not reached by a test. */
+void __cdecl build_place_step(int32_t t, uint32_t kind)
+{
+    uint32_t player = (uint32_t)TASK(t, 8);
+    uint8_t side = PLAYER(player, uint8_t, 0xd);
+    int32_t x = TASK(t, 0x54);
+    uint32_t y = (uint32_t)TASK(t, 0x58);
+    if (!x && !y) {
+        if (!build_site_choose(t, kind)) {
+            task_type_done((int32_t)player, (int32_t)kind, 0);
+            return;
+        }
+        x = TASK(t, 0x54);
+        y = (uint32_t)TASK(t, 0x58);
+        if (!build_spot_ok(player, (int32_t)kind, side, x, y))
+            task_type_done((int32_t)player, (int32_t)kind, 0);
+        return;
+    }
+    if (!build_spot_ok(player, (int32_t)kind, side, x, y)) {
+        task_type_done((int32_t)player, (int32_t)kind, 0);
+        return;
+    }
+    build_place(player, (int32_t)kind, side, x, y, 0);
+    if (kind == 0x17)
+        PLAYER(player, int32_t, 0xc + 0x13f) = 0;
+}
+
+/* 0x10092379: the player's build of `kind` starts with its build task: +0x143 for walls,
+ * gates, buildings with occupants and kind 0x19, else +0x13b; the task's squad becomes the
+ * base squad and the structure is placed. Not reached by a test. */
+void __cdecl building_place_start(uint32_t player, int32_t kind)
+{
+    uint32_t p = (uint32_t)kind, t4 = p << 2, q = p & 0x3fffffff;
+    int ordinary = (q < 0x10 || t4 > 0x4f) && (q < 0x21 || t4 > 0x87) && (q < 0x10 || t4 > 0x43) && (q < 0x22 || t4 > 0x9f) &&
+                   (q < 0x19 || q > 0x19);
+    int32_t t = PLAYER(player, int32_t, ordinary ? 0x13b : 0x143);
+    if (t == -1)
+        return;
+    ai_set_base_squad((int32_t)player, TASK(t, 0x38));
+    build_place_step(t, p);
 }

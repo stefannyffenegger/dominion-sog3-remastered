@@ -1,4 +1,4 @@
-/* The game logic, 0x10067abc-0x10068ba2: projectiles. A weapon's shot is an entry of the
+/* The game logic, 0x10067abc-0x10068e16: projectiles. A weapon's shot is an entry of the
  * effects list (0x44 bytes) with a sprite: launched from the muzzle of the firing unit's
  * current frame, flying (turning, for guided kinds) towards the target until it reaches it
  * or its range or time runs out. */
@@ -9,6 +9,13 @@
 #include "threatmap.h"
 #include "screen.h"
 #include "players.h"
+#include "unitlists.h"
+#include "sector.h"
+#include "trig.h"
+#include "view.h"
+#include "orders2.h"
+#include "unit.h"
+#include "weapons.h"
 #include "projectile.h"
 
 #define ISO_EFFECTS 0xd6db
@@ -532,4 +539,405 @@ int32_t __cdecl projectile_beam_step(uint32_t id)
     if (on_end)
         on_end(id);
     return 0;
+}
+
+/* 0x10067abc: an empty handler in one of the original's tables */
+void __cdecl handler_none(void) {}
+
+/* 0x10068ba2: a shot of weapon `weapon` from `unit` at (x, y) and `target`: a free effect
+ * slot, its kind's launcher (0x10157148, 0x18-byte records by the weapon's +0x50) and the
+ * effects list. 0 without a weapon or when the launcher refuses; no launcher is still 1.
+ * (The original passes the slot with an unset upper half; launchers use the low one.) */
+int32_t __cdecl effect_spawn(uint32_t unit, uint32_t target, uint32_t x, uint32_t y, uint32_t weapon)
+{
+    if (!(int16_t)weapon)
+        return 0;
+    uint16_t slot = (uint16_t)object_slot_free();
+    typedef int32_t(__cdecl * Launch)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+    int32_t kind = P(int32_t, table_row(0x1990, (int16_t)weapon, 4), 0x50);
+    Launch launch = G(Launch, 0x10157148 + kind * 0x18);
+    if (launch && !launch(slot, unit, x, y, target, weapon))
+        return 0;
+    object_list_add(slot);
+    return 1;
+}
+
+/* 0x10068c89: a unit with +0x3e bit 16 vanishes: +0x10e bit 12 off, bit 15 on, +0x2d set,
+ * out of every selection, its sprite told 0x10157324, nobody targets it. In a local game
+ * or for a local unit it also fires effect 0x45 at its +0x17d, (+0x183, +0x185), leaves its
+ * sector, clears its flag word (+0x56 in 0x1934) and its type's hide handler runs (2);
+ * +0x1a1 is cleared */
+void __cdecl unit_vanish(uint32_t id)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    if (!u || !(P(uint32_t, u, 0x3e) >> 16 & 1))
+        return;
+    P(uint32_t, u, 0x10e) &= ~0x1000u;
+    P(uint8_t, u, 0x2d) = 1;
+    P(uint32_t, u, 0x10e) |= 0x8000;
+    selection_remove(id & 0xffff, P(uint8_t, u, 0x14), 1);
+    SpriteSendMessage(I(void *, 0x181e), P(void *, u, 4), 1, (uint32_t *)ORIG_PTR(0x10157324));
+    targets_forget(id & 0xffff, 0xffffffff);
+    if (I(int32_t, 0x175) && !unit_is_local_u(u))
+        return;
+    uint32_t hi = (uint32_t)(uintptr_t)u & 0xffff0000;
+    effect_spawn(id, hi | P(uint16_t, u, 0x17d), hi | P(uint16_t, u, 0x183), hi | P(uint16_t, u, 0x185), 0x45);
+    unit_sector_update(id, 2, 0);
+    flags_clear_field16((uint32_t *)(I(uint8_t *, 0x1934) + P(int32_t, u, 0x56) * 4));
+    typedef void(__cdecl * Hide)(uint32_t, int);
+    Hide hide = G(Hide, 0x101545ec + P(int32_t, u, 0xc) * 0x44);
+    if (hide)
+        hide(id, 2);
+    P(int16_t, u, 0x1a1) = -1;
+}
+
+/* ---- 0x1006eba3-0x1006f4d8: a homing projectile (it follows its target as it moves).
+ * Not reached by a test. ---- */
+
+/* 0x1006ec40: inside its aim box (+0x26..+0x2a, +0x28..+0x2c) the target, if there, is hit
+ * (the spread as in `projectile_fly`), the effect ends and its kind's end handler runs: 1 */
+int32_t __cdecl homing_arrive(uint32_t id)
+{
+    uint8_t *e = I(uint8_t *, ISO_EFFECTS) + (id & 0xffff) * 0x44;
+    uint8_t *w = P(uint8_t *, e, 0x16);
+    uint8_t *t = I(uint8_t **, ISO_UNITS)[P(uint16_t, e, 0xa)];
+    if (P(int16_t, e, 0x22) < P(int16_t, e, 0x26) || P(int16_t, e, 0x2a) <= P(int16_t, e, 0x22) ||
+        P(int16_t, e, 0x24) < P(int16_t, e, 0x28) || P(int16_t, e, 0x2c) <= P(int16_t, e, 0x24))
+        return 0;
+    if (t) {
+        int32_t spread = 0;
+        uint8_t *firer = I(uint8_t **, ISO_UNITS)[P(uint16_t, e, 8)];
+        if (!firer || !P(int32_t, P(uint8_t *, firer, 0x32), 0x34)) {
+            crt_srand(P(uint16_t, e, 0xc));
+            spread = crt_rand() % (P(int32_t, w, 0x40) / 2);
+        } else {
+            crt_srand(P(uint16_t, firer, 0x181));
+            int32_t roll = crt_rand() % 100 + 1;
+            if (P(int32_t, P(uint8_t *, firer, 0x32), 0x34) < roll)
+                spread = P(int32_t, w, 0x40) / 2 + (100 - roll);
+        }
+        unit_hit_flash(((uint32_t)(uintptr_t)t & 0xffff0000) | P(uint16_t, t, 0x1cb), 1);
+        unit_hit_fn hit = P(unit_hit_fn, UNIT_HIT_HANDLERS, P(int32_t, t, 0xc) * 0x44);
+        if (hit)
+            hit(((uint32_t)(uintptr_t)e & 0xffff0000) | P(uint16_t, e, 0xa), 0, id, spread);
+    }
+    effect_end(id, 1, 0);
+    effect_end_fn on_end = P(effect_end_fn, EFFECT_END_HANDLERS, P(int32_t, w, 0x50) * 0x18);
+    if (on_end)
+        on_end(id);
+    return 1;
+}
+
+/* 0x1006ee5f: out of time (twice the weapon's +4, or +0x3c) the effect ends, the ground is
+ * marked and the end handler runs: 1 */
+int32_t __cdecl homing_timeout(uint32_t id)
+{
+    uint8_t *e = I(uint8_t *, ISO_EFFECTS) + (id & 0xffff) * 0x44;
+    uint8_t *w = P(uint8_t *, e, 0x16);
+    if (P(int16_t, e, 0x3a) < P(int32_t, w, 4) * 2 && P(int16_t, e, 0x3a) < P(int16_t, e, 0x3c))
+        return 0;
+    effect_end(id, 0, 0);
+    ground_mark(P(int16_t, e, 0x22), P(int16_t, e, 0x24), P(uint16_t, e, 0xa), 0);
+    effect_end_fn on_end = P(effect_end_fn, EFFECT_END_HANDLERS, P(int32_t, w, 0x50) * 0x18);
+    if (on_end)
+        on_end(id);
+    return 1;
+}
+
+/* 0x1006ef37: the aim point (+0x1e, +0x20) and box move with the target */
+void __cdecl homing_follow(uint8_t *e)
+{
+    uint8_t *t = I(uint8_t **, ISO_UNITS)[P(uint16_t, e, 10)];
+    if (!t)
+        return;
+    int16_t dx = (int16_t)(P(int16_t, t, 0x52) - P(int16_t, e, 0x1e)), dy = (int16_t)(P(int16_t, t, 0x54) - P(int16_t, e, 0x20));
+    P(int16_t, e, 0x1e) = P(int16_t, t, 0x52);
+    P(int16_t, e, 0x20) = P(int16_t, t, 0x54);
+    P(int16_t, e, 0x26) += dx;
+    P(int16_t, e, 0x28) += dy;
+    P(int16_t, e, 0x2a) += dx;
+    P(int16_t, e, 0x2c) += dy;
+}
+
+/* 0x1006eff4: speeds up, turns towards the aim point (as `projectile_fly`) and moves */
+void __cdecl homing_steer(uint8_t *e)
+{
+    uint8_t *w = P(uint8_t *, e, 0x16);
+    int16_t step_x = (int16_t)(P(int16_t, e, 0x1e) - P(int16_t, e, 0x22));
+    int16_t step_y = (int16_t)(P(int16_t, e, 0x20) - P(int16_t, e, 0x24));
+    int32_t angle = iso_angle(g_iso, step_x, step_y);
+    int32_t sn = iso_sin(g_iso, P(int16_t, e, 0x3e));
+    int32_t cs = iso_cos(g_iso, P(int16_t, e, 0x3e));
+    if ((int32_t)P(uint8_t, e, 0x31) < P(int32_t, w, 8)) {
+        int32_t v = P(int32_t, w, 8) - (P(int32_t, w, 8) - P(uint8_t, e, 0x31));
+        step_x = (int16_t)(v * cs / 10000);
+        step_y = (int16_t)(v * sn / 10000);
+        P(uint8_t, e, 0x31) = (uint8_t)(P(int32_t, w, 0x24) + P(uint8_t, e, 0x31));
+    }
+    if (P(int8_t, e, 0x40) == 0) {
+        int16_t frame = P(int16_t, e, 0x32);
+        int16_t *dir = &P(int16_t, e, 0x3e);
+        int32_t turn = P(int16_t, e, 0x36);
+        if (*dir < angle || *dir > angle) {
+            int32_t d = angle - *dir, up = *dir < angle;
+            if (d < 0)
+                d = -d;
+            if (d > 0) {
+                if (d > 0x708) {
+                    *dir = (int16_t)(up ? *dir - turn : *dir + turn);
+                    frame = (int16_t)(up ? frame - 1 : frame + 1);
+                } else if (turn > d) {
+                    *dir = (int16_t)(up ? *dir + d : *dir - d);
+                } else {
+                    *dir = (int16_t)(up ? *dir + turn : *dir - turn);
+                    frame = (int16_t)(up ? frame + 1 : frame - 1);
+                }
+            }
+        } else {
+            frame = (int16_t)((P(int16_t, e, 0x38) + angle) / P(int16_t, e, 0x36));
+        }
+        if (*dir < 0)
+            *dir = (int16_t)(*dir + 0xe10);
+        if (P(int16_t, e, 0x32) != frame) {
+            if (frame < 0) {
+                P(int16_t, e, 0x32) = (int16_t)(P(int32_t, w, 0x10) * P(int32_t, w, 0x44) * 8 - 1);
+                *dir = (int16_t)(0xe10 - P(int16_t, e, 0x38));
+            } else if (frame < P(int32_t, w, 0x10) * 8) {
+                P(int16_t, e, 0x32) = frame;
+            } else {
+                P(int16_t, e, 0x32) = 0;
+                *dir = 0;
+            }
+        }
+        P(uint8_t, e, 0x40) = P(uint8_t, w, 0x2c);
+    } else {
+        P(uint8_t, e, 0x40)--;
+    }
+    if (P(uint32_t, w, 8) == P(uint8_t, e, 0x31)) {
+        step_x = (int16_t)(P(uint8_t, e, 0x31) * cs / 10000);
+        step_y = (int16_t)(P(uint8_t, e, 0x31) * sn / 10000);
+    }
+    P(int16_t, e, 0x22) = (int16_t)(P(int16_t, e, 0x22) + step_x);
+    P(int16_t, e, 0x24) = (int16_t)(P(int16_t, e, 0x24) + step_y);
+}
+
+/* 0x1006f3ab: every few steps a trail sprite (as `projectile_fly`) */
+void __cdecl homing_trail(uint8_t *e)
+{
+    uint8_t *w = P(uint8_t *, e, 0x16);
+    if (!(P(uint16_t, e, 0x3a) & 5) || P(int32_t, w, 0x18) <= 0 || !(P(uint8_t, e, 0x43) >> 2 & 1))
+        return;
+    int32_t slot = (int32_t)effect_slot_take(0, 0);
+    if (slot < 0 || slot >= P(uint16_t, g_iso, ISO_FX_SPRITES_N))
+        return;
+    void *s = P(void *, I(uint8_t *, ISO_FX_SPRITES), slot * 0xe + 6);
+    if (I(int, 0x13c))
+        IsoSetBlitProc(g_iso, s, 0x1f9);
+    effect_start(s, P(int16_t, e, 0x2e) - 1, P(int16_t, e, 0x22), P(int16_t, e, 0x24), P(uint32_t, w, 0x14),
+                 P(int32_t, w, 0x18), 0, 0, I(int32_t, 0xd897), I(uint32_t, 0xd863) >> 1, 0);
+}
+
+/* 0x1006eba3: a homing projectile's step: 0 when it hit or ran out, else it follows its
+ * target, steers and (with `trail`) leaves a trail: 1 */
+int32_t __cdecl homing_fly(uint32_t id, int32_t trail)
+{
+    uint8_t *e = I(uint8_t *, ISO_EFFECTS) + (id & 0xffff) * 0x44;
+    P(int16_t, e, 0x3a)++;
+    if (homing_arrive(id) || homing_timeout(id))
+        return 0;
+    homing_follow(e);
+    homing_steer(e);
+    if (trail)
+        homing_trail(e);
+    return 1;
+}
+
+/* 0x1006dbc6: launches effect `id` as `weapon`'s arcing shot (two sprites: the shell and
+ * its shadow) from `unit`'s muzzle at (x, y), `target` noted. Weapons that turn (+0x10)
+ * aim along a curve whose top is a quarter of the distance above the line's 2/5 point,
+ * the distance cut to the weapon's range (+4) and made at least 15 % of it (moving the aim
+ * point further along the firing direction); its steps are the distance over the speed
+ * (+8). The curve's first point is +0x22/+0x24, the line's +0x2a/+0x2c. 0 when the unit is
+ * gone or no sprite is free. Not reached by a test. */
+int32_t __cdecl projectile_launch_arc(uint32_t id, uint16_t unit, int16_t x, int16_t y, uint16_t target, int16_t weapon)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit];
+    if (!u)
+        return 0;
+    uint8_t *e = I(uint8_t *, ISO_EFFECTS) + (id & 0xffff) * 0x44;
+    uint8_t *w = table_row(0x1990, weapon, 4);
+    int32_t sx, sy;
+    muzzle_point(u, w, e, &sx, &sy);
+    P(int16_t, e, 0x1a) = (int16_t)sx;
+    P(int16_t, e, 0x1c) = (int16_t)sy;
+    int32_t dx = sx - x, dy = sy - y;
+    int32_t len = (int32_t)(int64_t)g_hypot((double)dx, (double)dy);
+    if (P(int32_t, w, 0x10)) {
+        int32_t angle = iso_angle(g_iso, dx, dy);
+        P(int16_t, e, 0x36) = (int16_t)(0xe10 / (P(int32_t, w, 0x10) << 3));
+        P(int16_t, e, 0x38) = (int16_t)(P(int16_t, e, 0x36) / 2);
+        int32_t a = angle + P(int16_t, e, 0x38);
+        if (a > 0xe0f)
+            a -= 0xe10;
+        int32_t range = P(int32_t, w, 4), n = len < range ? len : range, least = range * 15 / 100;
+        if (n < least) {
+            int32_t more = least - n;
+            x = (int16_t)((int32_t)(iso_cos(g_iso, a) * more) / 10000 + x);
+            y = (int16_t)((int32_t)(iso_sin(g_iso, a) * more) / 10000 + y);
+            n = least;
+        }
+        len = n;
+        P(int16_t, e, 0x1e) = x;
+        P(int16_t, e, 0x20) = y;
+        P(int16_t, e, 0x3c) = (int16_t)(len / P(int32_t, w, 8));
+        int32_t steps = P(int16_t, e, 0x3c);
+        POINT pt;
+        SpriteLinePoint(steps / 5 * 2, steps, P(int16_t, e, 0x1a), P(int16_t, e, 0x1c), P(int16_t, e, 0x1e),
+                        P(int16_t, e, 0x20), &pt);
+        P(int16_t, e, 0x26) = (int16_t)pt.x;
+        P(int16_t, e, 0x28) = (int16_t)(pt.y - len / 4);
+        P(int16_t, e, 0x3a) = 0;
+        SpriteCurvePoint(P(int16_t, e, 0x3a), steps, P(int16_t, e, 0x1a), P(int16_t, e, 0x1c), P(int16_t, e, 0x26),
+                         P(int16_t, e, 0x28), P(int16_t, e, 0x1e), P(int16_t, e, 0x20), &pt);
+        P(int16_t, e, 0x22) = (int16_t)pt.x;
+        P(int16_t, e, 0x24) = (int16_t)pt.y;
+        SpriteLinePoint(P(int16_t, e, 0x3a), steps, P(int16_t, e, 0x1a), P(int16_t, e, 0x1c), P(int16_t, e, 0x1e),
+                        P(int16_t, e, 0x20), &pt);
+        P(int16_t, e, 0x2a) = P(int16_t, e, 0x22); /* (the curve's x, as the original) */
+        P(int16_t, e, 0x2c) = (int16_t)pt.y;
+        P(uint8_t, e, 0x30) = (uint8_t)(P(int16_t, e, 0x2c) - P(int16_t, e, 0x22));
+    }
+    if (!P(int32_t, w, 0x44)) {
+        P(void *, e, 0) = 0;
+        P(void *, e, 4) = 0;
+    } else {
+        int32_t a = (int32_t)effect_slot_take(1, 0);
+        if (a < 0 || P(uint16_t, g_iso, ISO_FX_SPRITES_N) <= a)
+            return 0;
+        int32_t b = (int32_t)effect_slot_take(1, 0);
+        if (b < 0 || P(uint16_t, g_iso, ISO_FX_SPRITES_N) <= b)
+            return 0;
+        P(void *, e, 0) = P(void *, I(uint8_t *, ISO_FX_SPRITES), a * 0xe + 6);
+        P(void *, e, 4) = P(void *, I(uint8_t *, ISO_FX_SPRITES), b * 0xe + 6);
+    }
+    P(int16_t, e, 0x12) = weapon;
+    P(uint8_t *, e, 0x16) = w;
+    P(uint8_t, e, 0x14) = P(uint8_t, u, 0x14);
+    P(uint16_t, e, 8) = unit;
+    P(uint16_t, e, 0xa) = target;
+    P(uint16_t, e, 0xc) = P(uint16_t, I(uint8_t **, ISO_UNITS)[unit], 0x181);
+    P(uint8_t, e, 0x15) = P(uint8_t, u, 0x16);
+    P(uint8_t, e, 0x34) = P(uint8_t, w, 0x44);
+    P(uint16_t, e, 0x32) = 0;
+    P(uint8_t, e, 0x35) = 0;
+    P(uint8_t, e, 0x41) = P(uint8_t, w, 0xc);
+    P(uint8_t, e, 0x42) = P(uint8_t, e, 0x41);
+    P(int16_t, e, 0x2e) = 19000;
+    if (P(int32_t, w, 0x44)) {
+        SpriteSetLevel(I(void *, ISO_HSL), P(void *, e, 0), P(int16_t, e, 0x2e) + 5000);
+        SpriteSetLevel(I(void *, ISO_HSL), P(void *, e, 4), P(int16_t, e, 0x2e));
+    }
+    if (!P(int32_t, w, 0x58))
+        projectile_sound(e, 200, 0, 0);
+    SpriteSetProcessMsgs(I(void *, ISO_HSL), P(void *, e, 0), 1);
+    SpriteSetProcessMsgs(I(void *, ISO_HSL), P(void *, e, 4), 1);
+    effect_next_frame(id);
+    return 1;
+}
+
+/* 0x1006e4a4: an arcing shot's step: along its curve (+0x22/+0x24) and line (+0x2a/+0x2c,
+ * the height +0x30) until its last step (1); then at the aim point it hits the target unit
+ * when inside its box (a miss spread from the firer's accuracy: 100 less the roll; else
+ * random up to half the weapon's +0x40), otherwise just ends; the kind's end handler runs:
+ * 0. Not reached by a test. */
+int32_t __cdecl arc_fly(uint32_t id)
+{
+    uint8_t *e = I(uint8_t *, ISO_EFFECTS) + (id & 0xffff) * 0x44;
+    uint8_t *firer = I(uint8_t **, ISO_UNITS)[P(uint16_t, e, 8)];
+    P(int16_t, e, 0x3a)++;
+    if (P(int16_t, e, 0x3a) < P(int16_t, e, 0x3c)) {
+        POINT pt;
+        SpriteCurvePoint(P(int16_t, e, 0x3a), P(int16_t, e, 0x3c), P(int16_t, e, 0x1a), P(int16_t, e, 0x1c),
+                         P(int16_t, e, 0x26), P(int16_t, e, 0x28), P(int16_t, e, 0x1e), P(int16_t, e, 0x20), &pt);
+        P(int16_t, e, 0x22) = (int16_t)pt.x;
+        P(int16_t, e, 0x24) = (int16_t)pt.y;
+        SpriteLinePoint(P(int16_t, e, 0x3a), P(int16_t, e, 0x3c), P(int16_t, e, 0x1a), P(int16_t, e, 0x1c),
+                        P(int16_t, e, 0x1e), P(int16_t, e, 0x20), &pt);
+        P(int16_t, e, 0x2a) = P(int16_t, e, 0x22);
+        P(int16_t, e, 0x2c) = (int16_t)pt.y;
+        P(uint8_t, e, 0x30) = (uint8_t)(P(int16_t, e, 0x2c) - P(int16_t, e, 0x22));
+        return 1;
+    }
+    P(int16_t, e, 0x22) = P(int16_t, e, 0x1e);
+    P(int16_t, e, 0x24) = P(int16_t, e, 0x20);
+    uint8_t *t = I(uint8_t **, ISO_UNITS)[P(uint16_t, e, 10)];
+    if (!t) {
+        effect_end(id, 0, 0);
+    } else {
+        uint32_t hi = (uint32_t)(uintptr_t)t & 0xffff0000;
+        if (!(P(uint32_t, t, 0x3e) >> 6 & 1))
+            unit_update_bounds(hi | P(uint16_t, t, 0x1cb));
+        else
+            SpriteGetBounds(I(void *, ISO_HSL), P(void *, t, 4), (RECT *)(t + 0xc6));
+        if (P(int16_t, e, 0x22) < P(int32_t, t, 0xc6) || P(int32_t, t, 0xce) <= P(int16_t, e, 0x22) ||
+            P(int16_t, e, 0x24) < P(int32_t, t, 0xca) || P(int32_t, t, 0xd2) <= P(int16_t, e, 0x24)) {
+            effect_end(id, 0, 0);
+        } else {
+            int32_t spread;
+            if (!firer || !P(int32_t, P(uint8_t *, firer, 0x32), 0x34)) {
+                crt_srand(P(uint16_t, e, 0xc));
+                spread = crt_rand() % (P(int32_t, P(uint8_t *, e, 0x16), 0x40) / 2);
+            } else {
+                crt_srand(P(uint16_t, firer, 0x181));
+                int32_t roll = crt_rand() % 100 + 1;
+                spread = P(int32_t, P(uint8_t *, firer, 0x32), 0x34) < roll ? 100 - roll : 0;
+            }
+            unit_hit_flash(hi | P(uint16_t, t, 0x1cb), 1);
+            unit_hit_fn hit = P(unit_hit_fn, UNIT_HIT_HANDLERS, P(int32_t, t, 0xc) * 0x44);
+            if (hit)
+                hit(((uint32_t)(uintptr_t)e & 0xffff0000) | P(uint16_t, e, 10), 0, id, spread);
+            effect_end(id, 1, 0);
+        }
+    }
+    effect_end_fn on_end = P(effect_end_fn, EFFECT_END_HANDLERS, P(int32_t, P(uint8_t *, e, 0x16), 0x50) * 0x18);
+    if (on_end)
+        on_end(id);
+    return 0;
+}
+
+/* 0x1006e856: an arcing shot lands: with an explosion animation (+0x30 cel, +0x34 frames)
+ * and a free slot on the target (`unit_attach_slot`, kept in +0x1bf) it bursts there
+ * (mirrored, and behind, by the firer's facing), sound 0xd2; both sprites go and the
+ * entry is cleared. Not reached by a test. */
+void __cdecl arc_land(uint32_t id)
+{
+    uint8_t *e = I(uint8_t *, ISO_EFFECTS) + (id & 0xffff) * 0x44;
+    uint8_t *w = P(uint8_t *, e, 0x16);
+    int32_t slot = 0;
+    unit_set_report_kind(P(uint16_t, e, 10));
+    int32_t fx;
+    if (P(int32_t, w, 0x34) > 0 && unit_attach_slot(P(uint16_t, e, 10), &slot) &&
+        (fx = (int32_t)effect_slot_take(0, P(uint16_t, e, 10))) >= 0 && fx < P(uint16_t, g_iso, ISO_FX_SPRITES_N)) {
+        uint8_t *t;
+        if (P(int16_t, e, 10) && (t = I(uint8_t **, ISO_UNITS)[P(uint16_t, e, 10)]) && slot >= 0)
+            P(int16_t, t, 0x1bf + slot * 2) = (int16_t)fx;
+        int32_t mirror = 0, behind = 0;
+        uint8_t *f;
+        if (P(int16_t, e, 8) && (f = I(uint8_t **, ISO_UNITS)[P(uint16_t, e, 8)])) {
+            mirror = P(uint8_t, f, 0x79) >= 3 && P(uint8_t, f, 0x79) <= 6;
+            behind = P(uint8_t, f, 0x79) < 4;
+        }
+        effect_start(P(void *, I(uint8_t *, ISO_FX_SPRITES), fx * 0xe + 6), P(int16_t, e, 0x2e) + 1, P(int16_t, e, 0x22),
+                     P(int16_t, e, 0x24), P(uint32_t, w, 0x30), P(int32_t, w, 0x34), mirror, behind, 0, 0x18, 0);
+        projectile_sound(e, 0xd2, 0, 0);
+    }
+    void *hsl = I(void *, ISO_HSL);
+    SpriteHide(hsl, P(void *, e, 0), 1);
+    SpriteEmptyQueue(hsl, P(void *, e, 0));
+    SpriteHide(hsl, P(void *, e, 4), 1);
+    SpriteEmptyQueue(hsl, P(void *, e, 4));
+    SpriteSetProcessMsgs(hsl, P(void *, e, 0), 0);
+    SpriteSetProcessMsgs(hsl, P(void *, e, 4), 0);
+    memset(I(uint8_t *, ISO_EFFECTS) + (id & 0xffff) * 0x44, 0, 0x44);
+    object_list_remove(id);
 }

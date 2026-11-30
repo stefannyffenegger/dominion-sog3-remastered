@@ -219,8 +219,6 @@ int32_t __cdecl ai_set_lethality(int32_t player, int32_t value)
     return value;
 }
 
-#define near_sector_a ORIG(int32_t(__cdecl *)(uint16_t), 0x1009ec43)
-#define near_sector_b ORIG(int32_t(__cdecl *)(uint16_t), 0x1009ece8)
 #define TGT(i, off) P(int32_t, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
 #define SQD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
 
@@ -296,3 +294,81 @@ int32_t __cdecl base_threat(int32_t s)
     ai_timing_log(0x10, (const char *)ORIG_PTR(0x1013a604), 0);
     return found;
 }
+
+#define SECT(k) (I(uint8_t *, 0xc2eb) + (k) * 0x1e) /* +6.. the 8 neighbours, +0x19 the players in it */
+
+/* 0x1009d258: the 5 by 5 sectors around sector `s` (`out[12]` itself) from the neighbour
+ * links (+6 north, +8 north-east, +10 east, +0xc south-east, +0xe south, +0x10 south-west,
+ * +0x12 west, +0x14 north-west), -1 where there is none. Not reached by a test. */
+void __cdecl sector_square(int32_t s, int16_t *out)
+{
+#define N(k, off) ((k) < 0 ? (int16_t)-1 : P(int16_t, SECT(k), off))
+    uint8_t *c = SECT(s);
+    out[0xc] = (int16_t)s;
+    out[0xd] = P(int16_t, c, 6);
+    out[0x12] = P(int16_t, c, 8);
+    out[0x11] = P(int16_t, c, 10);
+    out[0x10] = P(int16_t, c, 0xc);
+    out[0xb] = P(int16_t, c, 0xe);
+    out[6] = P(int16_t, c, 0x10);
+    out[7] = P(int16_t, c, 0x12);
+    out[8] = P(int16_t, c, 0x14);
+    out[0xe] = N(out[0xd], 6);
+    out[0x13] = N(out[0x12], 6);
+    out[0x17] = N(out[0x12], 8);
+    out[0x18] = N(out[0x12], 10);
+    out[0x16] = N(out[0x11], 10);
+    out[0xf] = N(out[0x10], 10);
+    out[0x14] = N(out[0x10], 0xc);
+    out[0x15] = N(out[0x10], 0xe);
+    out[10] = N(out[0xb], 0xe);
+    out[0] = N(out[6], 0xe);
+    out[1] = N(out[6], 0x10);
+    out[5] = N(out[6], 0x12);
+    out[2] = N(out[7], 0x12);
+    out[3] = N(out[8], 0x12);
+    out[4] = N(out[8], 0x14);
+    out[9] = N(out[8], 6);
+#undef N
+}
+
+/* 0x1009d6d8: the first of the 25 sectors around `s` holding a player other than
+ * `player`, or -1. Not reached by a test. */
+int32_t __cdecl sector_square_enemy(int32_t s, uint8_t player)
+{
+    int16_t sq[26];
+    sector_square(s, sq);
+    for (int i = 0; i < 0x19; i++)
+        if (sq[i] >= 0 && ((uint8_t)~(1u << (player & 0x1f)) & P(uint8_t, SECT(sq[i]), 0x19)))
+            return sq[i];
+    return -1;
+}
+
+/* 0x1009d783: sector `s` itself when it holds another player, else its first neighbour
+ * that does, or -1. Not reached by a test. */
+int32_t __cdecl sector_near_enemy(int32_t s, uint8_t player)
+{
+    uint8_t others = (uint8_t)~(1u << (player & 0x1f));
+    if (others & P(uint8_t, SECT(s), 0x19))
+        return s;
+    for (int i = 0; i < 8; i++) {
+        int16_t k = P(int16_t, SECT(s), 6 + i * 2);
+        if (k >= 0 && (others & P(uint8_t, SECT(k), 0x19)))
+            return k;
+    }
+    return -1;
+}
+
+/* 0x1009ec43, 0x1009ece8: the two tests for unit `id`'s sector (+0x1a1) and player; 0
+ * without a unit. Not reached by a test. */
+int32_t __cdecl near_sector_a(uint16_t id)
+{
+    uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+    return u ? sector_square_enemy(P(int16_t, u, 0x1a1), P(uint8_t, u, 0x14)) : 0;
+}
+int32_t __cdecl near_sector_b(uint16_t id)
+{
+    uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+    return u ? sector_near_enemy(P(int16_t, u, 0x1a1), P(uint8_t, u, 0x14)) : 0;
+}
+#undef SECT

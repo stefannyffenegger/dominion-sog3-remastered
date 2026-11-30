@@ -1,12 +1,12 @@
 /* The game logic: small exported calls about the network game (0x10042bf3-0x10047f9f,
  * spread out). Not reached by a test. */
 #include "iso_core.h"
+#include "scoretable.h"
 #include "netexports.h"
 #include "netchat.h"
 #include "movement.h"
 
 #define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define stats_update ORIG(void(__cdecl *)(int32_t), 0x1007f46e)
 #define dp_player_event ORIG(HANDLE(__cdecl *)(uint32_t), 0x10112086) /* DPGetPlayerEvent */
 #define CS(a) ((LPCRITICAL_SECTION)ORIG_PTR(a))
 #define BF_BlastText ORIG(int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int), 0x101120b6)

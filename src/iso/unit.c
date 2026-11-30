@@ -2,6 +2,7 @@
  * the player's upgrades for it, keeping track of the map sector it is in, its sprite
  * following its state every frame, and making room where a structure is put down. */
 #include "iso_core.h"
+#include "unitowner.h"
 #include "healthbar.h"
 #include "events.h"
 #include "sector.h"
@@ -9,7 +10,6 @@
 #include "unit.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define unit_set_rank ORIG(void(__cdecl *)(uint32_t, int16_t, int), 0x10058bf5)
 #define slot_offset ORIG(void(__cdecl *)(uint32_t, int16_t, int16_t *), 0x10091860)
 #define unit_max_health ORIG(int(__cdecl *)(uint8_t *, int), 0x100a23e0)
 #define unit_set_anim ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cc91)
@@ -53,7 +53,7 @@ int __cdecl unit_apply_upgrade(uint32_t id)
     if (!I(uint8_t, block + k + 0x2dcb))
         return 0;
     if (infantry) {
-        unit_set_rank(id, I(uint8_t, block + k + 0x2de4), 0);
+        unit_change_player(id, I(uint8_t, block + k + 0x2de4), 0);
     } else {
         P(int16_t, u, 0xd6) = (int16_t)(P(int16_t, u, 0xd6) >> 1);
         P(int16_t, u, 0xd6) = (int16_t)(P(int16_t, u, 0xd6) + 1);

@@ -2,6 +2,7 @@
  * and what is switched on are in HIDDEN_AND_UNUSED.md. Not reached by a test. */
 #include "iso_core.h"
 #include "buildinfo.h"
+#include "buildinfo.h"
 #include "buildqueue.h"
 #include "buildtick.h"
 #include "combat.h"
@@ -19,7 +20,6 @@
 #define g_strcmpi ORIG(int(__cdecl *)(const char *, const char *), 0x100f5680)
 #define g_strlen ORIG(uint32_t(__cdecl *)(const char *), 0x100f5750)
 #define table_sum ORIG(uint32_t(__cdecl *)(const void *, uint32_t), 0x10112044) /* WAVEPLAY ordinal 48 */
-#define fn_100a2b0a ORIG(void(__cdecl *)(uint8_t, uint8_t), 0x100a2b0a)
 #define change_colour ORIG(void(__cdecl *)(uint8_t *, uint32_t, int32_t), 0x100b18a7) /* in-game colour change */
 #define MEN(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x1b97)
 #define MAT(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x1b9b)
@@ -66,7 +66,7 @@ int32_t __stdcall IsoCheckCheatCodesC(uint8_t *iso, uint32_t var, uint32_t playe
         uint32_t me = I(uint32_t, 0x1b65);
         switch (code) {
         case 0:
-            fn_100a2b0a(0, (uint8_t)player);
+            cheat_all_buildings(0, (uint8_t)player);
             wsprintfA(msg, S(0x1013d838));
             break;
         case 1:
@@ -209,4 +209,16 @@ int32_t __stdcall IsoCheckCheatCodesC(uint8_t *iso, uint32_t var, uint32_t playe
         net_send_player_res(me, (uint32_t)MEN(me), (uint32_t)MAT(me), 0);
     }
     return ok;
+}
+
+/* 0x100a2b0a: with `keep` 0 `player` may build every kind (+0x182, 0x29 bytes, all 2) and
+ * its tech level (+0x1baa) is 13; the build bar is updated. Not reached by a test. */
+void __cdecl cheat_all_buildings(uint8_t keep, uint8_t player)
+{
+    if (!keep) {
+        for (int i = 0; i < 0x29; i++)
+            I(uint8_t, player * 0x29 + i + 0x182) = 2;
+        I(uint8_t, player * ISO_PLAYER_SIZE + 0x1baa) = 0xd;
+    }
+    IsoUpdateIntfOptionsC(g_iso, player);
 }

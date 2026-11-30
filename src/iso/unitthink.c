@@ -2,6 +2,8 @@
  * 0x101545bc+type*0x44 for the units that walk: what it does each game tick, by its state).
  * DRAFT */
 #include "iso_core.h"
+#include "selhandlers.h"
+#include "projectile.h"
 #include "unitaim.h"
 #include "vehdraw.h"
 #include "boarded.h"
@@ -52,8 +54,6 @@
 #define player_replace_d6cb ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1005ab95)
 #define player_replace_d6f9 ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1005acf2)
 #define status_text ORIG(int(__cdecl *)(const char *, int), 0x10053ef5)
-#define fn_10068c89 ORIG(void(__cdecl *)(uint32_t), 0x10068c89)
-#define fn_1007549f ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t, int), 0x1007549f)
 #define IsoUpdateFootprint ORIG(int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t), 0x100ef91a)
 #define STEP_DX G(int32_t, 0x10118b20)
 #define STEP_DY G(int32_t, 0x10118b24)
@@ -425,7 +425,7 @@ void __cdecl unit_think(uint32_t unit)
     case 0x51:
         IsoAddObject(g_iso, 0x123, P(int16_t, u, 0x52) - 0x20, P(int16_t, u, 0x54) - 0x10, 0, 0, 2);
         status_text(0, 0);
-        fn_10068c89(unit);
+        unit_vanish(unit);
         unit_order(unit, 0x4d, 1, 0);
         break;
     case 0x43:
@@ -481,7 +481,7 @@ void __cdecl unit_think(uint32_t unit)
     case 0x48:
         if (P(int32_t, u, 0xc) == 0x22 && (F3E >> 28 & 1)) {
             ai_event(P(uint8_t, u, 0x14), 4, unit & 0xffff, 0);
-            fn_1007549f(unit & 0xffff, P(int16_t, u, 0x187), P(int16_t, u, 0x189), 0);
+            digger_dig_to(unit & 0xffff, P(int16_t, u, 0x187), P(int16_t, u, 0x189), 0);
         } else {
             unit_order(unit, 0, 1, 0);
         }

@@ -16,4 +16,11 @@ uint32_t __cdecl group_new_leader(uint32_t g, uint32_t old);
 void __cdecl group_follow(uint32_t leader);
 int32_t __cdecl unit_send_back(uint32_t id, int32_t fallback);
 
+int32_t __cdecl groups_read(void *f);
+int32_t __cdecl groups_write(void *f);
+void __cdecl groups_free(void);
+
+void __cdecl commander_thumper_toggle(uint32_t id);
+int32_t __stdcall IsoToggleCommanderThumperC(uint8_t *iso, uint32_t player);
+
 #endif

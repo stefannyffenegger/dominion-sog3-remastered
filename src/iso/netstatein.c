@@ -8,8 +8,6 @@
 #include "netstatein.h"
 
 #define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define fn_100ee5e3 ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100ee5e3)
-#define fn_100ee870 ORIG(int32_t(__cdecl *)(uint32_t), 0x100ee870)
 #define power_unit_counts ORIG(int(__cdecl *)(uint8_t *), 0x10003b00)
 #define power_grid_sum ORIG(void(__cdecl *)(uint32_t), 0x10002bc1)
 #define health_bar ORIG(void(__cdecl *)(uint32_t, int32_t), 0x1004ebe6)
@@ -53,7 +51,7 @@ uint32_t __cdecl net_receive_unit_state(uint8_t *iso, int32_t from, const uint8_
     int32_t cls = P(int32_t, u, U_CLASS);
     if (on && !(P(uint8_t, u, U_FLAGS) & 1)) {
         if (cls >= 0x88 && cls <= 0x9f)
-            fn_100ee5e3(id, 1);
+            bridge_repair_toggle(id, 1);
         else
             repair_setup(id);
     }
@@ -64,8 +62,8 @@ uint32_t __cdecl net_receive_unit_state(uint8_t *iso, int32_t from, const uint8_
     cls = P(int32_t, u, U_CLASS);
     if (cls >= 0x88 && cls <= 0x9f && !(P(uint8_t, u, U_FLAGS) & 1) && power_unit_counts(u)) {
         uint16_t k = bridge_first(id);
-        if (fn_100ee870(k))
-            fn_100ee5e3(k, 1);
+        if (bridge_any_repairing(k))
+            bridge_repair_toggle(k, 1);
     }
     health_bar(P(uint16_t, u, 0x1cb), 1);
     P(uint8_t, u, 0x2d) = 2;

@@ -21,4 +21,6 @@ int32_t __cdecl unit_health_share(uint8_t *u, uint8_t level);
 int32_t __cdecl unit_health_share_98(uint8_t *u, uint8_t level);
 int32_t __cdecl tech_allows(uint8_t player, int32_t kind, int32_t check);
 
+int32_t __cdecl unit_send_to_kt(uint32_t id, int32_t sector, int32_t dx, int32_t dy, int32_t k);
+
 #endif

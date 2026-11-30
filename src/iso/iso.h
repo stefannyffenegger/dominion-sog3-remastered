@@ -273,5 +273,14 @@
 #include "msgbox.h"
 #include "textfmt.h"
 #include "pickat.h"
+#include "unitowner.h"
+#include "aihandlers.h"
+#include "effecthit.h"
+#include "drone.h"
+#include "selhandlers.h"
+#include "scoretable.h"
+#include "savegame.h"
+#include "smallexp.h"
+#include "shutdown.h"
 
 #endif

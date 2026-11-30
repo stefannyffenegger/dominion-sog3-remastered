@@ -7,4 +7,6 @@
 int32_t __cdecl tile_corner(int32_t *x, int32_t *y, int32_t *row);
 void __cdecl rings_init(void);
 
+void __cdecl rings_free(void);
+
 #endif

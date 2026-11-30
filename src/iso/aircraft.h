@@ -17,4 +17,10 @@ uint32_t __cdecl pad_door(uint32_t unit, int32_t request, uint32_t pad);
 void __cdecl pad_link(uint32_t unit, uint32_t pad, int32_t update);
 int32_t __cdecl pad_door_step(uint32_t id);
 
+void __cdecl aircraft_wait(uint32_t unit);
+int32_t __cdecl free_cell_near(int32_t *x, uint32_t *y, int32_t ring);
+int32_t __cdecl aircraft_to_cargo(uint32_t unit);
+
+int32_t __cdecl aircraft_to_drop(uint32_t unit);
+
 #endif

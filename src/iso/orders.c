@@ -2,6 +2,8 @@
  * clicks another unit: board a vehicle, enter a structure, attack it, an engineer's
  * capture or repair. The first unit to take the order speaks (*voice: its voice handle). */
 #include "iso_core.h"
+#include "unitinfo.h"
+#include "groups.h"
 #include "unitstand.h"
 #include "sound.h"
 #include "sector.h"
@@ -17,7 +19,6 @@
 #define action_delay ORIG(int(__cdecl *)(void), 0x1003f390)
 #define unit_in_range ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x100d9855)
 #define unit_wants_follow ORIG(int(__cdecl *)(uint32_t), 0x1009530a)
-#define unit_follow_target ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100954b4)
 #define vehicle_take ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x100715b7)
 #define vehicle_can_leave ORIG(int(__cdecl *)(uint16_t, uint32_t), 0x10071766)
 #define unit_order_go ORIG(void(__cdecl *)(uint32_t, int, int, int, int, int, int, int), 0x100b7a66)
@@ -215,4 +216,23 @@ int __cdecl order_attack(uint32_t id, uint32_t target, int *voice, int *stagger)
     }
     voice_once(voice, u, 0);
     return 1;
+}
+
+/* 0x100954b4: the units of `id`'s player in its numbered group (+0x15, `unit_group_slot`)
+ * all attack `target` (`ai_unit_attack`). Not reached by a test. */
+void __cdecl unit_follow_target(uint32_t id, uint32_t target)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    if (!u || !I(uint8_t **, ISO_UNITS)[target])
+        return;
+    uint32_t group = (uint32_t)unit_group_slot((int32_t)id);
+    uint8_t player = P(uint8_t, u, 0x14);
+    if (!group)
+        return;
+    for (int32_t i = 0; i < I(int32_t, 0x1b43);) {
+        uint32_t o = I(uint32_t *, 0xd67a)[i++];
+        uint8_t *m = I(uint8_t **, ISO_UNITS)[o];
+        if (m && P(uint8_t, m, 0x14) == player && o != id && P(uint8_t, m, 0x15) == group)
+            ai_unit_attack(o, target);
+    }
 }

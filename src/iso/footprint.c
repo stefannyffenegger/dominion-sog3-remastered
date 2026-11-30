@@ -1,6 +1,7 @@
 /* The game logic, 0x100ef91a-0x100f0c6a: a structure's footprint on the map cells, and
  * whether a structure can be built at a place. */
 #include "iso_core.h"
+#include "lineofsight.h"
 #include "footprint.h"
 #include "aievent.h"
 #include "intfwave.h"
@@ -18,7 +19,6 @@
 #define g_srand ORIG(void(__cdecl *)(uint32_t), 0x100f4d60)
 #define g_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
 #define fn_100f34a5 ORIG(int32_t(__cdecl *)(uint32_t), 0x100f34a5)
-#define fn_100f40e2 ORIG(void(__cdecl *)(int32_t, uint32_t), 0x100f40e2)
 
 /* the footprint table (+0x18f8): rows of 5 values for each footprint */
 static int32_t fp_value(int32_t shape, int32_t row, int32_t col)
@@ -47,7 +47,7 @@ static void cell_place(uint32_t *cell, int32_t v, uint32_t id, int vx, uint32_t 
         *cell = 0x2000;
     } else if (v >= 8 && v <= 0x1e && I(int32_t, 0x154)) {
         if ((*cell >> 14 & 1) || (*cell >> 15 & 1))
-            fn_100f40e2(vx, vy);
+            wall_unlink_at(vx, vy);
         *cell = v > 0x14 ? 1 : 0;
     }
     if (v != 3 && v != 5)
@@ -132,7 +132,6 @@ int32_t __stdcall IsoUpdateFootprintC(uint8_t *iso, uint32_t id, int32_t place, 
 #define FAIL G(uint8_t, 0x1017df58) /* why a placement failed */
 #define LOCAL(player) (I(uint32_t, 0x1b65) == (player))
 #define CELL(x, y) I(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
-#define cell_wall_owner ORIG(uint32_t(__cdecl *)(int32_t, uint32_t), 0x10078d58)
 
 /* a refusal: the local player sees `msg` (after the beacon directions are hidden, with
  * `hide`), and when placing the reason is kept */
@@ -298,4 +297,18 @@ int32_t __stdcall IsoCheckFootprintC(uint8_t *iso, uint32_t type, int32_t x, uin
     if (LOCAL(player))
         status_text(0, 0);
     return 1;
+}
+
+/* 0x100f40e2: the wall segment through cell (x, y) is removed: from the post next to it
+ * (`wall_post_near`, its direction) to the post along the opposite way. Not reached by a
+ * test. */
+void __cdecl wall_unlink_at(int32_t x, uint32_t y)
+{
+    int16_t dir[2] = {0, 0};
+    int16_t a = (int16_t)wall_post_near(x, y, dir);
+    if (a <= 0)
+        return;
+    int16_t b = (int16_t)wall_post_along(x, y, (int16_t)((dir[0] - 4) & 7));
+    if (b > 0)
+        wall_unlink((uint16_t)a, (uint16_t)b);
 }

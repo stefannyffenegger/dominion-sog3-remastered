@@ -101,3 +101,20 @@ void __cdecl IsoSetBlitProc(uint8_t *iso, void *sprite, uint32_t kind)
         break;
     }
 }
+
+/* 0x10094774 (exported): the colour lookup tables (+0x18e0, +0x185c) are freed and the
+ * engine's blit tables 1 and 2 cleared. Not reached by a test. */
+void __cdecl IsoFreeColorLookUpTablesC(uint8_t *iso)
+{
+    g_iso = iso;
+    if (I(void *, 0x18e0)) {
+        winfree(I(void *, 0x18e0));
+        I(void *, 0x18e0) = 0;
+    }
+    if (I(void *, 0x185c)) {
+        winfree(I(void *, 0x185c));
+        I(void *, 0x185c) = 0;
+    }
+    RtSetBlitLookupTable(I(void *, ISO_APP), 1, 0);
+    RtSetBlitLookupTable(I(void *, ISO_APP), 2, 0);
+}

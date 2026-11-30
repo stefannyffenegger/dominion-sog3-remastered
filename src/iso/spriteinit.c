@@ -1,9 +1,9 @@
 /* The game logic, 0x100a78fe-0x100a7f17: the integer log2, and the sprite setup exports. */
 #include "iso_core.h"
+#include "smallexp.h"
 #include "debugtime.h"
 #include "spriteinit.h"
 
-#define IsoSetCommandPoint ORIG(void(__stdcall *)(uint8_t *, uint32_t, uint32_t, int32_t, int32_t), 0x100a061d)
 
 /* 0x100a78fe: the integer log2 of n (0 for n < 2) */
 int32_t __stdcall int_log2(int32_t n)
@@ -72,7 +72,7 @@ void __stdcall IsoInitRendezvousSpritesC(uint8_t *iso, uint32_t s1, uint32_t s2,
     for (uint8_t k = 0; k < 2; k++) {
         uint32_t p = I(uint32_t, 0x1b65);
         if (I(int32_t, p * ISO_PLAYER_SIZE + k * 0xc + 0x2db3))
-            IsoSetCommandPoint(g_iso, I(uint32_t, 0x1b65), k,
+            IsoSetCommandPointC(g_iso, I(uint32_t, 0x1b65), k,
                                I(int32_t, I(int32_t, 0x1b65) * ISO_PLAYER_SIZE + k * 0xc + 0x2dab) - I(int32_t, 0xcd82),
                                I(int32_t, I(int32_t, 0x1b65) * ISO_PLAYER_SIZE + k * 0xc + 0x2daf) - I(int32_t, 0xcd86));
     }

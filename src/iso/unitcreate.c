@@ -31,7 +31,6 @@
 #define IsoAddUnitType ORIG(uint32_t(__stdcall *)(uint8_t *, int, uint32_t, uint32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t, int32_t, uint32_t, int32_t, uint32_t), 0x100b2d8c)
 #define player_message ORIG(void(__cdecl *)(uint32_t, const char *, int), 0x1003ba11)
 #define net_send_new_unit ORIG(int32_t(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t), 0x100332af)
-#define wall_cell_mark ORIG(void(__cdecl *)(uint32_t, int32_t, uint32_t), 0x1007a2e9)
 #define ai_event ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int), 0x100e42a6)
 #define player_unit_built ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100b1dcb)
 #define net_send_upgrade ORIG(void(__cdecl *)(uint32_t), 0x1003ca26) /* netupgrade.c, through the original address for the trace */

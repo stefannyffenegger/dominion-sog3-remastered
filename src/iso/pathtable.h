@@ -21,4 +21,9 @@ int32_t __cdecl sector_edge_find(int32_t cell, uint8_t *s);
 int32_t __cdecl sector_edge_nearest(int32_t cell, uint8_t *s);
 void __cdecl path_sectors_draw(void);
 
+void *__cdecl path_buffer_alloc(void);
+void __cdecl path_buffer_free(void);
+void __cdecl EDITPATH_EndEditModeC(void);
+void __cdecl path_table_free(void);
+
 #endif

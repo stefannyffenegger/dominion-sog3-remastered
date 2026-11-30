@@ -8,4 +8,8 @@ int32_t __cdecl path_find(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int16_
                           int32_t a8);
 int32_t __cdecl pf_goal_near(int32_t *start, int32_t *goal);
 
+int32_t __cdecl pathfind_free(void);
+
+int32_t __cdecl cells_close(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
+
 #endif

@@ -10,4 +10,7 @@ int __cdecl IsoSetAlliance(void *iso, uint32_t a, uint32_t b, int32_t allied, in
 
 void __cdecl set_fog(uint32_t player, uint32_t mode);
 
+void __cdecl ally_fog_uncover(uint32_t player);
+void __cdecl IsoUncoverSectorGridC(uint8_t *iso, int32_t s);
+
 #endif

@@ -18,4 +18,10 @@ int32_t __cdecl ai_set_lethality(int32_t player, int32_t value);
 int32_t __cdecl sector_enemy_target(uint32_t player, int32_t sector);
 int32_t __cdecl base_threat(int32_t s);
 
+void __cdecl sector_square(int32_t s, int16_t *out);
+int32_t __cdecl sector_square_enemy(int32_t s, uint8_t player);
+int32_t __cdecl sector_near_enemy(int32_t s, uint8_t player);
+int32_t __cdecl near_sector_a(uint16_t id);
+int32_t __cdecl near_sector_b(uint16_t id);
+
 #endif

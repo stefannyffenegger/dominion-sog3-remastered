@@ -27,6 +27,19 @@ int32_t __cdecl records_1017c888_alloc(int32_t n)
     return G(void *, 0x1017c888) != 0;
 }
 
+/* 0x10094de5, 0x10094e1f: the group records read from / written to a saved game's file.
+ * Not reached by a test. */
+int32_t __cdecl groups_read(void *f) { return mmioRead((HMMIO)f, G(char *, 0x1017c888), G(int32_t, 0x1017c894)) > 0; }
+int32_t __cdecl groups_write(void *f) { return mmioWrite((HMMIO)f, G(char *, 0x1017c888), G(int32_t, 0x1017c894)) != 0; }
+
+/* 0x10094e59: the group records freed (the pointer kept, as the original). Not reached by
+ * a test. */
+void __cdecl groups_free(void)
+{
+    if (G(void *, 0x1017c888))
+        winfree(G(void *, 0x1017c888));
+}
+
 /* 0x100950c0: the entry of the unit's group (1-9) in its player's table at 0x1017c89c */
 uint32_t __cdecl unit_group_entry(int32_t unit)
 {
@@ -212,4 +225,37 @@ int32_t __cdecl unit_send_back(uint32_t id, int32_t fallback)
         }
     }
     return 0;
+}
+
+/* 0x10095711: a commander (types 0xc-0xf) switches its thumper (+0x3e bit 20): on, the
+ * player's other units lose theirs. Not reached by a test. */
+void __cdecl commander_thumper_toggle(uint32_t id)
+{
+    uint8_t *u;
+    if (!id || id >= 2000 || !(u = I(uint8_t **, ISO_UNITS)[id]) || P(int32_t, u, 0xc) < 0xc || P(int32_t, u, 0xc) > 0xf)
+        return;
+    if (P(uint32_t, u, 0x3e) >> 20 & 1) {
+        P(uint32_t, u, 0x3e) &= ~0x100000u;
+        return;
+    }
+    uint8_t player = P(uint8_t, u, 0x14);
+    for (int i = 1; i < 2000; i++) {
+        uint8_t *o = I(uint8_t **, ISO_UNITS)[i];
+        if (o && P(uint8_t, o, 0x14) == player)
+            P(uint32_t, o, 0x3e) &= ~0x100000u;
+    }
+    P(uint32_t, u, 0x3e) |= 0x100000;
+}
+
+/* 0x10095809 (exported): every selected unit of `player` switches its thumper; 0 without
+ * a selection. Not reached by a test. */
+int32_t __stdcall IsoToggleCommanderThumperC(uint8_t *iso, uint32_t player)
+{
+    g_iso = iso;
+    if (player >= 8 || I(int32_t, 0x1b23 + player * 4) < 1)
+        return 0;
+    uint32_t n = I(uint32_t, 0x1b23 + player * 4);
+    for (uint32_t i = 0; i < n; i++)
+        commander_thumper_toggle(I(uint16_t *, 0x193c + player * 4)[i]);
+    return 1;
 }

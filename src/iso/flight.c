@@ -16,9 +16,15 @@
 #include "spot.h"
 #include "prefs.h"
 #include "vehcargo.h"
+#include "weapons.h"
+#include "healthbar.h"
+#include "netsmall.h"
+#include "sector.h"
+#include "netflags.h"
 #include "flight.h"
 #include "aircraft.h"
 
+#define crt_asin ORIG(long double(__cdecl *)(double), 0x100f7490) /* the C library entry before acos */
 #define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
 #define UNIT(id) (I(uint8_t **, ISO_UNITS)[(id) & 0xffff])
@@ -263,17 +269,6 @@ void __cdecl flight_aim(uint32_t unit)
     vec_direction(from, to, &F(r, 0x4c));
 }
 
-#define flight_set_118 ORIG(void(__cdecl *)(uint8_t *, int32_t), 0x1008717f)
-#define flight_set_110 ORIG(void(__cdecl *)(uint8_t *, uint32_t, uint32_t), 0x10087157)
-#define flight_net_move ORIG(void(__cdecl *)(uint32_t, int32_t *), 0x100895c2)
-#define flight_circle_pad ORIG(void(__cdecl *)(uint32_t), 0x10087a44)
-#define flight_seek_target ORIG(void(__cdecl *)(uint32_t), 0x10088051)
-#define home_point ORIG(int32_t(__cdecl *)(uint32_t, int32_t *), 0x1008bf12)
-#define flight_turn_space ORIG(long double(__cdecl *)(uint32_t, const int32_t *), 0x10089efb)
-#define flight_unload ORIG(void(__cdecl *)(uint32_t, int), 0x100893b6)
-#define flight_turn_home ORIG(void(__cdecl *)(uint32_t), 0x10089291)
-#define flight_release ORIG(void(__cdecl *)(uint32_t), 0x1008a1e1)
-#define cargo_count ORIG(int32_t(__cdecl *)(uint8_t *), 0x100884ed)
 
 static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 
@@ -971,4 +966,326 @@ void __cdecl flight_set_frame(uint32_t unit, int32_t frame)
     vec_rotate(&F(r, 0x38), a);
     N(r, 0x40) = N(r, 0x38);
     N(r, 0x44) = N(r, 0x3c);
+}
+
+/* 0x10085da0: an aircraft's flight record's +0xc4 (6 without one). Not reached by a test. */
+int32_t __cdecl hover_pad_c4(uint32_t id)
+{
+    uint8_t *h = P(uint8_t *, I(uint8_t **, ISO_UNITS)[id & 0xffff], 0x39d);
+    return h ? P(int32_t, h, 0xc4) : 6;
+}
+
+/* 0x10085ec1: an aircraft's flight record is freed. Not reached by a test. */
+void __cdecl hover_pad_free(uint32_t id) { winfree(P(uint8_t *, I(uint8_t **, ISO_UNITS)[id & 0xffff], 0x39d)); }
+
+/* 0x10087157, 0x1008717f: two fields of a flight record (+0x110/+0x114, +0x118). Not reached
+ * by a test. */
+void __cdecl flight_set_110(uint8_t *h, uint32_t a, uint32_t b)
+{
+    P(uint32_t, h, 0x110) = a;
+    P(uint32_t, h, 0x114) = b;
+}
+void __cdecl flight_set_118(uint8_t *h, int32_t v) { P(int32_t, h, 0x118) = v; }
+
+/* 0x1008cda0, 0x1008cd80: asin of a float (two wrappers). Not reached by a test. */
+long double __cdecl flight_asin_f(float x) { return crt_asin((double)x); }
+long double __cdecl flight_asin(float x) { return flight_asin_f(x); }
+
+/* 0x10087a44: the aircraft circles its pad (the home point +0xf0/+0xf4). Its turning
+ * radius r (as `flight_circle_check`) times 0x10113150 beyond the distance d: it flies on
+ * 1.25 r along its direction first (state 2); otherwise it heads for the tangent point
+ * (state 8): its direction turned by asin(r * 0x10113110 / d) (scaled by 0x1011312c /
+ * 0x1011310c; the other way round, from 0x10113108, by the parity of the unit id plus its
+ * pad +0x108), sqrt(d^2 - (r * 0x10113110)^2) ahead. The x87 order and roundings are the
+ * original's. Not reached by a test. */
+void __cdecl flight_circle_pad(uint32_t unit)
+{
+    uint8_t *u = UNIT(unit), *r = REC(u);
+    long double dx = F(r, 0x18) - (long double)N(r, 0xf0), dy = F(r, 0x1c) - (long double)N(r, 0xf4);
+    float d = (float)crt_sqrt((double)(dx * dx + dy * dy));
+    long double t = (long double)G(float, 0x10113108) / F(r, 0xd4);
+    t = t * F(r, 0xcc);
+    t = t / G(float, 0x1011310c);
+    float radius = (float)t;
+    float tan_len = (float)(t * G(float, 0x10113110));
+    if ((long double)radius * G(float, 0x10113150) > (long double)d) {
+        flight_set_turn(r, 0);
+        F(r, 0x2c) = (float)((long double)radius * 1.25f * F(r, 0x38) + F(r, 0x2c));
+        F(r, 0x30) = (float)((long double)radius * 1.25f * F(r, 0x3c) + F(r, 0x30));
+        flight_set_state(r, 2);
+    } else {
+        long double a = flight_asin((float)((long double)tan_len / d));
+        float turn = (float)(a * G(float, 0x1011312c) / G(float, 0x1011310c));
+        float v[2] = {F(r, 0x38), F(r, 0x3c)};
+        int32_t k = (int32_t)(P(uint16_t, u, 0x108) + (unit & 0xffff));
+        if (k % 2 == 0)
+            vec_rotate(v, turn);
+        else
+            vec_rotate(v, (float)((long double)G(float, 0x10113108) - turn));
+        long double len = vec_sqrt2((float)((long double)d * d - (long double)tan_len * tan_len));
+        float flen = (float)len;
+        F(r, 0x2c) = (float)(len * v[0] + F(r, 0x18));
+        F(r, 0x30) = (float)((long double)v[1] * flen + F(r, 0x1c));
+        flight_set_state(r, 8);
+    }
+    flight_set_b8(r, 0);
+    flight_pick_turn(unit);
+}
+
+/* the unit's weapon row (+0xe6) of table 0x1990 */
+static uint8_t *weapon_row(const uint8_t *u)
+{
+    uint8_t *t = I(uint8_t *, 0x1990);
+    return P(uint8_t *, t, 0) + P(int32_t, t, 0x2c) * P(int16_t, u, 0xe6) * 4;
+}
+
+/* 0x100884ed: the shots left: +0xdc over the weapon's +0x1c. Not reached by a test. */
+int32_t __cdecl cargo_count(uint8_t *u)
+{
+    return (int32_t)((int64_t)P(uint16_t, u, 0xdc) / (int64_t)P(int32_t, weapon_row(u), 0x1c));
+}
+
+/* 0x100884c5: the flight record's +0x11c/+0x120. Not reached by a test. */
+void __cdecl flight_set_11c(uint8_t *r, uint32_t a, uint32_t b)
+{
+    N(r, 0x11c) = (int32_t)a;
+    N(r, 0x120) = (int32_t)b;
+}
+
+/* 0x1008822b: whether (x, y) is in reach: the distance |dx| + |dy| (kept in +0xc2) at most
+ * 0x115 for a unit diving to detonate (+0x3e bit 23), else at most the weapon's range
+ * (+4, 500 without one) plus 0x80. Not reached by a test. */
+int32_t __cdecl flight_in_range(uint32_t unit, int16_t x, int16_t y)
+{
+    uint8_t *u = UNIT(unit);
+    int32_t range = P(int32_t, weapon_row(u), 4);
+    if (range < 1)
+        range = 500;
+    int32_t dy = P(int16_t, u, 0x54) - y, dx = P(int16_t, u, 0x52) - x;
+    P(int32_t, u, 0xc2) = (dy < 0 ? -dy : dy) + (dx < 0 ? -dx : dx);
+    if (P(uint32_t, u, 0x3e) >> 23 & 1)
+        return P(int32_t, u, 0xc2) <= 0x115;
+    return P(int32_t, u, 0xc2) <= range + 0x80;
+}
+
+/* 0x1008833f: the aircraft fires at its target (+0x17d) aimed at the record's +0x108/+0x10c,
+ * shows its health bar; the target, when without a target of its own (+0x18b), takes the
+ * aircraft; +0xed cleared. Not reached by a test. */
+void __cdecl flight_fire(uint32_t unit)
+{
+    uint8_t *u = UNIT(unit), *r = REC(u);
+    uint16_t target = P(uint16_t, u, 0x17d);
+    int16_t y = (int16_t)(int32_t)F(r, 0x10c), x = (int16_t)(int32_t)F(r, 0x108);
+    weapon_fire_at_unit(g_iso, (int32_t)unit, P(uint16_t, u, 0x17d), (uint32_t)(int32_t)x, (uint32_t)(int32_t)y);
+    unit_health_bar(unit, 0);
+    uint8_t *t = I(uint8_t **, ISO_UNITS)[target];
+    if (t && !I(uint8_t **, ISO_UNITS)[P(uint16_t, t, 0x18b)])
+        P(int16_t, t, 0x18b) = (int16_t)unit;
+    P(uint8_t, u, 0xed) = 0;
+}
+
+/* 0x1008842a: in a network game the aircraft flies to its +0x11c/+0x120 (both then 0.1),
+ * state 1. Not reached by a test. */
+void __cdecl flight_attack_net(uint32_t unit)
+{
+    uint8_t *r = REC(UNIT(unit));
+    int32_t pt[2] = {(int32_t)F(r, 0x11c), (int32_t)F(r, 0x120)};
+    flight_set_target(unit, pt, N(r, 0xc0), 0);
+    flight_set_11c(r, TENTH, TENTH);
+    flight_set_state(r, 1);
+}
+
+/* 0x10088051: the aircraft goes for its target (+0x17d; without one it is released): in
+ * reach of the aim point (+0x108/+0x10c), it fires while it has shots; with none left it
+ * heads home, otherwise it flies past: locally to the aim point plus its direction times
+ * (0x10113108 / its turn limit * speed / 0x1011310c * 0x10113160), in a network game to
+ * +0x11c/+0x120; then +0x108/+0x10c are 0.1 and the state 1. Not reached by a test. */
+void __cdecl flight_seek_target(uint32_t unit)
+{
+    uint8_t *u = UNIT(unit), *r = REC(u);
+    if (!I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x17d)]) {
+        flight_release(unit);
+        return;
+    }
+    int16_t y = (int16_t)(int32_t)F(r, 0x10c), x = (int16_t)(int32_t)F(r, 0x108);
+    if (!flight_in_range(unit, x, y))
+        return;
+    if (cargo_count(u) > 0)
+        flight_fire(unit & 0xffff);
+    if (cargo_count(u) < 1) {
+        flight_head_home(unit);
+        return;
+    }
+    if (!I(int32_t, 0x175)) {
+        long double t = (long double)G(float, 0x10113108) / flight_turn_limit(r);
+        t = t * F(r, 0xcc);
+        float past = (float)(t / G(float, 0x1011310c) * G(float, 0x10113160));
+        int32_t pt[2] = {(int32_t)((long double)F(r, 0x38) * past + F(r, 0x108)),
+                         (int32_t)((long double)F(r, 0x3c) * past + F(r, 0x10c))};
+        flight_set_target(unit, pt, N(r, 0xc0), 0);
+    } else {
+        flight_attack_net(unit);
+    }
+    N(r, 0x108) = TENTH;
+    N(r, 0x10c) = TENTH;
+    flight_set_state(r, 1);
+}
+
+/* 0x10089747: the flight record goes back to cruising (+0xc0 0, +0x108/+0x10c 0.1): an
+ * aircraft of kind 1 heads home unless in state 2; others take off again unless in states
+ * 2, 4 or 9. Not reached by a test. */
+void __cdecl flight_cruise(uint32_t unit)
+{
+    uint8_t *r = REC(UNIT(unit));
+    if (!r)
+        return;
+    flight_set_c0(r, 0);
+    flight_set_108(r, fbits(TENTH), fbits(TENTH));
+    if (N(r, 0xc) == 1) {
+        if (N(r, 0xc4) != 2)
+            flight_head_home(unit);
+    } else if (N(r, 0xc4) != 4 && N(r, 0xc4) != 2 && N(r, 0xc4) != 9) {
+        flight_take_off(unit);
+    }
+}
+
+/* 0x1008a1e1: the aircraft drops its target (unless it carries cargo it cannot call off):
+ * +0x17d cleared, +0x193 and +0x10e bit 0 off, action 0x1e, its flight reset. Not reached
+ * by a test. */
+void __cdecl flight_release(uint32_t unit)
+{
+    uint8_t *u = UNIT(unit);
+    if (!u || (flight_carries(unit) == 1 && !cargo_queue_call(unit)))
+        return;
+    P(int16_t, u, 0x17d) = 0;
+    P(uint16_t, u, 0x193) &= 0xfffe;
+    P(uint32_t, u, 0x10e) &= ~1u;
+    unit_set_action(unit, 0x1e, 1, 0);
+    flight_cruise(unit);
+}
+
+/* 0x1008c5f3 (exported): a unit type's hover pad offset (+200 of its row in table 0x197c).
+ * Not reached by a test. */
+uint32_t __cdecl HOVER_GetHoverPadOffsetC(uint32_t type)
+{
+    uint8_t *t = I(uint8_t *, 0x197c);
+    return P(uint32_t, P(uint8_t *, t, 0), P(int32_t, t, 0x2c) * (type & 0xffff) * 4 + 200);
+}
+
+/* 0x10089291: the aircraft picks its turn towards its target: the angle to it (+0x48, from
+ * the vector 0x10149078) and against its direction; at most 0x1011312c (plus 120 or -120 by
+ * the parity of its id plus its target's in a network game with +0xc0 1) turns one way
+ * (2), more the other (1). Not reached by a test. */
+void __cdecl flight_turn_home(uint32_t unit)
+{
+    uint8_t *u = UNIT(unit), *r = REC(u);
+    float off = 0.0f;
+    if (I(int32_t, 0x175) == 1 && N(r, 0xc0) == 1)
+        off = (((unit & 0xffff) + P(uint16_t, u, 0x17d)) & 1) == 0 ? 120.0f : -120.0f;
+    flight_aim(unit);
+    F(r, 0x48) = (float)vec_angle((const float *)ORIG_PTR(0x10149078), (const float *)(r + 0x4c));
+    float a = (float)vec_angle((const float *)(r + 0x38), (const float *)(r + 0x4c));
+    flight_set_turn(r, (long double)off + G(float, 0x1011312c) < (long double)a ? 1 : 2);
+}
+
+/* 0x100895c2: in a network game the aircraft flies to `pt` (+0xc0 1, state 0, the aim
+ * point). Not reached by a test. */
+void __cdecl flight_net_move(uint32_t unit, int32_t *pt)
+{
+    uint8_t *r = REC(UNIT(unit));
+    if (!r)
+        return;
+    flight_set_c0(r, 1);
+    flight_set_state(r, 0);
+    flight_set_108(r, (float)pt[0], (float)pt[1]);
+    flight_set_target(unit, pt, 1, 0);
+}
+
+/* 0x10089efb: how much the turn rate may grow so that `pt` stays outside the turning
+ * circle: from 0.5 in steps of 0x10113110 while below the rate +0xd4 and the radius
+ * (0x10113108 / (rate + step) * speed / 0x1011310c) reaches the distance. Not reached by a
+ * test. */
+long double __cdecl flight_turn_space(uint32_t unit, const int32_t *pt)
+{
+    uint8_t *r = REC(UNIT(unit));
+    volatile float k = 0.5f;
+    while (F(r, 0xd4) > k) {
+        long double t = (long double)G(float, 0x10113108) / ((long double)F(r, 0xd4) + k);
+        t = t * F(r, 0xcc);
+        float radius = (float)(t / G(float, 0x1011310c));
+        long double dx = (long double)pt[0] - F(r, 0x18), dy = (long double)pt[1] - F(r, 0x1c);
+        long double d = crt_sqrt((double)(dx * dx + dy * dy)); /* compared unrounded */
+        if (d > (long double)radius)
+            break;
+        k = (float)((long double)k + G(float, 0x10113110));
+    }
+    return k;
+}
+
+/* 0x1008bf12: the aircraft's pad (+0x108, when the pad still names it; otherwise the link
+ * is cleared): its place in `pt`, 1; else 0. Not reached by a test. */
+int32_t __cdecl home_point(uint32_t unit, int32_t *pt)
+{
+    uint8_t *u = UNIT((uint16_t)unit);
+    if (!P(int16_t, u, 0x108))
+        return 0;
+    uint8_t *pad = I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x108)];
+    if (!pad || P(uint16_t, pad, 0x108) != (uint16_t)unit) {
+        P(int16_t, u, 0x108) = 0;
+        return 0;
+    }
+    pt[0] = P(int16_t, pad, 0x52);
+    pt[1] = P(int16_t, pad, 0x54);
+    return 1;
+}
+
+/* 0x10089669: the aircraft's next leg (from `a` to `b`, at clock `when`) noted in its
+ * record (+0x110, +0x11c, +0x118) when `force` or none is pending: 1. Not reached by a
+ * test. */
+int32_t __cdecl aircraft_send(uint32_t unit, int32_t *a, int32_t *b, uint32_t when, int32_t force)
+{
+    uint8_t *r = REC(UNIT(unit));
+    if (!r || (force != 1 && N(r, 0x118)))
+        return 0;
+    F(r, 0x110) = (float)a[0]; /* (the setters 0x10087157, 0x100884c5, 0x1008717f) */
+    F(r, 0x114) = (float)a[1];
+    F(r, 0x11c) = (float)b[0];
+    F(r, 0x120) = (float)b[1];
+    flight_set_118(r, (int32_t)when);
+    return 1;
+}
+
+/* 0x100893b6: the aircraft goes for its target (+0x17d) to drop its load. Outside network
+ * games it flies there (`flight_net_move`, as the original names nothing else). In one, a
+ * kind 1 aircraft first flies on by 0x10113170 times its direction (state 1); a local
+ * aircraft then plans the pass: from the target on along the direction towards it by the
+ * turning distance (as `flight_seek_target`), at the clock plus the network delay plus
+ * 1000 / +0xd863, noted and sent to the others (0xc56). Not reached by a test. */
+void __cdecl flight_unload(uint32_t unit, int32_t force)
+{
+    uint8_t *u = UNIT(unit), *r = REC(u);
+    uint8_t *t = I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x17d)];
+    if (!I(int32_t, 0x175)) {
+        int32_t pt[2] = {P(int16_t, t, 0x52), P(int16_t, t, 0x54)};
+        flight_net_move(unit, pt);
+        return;
+    }
+    if (N(r, 0xc) == 1) {
+        F(r, 0x2c) = (float)((long double)F(r, 0x38) * G(float, 0x10113170) + F(r, 0x2c));
+        F(r, 0x30) = (float)((long double)F(r, 0x3c) * G(float, 0x10113170) + F(r, 0x30));
+        flight_set_state(r, 1);
+    }
+    if (!unit_is_local_u(u))
+        return;
+    int32_t tp[2] = {P(int16_t, t, 0x52), P(int16_t, t, 0x54)};
+    long double k = (long double)G(float, 0x10113108) / flight_turn_limit(r);
+    k = k * F(r, 0xcc);
+    float past = (float)(k / G(float, 0x1011310c) * G(float, 0x10113160));
+    float from[2] = {F(r, 0x18), F(r, 0x1c)}, to[2] = {(float)tp[0], (float)tp[1]}, dir[2];
+    vec_direction(from, to, dir);
+    int32_t pt[2] = {(int32_t)((long double)dir[0] * past + to[0]), (int32_t)((long double)dir[1] * past + to[1])};
+    uint32_t per = 1000 / I(uint32_t, 0xd863);
+    int32_t delay = net_delay() + (int32_t)per;
+    if (aircraft_send(unit, tp, pt, (uint32_t)(I(int32_t, 0x17dd) + delay), force) == 1)
+        net_send_c56((uint16_t)unit, tp, pt, (uint32_t)(I(int32_t, 0x17dd) + delay));
 }

@@ -6,4 +6,10 @@
 
 int32_t __cdecl ai_tables_init(void);
 
+void __cdecl ai_tables_free(void);
+void __cdecl ai_shutdown(void);
+
+int32_t __cdecl ai_data_write(int32_t f);
+int32_t __cdecl ai_data_read(int32_t f);
+
 #endif

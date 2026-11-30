@@ -10,6 +10,7 @@
 #include "power.h"
 #include "recon.h"
 #include "unitrel.h"
+#include "footprint.h"
 #include "walls.h"
 
 #define STEP ((const int8_t *)ORIG_PTR(0x1013b468))
@@ -18,7 +19,6 @@
 
 #define posts_too_close ORIG(int(__cdecl *)(uint8_t *, uint8_t *), 0x100d1e0f)
 #define units_between ORIG(int32_t(__cdecl *)(uint8_t *, uint8_t *, int32_t *), 0x100d2083)
-#define route_neighbour ORIG(uint32_t(__cdecl *)(int16_t, int16_t), 0x10077b2b)
 
 static uint8_t *unit_ptr(int32_t id) { return I(uint8_t **, ISO_UNITS)[id]; }
 
@@ -503,7 +503,6 @@ int32_t __cdecl wall_drop_unless_down(uint32_t a, uint32_t b)
     return r != 1;
 }
 
-#define beacon_arrow_show ORIG(void(__cdecl *)(int32_t, int32_t, int16_t, int32_t), 0x1007b7b2)
 
 /* 0x1007b759: whether a unit is of types 0x44-0x4f (posts that are not walls) */
 int32_t __cdecl unit_is_tower(int16_t unit)
@@ -763,7 +762,6 @@ void __stdcall IsoInitEnergyWalls(uint8_t *iso, uint32_t wall, uint32_t arrow, u
 
 /* ---- 0x1007d144-0x1007d592 (part 83): a new post's walls ---- */
 
-#define post_drop ORIG(void(__cdecl *)(uint32_t), 0x1007a8ab)
 #define post_placed ORIG(void(__cdecl *)(uint32_t), 0x100f223a)
 
 /* 0x1007d228: connects post `post` to the posts its route records point at (ids 1-1999);
@@ -835,4 +833,212 @@ void __cdecl post_find_walls(uint32_t post)
             !(P(uint32_t, o, 0x3e) >> 12 & 1) && P(uint8_t, o, 0x14) == P(uint8_t, u, 0x14) && !posts_too_close(u, o))
             wall_segment_build(post, found);
     }
+}
+
+/* 0x1007a2e9: wall post `id` placed at cell (x, y) joins the posts it lines up with: in
+ * each of the four axes (directions d and d+4; odd ones from the next cell unless the
+ * unit is a wall piece, `unit_is_wall`) the posts found both ways (`wall_post_along`) that
+ * a segment joins are split there (`route_split`, with the post's footprint lifted), and
+ * new segments are built from it to each end of its own player. Not reached by a test. */
+void __cdecl wall_cell_mark(uint32_t id, int32_t x, uint32_t y)
+{
+    line_visit(x, (int32_t)y);
+    for (int16_t d = 0; d < 4; d++) {
+        int16_t back = (int16_t)((d - 4) & 7);
+        uint16_t a, b;
+        if (!(d & 1) || unit_is_wall((int16_t)id)) {
+            a = wall_post_along(x, y, d);
+            b = wall_post_along(x, y, back);
+        } else {
+            a = wall_post_along(x + STEP[d * 4 + (y & 1) * 2], (uint32_t)((int32_t)y + STEP[d * 4 + (y & 1) * 2 + 1]), d);
+            b = wall_post_along(x + STEP[back * 4 + (y & 1) * 2], (uint32_t)((int32_t)y + STEP[back * 4 + (y & 1) * 2 + 1]),
+                                back);
+        }
+        if ((int16_t)a > 0 && (int16_t)b > 0 && wall_pair_linked((int16_t)a, (int16_t)b)) {
+            IsoUpdateFootprintC(g_iso, id & 0xffff, 0, 0);
+            route_split(a, b, 1);
+            IsoUpdateFootprintC(g_iso, id & 0xffff, 1, 0);
+            uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+            uint8_t *pb = I(uint8_t **, ISO_UNITS)[(int16_t)b];
+            if (P(uint8_t, I(uint8_t **, ISO_UNITS)[(int16_t)a], 0x14) == P(uint8_t, u, 0x14))
+                wall_segment_build(a, id);
+            if (P(uint8_t, pb, 0x14) == P(uint8_t, u, 0x14))
+                wall_segment_build(id, b);
+        }
+    }
+}
+
+/* 0x1007b7b2: a beacon's arrow `dir` (the sprite at +0x32 + dir * 0xe; with `alt` 1 the
+ * set 8 further, placed without the 32/16 offset) beside the point (x, y) by the table
+ * 0x1015b568/0x1015b570 (15 and 10 pixels a step), flipped for directions 0, 1 and 7, at
+ * level 0x2774, told 0x10157334, then posted the animation 0x101572c0 (its speed by the
+ * direction: 0 10, 1 15, 7 5, others (4 - (dir - 2)) * 5; the last frame 4 more, 0x53) and
+ * 0x10157338. Not reached by a test. */
+void __cdecl beacon_arrow_show(int32_t x, int32_t y, int16_t dir, int32_t alt)
+{
+    void *s = I(void *, 0x32 + dir * 0xe);
+    int32_t px = G(int8_t, 0x1015b568 + dir) * 0xf + x + 0x20, py = G(int8_t, 0x1015b570 + dir) * 10 + y + 0x10;
+    if (alt == 1) {
+        s = I(void *, 0x32 + (dir + 8) * 0xe);
+        px = G(int8_t, 0x1015b568 + dir) * 0xf + x;
+        py = G(int8_t, 0x1015b570 + dir) * 10 + y;
+    }
+    void *hsl = I(void *, ISO_HSL);
+    SpriteEmptyQueue(hsl, s);
+    SpriteSetPosition(hsl, s, px, py, 0);
+    SpriteSetFlip(hsl, s, dir == 0 || dir == 1 || dir == 7, 0);
+    SpriteSetLevel(hsl, s, 0x2774);
+    SpriteSendMessage(hsl, s, 1, (const uint32_t *)ORIG_PTR(0x10157334));
+    int32_t speed = dir == 0 ? 10 : dir == 1 ? 0xf : dir == 7 ? 5 : (4 - (dir - 2)) * 5;
+    G(int32_t, 0x101572c4) = speed;
+    G(int32_t, 0x101572c8) = speed + 4;
+    G(int32_t, 0x101572cc) = 0x53;
+    SpritePostMessage(hsl, s, 4, (const uint32_t *)ORIG_PTR(0x101572c0));
+    SpritePostMessage(hsl, s, 4, (const uint32_t *)ORIG_PTR(0x10157338));
+}
+
+/* 0x1007ae8f: posts `a` and `b` of one player, both powered (+0x42) and without a virus
+ * (+0x3e bit 12), not too close: a segment is built between them, and whatever stands in
+ * it is crushed. Not reached by a test. */
+void __cdecl wall_segment_rebuild(uint32_t a, uint32_t b)
+{
+    uint8_t *ua = I(uint8_t **, ISO_UNITS)[(int16_t)a], *ub = I(uint8_t **, ISO_UNITS)[(int16_t)b];
+    if (!ua || !ub || P(uint8_t, ub, 0x14) != P(uint8_t, ua, 0x14) || !P(int16_t, ua, 0x42) ||
+        (P(uint32_t, ua, 0x3e) >> 12 & 1) || !P(int16_t, ub, 0x42) || (P(uint32_t, ub, 0x3e) >> 12 & 1) ||
+        posts_too_close(ua, ub) == 1)
+        return;
+    if (wall_segment_build(a, b) >= 0)
+        wall_crush_between(ua, ub);
+}
+
+/* 0x1007ac5d: every segment (in use, between posts 1-1999) whose post is gone is cleared
+ * (and the remaining post's link +0x372 in its direction, or the opposite one for the
+ * second post, emptied); the others are built again (`wall_segment_rebuild`). Not reached
+ * by a test. */
+void __cdecl wall_segments_refresh(void)
+{
+    for (int32_t i = 0; i < SEG_N; i++) {
+        uint8_t *g = SEGS + i * 0x86;
+        if (!P(int32_t, g, 0))
+            continue;
+        int16_t a = P(int16_t, g, 4), b = P(int16_t, g, 6);
+        if (a <= 0 || a >= 2000 || b <= 0 || b >= 2000)
+            continue;
+        uint8_t *ua = I(uint8_t **, ISO_UNITS)[a], *ub = I(uint8_t **, ISO_UNITS)[b];
+        if (!ua || !ub) {
+            P(int32_t, g, 0) = 0;
+            P(int16_t, g, 4) = 0;
+            P(int16_t, g, 6) = 0;
+            P(int32_t, g, 10) = 0;
+            int16_t d = P(int16_t, g, 8);
+            if (ua)
+                P(int16_t, ua, 0x372 + d * 2) = -1;
+            if (ub)
+                P(int16_t, ub, 0x372 + (int16_t)((d - 4) & 7) * 2) = -1;
+        } else {
+            wall_segment_rebuild(((uint32_t)(uintptr_t)ua & 0xffff0000) | P(uint16_t, ua, 0x1cb),
+                                 ((uint32_t)(uintptr_t)ub & 0xffff0000) | P(uint16_t, ub, 0x1cb));
+        }
+    }
+}
+
+/* 0x10078d58: the player owning the wall post next to cell (x, y), 0 for none. Not
+ * reached by a test. */
+uint32_t __cdecl cell_wall_owner(int32_t x, uint32_t y)
+{
+    int16_t dir[4];
+    line_visit(x, (int32_t)y);
+    int16_t post = (int16_t)wall_post_near(x, y, dir);
+    if (post < 1 || post > 1999)
+        return 0;
+    return P(uint8_t, I(uint8_t **, ISO_UNITS)[post], 0x14);
+}
+
+/* 0x1007a27b: the segment between posts `a` and `b` goes (`route_split`, removing) and
+ * `a`'s player hears 0x27: 1. Not reached by a test. */
+int32_t __cdecl wall_unlink(uint32_t a, uint32_t b)
+{
+    route_split(a, b, 1);
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[a & 0xffff];
+    if (u)
+        player_announce(P(uint8_t, u, 0x14), 0x27, 1);
+    return 1;
+}
+
+/* 0x1007a562: whether posts `a` and `b` are linked: `b` is `a`'s neighbour in its
+ * direction, or a segment joins them. Not reached by a test. */
+int32_t __cdecl wall_linked(uint32_t a, uint32_t b)
+{
+    int16_t dir = unit_direction(a, b);
+    if ((int32_t)(int16_t)route_neighbour((int16_t)a, dir) == (int32_t)(b & 0xffff))
+        return 1;
+    return (int16_t)segment_find((int16_t)a, (int16_t)b) >= 0;
+}
+
+/* the segments from post `id` to each neighbour along the four axes split (`remove`:
+ * whether the segment goes) */
+static void post_split_all(uint32_t id, int32_t remove)
+{
+    for (int16_t d = 0; d < 4; d++) {
+        int32_t n = (int16_t)route_neighbour((int16_t)id, d);
+        if (n > 0 && n < 2000)
+            route_split(id, (uint32_t)n, remove);
+        n = (int16_t)route_neighbour((int16_t)id, (int16_t)((d - 4) & 7));
+        if (n > 0 && n < 2000)
+            route_split(id, (uint32_t)n, remove);
+    }
+}
+
+/* 0x1007a8ab: a post is dropped: its segments split, kept. Not reached by a test. */
+void __cdecl post_drop(uint32_t id) { post_split_all(id, 0); }
+
+/* 0x1007a96b: a post changed owner: its segments go. Not reached by a test. */
+void __cdecl wall_owner_changed(uint32_t id) { post_split_all(id, 1); }
+
+/* a sprite and its resource (+0 resource, +4 sprite) go */
+static void sprite_res_free(uint8_t *e)
+{
+    SpriteEmptyQueue(I(void *, ISO_HSL), P(void *, e, 4));
+    SpriteHide(I(void *, ISO_HSL), P(void *, e, 4), 1);
+    RtDelete(I(void *, ISO_APP), P(uint32_t, e, 0));
+    P(uint32_t, e, 0) = 0;
+    P(void *, e, 4) = 0;
+}
+
+/* 0x1007cbde: the end of a map: the wall pieces (+0x1b13, +0xe11b of them) and their list,
+ * the segments (+0xe123), the beacon arrows (16 at +0x2e), and the sprites at +0xcee8 (8)
+ * and +0xcf58 (0x80) go. With +0x154 the first used one of each player's 0x80 entries at
+ * +0x1bab (sprite +0x1bb7) goes too (only the first: the original's loop stops there). Not
+ * reached by a test. */
+void __cdecl walls_free_all(void)
+{
+    if (I(uint8_t *, 0x1b13)) {
+        for (int16_t i = 0; i < I(int32_t, 0xe11b); i++)
+            if (P(uint32_t, I(uint8_t *, 0x1b13), 2 + i * 0xe))
+                sprite_res_free(I(uint8_t *, 0x1b13) + 2 + i * 0xe);
+        winfree(I(uint8_t *, 0x1b13));
+        I(uint8_t *, 0x1b13) = 0;
+    }
+    if (I(uint8_t *, 0xe123)) {
+        winfree(I(uint8_t *, 0xe123));
+        I(uint8_t *, 0xe123) = 0;
+    }
+    for (int i = 0; i < 0x10; i++)
+        if (I(uint32_t, 0x2e + i * 0xe))
+            sprite_res_free(g_iso + 0x2e + i * 0xe);
+    for (int i = 0; i < 8; i++)
+        if (I(uint32_t, 0xcee8 + i * 0xe))
+            sprite_res_free(g_iso + 0xcee8 + i * 0xe);
+    for (int i = 0; i < 0x80; i++)
+        if (I(uint32_t, 0xcf58 + i * 0xe))
+            sprite_res_free(g_iso + 0xcf58 + i * 0xe);
+    for (int p = 0; p < 8; p++)
+        for (int i = 0; i < 0x80; i++) {
+            uint8_t *e = g_iso + p * ISO_PLAYER_SIZE + i * 0x14;
+            if (P(int16_t, e, 0x1bab)) {
+                if (I(int32_t, 0x154))
+                    sprite_res_free(e + 0x1bb7);
+                break;
+            }
+        }
 }

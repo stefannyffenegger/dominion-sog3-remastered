@@ -1,6 +1,8 @@
 /* The game logic, 0x10016aa0-0x1001782a: the action buttons of the interface
  * (IsoProcessAction) and the check state of the toggle buttons. */
 #include "iso_core.h"
+#include "groups.h"
+#include "selhandlers.h"
 #include "eject.h"
 #include "repairicon.h"
 #include "mainplant.h"
@@ -19,7 +21,6 @@
 #define unit_sell ORIG(int(__cdecl *)(uint32_t, int), 0x1005ae71)
 #define unit_repair ORIG(void(__cdecl *)(uint32_t, int), 0x1005b007)
 #define unit_1005b314 ORIG(int(__cdecl *)(uint32_t, int), 0x1005b314)
-#define unit_10076dbb ORIG(void(__cdecl *)(uint32_t), 0x10076dbb)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
 #define net_unit_order ORIG(void(__cdecl *)(uint16_t, uint16_t, uint8_t), 0x10040706)
 #define unit_set_d6f9 ORIG(void(__cdecl *)(uint32_t, int), 0x100e8f48)
@@ -33,7 +34,6 @@
 #define IsoDeleteCommandPoint ORIG(int(__stdcall *)(uint8_t *, uint32_t, uint32_t), 0x100a0996)
 #define IsoGotoCommandPoint ORIG(int(__stdcall *)(uint8_t *, uint32_t, uint32_t), 0x100a0b9d)
 #define IsoSendToCommandPoint ORIG(int(__stdcall *)(uint8_t *, uint32_t, uint32_t), 0x100a0c88)
-#define IsoToggleCommanderThumper ORIG(int(__stdcall *)(uint8_t *, uint32_t), 0x10095809)
 
 /* per unit type: what its "special" button does (entry 13 of the type's 17) */
 typedef void(__cdecl *SpecialHandler)(uint32_t id);
@@ -84,7 +84,7 @@ uint32_t __cdecl iso_check_state(uint32_t action, int apply)
         if (!u)
             break;
         if (apply) {
-            IsoToggleCommanderThumper(g_iso, player);
+            IsoToggleCommanderThumperC(g_iso, player);
             player_announce(P(uint8_t, u, U_PLAYER), (P(uint32_t, u, U_FLAGS) & F_THUMPER) ? 0x60 : 0x61, 1);
         }
         return (P(uint32_t, u, U_FLAGS) >> 0x14) & 1;
@@ -213,7 +213,7 @@ void __stdcall IsoProcessAction(uint8_t *iso, int action)
                 unit_sell(id, 1);
             } else if (action == 0x1b) {
                 if (P(int32_t, u, 0x84) == 1) {
-                    unit_10076dbb(id);
+                    unit_halt_action23(id);
                     announce = 0x5e;
                 }
             } else { /* 1, 2: automatic repair on, off */

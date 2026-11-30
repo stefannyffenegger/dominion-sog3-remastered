@@ -29,4 +29,6 @@ int32_t __cdecl unit_effects_clear(uint16_t unit);
 void __cdecl effect_start(void *sprite, int32_t level, int32_t x, int32_t y, uint32_t cel, int32_t frames,
                           int32_t flip_x, int32_t flip_y, int32_t delay, uint32_t speed, uint32_t blit);
 
+int32_t __cdecl unit_weapon_effects_all(uint32_t id);
+
 #endif

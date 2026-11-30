@@ -71,6 +71,7 @@ EXPORTS
     RtSetPos
     SpriteSetBlitFX@12
     SpriteLinePoint@28
+    SpriteCurvePoint@36
     SpriteIsVisible@4
     NormalizeAngle@4
     winrealloc@12

@@ -6,4 +6,6 @@
 
 void __cdecl unit_ai_state2(uint32_t id);
 
+int32_t __cdecl vehicle_burst_step(uint8_t *u, uint8_t *type);
+
 #endif

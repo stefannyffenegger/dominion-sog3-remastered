@@ -2,6 +2,8 @@
  * drag) on the map: selecting, ordering the selection to a unit or a place, the box
  * selection. */
 #include "iso_core.h"
+#include "walls.h"
+#include "selhandlers.h"
 #include "netbatch.h"
 #include "unitselectable.h"
 #include "groups.h"
@@ -26,13 +28,9 @@
 #define unit_sell ORIG(int(__cdecl *)(uint32_t, int), 0x1005ae71)
 #define unit_repair ORIG(void(__cdecl *)(uint32_t, int), 0x1005b007)
 #define unit_1005b314 ORIG(int(__cdecl *)(uint32_t, int), 0x1005b314)
-#define order_guard ORIG(void(__cdecl *)(uint32_t, int, int, int, int), 0x10075bcf)
-#define order_detonate_at ORIG(void(__cdecl *)(uint32_t), 0x10075b23)
 #define order_place ORIG(void(__cdecl *)(uint32_t, int, int, int, int, int), 0x10073f90)
 #define IsoActivateSelectionMode ORIG(void(__cdecl *)(uint8_t *, int, uint32_t, uint32_t), 0x10073acc)
 #define unit_wants_follow ORIG(int(__cdecl *)(uint32_t), 0x1009530a)
-#define link_exists ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x1007a562)
-#define link_remove ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1007a27b)
 #define link_possible ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x10077c54)
 #define link_add ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x10078dd5)
 #define g_rand ORIG(int(__cdecl *)(void), 0x100f4d80)
@@ -162,10 +160,10 @@ int __cdecl structure_link(uint32_t id)
     if (unit_direction(last, id) == -1 || (P(uint32_t, l, U_FLAGS) & 0x1000) || (P(uint32_t, u, U_FLAGS) & 0x1000) ||
         !P(int16_t, l, 0x42) || !P(int16_t, u, 0x42))
         return 0;
-    if (link_exists(last, id)) {
+    if (wall_linked(last, id)) {
         if (I(int, 0x175))
             net_send_wall(last, id, 0);
-        link_remove(last, id);
+        wall_unlink(last, id);
         return 1;
     }
     if (link_possible(last, id)) {

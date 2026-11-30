@@ -14,4 +14,8 @@ void __cdecl score_unit_built(int32_t player, uint32_t type);
 void __cdecl score_add_men(int32_t player, int32_t n);
 void __cdecl score_add_materials(int32_t player, int32_t n);
 
+void __cdecl score_unit_gone(int32_t player, uint32_t type);
+void __cdecl score_transfer(int32_t to, int32_t from, uint32_t type);
+int32_t __cdecl table_set(uint32_t *t, uint32_t v, int32_t col, int32_t row);
+
 #endif

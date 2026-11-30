@@ -1,6 +1,9 @@
 /* The game logic, 0x100562e2-0x10057b3b: a match won or lost, a player's name, and
  * alliances between players. */
 #include "iso_core.h"
+#include "sound.h"
+#include "tilepos.h"
+#include "savegame.h"
 #include "radarmap.h"
 #include "vision.h"
 #include "playerset.h"
@@ -8,7 +11,6 @@
 #include "debugtime.h"
 
 #define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
-#define mark_enemies ORIG(void(__cdecl *)(uint32_t), 0x1007f73e)
 #define IsoNetWindow ORIG(void(__stdcall *)(uint8_t *, int, int, int), 0x10046d25)
 #define run_msg ORIG(int(__cdecl *)(uint32_t, void *), 0x100f48ec) /* RtRunMsg */
 #define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
@@ -30,7 +32,7 @@ int __cdecl game_over(uint32_t won, uint8_t out)
     debug_print(0x10, (const char *)ORIG_PTR(0x1013e738), (const char *)ORIG_PTR(won ? 0x1013e72c : 0x1013e730),
                 out); /* "WON", "LOST" */
     if (!I(int32_t, 0x175))
-        mark_enemies(won ? 1 : 0);
+        player_beaten_mark(won ? 1 : 0);
     if (I(int32_t, 0x175) && I(int32_t, 0x1b1b) > 1 && !won && out) {
         debug_print(6, (const char *)ORIG_PTR(0x1013e76c));
         I(int32_t, 0x12c) = 1;
@@ -161,4 +163,46 @@ void __cdecl set_fog(uint32_t player, uint32_t mode)
     IsoUpdateRadarFogBitmap(g_iso, (uint32_t)-(I(int32_t, 0xd6f1) >> 1), (uint32_t)-(I(int32_t, 0xd6f5) >> 1),
                             I(int32_t, 0xd6f1) >> 1, I(int32_t, 0xd6f5) >> 1, (uint8_t)bit);
     SpriteRefreshRect(I(void *, 0x181e), NULL);
+}
+
+/* 0x10091400: an ally's units are seen (when sharing sight, +0xd9d2): each of `player`'s
+ * objects reveals around itself (radius 6, or 8 for types with +0x74 of 4 or more) and is
+ * marked for redrawing. Not reached by a test. */
+void __cdecl ally_fog_uncover(uint32_t player)
+{
+    wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1014eb54), player);
+    if (!I(int32_t, 0xd9d2))
+        return;
+    for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
+        int32_t id = I(int32_t *, 0xd67a)[i];
+        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        if (!id || !u || P(uint8_t, u, 0x14) != player)
+            continue;
+        iso_reveal(P(int16_t, u, 0x52), (uint32_t)(int32_t)P(int16_t, u, 0x54), player,
+                   P(int32_t, P(uint8_t *, u, 0x32), 0x74) < 4 ? 6 : 8, 0xffffffff, (uint16_t)id, 0);
+        if (P(uint8_t, u, 0x2d) == 1)
+            P(uint8_t, u, 0x2d) = 2;
+    }
+}
+
+/* 0x10090120 (exported): with fog of war (+0x154) the 16 by 4 cells of sector `s` (from 128
+ * up and left of its centre) lose their mask, and the screen is redrawn. Not reached by a
+ * test. */
+void __cdecl IsoUncoverSectorGridC(uint8_t *iso, int32_t s)
+{
+    g_iso = iso;
+    if (!I(int32_t, 0x154))
+        return;
+    int x, y, a, b;
+    IsoGetSectorCoordinates(iso, s, &x, &y);
+    x -= 0x80;
+    y -= 0x80;
+    uint32_t uy = (uint32_t)y;
+    int32_t c = IsoSnapTilePosC(iso, &x, &uy, &a, &b);
+    for (int row = 0; row < 0x10; row++) {
+        for (int k = 0; k < 4; k++)
+            P(uint8_t *, I(uint8_t *, 0x1960), 0x10)[c++] = 0;
+        c += I(int32_t, 0x1a9c) - 4;
+    }
+    SpriteRefreshRect(I(void *, ISO_HSL), 0);
 }

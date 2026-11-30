@@ -29,3 +29,8 @@ void __cdecl ai_timing_log(int level, const char *what, uint32_t since)
     if (G(uint32_t, 0x10152b58) < took)
         G(uint32_t, 0x10152b58) = took;
 }
+
+/* 0x10095d80, 0x10096156 (exported): the developers' log files ("logs" folder); both jump
+ * straight to their end in the release, so nothing happens. Not reached by a test. */
+void __cdecl IsoOpenDebugFilesC(void) {}
+void __cdecl IsoCloseDebugFilesC(void) {}

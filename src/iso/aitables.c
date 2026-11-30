@@ -1,5 +1,8 @@
 /* The game logic, 0x100e2095-0x100e24f7: the computer player's three record tables. */
 #include "iso_core.h"
+#include "aidata.h"
+#include "groups.h"
+#include "aislots.h"
 #include "aitables.h"
 
 #define AI G(uint8_t *, 0x1018b604)
@@ -73,4 +76,48 @@ int32_t __cdecl ai_tables_init(void)
     if (!ai_records_init())
         return 0;
     return records_alloc(P(uint32_t, AI, 0xa3c)) != 0;
+}
+
+/* 0x100e24f7: the AI's tables freed: targets, tasks, squads (their pointers kept, as the
+ * original), the AI records, the group records and the players (cleared). Not reached by a
+ * test. */
+void __cdecl ai_tables_free(void)
+{
+    if (G(void *, 0x1018b610))
+        winfree(G(void *, 0x1018b610));
+    if (G(void *, 0x1018b600))
+        winfree(G(void *, 0x1018b600));
+    if (G(void *, 0x1018b608))
+        winfree(G(void *, 0x1018b608));
+    ai_records_free();
+    groups_free();
+    if (G(void *, 0x1018b604)) {
+        winfree(G(void *, 0x1018b604));
+        G(void *, 0x1018b604) = 0;
+    }
+}
+
+/* 0x100e315a: the same (a wrapper). Not reached by a test. */
+void __cdecl ai_shutdown(void) { ai_tables_free(); }
+
+/* 0x100e25d5: the AI's data written to a saved game (players 0xa4c bytes, targets
+ * 0x8ca00, tasks 0x38a40, squads 0x94700, then the records and groups): 0 at the first
+ * failure. Not reached by a test. */
+int32_t __cdecl ai_data_write(int32_t f)
+{
+    HMMIO h = (HMMIO)(uintptr_t)f;
+    return mmioWrite(h, G(char *, 0x1018b604), 0xa4c) >= 1 && mmioWrite(h, G(char *, 0x1018b610), 0x8ca00) >= 1 &&
+           mmioWrite(h, G(char *, 0x1018b600), 0x38a40) >= 1 && mmioWrite(h, G(char *, 0x1018b608), 0x94700) >= 1 &&
+           ai_records_write(h) && groups_write(h);
+}
+
+/* 0x100e2727: the AI's data read back (the tables made first when there are none) */
+int32_t __cdecl ai_data_read(int32_t f)
+{
+    HMMIO h = (HMMIO)(uintptr_t)f;
+    if (!G(char *, 0x1018b604))
+        ai_map_loaded();
+    return mmioRead(h, G(char *, 0x1018b604), 0xa4c) >= 1 && mmioRead(h, G(char *, 0x1018b610), 0x8ca00) >= 1 &&
+           mmioRead(h, G(char *, 0x1018b600), 0x38a40) >= 1 && mmioRead(h, G(char *, 0x1018b608), 0x94700) >= 1 &&
+           ai_records_read(h) && groups_read(h);
 }

@@ -1793,6 +1793,253 @@ The original keeps a sender and a receiver per order (table 0x10136610) and per 
 ### Part 387: reinforcements (`eject.c`, `IsoAddReinforcementC`, 0x1005a7d3). Not reached by a test.
 * Makes a unit (`IsoAddUnitC`). With `inside`, it starts inside a plant (order and lock 0x4d, +0x10e bit 15, then 0x100e83f5, still original). Otherwise it drives in to its place from a start worked out from the place, the screen size and its facing (eight cases), through `unit_entry_point` (still original).
 
+### Part 388: the CD check (`msgbox.c`, `IsoCheckForCDC`, 0x1005c252). Not reached by a test.
+* Switched off in the shipped release: it always passes. Unless the check is off altogether (+0x170), it still draws one random number (the rest of the check was taken out around the draw, but the draw still moves the shared random sequence on), and tells a given script handler.
+
+### Part 389: a unit changing owner (`unitowner.c`, `unit_change_player`, 0x10058bf5). Not reached by a test.
+* A unit goes over to another player (captured, converted, or given by a scenario). The new owner's sounds play (0x38 for mobile units, 0x4b for a structure gained). Colour, score, main plant and the AI's records move with it.
+* A structure stops its repair and loses its icons. The aircraft on a pad dies, and a plant's unit inside halts. A virus in it is removed, and it leaves its power grid; a power plant (type 0x50) is then sold.
+* The unit counts and both players' selections are updated; a selected unit goes back into the local player's selection. A structure joins the new player's grid; a refinery takes the new owner's indicator and its well's ownership; a radar of the local player's turns the radar on.
+* Build levels, events, the AI and the old owner's defeat check follow. A wall piece calls 0x1007a96b (still original).
+* `unit.c`, `sdlexec.c` and `nethandlers.c` called it `unit_set_rank` or `unit_change_player`.
+
+### Part 390: WEP; the first AI task handlers (`msgbox.c`, `aihandlers.c`, 8 functions from 0x10060d1c). Not reached by a test.
+* **`WEPC` (0x10060d1c, exported):** the old 16-bit Windows exit procedure; returns 1. The DLL entry's helper 0x10060cfd stays original: it runs at load and unload, outside the hooks' lifetime. It goes away with our own DLL entry in step 3a.
+* **`task_new_upgrade` / `task_upgrade` (0x100616d4, 0x100617f9):** the computer player's upgrade task (type 0xd). It upgrades a unit (0x1009fe2b, still original) when the player upgrades at all, may rebuild that kind, the unit isn't blocked, it can afford things, and it has more men and material than the costs. Otherwise it marks a build as done. A target that is gone ends the task.
+* **`squads_new_defend`, `task_new_defend` (0x10061a7e, 0x10061ae1):** a "Defend Base" task (type 7) for each of the player's squads.
+* **`defend_engage`, `defend_lost`, `defend_cleared` (0x10061cc3, 0x10061c34, 0x10061e7e):** its steps. Engage: picks a target for the squad, merges in the +0x131 squad for sides 0 and 3, gets ready, moves and attacks (step 6). Lost: clears the targets (step 5). Cleared: step 2.
+
+### Part 391: the "Defend Base" task's step (`aihandlers.c`, `task_defend`, 0x10061f17). Not reached by a test.
+* A pending target joins the partner squad, which is sent to the base or attacks. Step 1 makes the partner squad. Step 2 waits for a threat at the base (every 50th wait merges the partner back). Step 6 fights until the base is clear or the partner squad is dead. Step 5 lets the partner fill up again or merges it back.
+
+### Part 392: the "Reserves rush" task (`aihandlers.c`, `task_new_rush`, `task_rush`, 0x10062b12, 0x10062d10). Not reached by a test.
+* Task type 0xf: the reserve squad (+0x135) rushes a target of a given unit type. A rush squad is made, takes in the reserves and attacks. With no target left, or a dead rush squad, everyone goes back to the reserves, they retreat and the task ends.
+* In step 1 the target picked for a new rush is not stored in +0x44 (the original does the same), so step 6 picks it again on the next tick.
+
+### Part 393: the "Rush" task (`aihandlers.c`, `task_new_strike`, `task_strike`, 0x100631c5, 0x10063294). Not reached by a test.
+* Task type 0x10: every squad of the player strikes one threat. A strike squad takes in the reserves and every other squad in list 2 (kinds 1, 2 and 6 also lose their task and idle; kind 3 stays out), then attacks. With no threat it waits. With no target, it retreats into the reserves and the task ends. The task also ends once the threat, the target or the squad is gone.
+* The original reads the target record at index -1 when there is no target (in the pending-unit test, before checking for -1); that read never matters and is left out.
+
+### Part 394: the "Sell Order" task (`aihandlers.c`, 4 functions: `task_new_sell`, `task_sell`, `unit_ai_sell`, `unit_is_economy`). Not reached by a test.
+* Task type 0x11 sells up to four of a squad's targets at a time. A mode of 0 or more sells that kind of target; -1 sells any, -2 only power plants, refineries and types 0x7c/0x80 (`unit_is_economy`), -3 everything else.
+* `unit_ai_sell` (0x1009f4f3, called `refinery_sell` in aievent.c) skips units being changed or in states 'L', ' ' or '!'. A building with occupants (types 0x88-0x9f) ejects them; any other unit gets state 0x14.
+* With a negative mode, a target whose unit is gone hangs the game: the original's loop goes back to its test without moving on (HIDDEN_AND_UNUSED.md). This is kept.
+
+### Part 395: the virus-cure task (`aihandlers.c`, 4 functions: `task_new_cure`, `task_cure`, `unit_has_virus`, `unit_send_cure`). Not reached by a test.
+* Task type 0x12 (with the player's +0x12d squad, while +0x7a is set) needs a free unit in its squad. Without one it asks for a unit (type 6, kind 4) when the player can build it. With one, it looks through the player's squads for a structure carrying a virus (+0x3e bit 12) and sends the unit to cure it (action 0x41, "NEW AI TARGET" in the debug output).
+* `unit_send_cure` takes only unit types 0x10-0x13 not in states 'E' or '&', and structures 0x40-0x87. It clears the virus bit of the *curing unit*, not the structure's (the original does the same; the cure itself happens in action 0x41).
+
+### Part 396: the "Defense Suppression" task; task 0x15's starter (`aihandlers.c`, `task_new_suppress`, `task_suppress`, `task_new_transport`). Not reached by a test.
+* Task type 0x14 is started for another task's target (`aitask2.c` called the starter `task_new_escort`). It finds an enemy near that target, makes a squad, waits until it has arrived and is ready, then attacks. After 300 ticks of fighting it retreats into the reserves and ends; it also ends when its parent task is gone.
+* `task_new_transport` (0x1006559f) starts task type 0x15 for a unit type, unless one exists.
+
+### Part 397: the transport task (`aihandlers.c`, `task_transport`, 0x100656bb, 4,192 bytes). Not reached by a test.
+* Task type 0x15 takes an APC (target kind 8) from the +0x131 squad into its own squad; without a free one, it asks for one (type 6, kind 8). Its capacity (the unit type's +0xe0, or 6) is kept in +0x6c. What happens next depends on the side, or on the APC's own type (0x20-0x23):
+  * **Side 1:** picks up a free soldier of the reserves (`order_type21`).
+  * **Sides 0 and 3:** the APC attacks a threat of the task's unit type.
+  * **Side 2:** soldiers board it (`order_board`): two from the +0x12d squad for a unit type above 0xf (one is asked for if there are none), then reserves of kinds below 5 other than 2. At four or more, it sets off (`cargo_queue_go`, step 0xb). Loaded, it digs to the target (`digger_dig_to`, part 406: side 2's APC is the Scorp X-Tech digger) and goes to step 5 once moving.
+* Step 0xc (unloaded) gives the APC back. The squad attacks the target or returns to the reserves. Step 6 ends the task once the APC or its target is gone.
+
+### Part 398: effects (`projectile.c`, `handler_none`, `effect_spawn`, `unit_vanish`). Not reached by a test.
+* **`effect_spawn` (0x10068ba2):** fires a weapon's effect. It takes a free effect slot, runs the launcher for the weapon's kind (table 0x10157148, 0x18-byte records), and adds the slot to the effects list. With no launcher, the slot is still added. The original passes the slot with an unset upper half; launchers only use the low one.
+* **`unit_vanish` (0x10068c89):** a unit with +0x3e bit 16 disappears. It leaves every selection, nobody targets it any more, and (locally) it fires effect 0x45 at its target and leaves its sector.
+* **`handler_none` (0x10067abc):** an empty table entry.
+
+### Part 399: weapon effects that hit or end (new `effecthit.c`, 8 functions from 0x10068e16 and 0x1006a268-0x1006aaad). Not reached by a test.
+* **`effect_place_end`:** puts the carried unit down at the nearest free spot, facing its target cell. It then gets order 0x43 and looks around.
+* **The EMP:**
+  * `effect_emp_end` hits every unit in the area.
+  * `unit_emp_hit` turns soldiers, vehicles, aircraft and wall pieces to colour map 5 and stops them for 300 ticks; the local player hears 0x4d, and the host sends 0xc42.
+  * `unit_emp_recover` brings their colours back.
+* **Conversion:**
+  * `effect_convert_tick` counts up. A third of the way through, the target goes over to the shooter's player (only the host does this in a network game, and sends 0xc43).
+  * `unit_convert` ends the target's effects, sets its smoke and changes its owner (`unit_change_player`, part 389). The shooter then stops and takes action 0x1e.
+* **`effect_capture_end`, `effect_end_plain`:** clear the effect. The first also sets the target's +0x1cb unit to build-up state 3 and stops the shooter's attack.
+* `nethandlers.c`, `aircraft.c` and `posttick.c` now call these instead of the originals.
+
+### Part 400: all of a unit's weapon effects; the homing projectile (`weapons.c`, `projectile.c`, 7 functions). Not reached by a test.
+* **`unit_weapon_effects_all` (0x1006ceec):** plays each of a unit's weapon effects (two for wall pieces and kinds 0x84-0x87).
+* **`homing_fly` (0x1006eba3) and its five steps:** a projectile that follows its target as it moves; its aim point and box shift with the target each step.
+  * It hits on reaching the aim box, with the same seeded random spread as `projectile_fly`.
+  * It ends after twice the weapon's time.
+  * It turns and speeds up like `projectile_fly`, but leaves its trail after moving, not before.
+
+### Part 401: the arcing shot (`projectile.c`, `projectile_launch_arc`, `arc_fly`, `arc_land`, 0x1006dbc6, 0x1006e4a4, 0x1006e856). Not reached by a test.
+* A shell with a shadow (two sprites). It is launched from the same muzzle point as `projectile_launch`. For weapons that turn, the shot follows a curve (`SpriteCurvePoint`) whose control point is a quarter of the distance above the line's 2/5 point. The distance is cut to the weapon's range and made at least 15 % of it, moving the aim point further along the firing direction. Its steps are the distance over the speed.
+* The step follows the curve and the line. At the end, it hits the target when it is inside the target's box. The miss spread when the firer has an accuracy is 100 minus the roll, not `projectile_fly`'s half the weapon's +0x40 plus that. The kind's end handler then runs.
+* On landing, an explosion plays in a free slot on the target, mirrored and placed behind by the firer's facing.
+* The original stores the curve's x, not the line's, as the shadow's x (+0x2a). This is kept.
+* `src/engine/rtlib32.h` and `rtlib32.def` now import `SpriteCurvePoint`.
+
+### Part 402: the rest of the AI scripts' conditions (`aiconds.c`, 17 functions from 0x1006f7d3 to 0x10070306, and 0x1009d69e). Not reached by a test.
+* Two conditions that are never true; four that test the home squad's base threat flags (+0xe0, +0xe4, +0xe8, +0xec), or with kind -10 any squad's; one on an event's player bits (`event_player_bit`, +0xc2eb records +0x19); and ten that compare a count of the player's with a value: +0x6a, its squads in lists 4 and 5, its men, its transports (+0xa4), +0xaa, +0xa6 plus +0xa8, +0x7a, entry n of +0x5c, and the home squad's +0x11c.
+
+### Part 403: colour mode, colour tables, the test drone (`unitcolor.c`, `trig.c`, new `drone.c`, 6 functions). Not reached by a test.
+* **`IsoTogglePlayerColorModeC` (0x10070c3b):** network games only. Off, each side's players get two fixed colours (side 0: 2 and 4, side 2: 0 and 6, side 3: 1 and 5, side 1: 7 and 3) and the rest take the free ones. On, the local player is colour 0, its allies 1 and everyone else 2.
+* **`colormap_free` (0x10070c04):** frees COLORMAP.DAT's tables.
+* **The developers' test drone (`IsoCreateDroneC`, `IsoDestroyDroneC`, `IsoSetDroneTypeC`):** a unit of a chosen kind drives one of eight paths stored in the DLL ("invalid drone path", "Drone build failed", "NO NEW VECTORS"). HIDDEN_AND_UNUSED.md lists the drone exports as unused by the shipped game.
+
+### Part 404: the selection modes' first click handlers and their orders (new `selhandlers.c`, 9 functions from 0x10073f47). Not reached by a test.
+* **The ally and recon modes' handlers** only handle being cancelled; 0x100751dd is empty.
+* **The patrol mode (`mode_patrol_click`):** up to six points, each with a marker. Clicking the first point again with only one set makes the selection guard that spot ("Guarding specified location"). Clicking the first or last point again ends the mode: a circuit or a path for the selection (`selection_patrol`). Fogged or blocked cells are refused. The "last point" test for the first click reads the two words before the point table; the original does the same.
+* **The selection's orders:**
+  * `order_guard`: guard a unit (escort it: action 0x1f) or a point (a move).
+  * `order_detonate_at` / `unit_attack_detonate`: walk to a target and detonate (+0x3e bit 23).
+  * `object_at_screen`: the clickable object under a screen point.
+* `click.c` now calls `order_guard` and `order_detonate_at` directly.
+
+### Part 405: the remaining selection modes (`selhandlers.c`, 7 handlers). Not reached by a test.
+* **Guard / hold position:** a friendly object, or a free point that is neither fogged nor blocked; an enemy is refused.
+* **Follow:** escort the clicked object.
+* **Virus:** one engineer (types 0x10-0x13) implants a virus in an enemy structure (action 0x41).
+* **Detonate:** only with a selection that can detonate; the target must be an enemy object.
+* **Digger:** one Scorp X-Tech (type 0x22) digs to an unfogged cell (`digger_dig_to`, part 406).
+* **Rendezvous and withdrawal points:** a seen, free cell inside the map, set with `IsoSetCommandPoint`.
+* Ally and enemy checks are skipped when +0xd797 is set (as in the original).
+
+### Part 406: the digger's dig order; halt with action 0x23 (`selhandlers.c`, `digger_dig_to`, `unit_halt_action23`). Not reached by a test.
+* `digger_dig_to` (0x1007549f): a Scorp X-Tech that is not busy digs to a map point (action 0x11, sound 0x1f), noting where it started and whether to unload there. `unitthink.c` (digging back), `aihandlers.c` (the transport task) and the digger mode call it.
+* `unit_halt_action23` (0x10076dbb), from `buttons.c`.
+
+### Part 407: the convoy order; IsoAutoKillUnits (`selhandlers.c`, `unit_convoy`, `IsoAutoKillUnitsC`). Not reached by a test.
+* `unit_convoy` (0x10076787, from the scripts' `sdlexec.c`): a unit drives a route of up to seven points, each as a move order to a free spot near it. It then gets action 0x10, and the AI hears event 0xd.
+* `IsoAutoKillUnitsC` (0x1007698f, exported, stdcall): outside network games, every player's selected units die.
+
+### Part 408: walls joining on placement (`lineofsight.c`, `walls.c`, 4 functions). Not reached by a test.
+* **`wall_cell_mark` (0x1007a2e9):** a wall post placed in a cell looks along four axes for the posts it lines up with. A segment between two such posts is split there, and new segments are built from the new post to each end of its own player.
+* **`wall_post_along` (0x10078453):** the post up to 19 cells away in one direction, first stepping off a cell marked as wall (bit 15) onto a free neighbour.
+* **`wall_pair_linked` (0x10077985):** whether a segment joins two given posts.
+* **`is_structure` (0x1007818a):** whether a unit is of types 0x40-0x9f.
+
+### Part 409: more wall links (`walls.c`, 5 functions). Not reached by a test.
+* **`cell_wall_owner`:** the owner of the post next to a cell.
+* **`wall_unlink`:** removes a segment; its player hears 0x27.
+* **`wall_linked`:** a neighbour along the post's direction, or a segment joining the two posts.
+* **`post_drop`, `wall_owner_changed`:** split the post's segments on all four axes. The first keeps the segments; the second removes them.
+
+### Part 410: beacon arrows and refreshing wall segments (`walls.c`, 3 functions). Not reached by a test.
+* **`beacon_arrow_show` (0x1007b7b2):** places, flips and animates one of a beacon's direction arrows. The animation speed depends on the direction; it is written into the original's shared message buffer at 0x101572c0.
+* **`wall_segments_refresh` (0x1007ac5d):** clears segments whose post is gone, along with the remaining post's link. All other segments are rebuilt (`wall_segment_rebuild`, 0x1007ae8f): same player, both posts powered and without a virus, not too close, and whatever stands in between is crushed.
+
+### Part 411: a wall line through a cell (`display.c`, `cell_passable`, 0x1007bd4c). Not reached by a test.
+* What a wall line from a player's post meets in a cell:
+  * free ground, or a wall piece lying along the line: 0;
+  * one of the player's posts with bit 3: its id + 1;
+  * a post next to such a post: 0;
+  * any other unit: -(id + 1);
+  * anything else: blocked (0x8000).
+* Only the low 16 bits of the original's result are set; the one caller reads it as a 16-bit value.
+
+### Part 412: scores (`vecscore.c`, new `scoretable.c`, 5 functions). Not reached by a test.
+* **Counters:** `score_unit_gone` (0x1007e9a1) counts a unit lost some other way. `score_transfer` (0x1007ea33) counts a capture for the new owner and a loss for the old one.
+* **`stats_update` (0x1007f46e), the score:** twice the kills, plus the kills of a listed set of types, plus kills over losses, plus materials / 100 and men / 50, plus 1000 per player beaten. The player(s) with the most units built over lost get 25 more. Only the host computes it in a network game.
+* **`IsoUpdateScoreTableC` (0x1007eb87, exported), the end screen's table:** each player's score and five counters, for the totals, men, materials, or a unit group picked by two indices. `table_set` (0x1007eb13) writes one cell.
+
+### Part 413: end-of-map wall cleanup; the AI's build sites (`walls.c`, `aibuild.c`, 7 functions). Not reached by a test.
+* **`walls_free_all` (0x1007cbde):** frees the wall pieces, the segments, the beacon arrows and two sprite tables. With +0x154 set it also frees one sprite per player; the original stops at the first used entry, and that is kept.
+* **`build_site_find` (0x1007daf0):** a place for the computer player to build.
+  * A refinery goes beside a well with oil within reach of its power.
+  * Anything else goes near the squad's first five ordinary targets, along the search ring that matches the build offset's distance (every point, or about 32 points of a bigger ring). The float steps are kept in single precision, as in the original.
+* **`build_spot_offset` (0x1007e029):** the first of eight offsets, scaled as x87 does (long double).
+* **`build_spot_ok` (0x100a0403):** the footprint test, or the bridge test for buildings with occupants.
+* **Small helpers:** `unit_x` / `unit_y` and `ring_entry`.
+
+### Parts 414-415: saved games (new `savegame.c`, 55 functions from 0x1007f73e to 0x10085d6a, plus 0x100a4161). Checked by `savecheck.sh` (see the note below).
+* **The file:** a sequence of chunks, each with a type and a size that includes the 8-byte header, written and read through the mmio handle at +0xe028. `save_game` (0x10084ed7, what the save screen calls) writes 17 kinds of chunk in a fixed order: header "FGSD", map path, script data, the state (the first 0xe12f bytes of the game state, plus the energy walls), destination reservations, path vectors, map cells, timers, selections, fog, the tile set's mask, sector grid, AI databases (written by the AI itself, command 0xd), commander group, areas of attack with their sectors, key terrains, and the units (each with its APC weapon list and an aircraft's flight record, "HoverData").
+* **Loading:** `IsoLoadSavedGameC` (0x10085ab2) and `save_load_chunks` (0x10085111) read the chunks until the end of the file, each through its reader. The state reader (0x100804f4) copies the saved fields over the live state, restarts the clocks, reloads the cursor sprite, places the wells again, empties every unit slot and resets the effects list. Each unit chunk then recreates its unit (`unit_create`) and copies the saved fields and chosen flag bits back. At the end, the power grids, bridges, wall segments, view and radar are rebuilt, and the game is unpaused. The timers' callbacks are set again to the original's addresses, by timer kind (`save_fix_timers`).
+* **Kept quirks:**
+  * The state reader sets the four words at +0xd9ca all to the first saved one.
+  * An area of attack's sector chunk leaves its last two words unset; we write 0.
+  * A short read of a flight record leaves its first two words as read.
+  * A building with occupants that comes back without a unit makes the original write through a null pointer; that case is skipped.
+* **The save exports:** `IsoSaveGameC`, `IsoQuickSaveGameC` (to the last save, or as an autosave to LoadSaveDir\\autosave.wsp; the writing waits for the script handler at 0x1017df54, which calls `IsoCompleteQuickSaveC`), and `IsoIsSaveGamePresentC`.
+* `player_beaten_mark` (0x1007f73e) is also here: the other players that were in the game and are not allies have beaten a player who lost.
+
+### Part 416: flight helpers (`flight.c`, 7 functions). Not reached by a test.
+* **`flight_circle_pad` (0x10087a44):** an aircraft circles its pad. When the pad lies within its turning radius it first flies on 1.25 radii; otherwise it heads for the tangent point, turning by an asin (`flight_asin`, two wrappers around the C library's asin at 0x100f7490). The x87 order and roundings follow the original.
+* **Small helpers:** the flight record's +0xc4 (6 without one), freeing the record, and two setters.
+
+### Part 417: the aircraft attack run (`flight.c`, 8 functions). Not reached by a test.
+* **`flight_seek_target` (0x10088051):** the aircraft goes for its target.
+  * In reach (`flight_in_range`: |dx| + |dy|, at most 0x115 when diving to detonate, otherwise the weapon's range + 0x80), it fires (`flight_fire`) while it has shots (`cargo_count`).
+  * With none left it heads home. Otherwise it flies past the aim point by a turning-radius-based distance (locally), or to +0x11c/+0x120 in a network game (`flight_attack_net`).
+* **`flight_release` (0x1008a1e1):** drops the target and returns the record to cruising (`flight_cruise`, 0x10089747). `aircraft.c` and `nethandlers.c` now call it directly.
+
+### Part 418: more flight; small exports (`flight.c`, `movement.c`, `clut.c`, 7 functions). Not reached by a test.
+* **Flight:**
+  * `flight_turn_home` picks the turn towards the target, with a 120° offset by id parity for some network flights.
+  * `flight_net_move` is a network move order.
+  * `flight_turn_space` finds how far the turn rate may grow, comparing the unrounded distance as the original does.
+  * `home_point` gives the place of the aircraft's pad while the pad still names it.
+* **Exports:** `IsoGetPauseC` (reads the global, its argument unused), `HOVER_GetHoverPadOffsetC`, `IsoFreeColorLookUpTablesC`.
+
+### Part 419: the aircraft's drop pass (`flight.c`, `flight_unload`, `aircraft_send`). Not reached by a test.
+* `flight_unload` (0x100893b6): outside network games the aircraft just flies to its target. In one, a local aircraft plans a pass from the target onwards, timed at the clock plus the network delay, notes it (`aircraft_send`, 0x10089669) and sends it (0xc56).
+
+### Part 420: the aircraft's cargo flights (`aircraft.c`, 4 functions). Not reached by a test.
+* `aircraft_to_cargo` (0x1008b0a2) flies a local aircraft to the centre of its cargo's targets, or to the nearest free cell (`free_cell_near`, 0x1008b26e, along the search rings). `aircraft_to_drop` (0x1008b501) flies it to the free cell nearest itself to land. Both go out from the clock plus the network delay and are sent to the others. `aircraft_wait` (0x1008b018): state 0xb for three network delays.
+
+### Part 421: a landed aircraft's step; the locked clock (`movement.c`, `turret_step`, `paused_clock`). Not reached by a test.
+* `turret_step` (0x1008c643; named before we knew it was about aircraft): a landed aircraft reloads on its pad, and one with orders to drop and enough shots takes off on its pass. `paused_clock` (0x1008ce4e) reads +0xd8bf under the network thread's lock.
+
+### Part 422: fog and a buffer (`playerset.c`, `movement.c`, 3 functions). Not reached by a test.
+* `ally_fog_uncover` (0x10091400): an ally's objects reveal around themselves when sight is shared (`nethandlers.c` now calls it). `IsoUncoverSectorGridC` (0x10090120, exported) clears the fog mask of a sector's 16 by 4 cells. `move_buffer_free` (0x1008de6e) frees the movement buffer at shutdown.
+
+### Part 423: the computer player places its buildings (`aibuild.c`, 4 functions). `build_place` is reached by the structures test (the state log places its power plant with it); the rest are not.
+* **`build_place` (0x1009f112):** places a structure (optionally after the footprint or bridge test), asking the host in a network game.
+* **`building_place_start` (0x10092379):** starts a build with the right build task (one for walls, gates, buildings with occupants and kind 0x19, another for the rest).
+* **`build_place_step` (0x10092818):** places it at the task's point, choosing one first (`build_site_choose`, 0x10092504). Where the build cannot go, the player drops it.
+* **Kept quirk:** `build_site_choose` only goes on for an empty squad when its target's sector has *no* key terrain near; it then takes sector -1's place, as the original does.
+
+### Part 424: squads returning and calling for help (`aihandlers.c`, 4 functions). Not reached by a test.
+* `squad_return_to_base` (0x100932d4) sends a squad's units back to base. `base_call_help` (0x1009350e): when a threat is stronger than the defenders, a free squad moves to the threatened spot and takes the threat on (`squad_move_to`, 0x100c297e; `unit_target_of`, 0x1009db4a).
+
+### Part 425: repairs for bridges and the computer player (`structrepair.c`, `aihandlers.c`, 5 functions). Not reached by a test.
+* **`squad_repair_mode` (0x10092dfc):** a base squad's structures repair as the script asks: automatically when damaged, all automatically, none, or all, the earning ones or the others right away. With +0x7a set it also starts the virus cure task.
+* **`ai_repair_start` / `ai_repair_stop` (0x1009f2c2, 0x1009f45e):** start or stop one unit's repair.
+* **`bridge_repair_toggle` (0x100ee5e3), `bridge_any_repairing` (0x100ee870):** repairs along a bridge's linked pieces. When switching repair off, the original passes the clicked piece (not each piece) to the repair switch; that is kept.
+
+### Part 426: the computer player replaces a lost structure (`aihandlers.c`, `structure_lost`, `base_squad_pick`). Not reached by a test.
+* `structure_lost` (0x10093752) asks for a lost structure again at its old place, with priority 3 when its squad is under attack. A lost refinery of a player with no other gets top priority, and the player's other builds are capped. `base_squad_pick` (0x1009228f) picks a new base squad when the old one is empty.
+
+### Part 427: group records in saved games; the group attack (`groups.c`, `orders.c`, 4 functions). Not reached by a test.
+* `groups_read`, `groups_write` and `groups_free` (0x10094de5-0x10094e59) handle the group records for the AI's saved data (the free keeps the pointer, as the original does). `unit_follow_target` (0x100954b4) makes the units in a unit's numbered group attack its target.
+
+### Part 428: the commander's thumper; the debug log exports (`groups.c`, `debugtime.c`, 4 functions). Not reached by a test.
+* `IsoToggleCommanderThumperC` (0x10095809, from `buttons.c`) switches the thumper of each selected commander (types 0xc-0xf); switching one on turns off its player's others (`commander_thumper_toggle`, 0x10095711).
+* `IsoOpenDebugFilesC` and `IsoCloseDebugFilesC` (0x10095d80, 0x10096156) would open and close the developers' log files in a "logs" folder, but both jump straight to their end in the release; they are empty here.
+
+### Part 429: small exports (new `smallexp.c`, 30 functions; and `unit_send_to_kt` in `playerinfo.c`). Not reached by a test.
+* `IsoColonySpaceAvailC` always returns 1: the count after it is jumped over in the release (HIDDEN_AND_UNUSED.md). `IsoIntfPlacementC` fills or takes the two placement slots.
+* `IsoIntfScanBuildQueueC` fills or takes the build queue's two slots. `IsoDisplayRefineryInfoC` is a developers' message box with a selected refinery's and its well's data.
+* `IsoAPIGetMissionInfoC` reads or writes the mission's info: settings, tables, text fields, and each player's side (written with `IsoSetRace`). When writing, the name table is taken from its second entry, as in the original.
+* `IsoDeInitPopupMenuC` takes the popup menu down.
+* `IsoAPIGetUnitInfoC` reads or writes a unit's info; writing a bridge piece sets the shared fields on all its pieces.
+* `IsoAPIGetEnergyWellInfoC` reads or writes a well's oil, total and interval. `IsoDeleteBridgeC` deletes a bridge with all its pieces; for a non-bridge the original returns a pointer with its low byte cleared, kept.
+* `IsoAutoRetreatC` (0x100a0e7c): the selection retreats to the withdrawal point, the rendezvous point or below the main plant (`main_plant_of`); otherwise the units keep their offsets around a meeting point (`unit_send_to_kt`, 0x100a1196: a unit sent to a sector, dropping its target).
+* `IsoSetCommandPointC` / `IsoDeleteCommandPointC`: set or remove a rendezvous or withdrawal point, with its marker's animation for the local player.
+* `IsoGotoCommandPointC` and `IsoSendToCommandPointC`: scroll to, or send the selection to, a player's rendezvous or withdrawal point.
+* `IsoSetRecallMapViewC` (eight map view bookmarks), `IsoInitIntfFXTableC`, `IsoInsureBuildLightsC`.
+* `IsoAPIGetUnitC`, `IsoFindObjectC` (the object whose sprite box holds a point), `IsoShowUnitsC` (shows or hides every object's sprite).
+* `IsoGetUnitTypeStringC`, `IsoGetTabsetC`, `IsoGetTabsetBuildCelC`, `IsoGetBuildInfoC`, `IsoFogOfWarC`, `IsoGetGameClockC`, `IsoGetVersionC`, `IsoGetScrollRateC`: getters and one setter.
+* `IsoRepairUnitC` (0x1009ff15) does nothing but take over the game state when the unit exists, and that check is made with the previous state; it always returns 0. This is kept (HIDDEN_AND_UNUSED.md).
+
+### Part 430: the AI's tables freed, saved and loaded; small helpers (10 functions in `aislots.c`, `aitables.c`, `patrolend.c`, `patroldraw.c`, `smallexp.c`). Not reached by a test.
+* `ai_tables_free` / `ai_shutdown` (0x100e24f7, 0x100e315a) free the AI's targets, tasks, squads, records, groups and players. As in the original, only the players' pointer is cleared afterwards. `ai_data_write` / `ai_data_read` (0x100e25d5, 0x100e2727, the AI commands 0xd and 10 of a saved game) write and read its four tables, then the records and groups (`ai_records_write`/`ai_records_read`, 0x1009c6f4/0x1009c6bb). Also `ai_records_free`, `unit_patrol_redo`, `leg_direction_i`, and `AIAPIInitArnoldC` (which only takes over the state).
+
+### Part 431: the engine's shutdown (new `shutdown.c`, `IsoShutdownEngineC`; and 7 helpers in `pathfind.c`, `ringinit.c`, `sectors.c`, `pathtable.c`). Not reached by a test.
+* `IsoShutdownEngineC` (0x100a91b5) ends a game: the AI (command 0xe), walls, wells, units, effects, selections, scripts, timers, terrain analysis, every loaded resource (including the unit and weapon type tables' sprites), map, tiles, masks, path search, sectors, file list, the build bar, the beacon, the centred text, the path table, the movement buffer, the occupancy map, the search rings and the colour tables. Each player's +0x2dfd block is freed without clearing its pointer, as in the original.
+* Its helpers are also new: `pathfind_free`, `rings_free`, `sectors_free`, `path_table_free`, `path_buffer_alloc` / `path_buffer_free`, and the export `EDITPATH_EndEditModeC`.
+
+### Part 432: sectors around a unit; the AI's upgrades (`aisquads.c`, `aihandlers.c`, 6 functions). Not reached by a test.
+* `sector_square` (0x1009d258) gives the 5 by 5 sectors around a sector, built from the neighbour links. `sector_square_enemy` and `sector_near_enemy` find another player's presence there (the perimeter and proximity tests of `base_threat`, `near_sector_a`/`_b`). `ai_upgrade_unit` (0x1009fe2b) asks for a structure's upgrade.
+
+### Part 433: a path-finder distance test; a cheat's helper (`pathfind.c`, `cheats.c`). Not reached by a test (the path finder calls `cells_close` only for units with +0x1cd bit 12).
+* `cells_close` (0x100c8773, called `pf_fits` until now) checks whether two cells are near, with y scaled, following the original's x87 steps. `cheat_all_buildings` (0x100a2b0a) gives a player every building kind and tech level 13.
+
+### Part 434: three helpers (`patrolsoldier.c`, `vehstate.c`, `footprint.c`). Not reached by a test.
+* `way_entry_compare` (0x100cb254, the qsort comparator for stuck soldiers) and `vehicle_burst_step` (0x100d96f6, counting a burst's shots and playing its sound on the first) are new. So is `wall_unlink_at` (0x100f40e2), which removes the wall segment through a cell.
+
 ### Open items (as of part 223)
 * **The 949 split is older than thought:** a first run of part 159 split at 949-950, and its whole log (1,676 ticks) is identical to two logs from our builds of 2026-11-16 and 2026-11-18 (`sp_old.log`, `v847_1.log`), made before parts 126-159. So those parts did not introduce it. It has still not been seen in an all-original run, so an earlier part may cause it, or it may be a rare timing path of the original.
 * **Next step:** every game function the tests reach is now ours, except 0x10060cfd (runs before the hooks) and 0x1006f7d3 (too short to hook). The 1,099 game functions left were never reached by a test, so porting them needs new test scenarios first. Earlier list note: from 0x100f4599 (list the live ones with `work/tmp/iso/live.txt`). Left original, not reached: 0x1008d1b1 ("Host migrated"), `IsoGetPause`, 0x1008de6e-0x1008f31e, 0x10091400, 0x1009167e, 0x100921f5-0x10092ade, 0x10092dfc-0x100933da, `IsoFreeColorLookUpTables`, the AI record file functions (0x1009c6bb-0x1009c755, 0x1009c84d), 0x1009d1ff, 0x100a2b0a, `IsoColonySpaceAvail`, 0x100a4161, `IsoSetMenMat`, `IsoInitBuildStart`, `IsoCancelBuild`, `IsoGetTabset`, `IsoInitIntfFXTable`, `IsoSetTechLevel`, `IsoBuildingOnTabset`, `IsoDisplayRefineryInfo`, 0x100a6e30, 0x100a6e59, 0x100b0837 (transport creation), 0x100b2715, 0x100b2953, 0x100b31e0 (reached only without a map), 0x100c8773 and 0x100c883f (the path finder's range check and its search for a free cell near a blocked goal), 0x100caf39 and 0x100cb194 (a vehicle backing out of a blocked cell), 0x100ce61d (a patrol meeting an enemy wall post), 0x100cf7cf (whether an enemy wall lies ahead), 0x100b380a, `IsoFindObject`, `IsoGetPlayerId`, `IsoGetScrollRate`, and everything between 0x1007eb13 and 0x1008c755. Parts go on in address order. Run the state checks when the machine is idle, with an all-original run alongside. Watch for a split at tick 949 (seen twice, parts 139 and 141, both the first run after an install, and a third time at part 230, again the first run after an install, where the two reruns reached 980-990; the two runs were identical to the end, about 1 run in 15 then; not reproduced in 14 targeted runs; never in 7 all-original runs): if it comes back more often, bisect it with `DOMINION_ISO_ORIGINAL`.

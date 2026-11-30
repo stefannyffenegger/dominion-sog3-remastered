@@ -18,6 +18,8 @@
  * ISO and ours) a virtual timeGetTime that advances <ms> per displayed frame, so that the
  * game does not depend on how fast the computer is either. */
 #include "iso_core.h"
+#include "aibuild.h"
+#include "savegame.h"
 #include "unitinfo.h"
 #include "statelog.h"
 #include "loop.h"
@@ -139,7 +141,7 @@ static void give_base_orders(void)
         start_build((int32_t)player, POWER_PLANT, side);
         break;
     case 300:
-        ORIG(void(__cdecl *)(uint32_t, int, int, int, uint32_t, int), 0x1009f112)(player, POWER_PLANT, side, X, Y, 1);
+        build_place(player, POWER_PLANT, side, X, Y, 1);
         break;
     case 320: /* damage it, and the mission's own plant */
         id = base_find(player, type, type);
@@ -170,8 +172,8 @@ static void give_base_orders(void)
         break;
     case 600: /* with DOMINION_ISO_STATELOG_SAVE=<file>: what the save screen's button calls */
         if (GetEnvironmentVariableA("DOMINION_ISO_STATELOG_SAVE", save_name, sizeof save_name)) {
-            int ok = ORIG(int(__cdecl *)(char *, int), 0x10084ed7)(save_name, 0);
-            ORIG(int(__cdecl *)(void), 0x1007fa22)();
+            int ok = save_game(save_name, 0);
+            save_close();
             base_note("save", ok, 0);
         }
         break;

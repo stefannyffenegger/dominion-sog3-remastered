@@ -12,8 +12,6 @@
 #include "pathtable.h"
 
 #define TABLE I(uint8_t *, 0xe113)
-#define path_table_free ORIG(void(__cdecl *)(void), 0x100986d3)
-#define path_buffer_alloc ORIG(void *(__cdecl *)(void), 0x100986ad)
 #define sector_cell_near ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x10098f27)
 #define sector_table_grow ORIG(void(__cdecl *)(void), 0x1009984b)
 #define message_box ORIG(void(__cdecl *)(int, const char *, const char *, int), 0x1005c515)
@@ -378,4 +376,55 @@ void __cdecl path_sectors_draw(void)
     }
     SelectObject(dc, old_pen);
     SelectObject(dc, old_brush);
+}
+
+#define SpriteSetPaintHook_ ORIG(uint32_t(__stdcall *)(void *, uint32_t, uint32_t, uint32_t), 0x100f4a3c)
+#define SpriteGetScrollableClipBox_ ORIG(void(__stdcall *)(void *, RECT *), 0x100f4a9c)
+
+/* 0x100986ad, 0x100987a3: the 0x20000-byte path buffer (0x10152f6c) made or freed. Not
+ * reached by a test. */
+void *__cdecl path_buffer_alloc(void)
+{
+    G(void *, 0x10152f6c) = winmalloc(0x20000, 0);
+    return G(void *, 0x10152f6c);
+}
+void __cdecl path_buffer_free(void)
+{
+    winfree(G(void *, 0x10152f6c));
+    G(void *, 0x10152f6c) = 0;
+}
+
+/* 0x1009b81b (exported): the map editor's path editing ends (0x1017c9e8 cleared, the old
+ * paint hook +0xd7db/+0xd7d7 back, the view redrawn); not with sprites on (+0x154). Not
+ * reached by a test. */
+void __cdecl EDITPATH_EndEditModeC(void)
+{
+    if (I(int32_t, 0x154))
+        return;
+    G(int32_t, 0x1017c9e8) = 0;
+    SpriteSetPaintHook_(I(void *, ISO_HSL), I(uint32_t, 0xd7db), I(uint32_t, 0xd7d7), 0);
+    RECT r;
+    SpriteGetScrollableClipBox_(I(void *, ISO_HSL), &r);
+    SpriteRefreshRect(I(void *, ISO_HSL), &r);
+}
+
+/* 0x100986d3: the path table (+0xe113) freed with its three tables (+8, +0x10, +0x1c);
+ * without sprites the edit mode ends and the path buffer goes too. Not reached by a test. */
+void __cdecl path_table_free(void)
+{
+    uint8_t *t = I(uint8_t *, 0xe113);
+    if (!t)
+        return;
+    winfree(P(void *, t, 8));
+    P(void *, t, 8) = 0;
+    winfree(P(void *, t, 0x10));
+    P(void *, t, 0x10) = 0;
+    winfree(P(void *, t, 0x1c));
+    P(void *, t, 0x1c) = 0;
+    winfree(t);
+    I(uint8_t *, 0xe113) = 0;
+    if (!I(int32_t, 0x154)) {
+        EDITPATH_EndEditModeC();
+        path_buffer_free();
+    }
 }

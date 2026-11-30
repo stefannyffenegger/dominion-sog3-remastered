@@ -528,6 +528,22 @@ int32_t __cdecl unit_weapon_effect(uint32_t id, int32_t which, int16_t add)
     return 1;
 }
 
+/* 0x1006ceec: plays all of a unit's weapon effects (`unit_weapon_effect`: as many as its
+ * row +0x1bd of table 0x1990 lists at +8, two for wall pieces and kinds 0x84-0x87; even
+ * ones with 0 added, odd ones with 1). Always 1. Not reached by a test. */
+int32_t __cdecl unit_weapon_effects_all(uint32_t id)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *t = I(uint8_t *, 0x1990);
+    int32_t n = P(int32_t, P(uint8_t *, t, 0), P(int32_t, t, 0x2c) * P(int16_t, u, 0x1bd) * 4 + 8);
+    int32_t type = P(int32_t, u, 0xc);
+    if ((type > 0x3f && type < 0x50) || (type > 0x83 && type < 0x88))
+        n = 2;
+    for (int32_t i = 0; i < n; i++)
+        unit_weapon_effect(id, i, (int16_t)(i % 2));
+    return 1;
+}
+
 /* 0x1006cff3: shows a unit's damage effects (row +0x1bd of table 0x1990; none for rows 0 and
  * 0x46): for each of the row's effects (+8) a new effect sprite replaces the one in slot
  * +0x1b5, one level above the unit, playing frames +0x14 + k * +0x18 once at the row

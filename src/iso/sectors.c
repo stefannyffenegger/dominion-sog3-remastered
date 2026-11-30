@@ -84,3 +84,16 @@ int32_t __cdecl sectors_init(void)
     debug_log(7, (const char *)(g_iso + 0xdea));
     return 1;
 }
+
+/* 0x100a73ce: the sector table (+0xc2eb) and fog grid (+0x17a7) freed: 1. Not reached by a
+ * test. */
+int32_t __cdecl sectors_free(void)
+{
+    if (I(void *, 0xc2eb))
+        winfree(I(void *, 0xc2eb));
+    I(void *, 0xc2eb) = 0;
+    if (I(void *, 0x17a7))
+        winfree(I(void *, 0x17a7));
+    I(void *, 0x17a7) = 0;
+    return 1;
+}

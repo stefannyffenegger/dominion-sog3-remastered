@@ -2,6 +2,7 @@
  * squad, the base squad, the base's building list, rebuilding lost buildings, sending a
  * unit to its base, and the squad review. */
 #include "iso_core.h"
+#include "aihandlers.h"
 #include "playerinfo.h"
 #include "unitinfo.h"
 #include "aibuild.h"
@@ -21,7 +22,6 @@
 #define squad_new ORIG(int32_t(__cdecl *)(int32_t, int, int, int), 0x100c0462)
 #define ai_squads_changed ORIG(void(__cdecl *)(int32_t, int), 0x100e48de)
 #define target_next ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x1007223b)
-#define task_new_rebuild ORIG(void(__cdecl *)(int32_t, int32_t, int32_t, int), 0x100616d4)
 #define ai_reserve ORIG(void(__cdecl *)(int32_t, int32_t, int32_t), 0x1005e1c0)
 #define ai_request_unit ORIG(void(__cdecl *)(int32_t, int, int, int, int32_t, int, int), 0x1005d140)
 
@@ -128,7 +128,7 @@ void __cdecl ai_rebuild_lost(int32_t player, int32_t task)
         uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
         if (can_rebuild(player, P(int32_t, TARGETS, t * 0x120 + 0x24), P(uint8_t, AI, player * 0x143 + 0xd)) &&
             !unit_repair_blocked((uint16_t)id) && u && !P(uint8_t, u, 0xf1))
-            task_new_rebuild(player, t, task, 10);
+            task_new_upgrade(player, t, task, 10);
     }
 }
 

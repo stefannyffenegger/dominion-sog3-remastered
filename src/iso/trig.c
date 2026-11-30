@@ -83,6 +83,15 @@ void __cdecl flags_set_field16(uint32_t *f, int16_t v) { *f = ((uint32_t)(int32_
 /* 0x10070a64: clears bits 16-27 */
 void __cdecl flags_clear_field16(uint32_t *f) { *f &= 0xf000ffff; }
 
+/* 0x10070c04: frees the colour tables (0x10140e70): 1. Not reached by a test. */
+int32_t __cdecl colormap_free(void)
+{
+    if (G(char *, 0x10140e70))
+        winfree(G(char *, 0x10140e70));
+    G(char *, 0x10140e70) = 0;
+    return 1;
+}
+
 /* 0x10070b60: loads COLORMAP.DAT (0xc6000 bytes, the player colour tables) and reads
  * [Dominion] NetColorMode. 0 if it cannot */
 int32_t __cdecl colormap_load(void)

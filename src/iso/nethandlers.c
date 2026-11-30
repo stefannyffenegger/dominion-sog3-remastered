@@ -2,6 +2,10 @@
  * (each takes the game state, the sender and the message, and returns 1 when handled).
  * Their addresses are spread over 0x1003194c-0x10042a26. Not reached by a test. */
 #include "iso_core.h"
+#include "flight.h"
+#include "savegame.h"
+#include "effecthit.h"
+#include "unitowner.h"
 #include "walls.h"
 #include "objects.h"
 #include "commands.h"
@@ -33,26 +37,18 @@
 #include "unitfollow.h"
 #include "nethandlers.h"
 
-#define wall_unlink ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x1007a27b)
 #define dp_send ORIG(uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t), 0x10112050)
-#define fn_1006a48d ORIG(void(__cdecl *)(uint32_t), 0x1006a48d)
-#define fn_1006a8f9 ORIG(void(__cdecl *)(uint32_t, uint32_t, int16_t, int16_t), 0x1006a8f9)
-#define unit_change_player ORIG(void(__cdecl *)(uint32_t, int32_t, int), 0x10058bf5)
 #define fn_100bcd2f ORIG(void(__cdecl *)(uint8_t, uint32_t), 0x100bcd2f)
 #define fn_100c6bd6 ORIG(void(__cdecl *)(uint32_t, int32_t), 0x100c6bd6)
-#define aircraft_halt ORIG(void(__cdecl *)(uint32_t), 0x1008a1e1)
 #define fn_100bdd54 ORIG(void(__cdecl *)(uint32_t, int8_t), 0x100bdd54)
 #define net_delay_ticks ORIG(int32_t(__cdecl *)(void), 0x1003f390)
 #define change_colour ORIG(void(__cdecl *)(uint8_t *, uint32_t, int32_t), 0x100b18a7) /* in-game colour change */
-#define fn_10091400 ORIG(void(__cdecl *)(uint32_t), 0x10091400)
 #define fn_100b1e8d ORIG(void(__cdecl *)(void), 0x100b1e8d)
-#define player_scored ORIG(void(__cdecl *)(uint32_t), 0x1007f73e)
 #define fn_100a2b0a ORIG(void(__cdecl *)(uint8_t, uint8_t), 0x100a2b0a)
 #define CS_NET ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
 #define NETF(p) I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7)
 #define ALLIES(p) I(uint8_t, (p) * ISO_PLAYER_SIZE + 0x1ba0)
 #define OFFERS(p) I(uint8_t, (p) * ISO_PLAYER_SIZE + 0x1ba1)
-#define aircraft_send ORIG(void(__cdecl *)(uint32_t, int32_t *, int32_t *, uint32_t, int32_t), 0x10089669)
 /* an id from the message with the message pointer's upper half above it, as the original
  * passes it */
 #define HI_ID(m, off) (((uint32_t)(uintptr_t)(m) & 0xffff0000) | P(uint16_t, m, off))
@@ -154,7 +150,7 @@ uint32_t __cdecl net_in_c42(uint8_t *iso, int32_t from, const uint8_t *m)
     g_iso = iso;
     if (!alive(unit_of(m)))
         return 0;
-    fn_1006a48d(HI_ID(m, 4));
+    unit_emp_hit(HI_ID(m, 4));
     return 1;
 }
 
@@ -165,7 +161,7 @@ uint32_t __cdecl net_in_c43(uint8_t *iso, int32_t from, const uint8_t *m)
     g_iso = iso;
     if (!alive(unit_of(m)))
         return 0;
-    fn_1006a8f9(HI_ID(m, 4), HI_ID(m, 6), (int16_t)P(uint32_t, m, 8), P(int16_t, m, 0xc));
+    unit_convert(HI_ID(m, 4), HI_ID(m, 6), (int16_t)P(uint32_t, m, 8), P(int16_t, m, 0xc));
     return 1;
 }
 
@@ -264,7 +260,7 @@ uint32_t __cdecl net_in_halt(uint8_t *iso, int32_t from, const uint8_t *m)
     (void)iso;
     (void)from;
     if (P(uint16_t, m, 4) && unit_of(m))
-        aircraft_halt(HI_ID(m, 4));
+        flight_release(HI_ID(m, 4));
     return 1;
 }
 
@@ -426,7 +422,7 @@ uint32_t __cdecl net_in_ally_accept(uint8_t *iso, int32_t from, const uint8_t *m
     ALLIES(b) |= (uint8_t)(1u << (a & 0x1f));
     ALLIES(a) |= (uint8_t)(1u << (b & 0x1f));
     if (b == I(uint32_t, 0x1b65)) {
-        fn_10091400(a);
+        ally_fog_uncover(a);
         allies_stop_attacking(b, a);
         if (I(uint8_t, 0xe098) == 1)
             change_colour(iso, a, 1);
@@ -519,11 +515,11 @@ uint32_t __cdecl net_in_player_out(uint8_t *iso, int32_t from, const uint8_t *m)
     I(uint16_t, p * ISO_PLAYER_SIZE + 0x2fc7) |= 0x100;
     I(uint16_t, p * ISO_PLAYER_SIZE + 0x2fc7) |= 0x10;
     if (!m[5]) {
-        player_scored(p);
+        player_beaten_mark(p);
     } else {
         for (uint32_t q = 0; (int32_t)q < 8; q++)
             if (p != q)
-                player_scored(q);
+                player_beaten_mark(q);
     }
     if (!m[6])
         I(int32_t, 0x164) = 1;
@@ -802,7 +798,7 @@ void __cdecl IsoToggleAlliedC(uint8_t *iso, int32_t reply)
         ALLIES(me) |= bit;
         ALLIES(other) |= (uint8_t)(1u << (I(uint8_t, 0x1b65) & 0x1f));
         net_send_ally_accept((uint8_t)me, (uint8_t)other);
-        fn_10091400(other);
+        ally_fog_uncover(other);
         if (I(uint8_t, 0xe098) == 1)
             change_colour(iso, other, 1);
         radar_redraw_wells();

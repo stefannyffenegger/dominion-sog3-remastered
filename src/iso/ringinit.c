@@ -37,3 +37,18 @@ void __cdecl rings_init(void)
         ring_build(bx, by, i, 0);
     }
 }
+
+/* 0x100dd546: the search rings 1-12 (0x10181328, 0x10 bytes each) emptied and their two
+ * tables freed. Not reached by a test. */
+void __cdecl rings_free(void)
+{
+    for (int i = 1; i < 0xd; i++) {
+        uint8_t *r = (uint8_t *)ORIG_PTR(0x10181328) + i * 0x10;
+        P(uint32_t, r, 0) = 0;
+        P(uint32_t, r, 4) = 0;
+        winfree(P(void *, r, 8));
+        P(void *, r, 8) = 0;
+        winfree(P(void *, r, 0xc));
+        P(void *, r, 0xc) = 0;
+    }
+}

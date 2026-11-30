@@ -1,15 +1,13 @@
 /* The game logic, 0x100e1073-0x100e12af: the commands of the mission script to the AI. */
 #include <stdarg.h>
 #include "iso_core.h"
+#include "aitables.h"
 #include "aibase.h"
 #include "aicommand.h"
 #include "squadlist.h"
 
 #define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
 #define fn_100e25ba ORIG(int32_t(__cdecl *)(void), 0x100e25ba)
-#define fn_100e25d5 ORIG(int32_t(__cdecl *)(int32_t), 0x100e25d5)
-#define fn_100e2727 ORIG(int32_t(__cdecl *)(int32_t), 0x100e2727)
-#define fn_100e315a ORIG(void(__cdecl *)(void), 0x100e315a)
 #define fn_100e4969 ORIG(void(__cdecl *)(int32_t), 0x100e4969)
 #define fn_100f4430 ORIG(void(__cdecl *)(int32_t), 0x100f4430)
 #define fn_100f44db ORIG(void(__cdecl *)(int32_t, int32_t, int32_t, int32_t, int32_t, int32_t), 0x100f44db)
@@ -57,14 +55,14 @@ int32_t __cdecl ai_command(int32_t cmd, ...)
         break;
     }
     case 10:
-        result = fn_100e2727(va_arg(ap, int32_t));
+        result = ai_data_read(va_arg(ap, int32_t));
         break;
     case 13:
-        result = fn_100e25d5(va_arg(ap, int32_t));
+        result = ai_data_write(va_arg(ap, int32_t));
         debug_print(0x1d, (const char *)ORIG_PTR(0x1015a6a4), result);
         break;
     case 14:
-        fn_100e315a();
+        ai_shutdown();
         break;
     default:
         result = 0;

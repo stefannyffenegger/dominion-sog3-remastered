@@ -1,10 +1,53 @@
 /* The game logic, 0x10005bb1-0x100065c3: debug sprites, straight lines between units,
  * the message lines at the top of the screen, and the display process's timing. */
 #include "iso_core.h"
+#include "lineofsight.h"
 #include "display.h"
 
+/* 0x1007bd4c: what a wall line from `player`'s post finds in cell (x, y) going `dir` (only
+ * the low 16 bits count): 0 free (no blocking bits 0 and 1) or a wall piece lying along the
+ * line (bit 14, its piece +0x1b13 direction bits 9-11 equal to `dir` or its opposite); a
+ * post of the player's with bit 3: its id + 1; one without bit 3 next to such a post (in
+ * `dir` or opposite): 0; another unit: -(id + 1); anything else 0x8000 (blocked). Not
+ * reached by a test. */
+int32_t __cdecl cell_passable(int32_t x, uint32_t y, uint16_t dir, uint16_t player)
+{
+    const int8_t *step = (const int8_t *)ORIG_PTR(0x1013b468);
+#define CELLAT(cx, cy) I(uint32_t *, 0x1934)[((uint32_t)(cy) << (I(uint8_t, 0x1aa0) & 0x1f)) + (cx)]
+    uint32_t c = CELLAT(x, y);
+    int16_t id = (int16_t)(c >> 16 & 0xfff);
+    if (c >> 14 & 1) {
+        int16_t d = (int16_t)(P(uint32_t, I(uint8_t *, 0x1b13), 10 + id * 0xe) >> 9 & 7);
+        return ((int16_t)dir == d || d == (int16_t)((dir - 4) & 7)) ? 0 : (int16_t)0x8000;
+    }
+    if (!(c & 1) && !(c >> 1 & 1))
+        return 0;
+    uint8_t *u;
+    if (!(c & 0xfff0000) || !(u = I(uint8_t **, ISO_UNITS)[id]))
+        return (int16_t)0x8000;
+    int16_t type = (int16_t)P(int32_t, u, 0xc);
+    if (type < 0x40 || type > 0x4f || P(uint8_t, u, 0x14) != player)
+        return -(id + 1);
+    if (c >> 3 & 1)
+        return id + 1;
+    for (int k = 0; k < 2; k++) {
+        int16_t d = k ? (int16_t)((dir - 4) & 7) : (int16_t)dir;
+        int8_t dx = step[(y & 1) * 2 + d * 4], dy = step[(y & 1) * 2 + d * 4 + 1];
+        if (map_cell_valid(dx + x, (int32_t)(dy + y)) != 1)
+            break;
+        uint32_t n = CELLAT(dx + x, dy + y);
+        uint16_t nid = (uint16_t)(n >> 16 & 0xfff);
+        if ((n & 0xfff0000) && nid < 2000 && (n >> 3 & 1)) {
+            int16_t nt = (int16_t)P(int32_t, I(uint8_t **, ISO_UNITS)[(int16_t)nid], 0xc);
+            if (nt > 0x3f && nt < 0x50)
+                return 0;
+        }
+    }
+    return (int16_t)0x8000;
+#undef CELLAT
+}
+
 /* not rewritten yet (names ours, provisional) */
-#define cell_passable ORIG(int(__cdecl *)(int, uint32_t, uint16_t, uint16_t), 0x1007bd4c)
 /* BmpFont's, through the original's import */
 #define BF_BlastText                                                                         \
     ORIG(int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int), 0x101120b6)

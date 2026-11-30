@@ -15,4 +15,6 @@ void __stdcall IsoSetDisplayDelay(uint8_t *iso, uint32_t delay);
 int __stdcall IsoInitDisplayProcess(uint8_t *iso);
 void __stdcall IsoStopDisplayProcess(uint8_t *iso);
 
+int32_t __cdecl cell_passable(int32_t x, uint32_t y, uint16_t dir, uint16_t player);
+
 #endif

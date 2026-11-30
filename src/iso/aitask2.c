@@ -3,6 +3,7 @@
  * state is at +0x2c: 1 starting, 2 gathering, 4 waiting for its group, 5 in transit
  * (retreating), 6 engaged. */
 #include "iso_core.h"
+#include "aihandlers.h"
 #include "squadorders.h"
 #include "squadmerge.h"
 #include "aitasks.h"
@@ -28,7 +29,6 @@
 
 #define debug_print ORIG(int32_t(__cdecl *)(int32_t, const char *, ...), 0x10095e98)
 #define ai_timing_log ORIG(void(__cdecl *)(int, const char *, uint32_t), 0x1009626b)
-#define task_new_escort ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t), 0x10064e0c)
 
 /* 0x100638c3: an attack task for the player against squad `threat` (-1: none; its target
  * +0x2c is taken), aimed at units of kind `kind` (0: the highest threat). -1 when one is
@@ -132,7 +132,7 @@ int32_t __cdecl task_attack(int32_t t)
                             SQUAD_UNITS(threat));
             }
             if (PLAYER(player, int32_t, 0x6a) > 2 && TASK(t, 0x6c) == -1)
-                TASK(t, 0x6c) = task_new_escort(player, t, 5);
+                TASK(t, 0x6c) = task_new_suppress(player, t, 5);
         }
     }
     if (state == 6) {
@@ -171,7 +171,7 @@ int32_t __cdecl task_attack(int32_t t)
             }
         }
         if (PLAYER(player, int32_t, 0x6a) > 2 && TASK(t, 0x6c) == -1)
-            TASK(t, 0x6c) = task_new_escort(player, t, 5);
+            TASK(t, 0x6c) = task_new_suppress(player, t, 5);
         squad_attack_on(group, target);
         if (TASK(t, 0x68) > 300) {
             squad_retreat(group);

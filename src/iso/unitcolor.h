@@ -7,4 +7,6 @@
 void __stdcall unit_color_change(uint8_t *iso, uint32_t id, uint32_t color, int32_t look);
 void __cdecl sprite_color_set(uint32_t s, uint32_t color, int32_t kind, int32_t extra, int32_t look);
 
+void __cdecl IsoTogglePlayerColorModeC(uint8_t *iso);
+
 #endif

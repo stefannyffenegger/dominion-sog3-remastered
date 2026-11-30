@@ -10,12 +10,13 @@
 #include "sector.h"
 #include "events.h"
 #include "statelog.h"
+#include "healthbar.h"
+#include "flight.h"
 #include "movement.h"
 
 #define sell_marked ORIG(void(__cdecl *)(void), 0x1003a24e) /* sellmarked.c, called through the original address for the trace */
 #define ai_tick ORIG(void(__cdecl *)(void), 0x100cc1be)
 #define unit_scan_targets ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x100da072)
-#define turret_step ORIG(void(__cdecl *)(uint32_t), 0x1008c643)
 #define power_tick ORIG(void(__cdecl *)(void), 0x100a4a14)
 #define structures_tick ORIG(void(__cdecl *)(void), 0x100a621e)
 #define net_send_sync ORIG(void(__cdecl *)(int, uint8_t), 0x10034aef)
@@ -250,4 +251,53 @@ int32_t __cdecl move_buffer_alloc(void)
     }
     memset(G(void *, 0x1014946c), 0, 4000);
     return 1;
+}
+
+/* 0x1008ddd2 (exported): whether the game is paused (+0x17e; the state from the global, its
+ * argument unused, as the original). Not reached by a test. */
+uint8_t __stdcall IsoGetPauseC(uint8_t *iso)
+{
+    (void)iso;
+    return I(uint8_t, 0x17e);
+}
+
+/* 0x1008ce4e: the clock +0xd8bf, read under the lock 0x1017c788 while the network thread
+ * runs (+0xd813). Not reached by a test. */
+uint32_t __cdecl paused_clock(void)
+{
+    if (I(int32_t, 0xd813))
+        EnterCriticalSection((LPCRITICAL_SECTION)ORIG_PTR(0x1017c788));
+    uint32_t v = I(uint32_t, 0xd8bf);
+    if (I(int32_t, 0xd813))
+        LeaveCriticalSection((LPCRITICAL_SECTION)ORIG_PTR(0x1017c788));
+    return v;
+}
+
+/* 0x1008c643: a landed aircraft (flight state 9) reloads on its pad (+0x108, without a
+ * virus) and shows its health bar; one in state 0x18 with a target and enough shots
+ * (+0xdc at least its type's +0x28) takes off on its drop pass. Not reached by a test. */
+void __cdecl turret_step(uint32_t id)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *r = P(uint8_t *, u, 0x39d);
+    if (!r || P(int32_t, r, 0xc4) != 9)
+        return;
+    if (P(int16_t, u, 0x108) && !(P(uint32_t, I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x108)], 0x3e) >> 12 & 1)) {
+        unit_reload_step(id);
+        unit_health_bar(id, 0);
+    }
+    if (P(uint8_t, u, 0x196) == 0x18 && I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x17d)] &&
+        P(int32_t, P(uint8_t *, u, 0x32), 0x28) <= (int32_t)P(uint16_t, u, 0xdc))
+        flight_unload(id, 0);
+}
+
+/* 0x1008de6e: the 4000-byte buffer at 0x1014946c freed and its three counters cleared.
+ * Not reached by a test. */
+void __cdecl move_buffer_free(void)
+{
+    winfree(G(void *, 0x1014946c));
+    G(void *, 0x1014946c) = 0;
+    G(int32_t, 0x10149474) = 0;
+    G(int32_t, 0x10149480) = 0;
+    G(int32_t, 0x10149484) = 0;
 }

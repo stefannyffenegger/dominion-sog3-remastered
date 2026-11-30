@@ -10,4 +10,6 @@ int __cdecl order_type21(uint32_t id, uint16_t target, int *voice);
 int __cdecl order_engineer(uint32_t id, uint32_t target, int *voice, int *stagger);
 int __cdecl order_attack(uint32_t id, uint32_t target, int *voice, int *stagger);
 
+void __cdecl unit_follow_target(uint32_t id, uint32_t target);
+
 #endif

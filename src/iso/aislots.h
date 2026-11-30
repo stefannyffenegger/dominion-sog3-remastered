@@ -11,4 +11,9 @@ uint8_t *__cdecl ai_action(int32_t k);
 uint8_t *__cdecl ai_global_condition(int32_t k);
 uint8_t *__cdecl ai_record(int32_t k);
 
+void __cdecl ai_records_free(void);
+
+int32_t __cdecl ai_records_read(void *f);
+int32_t __cdecl ai_records_write(void *f);
+
 #endif

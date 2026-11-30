@@ -12,4 +12,12 @@ void __stdcall IsoMovementLoop(uint8_t *iso);
 void __cdecl unit_reload_step(uint32_t id);
 int32_t __cdecl move_buffer_alloc(void);
 
+uint8_t __stdcall IsoGetPauseC(uint8_t *iso);
+
+uint32_t __cdecl paused_clock(void);
+
+void __cdecl turret_step(uint32_t id);
+
+void __cdecl move_buffer_free(void);
+
 #endif

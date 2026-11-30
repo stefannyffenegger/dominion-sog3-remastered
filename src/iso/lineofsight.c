@@ -1,14 +1,14 @@
-/* The game logic, 0x10076f60-0x10078453: the units on a straight line, whether a straight
+/* The game logic, 0x10076f60-0x100787e3: the units on a straight line, whether a straight
  * line between two units is clear (for shooting), walking the map cells in one of the eight
  * directions, the wall pieces' sprite table, and a few checks. */
 #include "iso_core.h"
 #include "display.h"
+#include "walls.h"
 #include "lineofsight.h"
 
 
 #define STEP ((const int8_t *)ORIG_PTR(0x1013b468)) /* per direction: dx, dy on even rows, then odd */
 #define CELL(x, y) I(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
-#define is_structure ORIG(int32_t(__cdecl *)(int16_t), 0x1007818a)
 
 static uint8_t *unit_ptr(int32_t id) { return I(uint8_t **, ISO_UNITS)[id]; }
 
@@ -17,6 +17,13 @@ void __cdecl line_visit(int32_t x, int32_t y)
 {
     (void)x;
     (void)y;
+}
+
+/* 0x1007818a: whether a unit is a structure (types 0x40-0x9f). Not reached by a test. */
+int32_t __cdecl is_structure(int16_t unit)
+{
+    uint8_t *u = unit_ptr(unit);
+    return u && P(int32_t, u, 0xc) >= 0x40 && P(int32_t, u, 0xc) <= 0x9f;
 }
 
 /* 0x10077303: whether a unit is of types 0x40-0x43 (walls) */
@@ -266,4 +273,69 @@ int32_t __cdecl unit_fire_line_clear(uint32_t unit, uint32_t target)
         } while (n < 0x14 && (x != x2 || y != y2));
     }
     return 0;
+}
+
+/* 0x10077985: whether a wall segment (+0xe123, 0x86 bytes, +0xe11f of them; in use, ends
+ * +4 and +6) joins posts `a` and `b`. Not reached by a test. */
+int32_t __cdecl wall_pair_linked(int16_t a, int16_t b)
+{
+    for (int32_t i = 0; i < I(int32_t, 0xe11f); i++) {
+        uint8_t *g = I(uint8_t *, 0xe123) + i * 0x86;
+        if (P(int32_t, g, 0) && (P(int16_t, g, 4) == a || P(int16_t, g, 6) == a) &&
+            (P(int16_t, g, 4) == b || P(int16_t, g, 6) == b))
+            return 1;
+    }
+    return 0;
+}
+
+/* 0x10078453: the wall post (`unit_is_post`) found walking from cell (x, y) in direction
+ * `dir`, up to 19 cells while on the map; 0xffff for none. From a cell with flag bit 15 it
+ * first moves to a neighbour with bit 14 but not 15 whose cells in `dir` and its opposite
+ * are on the map and one of them has bit 14 but not 15 (none: 0xffff). Not reached by a
+ * test. */
+uint16_t __cdecl wall_post_along(int32_t x, uint32_t y, int16_t dir)
+{
+#define WD(d, row, k) STEP[(d) * 4 + ((row) & 1) * 2 + (k)]
+#define OPEN(c) (((c) >> 14 & 1) && !((c) >> 15 & 1))
+    line_visit(x, (int32_t)y);
+    if (CELL(x, y) >> 15 & 1) {
+        int found = 0;
+        for (int16_t d = 0; d < 8; d++) {
+            int32_t nx = WD(d, y, 0) + x;
+            uint32_t ny = (uint32_t)(WD(d, y, 1) + (int32_t)y);
+            if (map_cell_valid(nx, (int32_t)ny) != 1)
+                continue;
+            line_visit(nx, (int32_t)ny);
+            if (!OPEN(CELL(nx, ny)))
+                continue;
+            int16_t back = (int16_t)((dir - 4) & 7);
+            int8_t ax = WD(dir, ny, 0), ay = WD(dir, ny, 1), bx = WD(back, ny, 0), by = WD(back, ny, 1);
+            if (map_cell_valid(ax + nx, (int32_t)(ay + ny)) == 1 && map_cell_valid(bx + nx, (int32_t)(by + ny)) == 1) {
+                uint32_t c1 = CELL(ax + nx, ay + ny), c2 = CELL(bx + nx, by + ny);
+                if (OPEN(c1) || OPEN(c2)) {
+                    found = 1;
+                    x = nx;
+                    y = ny;
+                    break;
+                }
+            }
+        }
+        if (!found)
+            return 0xffff;
+    }
+    int32_t cx = x + WD(dir, y, 0);
+    uint32_t cy = (uint32_t)(WD(dir, y, 1) + (int32_t)y);
+    for (int32_t n = 1; n < 0x14; n++) {
+        if (map_cell_valid(cx, (int32_t)cy) != 1)
+            break;
+        line_visit(cx, (int32_t)cy);
+        uint32_t c = CELL(cx, cy);
+        if ((c >> 16 & 0xfff) && unit_is_post((int16_t)(c >> 16 & 0xfff)))
+            return (uint16_t)(c >> 16 & 0xfff);
+        cx += WD(dir, cy, 0);
+        cy = (uint32_t)(WD(dir, cy, 1) + (int32_t)cy);
+    }
+    return 0xffff;
+#undef WD
+#undef OPEN
 }

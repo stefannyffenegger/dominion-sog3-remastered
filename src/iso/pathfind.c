@@ -1,4 +1,4 @@
-/* The game logic, 0x100c70bc-0x100c8773 and 0x100c883f: the path finder. It searches the map cells in a
+/* The game logic, 0x100c70bc-0x100c87ef and 0x100c883f: the path finder. It searches the map cells in a
  * rotated grid (one step = one of 8 neighbours, 0x100c9a00 steps round them) from the
  * goal outwards (the cost of each cell in the grid 0x1017e414, the open list 0x1017e3f8
  * with its costs 0x1017e3fc, the current cell 0x1017e408/40c, the original's globals),
@@ -30,7 +30,6 @@
 #define pf_cost ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, int32_t), 0x100c9a50)
 #define pf_rotate ORIG(int32_t(__cdecl *)(int32_t, int32_t), 0x100c9aa0)
 #define pf_blocked ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, uint32_t), 0x100c9ae0)
-#define pf_fits ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, int32_t), 0x100c8773)
 #define crt_abs ORIG(int(__cdecl *)(int), 0x100f4f80)
 
 static int32_t fail(int32_t code)
@@ -147,7 +146,7 @@ int32_t __cdecl path_find(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int16_
             best[i] = lastrec[i];
         OPEN_COST[BEST] = OPEN_COST[NOPEN - 1];
         NOPEN--;
-        if ((unit & 0xffff) && (P(uint16_t, u, 0x1cd) >> 12 & 1) && !pf_fits(scx, scy, cx, cy)) {
+        if ((unit & 0xffff) && (P(uint16_t, u, 0x1cd) >> 12 & 1) && !cells_close(scx, scy, cx, cy)) {
             if (!NOPEN)
                 stuck = 1;
             continue;
@@ -377,4 +376,31 @@ int32_t __cdecl pf_goal_near(int32_t *start, int32_t *goal)
         }
         y += sy;
     }
+}
+
+/* 0x100c701f: the path search's four tables (0x1017e400, 0x1017e3f8, 0x1017e3fc,
+ * 0x1017e414) freed: 1. Not reached by a test. */
+int32_t __cdecl pathfind_free(void)
+{
+    static const uint32_t at[4] = {0x1017e400, 0x1017e3f8, 0x1017e3fc, 0x1017e414};
+    for (int i = 0; i < 4; i++) {
+        if (G(void *, at[i]))
+            winfree(G(void *, at[i]));
+        G(void *, at[i]) = 0;
+    }
+    return 1;
+}
+
+#define crt_sqrt_ ORIG(long double(__cdecl *)(double), 0x100f4dd0)
+
+/* 0x100c8773: whether (x2, y2) is close to (x1, y1): the distance with y scaled by
+ * 0x10113254 below 0x10113258 (the x87 steps of the original: y's offset once unrounded,
+ * once as a float). Not reached by a test. */
+int32_t __cdecl cells_close(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+    float dx = (float)((long double)x2 - (long double)x1);
+    long double ty = (long double)(y2 - y1) * G(float, 0x10113254);
+    float fy = (float)ty;
+    long double d = crt_sqrt_((double)(ty * fy + (long double)dx * dx));
+    return d < (long double)G(float, 0x10113258);
 }

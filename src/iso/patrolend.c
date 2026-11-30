@@ -346,3 +346,12 @@ int32_t __cdecl vehicle_legs_meet(uint8_t *u, float *a0, float *a1, float ulen, 
     }
     return met;
 }
+
+/* 0x100d2552: unit `id`'s patrol redone when it patrols (+0x1cd bit 0). Not reached by a
+ * test. */
+void __cdecl unit_patrol_redo(int16_t id)
+{
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    if (u && (P(uint16_t, u, 0x1cd) & 1))
+        patrol_redo(u);
+}

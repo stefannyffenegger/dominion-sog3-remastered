@@ -93,3 +93,11 @@ int32_t __cdecl soldier_unstick(uint8_t *u, int32_t how)
     P(uint32_t, u, 0x10e) &= 0xfffffffb;
     return 1;
 }
+
+/* 0x100cb254: qsort's comparator for the soldiers' way entries by +4 (descending). Not
+ * reached by a test. */
+int32_t __cdecl way_entry_compare(const void *a, const void *b)
+{
+    int32_t x = ((const int32_t *)a)[1], y = ((const int32_t *)b)[1];
+    return y < x ? -1 : x < y ? 1 : 0;
+}

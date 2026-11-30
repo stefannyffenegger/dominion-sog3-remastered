@@ -58,3 +58,16 @@ uint8_t *__cdecl ai_global_condition(int32_t k) { return (uint8_t *)ORIG_PTR(CON
 
 /* 0x1009c887: record k */
 uint8_t *__cdecl ai_record(int32_t k) { return RECORDS + k * 400; }
+
+/* 0x1009c72d: the AI records (0x1017df44) freed (the pointer kept, as the original). Not
+ * reached by a test. */
+void __cdecl ai_records_free(void)
+{
+    if (RECORDS)
+        winfree(RECORDS);
+}
+
+/* 0x1009c6bb, 0x1009c6f4: the AI records (24000 bytes) read from / written to a saved game.
+ * Not reached by a test. */
+int32_t __cdecl ai_records_read(void *f) { return mmioRead((HMMIO)f, (HPSTR)RECORDS, 24000) > 0; }
+int32_t __cdecl ai_records_write(void *f) { return mmioWrite((HMMIO)f, (char *)RECORDS, 24000) != 0; }

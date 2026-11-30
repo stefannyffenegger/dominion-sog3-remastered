@@ -1,6 +1,7 @@
 /* The game logic, 0x100d1afa-0x100d1dbc: the debug view of the units' patrol legs (drawn
  * with GDI on the debug DC iso+0xd7b3 when 0xeeb bit 2 is set). */
 #include "iso_core.h"
+#include "patrollegs.h"
 #include "patroldraw.h"
 
 #define LEG(u, i) ((u) + 0x1e9 + (i) * 25)
@@ -47,4 +48,12 @@ void __cdecl patrols_draw(void)
             continue;
         patrol_draw(u, P(uint16_t, u, 0x1cd) & 1);
     }
+}
+
+/* 0x100d1dbc: the direction (`leg_direction`) from (x1, y1) to (x2, y2) given as ints. Not
+ * reached by a test. */
+uint8_t __cdecl leg_direction_i(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+    float a[2] = {(float)x1, (float)y1}, b[2] = {(float)x2, (float)y2};
+    return leg_direction(a, b);
 }

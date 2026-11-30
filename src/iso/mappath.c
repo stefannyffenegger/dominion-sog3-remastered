@@ -1,6 +1,7 @@
 /* The game logic, 0x100480f7-0x10048230: a map file's full path, and which clock a match
  * runs on. */
 #include "iso_core.h"
+#include "movement.h"
 #include "mainloop.h"
 #include "mappath.h"
 #include "misc.h"
@@ -8,7 +9,6 @@
 #define g_strcpy ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c70)
 #define g_strcat ORIG(char *(__cdecl *)(char *, const char *), 0x100f4c80)
 #define g_strlen ORIG(size_t(__cdecl *)(const char *), 0x100f5750)
-#define paused_clock ORIG(uint32_t(__cdecl *)(void), 0x1008ce4e)
 #define INI_STR(sec, key, def, out, n, file)                                                    \
     GetPrivateProfileStringA((const char *)ORIG_PTR(sec), (const char *)ORIG_PTR(key),         \
                              (const char *)ORIG_PTR(def), out, n, (const char *)ORIG_PTR(file))

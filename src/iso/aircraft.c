@@ -3,6 +3,7 @@
  * sprites (the aircraft at its altitude and its shadow on the ground) and the hover pads
  * (unit types 0x60-0x63) it lands on. */
 #include "iso_core.h"
+#include "effecthit.h"
 #include "unitdelete.h"
 #include "unitorder.h"
 #include "playerinfo.h"
@@ -17,16 +18,13 @@
 #include "vehcargo.h"
 #include "buildinfo.h"
 #include "flight.h"
+#include "netflags.h"
+#include "netcargo.h"
+#include "aibuild.h"
 #include "aircraft.h"
 
 /* not rewritten yet (names ours, provisional) */
-#define unit_timer_1c9 ORIG(void(__cdecl *)(uint32_t), 0x1006a5c1)
 #define unit_set_action ORIG(void(__cdecl *)(uint32_t, uint32_t, int, int), 0x1009cf5b)
-#define flight_unload ORIG(void(__cdecl *)(uint32_t, int), 0x100893b6)
-#define flight_release ORIG(void(__cdecl *)(uint32_t), 0x1008a1e1)
-#define aircraft_wait ORIG(void(__cdecl *)(uint32_t), 0x1008b018)
-#define aircraft_to_cargo ORIG(int32_t(__cdecl *)(uint32_t), 0x1008b0a2)
-#define aircraft_to_drop ORIG(int32_t(__cdecl *)(uint32_t), 0x1008b501)
 #define crt_sqrt ORIG(long double(__cdecl *)(double), 0x100f4dd0)
 
 #define UNITS I(uint8_t **, ISO_UNITS)
@@ -53,7 +51,7 @@ void __cdecl aircraft_tick(uint32_t id)
     }
     if (P(int16_t, u, 0x1c9) >= 0) {
         if (P(int16_t, u, 0x1c9) == 0)
-            unit_timer_1c9(id);
+            unit_emp_recover(id);
         else
             P(int16_t, u, 0x1c9)--;
     }
@@ -519,4 +517,88 @@ int32_t __cdecl pad_door_step(uint32_t id)
         break;
     }
     return P(int8_t, p, 0x106) + 5;
+}
+
+/* 0x1008b018: the aircraft waits (state 0xb) until three network delays from now (+0xf8).
+ * Not reached by a test. */
+void __cdecl aircraft_wait(uint32_t unit)
+{
+    uint8_t *r = P(uint8_t *, I(uint8_t **, ISO_UNITS)[unit & 0xffff], 0x39d);
+    flight_set_state(r, 0xb);
+    uint32_t per = 1000 / I(uint32_t, 0xd863);
+    flight_set_f8(r, I(int32_t, 0x17dd) + ((int32_t)per + net_delay()) * 3);
+}
+
+/* 0x1008b26e: the nearest cell to (x, y) neither blocked (bit 0) nor taken by a unit, along
+ * the search rings from `ring` to 11: the point moved by its offset, 1; else 0. Not
+ * reached by a test. */
+int32_t __cdecl free_cell_near(int32_t *x, uint32_t *y, int32_t ring)
+{
+    int tx = *x, ty = (int)*y, a, b;
+    int32_t c = IsoVTilePos(g_iso, &tx, &ty, &a, &b);
+    for (; ring < 0xc; ring++) {
+        uint8_t *rg = ring_entry(ring);
+        for (int32_t i = 0; i < P(int32_t, rg, 4); i++) {
+            uint8_t *pt = P(uint8_t *, rg, 8) + i * 8;
+            uint32_t f = I(uint32_t *, 0x1934)[P(int32_t, pt, 0) + c];
+            if (!(f & 1) && !(f >> 16 & 0xfff)) {
+                *x += P(int16_t, pt, 4);
+                *y += (uint32_t)(int32_t)P(int16_t, pt, 6);
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+/* 0x1008b0a2: a local aircraft flies to drop its cargo: at the centre of its cargo's
+ * targets (`aircraft_cargo_centre`), moved to a free cell when that one is blocked (or,
+ * with none, to the local player's first selected unit), noted in +0x24 and flown to
+ * (mode 2) from the clock plus the network delay, sent to the others in a network game.
+ * 1 when sent. Not reached by a test. */
+int32_t __cdecl aircraft_to_cargo(uint32_t unit)
+{
+    if (unit_is_local(unit) != 1)
+        return 0;
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    int32_t x;
+    uint32_t y;
+    if (!aircraft_cargo_centre(unit, &x, (int32_t *)&y))
+        return 0;
+    int tx = x, ty = (int)y, a, b;
+    uint32_t f = I(uint32_t *, 0x1934)[IsoVTilePos(g_iso, &tx, &ty, &a, &b)];
+    if (((f & 1) || (f >> 16 & 0xfff)) && !free_cell_near(&x, &y, 1)) {
+        uint8_t *s = I(uint8_t **, ISO_UNITS)[*I(int16_t *, 0x193c + I(int32_t, 0x1b65) * 4)];
+        x = P(int16_t, s, 0x52);
+        y = (uint32_t)(int32_t)P(int16_t, s, 0x54);
+    }
+    int32_t pt[2] = {x, (int32_t)y};
+    int32_t when = net_delay() + I(int32_t, 0x17dd);
+    uint8_t *r = P(uint8_t *, u, 0x39d);
+    flight_set_24(r, (float)pt[0], (float)(int32_t)pt[1]);
+    flight_set_target(unit, pt, 2, when);
+    if (I(int32_t, 0x175))
+        net_send_transport((uint16_t)unit, (const uint32_t *)pt, 2, (uint32_t)when);
+    return 1;
+}
+
+/* 0x1008b501: a local aircraft flies to the free cell nearest itself (rings 5 on) to land
+ * (mode 3), noted in +0x24, from the clock plus the network delay, sent in a network game.
+ * 1 when sent. Not reached by a test. */
+int32_t __cdecl aircraft_to_drop(uint32_t unit)
+{
+    if (unit_is_local(unit) != 1)
+        return 0;
+    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    int32_t x = P(int16_t, u, 0x52);
+    uint32_t y = (uint32_t)(int32_t)P(int16_t, u, 0x54);
+    if (!free_cell_near(&x, &y, 5))
+        return 0;
+    int32_t pt[2] = {x, (int32_t)y};
+    int32_t when = I(int32_t, 0x17dd) + net_delay();
+    flight_set_24(P(uint8_t *, u, 0x39d), (float)pt[0], (float)pt[1]);
+    flight_set_target(unit, pt, 3, when);
+    if (I(int32_t, 0x175))
+        net_send_transport((uint16_t)unit, (const uint32_t *)pt, 3, (uint32_t)when);
+    return 1;
 }

@@ -2,6 +2,7 @@
  * debugging key or script): a selected unit's state, the players' figures. Not reached by
  * a test. */
 #include "iso_core.h"
+#include "patrolend.h"
 #include "centretext.h"
 #include "groups.h"
 #include "movement.h"
@@ -470,7 +471,6 @@ int32_t __cdecl IsoDisplayObstructInfoC(uint8_t *iso, int32_t x, uint32_t y)
     return 1;
 }
 
-#define fn_100d2552 ORIG(void(__cdecl *)(uint16_t), 0x100d2552)
 
 /* a unit set patrolling afresh (`patrol_order`), heading for its vector's point */
 static void unit_repatrol(uint16_t id)
@@ -496,7 +496,7 @@ int32_t __cdecl IsoSendUnitCommandC(uint8_t *iso, uint32_t cmd)
         return 0;
     switch (cmd) {
     case 0:
-        fn_100d2552(first);
+        unit_patrol_redo(first);
         break;
     case 1:
         unit_repatrol(first);
@@ -508,7 +508,7 @@ int32_t __cdecl IsoSendUnitCommandC(uint8_t *iso, uint32_t cmd)
             if (!id || !I(uint8_t **, ISO_UNITS)[id])
                 continue;
             if (cmd == 2)
-                fn_100d2552(id);
+                unit_patrol_redo(id);
             else
                 unit_repatrol(id);
         }

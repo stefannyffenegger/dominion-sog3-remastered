@@ -12,4 +12,6 @@ int32_t __cdecl vehicle_legs_meet(uint8_t *u, float *a0, float *a1, float ulen, 
                                   float *b1, float olen, int32_t j);
 void __cdecl patrol_redo(uint8_t *u);
 
+void __cdecl unit_patrol_redo(int16_t id);
+
 #endif

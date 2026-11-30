@@ -3,6 +3,7 @@
  * units of types with one), its sprites, objects and memory freed, and the counts, the AI
  * and the scores told. */
 #include "iso_core.h"
+#include "flight.h"
 #include "boarded.h"
 #include "objects.h"
 #include "aircraft.h"
@@ -33,7 +34,6 @@
 #define unit_forget_2 ORIG(void(__cdecl *)(uint32_t), 0x100e9e85)
 #define unit_forget_3 ORIG(void(__cdecl *)(uint32_t, int, int, int), 0x100d559a)
 #define saved_path_drop ORIG(void(__cdecl *)(uint32_t, int), 0x100b56aa)
-#define turret_free ORIG(void(__cdecl *)(uint32_t), 0x10085ec1)
 #define player_unit_lost ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x100b1e2c)
 #define player_check_lost ORIG(void(__cdecl *)(uint32_t), 0x100b2340)
 #define KILLED(p) G(int32_t, 0x1017df88 + (p) * 4)
@@ -231,7 +231,7 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
     unit_forget_3(id, -1, 1, 0);
     saved_path_drop(id, 1);
     if (P(void *, u, 0x39d)) {
-        turret_free(id);
+        hover_pad_free(id);
         P(void *, u, 0x39d) = 0;
     }
     for (int k = 0; k < 2; k++)
@@ -294,7 +294,7 @@ int32_t __stdcall IsoDeleteAllUnitsC(uint8_t *iso)
                 DebugStr((const char *)ORIG_PTR(0x10157b0c));
             unit_sector_update(id, 2, 0);
             if (P(void *, U(id), 0x39d)) {
-                turret_free(id);
+                hover_pad_free(id);
                 P(void *, U(id), 0x39d) = 0;
             }
             for (int j = 0; j < 2; j++)

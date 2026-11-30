@@ -48,4 +48,33 @@ void __cdecl flight_set_2c(uint8_t *r, float x, float y);
 int32_t __cdecl flight_order(uint32_t unit, int32_t *pt, int32_t how, int32_t when);
 void __cdecl flight_set_frame(uint32_t unit, int32_t frame);
 
+int32_t __cdecl hover_pad_c4(uint32_t id);
+void __cdecl hover_pad_free(uint32_t id);
+void __cdecl flight_set_110(uint8_t *h, uint32_t a, uint32_t b);
+void __cdecl flight_set_118(uint8_t *h, int32_t v);
+
+long double __cdecl flight_asin_f(float x);
+long double __cdecl flight_asin(float x);
+void __cdecl flight_circle_pad(uint32_t unit);
+
+int32_t __cdecl cargo_count(uint8_t *u);
+void __cdecl flight_set_11c(uint8_t *r, uint32_t a, uint32_t b);
+int32_t __cdecl flight_in_range(uint32_t unit, int16_t x, int16_t y);
+void __cdecl flight_fire(uint32_t unit);
+void __cdecl flight_attack_net(uint32_t unit);
+void __cdecl flight_seek_target(uint32_t unit);
+void __cdecl flight_cruise(uint32_t unit);
+void __cdecl flight_release(uint32_t unit);
+
+uint32_t __cdecl HOVER_GetHoverPadOffsetC(uint32_t type);
+
+void __cdecl flight_turn_home(uint32_t unit);
+void __cdecl flight_net_move(uint32_t unit, int32_t *pt);
+
+long double __cdecl flight_turn_space(uint32_t unit, const int32_t *pt);
+int32_t __cdecl home_point(uint32_t unit, int32_t *pt);
+
+int32_t __cdecl aircraft_send(uint32_t unit, int32_t *a, int32_t *b, uint32_t when, int32_t force);
+void __cdecl flight_unload(uint32_t unit, int32_t force);
+
 #endif

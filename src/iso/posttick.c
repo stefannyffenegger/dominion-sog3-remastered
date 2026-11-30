@@ -1,6 +1,7 @@
 /* The game logic, 0x100f223a-0x100f306f: one tick of a wall post: its poses, its gun and
  * its repair. */
 #include "iso_core.h"
+#include "effecthit.h"
 #include "structdamage.h"
 #include "structrepair.h"
 #include "unitaim.h"
@@ -35,7 +36,6 @@
 
 #define res_get ORIG(uint32_t *(__cdecl *)(uint32_t, uint32_t), 0x100f48a4)
 #define sprite_process ORIG(void(__cdecl *)(uint32_t, uint32_t, int32_t), 0x100f48da)
-#define fn_1006a5c1 ORIG(void(__cdecl *)(uint32_t), 0x1006a5c1)
 #define fn_100f308b ORIG(void(__cdecl *)(uint32_t), 0x100f308b)
 #define fn_1006c6f6 ORIG(void(__cdecl *)(uint32_t, int32_t, int32_t), 0x1006c6f6)
 
@@ -174,7 +174,7 @@ void __cdecl post_tick(uint32_t id)
     uint32_t old_pose = 0;
     if (P(int16_t, u, 0x1c9) >= 0) {
         if (!P(int16_t, u, 0x1c9))
-            fn_1006a5c1(id);
+            unit_emp_recover(id);
         else
             P(uint16_t, u, 0x1c9)--;
     }

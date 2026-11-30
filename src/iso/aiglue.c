@@ -1,5 +1,7 @@
 /* The game logic, 0x10024060-0x100241a0: small functions the AI's tables call. */
 #include "iso_core.h"
+#include "aibuild.h"
+#include "aihandlers.h"
 #include "playerinfo.h"
 #include "unitinfo.h"
 #include "aibase.h"
@@ -49,15 +51,12 @@ void __cdecl ai_unit_order_cb(uint32_t unused, int a, uint32_t b)
 #define ai_group_of ORIG(int(__cdecl *)(uint32_t, int), 0x10092060)
 #define ai_name ORIG(void(__cdecl *)(int, char *), 0x1009ddd0)
 #define ai_group_take ORIG(void(__cdecl *)(uint32_t, int), 0x100e487c)
-#define ai_order_group ORIG(void(__cdecl *)(uint32_t, int, uint32_t, int, uint32_t, int), 0x1009f112)
 #define ai_group_done ORIG(void(__cdecl *)(uint32_t), 0x100e4969)
 #define ai_task_first ORIG(int(__cdecl *)(uint32_t, int), 0x100e2ee5)
 #define ai_task_next ORIG(int(__cdecl *)(int), 0x1004bb2c)
 #define ai_task_add ORIG(int(__cdecl *)(uint32_t, int, int, int, int, int, int), 0x1005d140)
 #define ai_62630 ORIG(int(__cdecl *)(int, int), 0x10062630)
 #define ai_unit_record ORIG(uint8_t *(__cdecl *)(int), 0x1009c887)
-#define ai_61a7e ORIG(int(__cdecl *)(int, int), 0x10061a7e)
-#define ai_61ae1 ORIG(int(__cdecl *)(int, int, int), 0x10061ae1)
 #define ai_4d8a6 ORIG(int(__cdecl *)(uint32_t, int, int), 0x1004d8a6)
 #define ai_638c3 ORIG(int(__cdecl *)(uint32_t, int, uint32_t, int), 0x100638c3)
 #define ai_4dd72 ORIG(int(__cdecl *)(uint32_t, uint32_t), 0x1004dd72)
@@ -80,7 +79,7 @@ void __cdecl ai_script_241a0(uint32_t p, int g, int target, uint32_t a, int b)
     if (group == -1)
         return;
     ai_group_take(p, group);
-    ai_order_group(p, target, P(uint8_t, g_ai_players + p * 0x143, 0xd), (int)a, (uint32_t)b, 1);
+    build_place(p, target, P(uint8_t, g_ai_players + p * 0x143, 0xd), (int)a, (uint32_t)b, 1);
     ai_group_done(p);
 }
 
@@ -149,9 +148,9 @@ void __cdecl ai_script_246b2(int p, int g)
         g = 1;
     int group = ai_group_of((uint32_t)p, g);
     if (g == -10)
-        ai_61a7e(p, 10);
+        squads_new_defend(p, 10);
     else
-        ai_61ae1(p, group, 10);
+        task_new_defend(p, group, 10);
 }
 
 /* 0x1002478b */
@@ -202,12 +201,7 @@ void __cdecl ai_script_249e0(uint32_t p, int what)
 
 #define g_ai_squads G(uint8_t *, 0x1018b608) /* 0x130 bytes a squad */
 #define ai_60d40 ORIG(int(__cdecl *)(int, uint32_t, int), 0x10060d40)
-#define ai_64919 ORIG(void(__cdecl *)(int, int), 0x10064919)
-#define ai_62b12 ORIG(void(__cdecl *)(int, int, int), 0x10062b12)
-#define ai_631c5 ORIG(int(__cdecl *)(int, int), 0x100631c5)
-#define ai_squad_order ORIG(void(__cdecl *)(int, int, int, int), 0x100645a1)
 #define ai_squad_next ORIG(int(__cdecl *)(int), 0x100c038c)
-#define ai_squad_mode ORIG(void(__cdecl *)(int, int), 0x10092dfc)
 
 /* 0x10024acc */
 void __cdecl ai_script_24acc(uint32_t unused, int n)
@@ -238,7 +232,7 @@ void __cdecl ai_script_24b57(int p, int32_t a, uint32_t b)
 /* 0x10024c5c */
 void __cdecl ai_script_24c5c(int p)
 {
-    ai_64919(p, 10);
+    task_new_cure(p, 10);
 }
 
 /* 0x10024c8d */
@@ -246,7 +240,7 @@ void __cdecl ai_script_24c8d(int p, int what)
 {
     char name[0x80];
     ai_name(what, name);
-    ai_64919(p, 10);
+    task_new_cure(p, 10);
 }
 
 /* 0x10024cd5 */
@@ -256,7 +250,7 @@ void __cdecl ai_script_24cd5(int p, int n)
     ai_name(n, name);
     if (!n)
         n = 0x14;
-    ai_62b12(p, n, 3);
+    task_new_rush(p, n, 3);
 }
 
 /* 0x10024d38 */
@@ -266,7 +260,7 @@ void __cdecl ai_script_24d38(int p, int n)
     ai_name(n, name);
     if (!n)
         n = 0x14;
-    int t = ai_631c5(p, 10);
+    int t = task_new_strike(p, 10);
     if (t != -1)
         TASK(t, 0x50) = n;
 }
@@ -278,17 +272,17 @@ void __cdecl ai_script_24dbb(int p, int type, int v)
     for (int s = ai_task_first((uint32_t)p, 3); s != -1;) {
         if (type == -30) {
             if (P(int16_t, g_ai_players + p * 0x143, 0x123) == s)
-                ai_squad_order(p, s, -v, 1);
+                task_new_sell(p, s, -v, 1);
             return;
         }
         if (type == -20) {
-            ai_squad_order(p, s, -v, 1);
+            task_new_sell(p, s, -v, 1);
             return;
         }
         if (type == -10)
-            ai_squad_order(p, s, -v, 1);
+            task_new_sell(p, s, -v, 1);
         else if (P(int32_t, g_ai_squads + s * 0x130, 0x18) == type)
-            ai_squad_order(p, s, -v, 1);
+            task_new_sell(p, s, -v, 1);
         s = ai_squad_next(s);
     }
 }
@@ -316,11 +310,11 @@ void __cdecl ai_script_24f74(int p, int g, int32_t how)
     if (g == -10) {
         for (int s = ai_task_first((uint32_t)p, 3); s != -1; s = ai_squad_next(s)) {
             P(int32_t, g_ai_squads + s * 0x130, 300) = mode != 2;
-            ai_squad_mode(s, mode);
+            squad_repair_mode(s, mode);
         }
     } else {
         P(int32_t, g_ai_squads + group * 0x130, 300) = mode != 2;
-        ai_squad_mode(group, mode);
+        squad_repair_mode(group, mode);
     }
 }
 
@@ -372,7 +366,6 @@ void __cdecl ai_script_2528c(int p, int g, int type)
     }
 }
 
-#define ai_6559f ORIG(int(__cdecl *)(int, int, int), 0x1006559f)
 #define ai_6671b ORIG(int(__cdecl *)(int, int, int), 0x1006671b)
 #define ai_90223 ORIG(void(__cdecl *)(int, uint32_t, uint32_t, uint32_t, int, int, int), 0x10090223)
 #define g_fopen ORIG(void *(__cdecl *)(const char *, const char *), 0x100f5e30)
@@ -385,7 +378,7 @@ void __cdecl ai_script_2540b(int p, int what)
 {
     char name[0x80];
     ai_name(what, name);
-    ai_6559f(p, what, 0x14);
+    task_new_transport(p, what, 0x14);
 }
 
 /* 0x1002547b */

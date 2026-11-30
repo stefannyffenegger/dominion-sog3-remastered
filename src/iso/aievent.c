@@ -1,5 +1,6 @@
 /* The game logic, 0x100e42a6-0x100e487c: events and alerts for the computer players. */
 #include "iso_core.h"
+#include "aihandlers.h"
 #include "squadmerge.h"
 #include "aiactivate.h"
 #include "aievent.h"
@@ -20,9 +21,7 @@
 #define target_link_other ORIG(void(__cdecl *)(int32_t, int32_t), 0x10072c45)
 #define unit_squad_count ORIG(void(__cdecl *)(uint32_t, uint32_t), 0x10073598)
 #define task_type_done ORIG(void(__cdecl *)(int32_t, uint32_t, int32_t), 0x1005d326)
-#define structure_lost ORIG(void(__cdecl *)(uint32_t, int32_t), 0x10093752)
 #define squad_new_raw ORIG(int32_t(__cdecl *)(int32_t, int32_t, int32_t, int32_t), 0x100c0462)
-#define refinery_sell ORIG(void(__cdecl *)(uint32_t), 0x1009f4f3)
 #define unit_stop ORIG(void(__cdecl *)(uint32_t), 0x1009f861)
 
 /* a unit went cloaked: its target record is taken out of all tasks and squads and linked
@@ -125,7 +124,7 @@ void __cdecl ai_event(int32_t k, uint32_t ev, uint32_t unit, uint32_t arg)
     case 14:
         LOG(STR(0x1015b4a8), k, unit);
         if (unit)
-            refinery_sell(unit);
+            unit_ai_sell(unit);
         break;
     case 15:
         LOG(STR(0x1015b4e8), k, unit);

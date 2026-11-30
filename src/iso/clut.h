@@ -9,4 +9,6 @@ int32_t __cdecl IsoLoadBlutC(uint8_t *iso);
 
 void __cdecl IsoSetBlitProc(uint8_t *iso, void *sprite, uint32_t kind);
 
+void __cdecl IsoFreeColorLookUpTablesC(uint8_t *iso);
+
 #endif
