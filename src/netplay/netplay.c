@@ -1136,42 +1136,22 @@ int __cdecl DPCopyHostAddress(Ctx *c)
 {
     char text[32];
     uint32_t ip = 0;
-    HGLOBAL h;
     DPGetSystemAddress(c, 0, &ip);
     if (ip)
         net_ip_string(ip, text);
     else
         np_strcpy(text, "NO_ADDRESS");
-    h = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE, np_strlen(text) + 1);
-    if (h) {
-        char *p = GlobalLock(h);
-        np_strcpy(p, text);
-        GlobalUnlock(h);
-        OpenClipboard(RtGetWindow(c->app));
-        SetClipboardData(CF_TEXT, h);
-        CloseClipboard();
-    }
+    plat_clipboard_set_text((PlatWindow)RtGetWindow(c->app), text);
     return 0;
 }
 
 int __cdecl DPPasteString(Ctx *c, unsigned str)
 {
     char *s = RtGetString(c->app, str);
-    HANDLE h;
     if (!s)
         return 0;
     s[0] = 0;
-    OpenClipboard(RtGetWindow(c->app));
-    h = GetClipboardData(CF_TEXT);
-    if (h) {
-        const char *p = GlobalLock(h);
-        if (p) {
-            np_strncpy(s, p, 0x1ff); /* original: unlimited copy */
-            s[0x1ff] = 0;
-        }
-        GlobalUnlock(h);
-    }
-    CloseClipboard();
+    plat_clipboard_get_text((PlatWindow)RtGetWindow(c->app), s, 0x200); /* original: unlimited copy */
     return 0;
 }
 

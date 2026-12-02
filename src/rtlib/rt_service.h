@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 #include <windows.h>
+#include "platform.h"
 
 typedef uint32_t U;
 char *__stdcall cmdline_title(char *p);
@@ -44,6 +45,6 @@ U __cdecl RtSetWindowBox(uint8_t *rt, uint8_t v);
 U __cdecl saver_may_close(void);
 void __cdecl saver_quit(void);
 U __stdcall saver_mouse_move(U pos);
-LRESULT __stdcall saver_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+intptr_t PLAT_CALL saver_wndproc(PlatWindow hwnd, uint32_t msg, uintptr_t wp, intptr_t lp);
 
 #endif

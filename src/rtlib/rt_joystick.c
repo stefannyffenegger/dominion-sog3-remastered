@@ -6,6 +6,7 @@
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_joystick.h"
+#include "platform.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -101,24 +102,24 @@ U __cdecl builtin_play_wave_ex(void)
  * none found, MaxJoySticks becomes 0 */
 void __cdecl joystick_capture(void)
 {
-    JOYINFO ji;
+    PlatJoyPos ji;
     RU(RT_JOY_COUNT) = 0;
     if (RU(RT_JOY_COUNT) >= RU(RT_JOYSTICKS))
         return;
-    if (joySetCapture(R(HWND, RT_HWND), JOYSTICKID1, 10, TRUE) == JOYERR_NOERROR) {
+    if (plat_joy_capture(R(PlatWindow, RT_HWND), 0, 10, 1) == 0) {
         RB(RT_JOY_CAPTURED) = 1;
-        joyGetPos(JOYSTICKID1, &ji);
-        RU(RT_JOY_CENTER1) = ji.wXpos;
-        RU(RT_JOY_CENTER1 + 4) = ji.wYpos;
+        plat_joy_pos(0, &ji);
+        RU(RT_JOY_CENTER1) = ji.x;
+        RU(RT_JOY_CENTER1 + 4) = ji.y;
         RU(RT_JOY_COUNT)++;
     }
     if (RU(RT_JOY_COUNT) >= RU(RT_JOYSTICKS))
         return;
-    if (joySetCapture(R(HWND, RT_HWND), JOYSTICKID2, 10, TRUE) == JOYERR_NOERROR) {
+    if (plat_joy_capture(R(PlatWindow, RT_HWND), 1, 10, 1) == 0) {
         RB(RT_JOY_CAPTURED) = 1;
-        joyGetPos(JOYSTICKID2, &ji);
-        RU(RT_JOY_CENTER2) = ji.wXpos;
-        RU(RT_JOY_CENTER2 + 4) = ji.wYpos;
+        plat_joy_pos(1, &ji);
+        RU(RT_JOY_CENTER2) = ji.x;
+        RU(RT_JOY_CENTER2 + 4) = ji.y;
         RU(RT_JOY_COUNT)++;
     }
     if (!RU(RT_JOY_COUNT))
@@ -177,20 +178,20 @@ int __stdcall joy_slot(U msg, U buttons, U pos)
 {
     int s = 0;
     switch (msg) {
-    case MM_JOY1MOVE:
+    case PLAT_WM_JOY1MOVE:
         s = joy_axis_slot(pos, (const uint16_t *)(g_rt + RT_JOY_CENTER1), (int)joy_base(0));
         break;
-    case MM_JOY2MOVE:
+    case PLAT_WM_JOY2MOVE:
         s = joy_axis_slot(pos, (const uint16_t *)(g_rt + RT_JOY_CENTER2), (int)joy_base(1));
         break;
-    case MM_JOY1BUTTONDOWN:
-    case MM_JOY1BUTTONUP:
+    case PLAT_WM_JOY1BUTTONDOWN:
+    case PLAT_WM_JOY1BUTTONUP:
         s = joy_button_slot(buttons);
         if (s != -1)
             s += (int)joy_base(0);
         break;
-    case MM_JOY2BUTTONDOWN:
-    case MM_JOY2BUTTONUP:
+    case PLAT_WM_JOY2BUTTONDOWN:
+    case PLAT_WM_JOY2BUTTONUP:
         s = joy_button_slot(buttons);
         if (s != -1)
             s += (int)joy_base(1);
@@ -227,9 +228,9 @@ void __stdcall joy_controller(U msg, U buttons, U pos)
     if (s == (U)-1 || !RB(RT_SLOT_ARMED + s))
         return;
     U second = s > 0x10;
-    if (msg == MM_JOY1BUTTONDOWN || msg == MM_JOY2BUTTONDOWN)
+    if (msg == PLAT_WM_JOY1BUTTONDOWN || msg == PLAT_WM_JOY2BUTTONDOWN)
         RB(RT_SLOT_ARMED - 1 + s) = 1;
-    else if (msg == MM_JOY1BUTTONUP || msg == MM_JOY2BUTTONUP)
+    else if (msg == PLAT_WM_JOY1BUTTONUP || msg == PLAT_WM_JOY2BUTTONUP)
         RB(RT_SLOT_ARMED + 1 + s) = 1;
     else
         joy_slot_remember((uint8_t)s, (uint8_t)second);
@@ -252,18 +253,18 @@ void __stdcall joy_message(U msg, U buttons, U pos)
     }
     U h = 0;
     switch (msg) {
-    case MM_JOY1MOVE:
+    case PLAT_WM_JOY1MOVE:
         h = joy_axis_handler(pos, (const uint16_t *)(g_rt + RT_JOY_CENTER1), (int)joy_base(0));
         break;
-    case MM_JOY2MOVE:
+    case PLAT_WM_JOY2MOVE:
         h = joy_axis_handler(pos, (const uint16_t *)(g_rt + RT_JOY_CENTER2), (int)joy_base(1));
         break;
-    case MM_JOY1BUTTONDOWN:
-    case MM_JOY1BUTTONUP:
+    case PLAT_WM_JOY1BUTTONDOWN:
+    case PLAT_WM_JOY1BUTTONUP:
         h = joy_button_handler(buttons, (int)joy_base(0));
         break;
-    case MM_JOY2BUTTONDOWN:
-    case MM_JOY2BUTTONUP:
+    case PLAT_WM_JOY2BUTTONDOWN:
+    case PLAT_WM_JOY2BUTTONUP:
         h = joy_button_handler(buttons, (int)joy_base(1));
         break;
     }
@@ -276,8 +277,8 @@ void __cdecl joystick_release(void)
 {
     if (!RB(RT_JOY_CAPTURED))
         return;
-    joyReleaseCapture(JOYSTICKID1);
-    joyReleaseCapture(JOYSTICKID2);
+    plat_joy_release(0);
+    plat_joy_release(1);
     RB(RT_JOY_CAPTURED) = 0;
 }
 
@@ -363,7 +364,7 @@ void __stdcall keys_bind(uint8_t player, uint8_t on)
         k[0] = player;
         k[1] = on;
         k[2] = g_keymap[player * 16 + i * 2 + 1];
-        if (GetKeyState((int)vk) < 0)
+        if (plat_key_state((int)vk) < 0)
             key_filter_down(vk);
     }
 }

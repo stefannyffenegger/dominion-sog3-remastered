@@ -63,17 +63,13 @@ U __stdcall rt_block_free(uint8_t *rt)
  * joystick driver */
 void __stdcall joystick_calibrate(int n)
 {
-    uint32_t v[6], out[6];
+    uint32_t v[6];
     char line[200], fmt[100];
-    HDRVR drv = OpenDriver(L"joystick", NULL, n);
-    if (!drv)
-        return;
     plat_ini_string("joystick.drv", n ? "joycal1" : "joycal0", "", line, sizeof line, "system.ini");
     lstrcpyA(fmt, "%x %x %x %x %x %x");
     memset(v, 0, sizeof v); /* the original sent what was on the stack for numbers it couldn't read */
     crt_scan_hex(line, v, 6);
-    SendDriverMessage(drv, 0x902, (LPARAM)v, (LPARAM)out);
-    CloseDriver(drv, 0, 0);
+    plat_joy_calibrate(n, v);
 }
 
 /* 0x1001df85: the full-screen window, its DC and the engine's seven cursors */
@@ -81,19 +77,19 @@ U __stdcall window_create(U arg)
 {
     if (!(uint16_t)(U)window_class_register((U)(arg)))
         return 0;
-    HWND w = CreateWindowExA(WS_EX_APPWINDOW, "VIEW_CLASS", (LPCSTR)(g_rt + RT_APP_NAME), WS_POPUP | WS_VISIBLE, 0, 0,
-                             GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), NULL, NULL, g_rt_instance, NULL);
-    R(HWND, RT_HWND) = w;
+    PlatWindow w = plat_window_create((const char *)(g_rt + RT_APP_NAME), GetSystemMetrics(SM_CXSCREEN),
+                                      GetSystemMetrics(SM_CYSCREEN));
+    R(PlatWindow, RT_HWND) = w;
     if (!w)
         return 0;
-    R(HDC, RT_DC) = GetDC(w);
+    R(HDC, RT_DC) = GetDC((HWND)w); /* (display: subsystem 6) */
     if (!R(HDC, RT_DC))
         return 0;
     SetStretchBltMode(R(HDC, RT_DC), COLORONCOLOR);
     for (int i = 0; i < 7; i++)
-        R(HCURSOR, CURSOR_FIELDS[i]) = rt_load_cursor(0x3e9 + (uint32_t)i);
+        R(PlatCursor, CURSOR_FIELDS[i]) = plat_image_cursor(g_orig, 0x3e9 + (uint32_t)i);
     for (int i = 0; i < 7; i++)
-        if (!R(HCURSOR, CURSOR_FIELDS[i]))
+        if (!R(PlatCursor, CURSOR_FIELDS[i]))
             return 0;
     return 1;
 }
@@ -131,7 +127,7 @@ uint8_t *__cdecl RtInit(U unused, U arg)
         return NULL;
     if (!plat_image_string((const uint8_t *)g_module, 200, (char *)(g_rt + RT_APP_NAME), 0x40) || !window_create(arg) || !libraries_init()) {
         if (RU(RT_HWND))
-            SendMessageA(R(HWND, RT_HWND), WM_CLOSE, 0, 0);
+            plat_msg_send(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
         g_rt = (uint8_t *)(uintptr_t)rt_block_free(g_rt);
         return g_rt;
     }
@@ -168,8 +164,8 @@ uint8_t *__cdecl RtInit(U unused, U arg)
 U __cdecl RtFree(uint8_t *rt)
 {
     g_rt = rt;
-    if (RU(RT_HWND) && IsWindow(R(HWND, RT_HWND)))
-        SendMessageA(R(HWND, RT_HWND), WM_CLOSE, 0, 0);
+    if (RU(RT_HWND) && plat_window_exists(R(PlatWindow, RT_HWND)))
+        plat_msg_send(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
     if (R(uint8_t, RT_COMPONENT)) {
         if (RU(RT_ON_EXIT)) {
             uint8_t rec[0x22];
@@ -186,9 +182,9 @@ U __cdecl RtFree(uint8_t *rt)
         AudioExitLibrary((uint8_t *)(uintptr_t)(RU(RT_AUDIO)));
         for (int i = 0; i < 7; i++)
             if (RU(CURSOR_FIELDS[i]))
-                DestroyCursor(R(HCURSOR, CURSOR_FIELDS[i]));
+                plat_cursor_destroy(R(PlatCursor, CURSOR_FIELDS[i]));
         ReleaseDC(R(HWND, RT_HWND), R(HDC, RT_DC));
-        DestroyWindow(R(HWND, RT_HWND));
+        plat_window_destroy(R(PlatWindow, RT_HWND));
         RU(RT_HWND) = 0;
     }
     if (g_rt)
@@ -214,19 +210,19 @@ U __cdecl colors_check(void)
 /* 0x1001e512, 0x1001e583: subclass the window for input kinds 3 and 1 */
 U __cdecl input_hook_3(void)
 {
-    RU(RT_WNDPROC) = (U)SetWindowLongA(R(HWND, RT_HWND), GWL_WNDPROC, (LONG)(uintptr_t)(void *)saver_wndproc);
+    R(PlatWndProc, RT_WNDPROC) = plat_window_set_proc(R(PlatWindow, RT_HWND), saver_wndproc);
     if (!RU(RT_WNDPROC))
         return 0;
-    SetWindowPos(R(HWND, RT_HWND), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    plat_window_topmost(R(PlatWindow, RT_HWND));
     return 1;
 }
 
 U __cdecl input_hook_1(void)
 {
-    RU(RT_WNDPROC) = (U)SetWindowLongA(R(HWND, RT_HWND), GWL_WNDPROC, (LONG)(uintptr_t)(void *)wallpaper_wndproc);
+    R(PlatWndProc, RT_WNDPROC) = plat_window_set_proc(R(PlatWindow, RT_HWND), wallpaper_wndproc);
     if (!RU(RT_WNDPROC))
         return 0;
-    SetClassLongA(R(HWND, RT_HWND), GCL_STYLE, GetClassLongA(R(HWND, RT_HWND), GCL_STYLE) | CS_DBLCLKS);
+    plat_window_double_clicks(R(PlatWindow, RT_HWND));
     wallpaper_single();
     return 1;
 }
@@ -258,6 +254,6 @@ U __cdecl RtStartup(HMODULE module, U arg, LPCSTR cmdline)
         lstrcpyA(dot, (LPCSTR)ORIG_PTR(0x10075560));
     cmdline_parse((LPCSTR)(uintptr_t)(cmdline), (char *)(uintptr_t)(path));
     if (!colors_check() || !rt_measure_memory() || !input_hook() || !(U)scene_enter((char *)(uintptr_t)(path), (U)(0)))
-        PostMessageA(R(HWND, RT_HWND), WM_CLOSE, 0, 0);
+        plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
     return (U)(uintptr_t)g_rt;
 }

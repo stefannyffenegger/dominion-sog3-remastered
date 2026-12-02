@@ -313,7 +313,7 @@ U __cdecl RtSetDisplayMode(uint8_t *rt, U w, U h, int depth, int full, int windo
     R(uint8_t, RT_DIRECTDRAW) = (uint8_t)dd;
     R(uint8_t, RT_95EC) = (uint8_t)flags;
     if (!R(uint8_t, RT_DIRECTDRAW))
-        ShowWindow(R(HWND, RT_HWND), SW_MAXIMIZE);
+        plat_window_show(R(PlatWindow, RT_HWND), PLAT_SHOW_MAXIMIZED);
     RedrawWindow(R(HWND, RT_HWND), NULL, NULL, RDW_NOERASE);
     return 1;
 }

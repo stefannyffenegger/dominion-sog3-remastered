@@ -69,7 +69,7 @@ void __stdcall bg_repaint(RECT *r)
     if (!R(uint32_t, RT_COMPOSE_SPRITE) || !R(uint8_t, RT_COMPOSE)) {
         if (R(uint8_t, RT_PALETTE_DEVICE) || !R(uint8_t, RT_COMPOSE)) {
             InvalidateRect(wnd, NULL, 1);
-            SendMessageA(wnd, WM_PAINT, 0, 0);
+            plat_msg_send((PlatWindow)wnd, PLAT_WM_PAINT, 0, 0);
         }
         return;
     }
@@ -78,12 +78,12 @@ void __stdcall bg_repaint(RECT *r)
     RECT *box = (RECT *)&info[15];
     if (!info[10] || !IntersectRect(box, box, r)) {
         InvalidateRect(wnd, NULL, 1);
-        SendMessageA(wnd, WM_PAINT, 0, 0);
+        plat_msg_send((PlatWindow)wnd, PLAT_WM_PAINT, 0, 0);
         return;
     }
     ExcludeClipRect(R(HDC, RT_DC), box->left, box->top, box->right, box->bottom);
     InvalidateRect(wnd, NULL, 1);
-    SendMessageA(wnd, WM_PAINT, 0, 0);
+    plat_msg_send((PlatWindow)wnd, PLAT_WM_PAINT, 0, 0);
     SelectClipRgn(R(HDC, RT_DC), NULL);
     SpritePaint(HSL, R(uint8_t *, RT_COMPOSE_SPRITE), 0);
 }

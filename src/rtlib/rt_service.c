@@ -5,6 +5,7 @@
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_service.h"
+#include "platform.h"
 
 #define SET(rt) (g_rt = (uint8_t *)(rt))
 #define RU(off) R(U, off)
@@ -269,7 +270,7 @@ U __cdecl RtSceneRestart(uint8_t *rt)
     SpriteResetLibrary(R(uint8_t *, RT_HSL));
     RB(RT_WINDOW_BOX) = 1;
     RU(RT_BKG_INDEX) = 0;
-    InvalidateRect(R(HWND, RT_HWND), NULL, TRUE);
+    InvalidateRect(R(HWND, RT_HWND), NULL, TRUE); /* (display: subsystem 6) */
     UpdateWindow(R(HWND, RT_HWND));
     return (U)scene_enter((char *)(uintptr_t)(g_rt + RT_START_SCENE), (U)(1));
 }
@@ -311,7 +312,7 @@ U __cdecl saver_may_close(void)
 void __cdecl saver_quit(void)
 {
     if (saver_may_close())
-        PostMessageA(R(HWND, RT_HWND), WM_CLOSE, 0, 0);
+        plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
 }
 
 /* 0x1001f45c: the first mouse move only records the position; later ones quit */
@@ -328,50 +329,50 @@ U __stdcall saver_mouse_move(U pos)
 /* 0x1001f190: the window procedure for run mode 3 (/s): any key, click or mouse move
  * closes the window unless the scene is interactive. Unhandled messages go on to the
  * engine's own window procedure. */
-LRESULT __stdcall saver_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+intptr_t PLAT_CALL saver_wndproc(PlatWindow hwnd, uint32_t msg, uintptr_t wp, intptr_t lp)
 {
-    LRESULT res = 0;
+    intptr_t res = 0;
     U handled = g_saver_active;
     if (!handled)
         goto pass;
     switch (msg) {
-    case WM_CLOSE:
+    case PLAT_WM_CLOSE:
         handled = (wp && !saver_may_close()) ? 1 : 0;
         break;
-    case WM_ACTIVATE:
-    case WM_ACTIVATEAPP:
-    case WM_NCACTIVATE:
+    case PLAT_WM_ACTIVATE:
+    case PLAT_WM_ACTIVATEAPP:
+    case PLAT_WM_NCACTIVATE:
         if (!wp)
             saver_quit();
-        return DefWindowProcA(hwnd, msg, wp, lp);
-    case WM_SETCURSOR:
+        return plat_window_default(hwnd, msg, wp, lp);
+    case PLAT_WM_SETCURSOR:
         handled = !RB(RT_INTERACTIVE);
         if (handled)
-            SetCursor(NULL);
+            plat_cursor_set(NULL);
         break;
-    case WM_SYSKEYDOWN:
-        if (wp != VK_F10) {
+    case PLAT_WM_SYSKEYDOWN:
+        if (wp != PLAT_VK_F10) {
             saver_quit();
             break; /* still handled */
         }
         /* fall through */
-    case WM_KEYDOWN:
-    case WM_LBUTTONDOWN:
-    case WM_RBUTTONDOWN:
-    case WM_MBUTTONDOWN:
+    case PLAT_WM_KEYDOWN:
+    case PLAT_WM_LBUTTONDOWN:
+    case PLAT_WM_RBUTTONDOWN:
+    case PLAT_WM_MBUTTONDOWN:
         handled = !RB(RT_INTERACTIVE);
         if (handled)
             saver_quit();
         break;
-    case WM_SYSCOMMAND:
-        if (wp == SC_SCREENSAVE) {
+    case PLAT_WM_SYSCOMMAND:
+        if (wp == PLAT_SC_SCREENSAVE) {
             handled = 1;
             res = 1;
         } else {
-            handled = wp == SC_CLOSE;
+            handled = wp == PLAT_SC_CLOSE;
         }
         break;
-    case WM_MOUSEMOVE:
+    case PLAT_WM_MOUSEMOVE:
         handled = saver_mouse_move((U)lp);
         break;
     default:
@@ -379,6 +380,6 @@ LRESULT __stdcall saver_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     }
 pass:
     if (!handled)
-        res = CallWindowProcA(R(WNDPROC, RT_WNDPROC), hwnd, msg, wp, lp);
+        res = plat_window_call_proc(R(PlatWndProc, RT_WNDPROC), hwnd, msg, wp, lp);
     return res;
 }

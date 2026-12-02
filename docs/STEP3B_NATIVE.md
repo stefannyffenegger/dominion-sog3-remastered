@@ -83,6 +83,14 @@ A thin interface (`src/platform/`) for everything the modules need from the syst
 * Checked by `tests/platform/imagecheck.c`: it maps each original with Windows' loader and with ours, and compares the whole image, every resource and every string.
 * Left in the shell: the state log's patches of the original's code (test-only).
 
+**Subsystem 5, the window, messages and input (2026-12-02):** moved.
+* The engine's language for events stays Windows': message numbers, key codes and how a message packs its two values (`PLAT_WM_*`, `PLAT_VK_*` in `platform.h`, checked against Windows' own at compile time). The engine, the game logic and the scripts all speak it, and the original's data stores key codes. The SDL implementation will turn its events into these messages.
+* The window: its class (procedure and icon) and the full-screen window, showing, title, client area and screen points, the foreground and active window.
+* Messages: posting, sending, looking into the queue (the game logic drops piled-up mouse moves and key presses that way), the default procedure, quitting. Window procedures can be replaced and chained: the game logic does that to the engine's window, and so do the engine's screensaver, wallpaper and kiosk run modes. The old procedure is kept in the original's data, 4 bytes.
+* The keyboard's state, the mouse (position, moving it, capture), the cursors (the system's, and the engine's seven made from the original's resources), the joysticks and their calibration, the clipboard (the network dialog copies the host's address and pastes one).
+* Left for later subsystems: painting and redrawing the window, its device context and the screen size (6); message boxes, and the run modes' dealings with other programs' windows (9).
+* Checked by `tests/platform/windowcheck.c`: posting, peeking by window and range, sending, chained procedures, and the clipboard (also text that another program put there, and text cut to the buffer).
+
 ### Stage 3: the SDL3 implementation and the native build
 A second implementation of the platform layer, on SDL3 and POSIX. Then:
 * a native 32-bit Linux build: one executable with every module linked in. It needs `SDL3-devel.i686` and `glibc-devel.i686`;

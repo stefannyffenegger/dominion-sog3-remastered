@@ -147,7 +147,7 @@ void __cdecl view_shake(int32_t amount, int32_t times)
     I(int32_t, ISO_SHAKE_PHASE) = 2;
 }
 
-static int key_down(int vk) { return GetAsyncKeyState(vk) & 0x8000; }
+static int key_down(int vk) { return plat_key_now(vk) & 0x8000; }
 
 /* 0x100045fe: scrolling with the arrow keys and the four keys above them (diagonals);
  * not with Alt or Ctrl held */
@@ -155,23 +155,23 @@ int __cdecl view_scroll_keys(int *dx, int *dy)
 {
     int fast = I(int, 0xd7af), x = 0, y = 0;
     int sx = I(int32_t, ISO_STEP_X), sy = I(int32_t, ISO_STEP_Y);
-    if (key_down(VK_MENU) || key_down(VK_CONTROL))
+    if (key_down(PLAT_VK_MENU) || key_down(PLAT_VK_CONTROL))
         return 0;
-    if (key_down(VK_RIGHT))
+    if (key_down(PLAT_VK_RIGHT))
         x = -sx;
-    else if (key_down(VK_LEFT))
+    else if (key_down(PLAT_VK_LEFT))
         x = sx;
-    else if (key_down(VK_DOWN))
+    else if (key_down(PLAT_VK_DOWN))
         y = -sy;
-    else if (key_down(VK_UP))
+    else if (key_down(PLAT_VK_UP))
         y = sy;
-    else if (key_down(VK_NEXT))
+    else if (key_down(PLAT_VK_NEXT))
         x = -sx, y = -sy;
-    else if (key_down(VK_END))
+    else if (key_down(PLAT_VK_END))
         x = sx, y = -sy;
-    else if (key_down(VK_HOME))
+    else if (key_down(PLAT_VK_HOME))
         x = sx, y = sy;
-    else if (key_down(VK_PRIOR))
+    else if (key_down(PLAT_VK_PRIOR))
         x = -sx, y = sy;
     if (fast) {
         x *= 3;

@@ -6,6 +6,7 @@
 #include "rt.h"
 #include "math87.h"
 #include "rt_geom.h"
+#include "platform.h"
 
 #define RT_PAUSED 0x95f1
 #define RT_MOUSE_DIR 0x188a  /* the last steering direction (word) */
@@ -150,7 +151,7 @@ uint8_t __cdecl mouse_steer(U pos)
         ray_to_rect(angle, 0, 0, area->left + 2, area->top + 2, area->right - 2, area->bottom - 2, out);
         R(int, RT_MOUSE_X) = out[0];
         R(int, RT_MOUSE_Y) = out[1];
-        SetCursorPos(out[0] + R(int, 0x36c7), R(int, 0x36cb) + out[1]);
+        plat_mouse_move_to(out[0] + R(int, 0x36c7), R(int, 0x36cb) + out[1]);
     }
     return g_dir_codes[GetQuadrant((angle + 450) % 3600) * 4];
 }
@@ -163,22 +164,22 @@ U __stdcall mouse_controller(U msg, U pos)
         return 1;
     uint8_t code = 0;
     switch (msg) {
-    case WM_MOUSEMOVE:
+    case PLAT_WM_MOUSEMOVE:
         code = mouse_steer(pos);
         if (R(uint16_t, RT_MOUSE_DIR) == code)
             return 1;
         R(uint16_t, RT_MOUSE_DIR) = code;
         break;
-    case WM_LBUTTONDOWN:
+    case PLAT_WM_LBUTTONDOWN:
         code = 1;
         break;
-    case WM_LBUTTONUP:
+    case PLAT_WM_LBUTTONUP:
         code = 0xfe;
         break;
-    case WM_RBUTTONDOWN:
+    case PLAT_WM_RBUTTONDOWN:
         code = 2;
         break;
-    case WM_RBUTTONUP:
+    case PLAT_WM_RBUTTONUP:
         code = 0xfd;
         break;
     }
@@ -201,5 +202,5 @@ void __stdcall mouse_controller_reset(U unused, U reset)
     R(uint16_t, RT_MOUSE_DIR) = 0;
     R(int, RT_MOUSE_X) = 0;
     R(int, RT_MOUSE_Y) = 0;
-    SetCursorPos(R(int, 0x36c7), R(int, 0x36cb));
+    plat_mouse_move_to(R(int, 0x36c7), R(int, 0x36cb));
 }

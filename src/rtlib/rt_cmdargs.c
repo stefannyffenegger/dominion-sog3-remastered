@@ -8,6 +8,7 @@
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_cmdargs.h"
+#include "platform.h"
 
 #define RES R(ResFile *, RT_RES)
 #define CALL1(f) ((uint32_t(__stdcall *)(uint8_t *))(void *)(f))
@@ -115,7 +116,7 @@ void __stdcall cmdw_set_slot(const uint8_t *c)
 void __stdcall cmdw_set_3f0f(const uint8_t *c)
 {
     if (R(uint8_t, 0xc8a))
-        PostMessageA(R(HWND, RT_HWND), 0x4c8, 0, 0);
+        plat_msg_post(R(PlatWindow, RT_HWND), 0x4c8, 0, 0);
     R(uint32_t, 0x3f0f) = VAL(2, 6);
 }
 
@@ -145,7 +146,7 @@ void __stdcall cmdw_set_cursor_pos(const uint8_t *c)
 {
     R(uint32_t, 0x8d83) = VAL(2, 10);
     R(uint32_t, 0x8d87) = VAL(6, 0xb);
-    SetCursorPos(R(int, 0x36c7) + R(int, 0x8d83), R(int, 0x36cb) + R(int, 0x8d87));
+    plat_mouse_move_to(R(int, 0x36c7) + R(int, 0x8d83), R(int, 0x36cb) + R(int, 0x8d87));
 }
 
 /* 0x10016f48 */

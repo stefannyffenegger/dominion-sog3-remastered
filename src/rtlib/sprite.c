@@ -1280,7 +1280,7 @@ void __stdcall SpriteScreenShake(uint8_t *hsl, int dx, int dy)
 {
     RECT r, band;
     g_hsl = hsl;
-    GetClientRect(H(HWND, HSL_HWND), &r);
+    plat_window_client_rect(H(PlatWindow, HSL_HWND), (PlatRect *)&r);
     int32_t *view = &H(int32_t, HSL_VIEW);
     int mx = r.right - (view[2] - view[0] + 1), my = r.bottom - (view[3] - view[1] + 1);
     r.left = view[0], r.top = view[1], r.right = view[2], r.bottom = view[3];

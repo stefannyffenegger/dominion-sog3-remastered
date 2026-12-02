@@ -201,7 +201,7 @@ HICON __stdcall icon_load(char *path, UINT index)
             icon = NULL;
     }
     if (!icon)
-        icon = rt_load_icon(0x3f0);
+        icon = (HICON)plat_image_icon(g_orig, 0x3f0);
     return icon;
 }
 

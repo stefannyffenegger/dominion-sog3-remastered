@@ -727,7 +727,7 @@ void __cdecl display_lost_focus(uint8_t *hsl)
         if (d->dd2)
             IDirectDraw2_FlipToGDISurface(d->dd2);
     }
-    if (H(HWND, HSL_WND) && IsWindow(H(HWND, HSL_WND))) {
+    if (H(HWND, HSL_WND) && plat_window_exists(H(PlatWindow, HSL_WND))) {
         DrawMenuBar(H(HWND, HSL_WND));
         RedrawWindow(H(HWND, HSL_WND), NULL, NULL, RDW_FRAME);
     }
@@ -746,7 +746,7 @@ void __cdecl display_got_focus(uint8_t *hsl)
         if (d->palette)
             IDirectDrawPalette_SetEntries(d->palette, 0, 0, 256, (PALETTEENTRY *)(hsl + HSL_PALETTE));
     }
-    if (H(HWND, HSL_WND) && IsWindow(H(HWND, HSL_WND))) {
+    if (H(HWND, HSL_WND) && plat_window_exists(H(PlatWindow, HSL_WND))) {
         DrawMenuBar(H(HWND, HSL_WND));
         RedrawWindow(H(HWND, HSL_WND), NULL, NULL, RDW_FRAME);
     }
@@ -1105,7 +1105,7 @@ void __cdecl dirty_add_sprite(uint8_t *s)
 
 void __cdecl dirty_add_if_shown(uint8_t *s)
 {
-    if (!IsIconic(H(HWND, HSL_WND)))
+    if (!plat_window_minimized(H(PlatWindow, HSL_WND)))
         dirty_add_sprite(s);
 }
 

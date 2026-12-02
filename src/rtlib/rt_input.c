@@ -5,6 +5,7 @@
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_input.h"
+#include "platform.h"
 
 #define HSL R(uint8_t *, RT_HSL)
 
@@ -210,9 +211,9 @@ uint32_t __stdcall drag_cmd(uint8_t *c)
     P(uint32_t, o, 0x10) = P(uint32_t, c, 6);
     o[0x22] = c[0xe] == 0;
     if (R(uint32_t, RT_DRAG_SPRITE) == P(uint32_t, c, 2) && c[0xe]) {
-        POINT pt;
-        GetCursorPos(&pt);
-        ScreenToClient(R(HWND, RT_HWND), &pt);
+        PlatPoint pt;
+        plat_mouse_pos(&pt);
+        plat_window_from_screen(R(PlatWindow, RT_HWND), &pt);
         drag_end(pt.x, pt.y);
     }
     return 1;
@@ -240,20 +241,20 @@ void __stdcall mouse_down(uint32_t msg, uint32_t keys, uint32_t lparam)
 {
     if (R(uint8_t, RT_MOUSE_FILTER) && R(uint8_t, RT_MOUSE_ON) && mouse_filter(msg, lparam))
         return;
-    SetCapture(R(HWND, RT_HWND));
-    if (msg == WM_LBUTTONDOWN)
+    plat_mouse_capture(R(PlatWindow, RT_HWND));
+    if (msg == PLAT_WM_LBUTTONDOWN)
         R(uint8_t, RT_LEFT_DOWN) = 1;
-    else if (msg == WM_RBUTTONDOWN)
+    else if (msg == PLAT_WM_RBUTTONDOWN)
         R(uint8_t, RT_RIGHT_DOWN) = 1;
     if (R(uint8_t, RT_PAUSED))
         return;
     POINT pt = {(int16_t)lparam, (int16_t)(lparam >> 16)};
-    if (msg == WM_LBUTTONDOWN && R(uint8_t, RT_95FE) && ((uint8_t)keys & 0xc) == 0xc)
+    if (msg == PLAT_WM_LBUTTONDOWN && R(uint8_t, RT_95FE) && ((uint8_t)keys & 0xc) == 0xc)
         fn_1002799a(pt.x, pt.y);
     if (R(uint8_t, RT_95FB) || R(uint32_t, RT_MODE) == 3 || R(uint32_t, RT_MODE) == 4 || R(uint32_t, RT_DRAG_SPRITE))
         return;
     mouse_to_view(&pt);
-    R(uint32_t, RT_BUTTON) = msg == WM_LBUTTONDOWN ? 1 : 2;
+    R(uint32_t, RT_BUTTON) = msg == PLAT_WM_LBUTTONDOWN ? 1 : 2;
     R(int, RT_DOWN_X) = pt.x;
     R(int, RT_DOWN_Y) = pt.y;
     if (R(uint32_t, RT_MOUSE_HANDLER) && !mouse_handler(1))
@@ -293,15 +294,15 @@ void __stdcall mouse_up(uint32_t msg, uint32_t lparam)
 {
     if (R(uint8_t, RT_MOUSE_FILTER) && mouse_filter(msg, lparam))
         return;
-    ReleaseCapture();
-    if (msg == WM_LBUTTONUP)
+    plat_mouse_release();
+    if (msg == PLAT_WM_LBUTTONUP)
         R(uint8_t, RT_LEFT_DOWN) = 0;
-    else if (msg == WM_RBUTTONUP)
+    else if (msg == PLAT_WM_RBUTTONUP)
         R(uint8_t, RT_RIGHT_DOWN) = 0;
     if (R(uint8_t, RT_PAUSED))
         return;
     if (R(uint8_t, RT_95FB)) {
-        if (msg == WM_LBUTTONUP && R(uint8_t, RT_95FE))
+        if (msg == PLAT_WM_LBUTTONUP && R(uint8_t, RT_95FE))
             fn_10027bbd(0);
         return;
     }
@@ -367,7 +368,7 @@ void __stdcall hover_regions(int x, int y)
 /* 0x1000c4f3: the pointer moved */
 void __stdcall mouse_move(uint32_t lparam)
 {
-    if (!R(uint8_t, RT_MOUSE_ON) || (R(uint8_t, RT_MOUSE_FILTER) && mouse_filter(WM_MOUSEMOVE, lparam)))
+    if (!R(uint8_t, RT_MOUSE_ON) || (R(uint8_t, RT_MOUSE_FILTER) && mouse_filter(PLAT_WM_MOUSEMOVE, lparam)))
         return;
     if (R(uint8_t, RT_95FB)) {
         if (R(uint8_t, RT_95FE))
@@ -427,20 +428,20 @@ void __cdecl pause_toggle(void)
 /* 0x1000bfe9: a key went down */
 void __stdcall key_down(uint32_t key)
 {
-    if (key_hook(WM_KEYDOWN, key) || (R(uint8_t, RT_KEY_FILTER) && !key_filter_down(key)))
+    if (key_hook(PLAT_WM_KEYDOWN, key) || (R(uint8_t, RT_KEY_FILTER) && !key_filter_down(key)))
         return;
-    if (key == VK_PAUSE)
+    if (key == PLAT_VK_PAUSE)
         pause_toggle();
     if (R(uint8_t, RT_PAUSED))
         return;
-    if (R(uint8_t, RT_95FB) && key == VK_ESCAPE) {
+    if (R(uint8_t, RT_95FB) && key == PLAT_VK_ESCAPE) {
         if (R(uint8_t, RT_95FE))
             fn_10027bbd(1);
         return;
     }
     if ((R(uint32_t, RT_KEY_HANDLER) && !key_handler(key)) || R(uint32_t, RT_3E77) || key >= 0x100 || KEY(key)[0x14])
         return;
-    int shift = GetKeyState(VK_SHIFT) < 0, ctrl = GetKeyState(VK_CONTROL) < 0;
+    int shift = plat_key_state(PLAT_VK_SHIFT) < 0, ctrl = plat_key_state(PLAT_VK_CONTROL) < 0;
     uint32_t handler = P(uint32_t, KEY(key), shift && ctrl ? 0xc : shift ? 4 : ctrl ? 8 : 0);
     if (handler)
         handler_run(handler, key);
@@ -449,7 +450,7 @@ void __stdcall key_down(uint32_t key)
 /* 0x1000c32a: a key went up */
 void __stdcall key_up(uint32_t key)
 {
-    if (key_hook(WM_KEYUP, key) || (R(uint8_t, RT_KEY_FILTER) && !key_filter_up(key)))
+    if (key_hook(PLAT_WM_KEYUP, key) || (R(uint8_t, RT_KEY_FILTER) && !key_filter_up(key)))
         return;
     if (R(uint8_t, RT_PAUSED) || key >= 0x100 || !P(uint32_t, KEY(key), 0x10))
         return;
@@ -560,9 +561,9 @@ static uint32_t hover_region_find(const uint8_t *c)
 
 static void hover_at_pointer(int sprites, int regions)
 {
-    POINT pt;
-    GetCursorPos(&pt);
-    ScreenToClient(R(HWND, RT_HWND), &pt);
+    POINT pt; /* (a POINT for mouse_to_view: the same layout) */
+    plat_mouse_pos((PlatPoint *)&pt);
+    plat_window_from_screen(R(PlatWindow, RT_HWND), (PlatPoint *)&pt);
     mouse_to_view(&pt);
     if (sprites)
         hover_sprite(pt.x, pt.y);

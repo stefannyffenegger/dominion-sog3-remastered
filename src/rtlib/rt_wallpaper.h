@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 #include <windows.h>
+#include "platform.h"
 
 typedef uint32_t U;
 void __stdcall capture_name(char *out, char *name, U unused, U n);
@@ -17,6 +18,6 @@ void __stdcall band_end(U cancel);
 void __stdcall screen_capture_file(char *name, U n);
 BOOL __stdcall wallpaper_close_other(HWND hwnd, LPARAM unused);
 void __cdecl wallpaper_single(void);
-LRESULT __stdcall wallpaper_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+intptr_t PLAT_CALL wallpaper_wndproc(PlatWindow hwnd, uint32_t msg, uintptr_t wp, intptr_t lp);
 
 #endif

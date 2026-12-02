@@ -82,7 +82,7 @@ U __stdcall watch_add(HWND hwnd, U existing)
  * then marks the ones still there and adds new ones) */
 BOOL __stdcall watch_enum(HWND hwnd, LPARAM first)
 {
-    if (!IsWindowVisible(hwnd) || hwnd == R(HWND, RT_HWND))
+    if (!IsWindowVisible(hwnd) || hwnd == R(HWND, RT_HWND)) /* (other programs' windows: subsystem 9) */
         return 1;
     if (first)
         return (BOOL)watch_add(hwnd, 1);
@@ -96,10 +96,7 @@ BOOL __stdcall watch_enum(HWND hwnd, LPARAM first)
 U __cdecl watch_end(void)
 {
     RB(RT_LAUNCHED) = 0;
-    ShowWindow(R(HWND, RT_HWND), SW_SHOWNORMAL);
-    SetActiveWindow(R(HWND, RT_HWND));
-    SetForegroundWindow(R(HWND, RT_HWND));
-    SetFocus(R(HWND, RT_HWND));
+    plat_window_bring_front(R(PlatWindow, RT_HWND));
     if (g_watch)
         winfree(g_watch);
     g_watch = NULL;
@@ -138,7 +135,7 @@ U __cdecl watch_poll(void)
 /* 0x1002335d: run mode 2 (/k): subclass the window */
 U __cdecl input_hook_2(void)
 {
-    RU(RT_WNDPROC) = (U)SetWindowLongA(R(HWND, RT_HWND), GWL_WNDPROC, (LONG)(uintptr_t)(void *)kiosk_wndproc);
+    R(PlatWndProc, RT_WNDPROC) = plat_window_set_proc(R(PlatWindow, RT_HWND), kiosk_wndproc);
     return RU(RT_WNDPROC) != 0;
 }
 
@@ -148,11 +145,11 @@ U __stdcall watch_start(U handler)
     g_watch_handler = handler;
     g_watch_next = plat_time_ms() + 1000;
     g_watch_grace = 60;
-    SendMessageA(R(HWND, RT_HWND), WM_ACTIVATEAPP, 0, 0);
-    ShowWindow(R(HWND, RT_HWND), SW_HIDE);
+    plat_msg_send(R(PlatWindow, RT_HWND), PLAT_WM_ACTIVATEAPP, 0, 0);
+    plat_window_show(R(PlatWindow, RT_HWND), PLAT_SHOW_HIDE);
     if (!EnumWindows(watch_enum, 1))
         return watch_end();
-    PostMessageA(R(HWND, RT_HWND), 0x5f5, 0, 0);
+    plat_msg_post(R(PlatWindow, RT_HWND), 0x5f5, 0, 0);
     RB(RT_LAUNCHED) = 1;
     return 1;
 }
@@ -191,9 +188,9 @@ U __stdcall program_launch(LPCSTR cmdline, LPCSTR dir, U handler)
     }
     if (!*args)
         args = NULL;
-    HINSTANCE r = ShellExecuteA(NULL, (LPCSTR)ORIG_PTR(0x100755fc), file, args, dir, SW_SHOWNORMAL);
+    HINSTANCE r = ShellExecuteA(NULL, (LPCSTR)ORIG_PTR(0x100755fc), file, args, dir, PLAT_SHOW_NORMAL);
     if ((uintptr_t)r < 32) {
-        SendMessageA(R(HWND, RT_HWND), WM_ACTIVATEAPP, 1, 0);
+        plat_msg_send(R(PlatWindow, RT_HWND), PLAT_WM_ACTIVATEAPP, 1, 0);
         watch_end();
         return 0;
     }
@@ -201,9 +198,9 @@ U __stdcall program_launch(LPCSTR cmdline, LPCSTR dir, U handler)
 }
 
 /* 0x10023612: run mode 2's window procedure: closing the window logs Windows off */
-LRESULT __stdcall kiosk_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+intptr_t PLAT_CALL kiosk_wndproc(PlatWindow hwnd, uint32_t msg, uintptr_t wp, intptr_t lp)
 {
-    if (msg == WM_DESTROY)
+    if (msg == PLAT_WM_DESTROY)
         ExitWindowsEx(0, 0);
-    return CallWindowProcA(R(WNDPROC, RT_WNDPROC), hwnd, msg, wp, lp);
+    return plat_window_call_proc(R(PlatWndProc, RT_WNDPROC), hwnd, msg, wp, lp);
 }

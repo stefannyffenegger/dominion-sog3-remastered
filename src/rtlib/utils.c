@@ -292,8 +292,8 @@ void __cdecl DebugStr(LPCSTR fmt, ...)
     buf[n] = '\r';
     buf[n + 1] = '\n';
     buf[n + 2] = 0;
-    if (g_debug_wnd && IsWindowVisible(g_debug_wnd)) {
-        SendMessageA(g_debug_wnd, 0x41a, (WPARAM)(n + 3), (LPARAM)buf);
+    if (g_debug_wnd && plat_window_visible((PlatWindow)g_debug_wnd)) {
+        plat_msg_send((PlatWindow)g_debug_wnd, 0x41a, (WPARAM)(n + 3), (LPARAM)buf);
         UpdateWindow(g_debug_wnd);
     }
     if (g_debug_hook)

@@ -123,7 +123,7 @@ void __cdecl plugins_unload(void)
     R(uint32_t, RT_N_OLD_PLUGINS) = R(uint32_t, RT_N_PLUGINS);
     R(uint32_t, RT_N_SERVICED) = 0;
     R(uint32_t, RT_N_PLUGINS) = 0;
-    PostMessageA(R(HWND, RT_HWND), 0x5f4, 0, 0);
+    plat_msg_post(R(PlatWindow, RT_HWND), 0x5f4, 0, 0);
 }
 
 /* 0x10011842: frees the DLLs of unloaded plugins */
@@ -255,7 +255,7 @@ uint32_t __cdecl plugins_load(void)
                         "Dominion: Storm Over Gift3", MB_ICONINFORMATION);
             RtSetScreenRes(g_rt, 0, 0, 0);
             fn_10025ff9();
-            PostMessageA(R(HWND, RT_HWND), WM_CLOSE, 0, 0);
+            plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
             break;
         }
         pos += lstrlenA(name) + 1;

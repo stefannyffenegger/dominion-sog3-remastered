@@ -15,6 +15,7 @@
 #include "pathtable.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define TABLE I(uint8_t *, 0xe113)
 #define SECTOR_SIZE 0x46c
@@ -580,7 +581,7 @@ int32_t __cdecl path_error(const char *file, int32_t line, const char *msg, cons
     RtShowGDISurface(I(void *, ISO_APP));
     wsprintfA(where, (const char *)ORIG_PTR(0x1015310c), file, line);
     g_strcat(where, msg);
-    int32_t r = MessageBoxA(GetActiveWindow(), msg, title, flags);
+    int32_t r = MessageBoxA((HWND)plat_window_active(), msg, title, flags);
     RtRestoreFromGDISurface(I(void *, ISO_APP));
     return r;
 }
@@ -1051,7 +1052,7 @@ int32_t __cdecl path_regions(void)
         if (P(int16_t, d, 0) > 0x13) {
             char text[128];
             wsprintfA(text, (const char *)ORIG_PTR(0x1015316c), 0x13);
-            message_box((int32_t)(intptr_t)GetActiveWindow(), text, (const char *)ORIG_PTR(0x101531b8), 0);
+            message_box((int32_t)(intptr_t)plat_window_active(), text, (const char *)ORIG_PTR(0x101531b8), 0);
         }
     }
     return n;

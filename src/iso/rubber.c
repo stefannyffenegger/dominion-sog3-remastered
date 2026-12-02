@@ -8,6 +8,7 @@
 #include "rubber.h"
 #include "walls.h"
 #include "debugtime.h"
+#include "platform.h"
 
 #define DRAG_HANDLER 0xd7f7
 #define HANDLE_MOUSE 0xd7a3
@@ -152,14 +153,14 @@ static POINT map_point(LPARAM lp)
 void __stdcall editpath_message(UINT msg, WPARAM wp, LPARAM lp)
 {
     (void)wp;
-    if (msg == WM_LBUTTONDOWN) {
+    if (msg == PLAT_WM_LBUTTONDOWN) {
         POINT pt = map_point(lp);
         if (editpath_pick(&pt, I(uint32_t, 0xd7af)) < 0)
             editpath_add(pt.x, pt.y);
-    } else if (msg == WM_MOUSEMOVE && editpath_picked() == 1) {
+    } else if (msg == PLAT_WM_MOUSEMOVE && editpath_picked() == 1) {
         POINT pt = map_point(lp);
         editpath_drag(pt.x, pt.y);
-    } else if (msg == WM_LBUTTONUP && editpath_picked() == 1) {
+    } else if (msg == PLAT_WM_LBUTTONUP && editpath_picked() == 1) {
         POINT pt = map_point(lp);
         editpath_drop(pt.x, pt.y);
     }

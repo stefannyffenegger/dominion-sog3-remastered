@@ -13,7 +13,7 @@ U __cdecl cursor_update(void);
 void __stdcall cursor_set(U mode);
 void __cdecl load_progress(void);
 U __stdcall res_extract_to_file(LPSTR path, U id);
-void __stdcall flush_messages(UINT msg);
+void __stdcall flush_messages(uint32_t msg);
 void __cdecl flush_engine_messages(void);
 void __stdcall rt_fatal(U code, U unused);
 U __stdcall rt_script_error(UINT id, U arg);

@@ -6,6 +6,7 @@
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_interp.h"
+#include "platform.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -127,7 +128,7 @@ void __stdcall script_message(const uint16_t *msg, U arg)
         sprite_extra_release((U)(F32(msg, 2)));
         break;
     case 0x14:
-        PostMessageA(R(HWND, RT_HWND), 0x4c8, 0, 0);
+        plat_msg_post(R(PlatWindow, RT_HWND), 0x4c8, 0, 0);
         break;
     case 0x15:
         cmd_exec((const uint8_t *)msg + 6, NULL);
@@ -175,7 +176,7 @@ U __stdcall cmd_exec(const uint8_t *c, int *len)
     case 0x39:
         /* quit, or go to the scene set by command 0x3a */
         if (!R(char, RT_NEXT_SCENE)) {
-            PostMessageA(R(HWND, RT_HWND), WM_CLOSE, 1, 0);
+            plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 1, 0);
         } else {
             uint8_t rec[0x104];
             memset(rec, 0, sizeof rec);

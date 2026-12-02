@@ -69,7 +69,7 @@ ResEntry *__stdcall res_entry(ResFile *rf, uint32_t id)
 void __stdcall res_notify(ResFile *rf, UINT msg)
 {
     if (rf->notify)
-        SendMessageA(rf->notify, msg, 0, 0);
+        plat_msg_send((PlatWindow)(rf->notify), msg, 0, 0);
 }
 
 /* Reads n bytes, calling the file's callback every cb_every bytes (a loading screen

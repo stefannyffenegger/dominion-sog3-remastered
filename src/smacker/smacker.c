@@ -439,7 +439,7 @@ static void clear_screen(Smacker *sm)
         return;
     }
     RECT rc;
-    if (sm->hwnd && GetClientRect(sm->hwnd, &rc)) {
+    if (sm->hwnd && plat_window_client_rect((PlatWindow)(sm->hwnd), (PlatRect *)&rc)) {
         HDC dc = GetDC(sm->hwnd);
         PatBlt(dc, rc.left, rc.top, rc.right, rc.bottom, BLACKNESS);
         ReleaseDC(sm->hwnd, dc);

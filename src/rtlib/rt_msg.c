@@ -60,9 +60,9 @@ char *__stdcall string_get(U n)
 void __stdcall cursor_show(int on)
 {
     if (!on)
-        while (ShowCursor(FALSE) >= 0) {}
+        while (plat_cursor_show(0) >= 0) {}
     else
-        while (ShowCursor(TRUE) < 0) {}
+        while (plat_cursor_show(1) < 0) {}
 }
 
 /* 0x100263da: sets the cursor for the cursor mode: 1 arrow, 2-9 the engine's own */
@@ -72,12 +72,12 @@ U __cdecl cursor_update(void)
     U mode = RU(RT_CURSOR_MODE);
     if (!mode || !RU(RT_HWND))
         return 1;
-    HCURSOR c = NULL;
+    PlatCursor c = NULL;
     if (mode == 1)
-        c = LoadCursorA(NULL, IDC_ARROW);
+        c = plat_cursor_system(PLAT_CURSOR_ARROW);
     else if (mode < 10 && field[mode])
-        c = R(HCURSOR, field[mode]);
-    SetCursor(c);
+        c = R(PlatCursor, field[mode]);
+    plat_cursor_set(c);
     if (!RB(RT_CURSOR_SHOWN))
         cursor_show(1);
     RB(RT_CURSOR_SHOWN) = 1;
@@ -88,7 +88,7 @@ U __cdecl cursor_update(void)
 void __stdcall cursor_set(U mode)
 {
     if (RU(RT_CURSOR_MODE) == 3 || RU(RT_CURSOR_MODE) == 4)
-        flush_messages(WM_LBUTTONDOWN);
+        flush_messages(PLAT_WM_LBUTTONDOWN);
     RU(RT_CURSOR_MODE) = mode;
     if (RB(RT_CURSOR_SHOWN))
         cursor_update();
@@ -120,10 +120,10 @@ U __stdcall res_extract_to_file(LPSTR path, U id)
 }
 
 /* 0x100260b4: drops pending messages `msg` */
-void __stdcall flush_messages(UINT msg)
+void __stdcall flush_messages(uint32_t msg)
 {
-    MSG m;
-    while (PeekMessageA(&m, R(HWND, RT_HWND), msg, msg, PM_REMOVE | PM_NOYIELD)) {}
+    PlatMsg m;
+    while (plat_msg_peek(&m, R(PlatWindow, RT_HWND), msg, msg, PLAT_PEEK_REMOVE | PLAT_PEEK_NOYIELD)) {}
 }
 
 /* 0x10025ff9: drops the engine's own pending messages */
@@ -157,11 +157,11 @@ static void show_and_quit(const char *text)
     if (!RB(RT_COMPONENT))
         MessageBoxA(R(HWND, RT_HWND), text, msg_title(), 0);
     else
-        MessageBoxA(GetForegroundWindow(), text, msg_title(), MB_SETFOREGROUND);
+        MessageBoxA((HWND)plat_window_foreground(), text, msg_title(), MB_SETFOREGROUND);
     RtRestoreFromGDISurface(g_rt);
     RtSetScreenRes(g_rt, 0, 0, 0);
     flush_engine_messages();
-    PostMessageA(R(HWND, RT_HWND), WM_CLOSE, 0, 0);
+    plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
 }
 
 /* 0x10025b0f: a fatal error with code `code` (the second argument is not used) */

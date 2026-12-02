@@ -5,6 +5,7 @@
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_text.h"
+#include "platform.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -380,7 +381,7 @@ U __stdcall edit_focus(const uint8_t *c)
         edit_stop(RU(RT_FOCUS_TEXT), 0);
     if (!P(U, c, 2))
         return 1;
-    flush_messages(WM_CHAR);
+    flush_messages(PLAT_WM_CHAR);
     if (!edit_begin(c))
         return 0;
     text_render(text_of(RU(RT_FOCUS_TEXT)));
@@ -464,7 +465,7 @@ void __stdcall edit_key(U vk)
     if (!t)
         return;
     U changed = 0;
-    if (vk == VK_DELETE)
+    if (vk == PLAT_VK_DELETE)
         changed = edit_backspace(t, 1);
     if (changed && RU(RT_FOCUS_TEXT))
         text_render(t);

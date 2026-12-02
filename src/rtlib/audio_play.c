@@ -49,7 +49,7 @@ void __stdcall midi_notify_end(uint8_t *m)
 {
     if (F(uint32_t, m, M_NOTIFY) && F(HWND, g_audio, A_WND)) {
         F(uint32_t, m, M_NOTIFY) = 0;
-        PostMessageA(F(HWND, g_audio, A_WND), 0x52c, F(WPARAM, m, 0x20), F(LPARAM, m, 0x24));
+        plat_msg_post(F(PlatWindow, g_audio, A_WND), 0x52c, F(WPARAM, m, 0x20), F(LPARAM, m, 0x24));
     }
 }
 
@@ -338,7 +338,7 @@ void __cdecl wave_sounds_yield(void)
             msg[0] = F(uint32_t, s, 0x50);
             msg[1] = F(uint32_t, s, 0x70);
             msg[2] = (uint32_t)(uintptr_t)s;
-            PostMessageA(F(HWND, g_audio, A_WND), 0x52e, 0, (LPARAM)msg);
+            plat_msg_post(F(PlatWindow, g_audio, A_WND), 0x52e, 0, (LPARAM)msg);
         }
     }
     F(int32_t, g_audio, A_PRIORITY) = 0;

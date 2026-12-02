@@ -129,7 +129,7 @@ void __stdcall wallpaper_set(char *path, U tiled)
         RegSetValueExA(key, "Wallpaper", 0, REG_SZ, (const BYTE *)file, (DWORD)lstrlenA(file));
         RegCloseKey(key);
     }
-    SendMessageA(HWND_BROADCAST, WM_WININICHANGE, 0, (LPARAM)ORIG_PTR(0x10075698));
+    SendMessageA(HWND_BROADCAST, PLAT_WM_WININICHANGE, 0, (LPARAM)ORIG_PTR(0x10075698));
     SystemParametersInfoA(SPI_SETDESKWALLPAPER, 0, file, 0);
     if (!file || !*file)
         InvalidateRect(NULL, NULL, TRUE);
@@ -151,9 +151,9 @@ void __stdcall wallpaper_capture(int32_t *r, U tiled)
 
 static void client_screen_rect(RECT *r)
 {
-    GetClientRect(R(HWND, RT_HWND), r);
-    ClientToScreen(R(HWND, RT_HWND), (POINT *)r);
-    ClientToScreen(R(HWND, RT_HWND), (POINT *)r + 1);
+    plat_window_client_rect(R(PlatWindow, RT_HWND), (PlatRect *)r);
+    plat_window_to_screen(R(PlatWindow, RT_HWND), (PlatPoint *)r);
+    plat_window_to_screen(R(PlatWindow, RT_HWND), (PlatPoint *)r + 1);
 }
 
 /* 0x10027bbd: ends the band; unless cancelled, the band (tiled) or, when it is under
@@ -203,7 +203,7 @@ BOOL __stdcall wallpaper_close_other(HWND hwnd, LPARAM unused)
     char title[0x80], cls[0x80];
     if (R(HWND, RT_HWND) != hwnd && GetWindowTextA(hwnd, title, 0x80) && GetClassNameA(hwnd, cls, 0x80) &&
         !lstrcmpA(cls, "VIEW_CLASS") && !lstrcmpA(title, (LPCSTR)ORIG_PTR(0x10075678)))
-        SendMessageA(hwnd, WM_CLOSE, 0, 0);
+        SendMessageA(hwnd, PLAT_WM_CLOSE, 0, 0);
     return TRUE;
 }
 
@@ -212,22 +212,22 @@ void __cdecl wallpaper_single(void) { EnumWindows(wallpaper_close_other, R(LPARA
 
 /* 0x1002818a: run mode 1's window procedure: stays at the bottom of the window order
  * and covers the screen; a double click opens the Windows task list */
-LRESULT __stdcall wallpaper_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+intptr_t PLAT_CALL wallpaper_wndproc(PlatWindow hwnd, uint32_t msg, uintptr_t wp, intptr_t lp)
 {
     HWND z = RU(RT_RUN_MODE) == 1 ? HWND_BOTTOM : HWND_TOPMOST;
     int handled = 0;
-    if (msg == WM_PAINT) {
+    if (msg == PLAT_WM_PAINT) {
         if (!RB(RT_NO_ZORDER))
-            SetWindowPos(hwnd, z, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
-    } else if (msg == WM_WINDOWPOSCHANGED) {
+            SetWindowPos((HWND)hwnd, z, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE); /* (subsystem 9) */
+    } else if (msg == PLAT_WM_WINDOWPOSCHANGED) {
         handled = !RB(RT_NO_ZORDER);
         if (handled)
-            SetWindowPos(hwnd, z, -1, -1, R(int, 0x3de3) + 1, R(int, 0x3e0f) + 1, SWP_NOACTIVATE);
-    } else if (msg == WM_LBUTTONDBLCLK) {
-        PostMessageA(GetDesktopWindow(), WM_SYSCOMMAND, SC_TASKLIST, 0);
+            SetWindowPos((HWND)hwnd, z, -1, -1, R(int, 0x3de3) + 1, R(int, 0x3e0f) + 1, SWP_NOACTIVATE);
+    } else if (msg == PLAT_WM_LBUTTONDBLCLK) {
+        PostMessageA(GetDesktopWindow(), PLAT_WM_SYSCOMMAND, PLAT_SC_TASKLIST, 0); /* (subsystem 9) */
         handled = 1;
     }
     if (handled)
         return 0;
-    return CallWindowProcA(R(WNDPROC, RT_WNDPROC), hwnd, msg, wp, lp);
+    return plat_window_call_proc(R(PlatWndProc, RT_WNDPROC), hwnd, msg, wp, lp);
 }

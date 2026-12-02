@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 #include <windows.h>
+#include "platform.h"
 
 typedef uint32_t U;
 U __stdcall handler_run_at(U id, int index);
@@ -14,6 +15,6 @@ U __cdecl watch_poll(void);
 U __cdecl input_hook_2(void);
 U __stdcall watch_start(U handler);
 U __stdcall program_launch(LPCSTR cmdline, LPCSTR dir, U handler);
-LRESULT __stdcall kiosk_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+intptr_t PLAT_CALL kiosk_wndproc(PlatWindow hwnd, uint32_t msg, uintptr_t wp, intptr_t lp);
 
 #endif

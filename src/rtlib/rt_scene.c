@@ -110,8 +110,8 @@ void __cdecl scenes_trim(void)
 /* 0x1001fb4b: drops pending clicks and key presses */
 void __cdecl input_flush(void)
 {
-    flush_messages(WM_LBUTTONDOWN);
-    flush_messages(WM_KEYDOWN);
+    flush_messages(PLAT_WM_LBUTTONDOWN);
+    flush_messages(PLAT_WM_KEYDOWN);
 }
 
 static void stop_cd(void)
@@ -173,8 +173,8 @@ U __stdcall scene_load(char *name, U progress, U cb, U arg)
                                       0x3e37, 0x3e33, 0x3e2f, 0x3e27, 0x3e1b};
     static const uint16_t zero8[] = {0x95fa, 0x95f8, 0x95f1, 0x95f0, 0x95ee,
                                      0x95e5, 0x95e1, 0x95e0, 0x95df};
-    HCURSOR old = GetCursor();
-    SetCursor(LoadCursorA(NULL, IDC_WAIT));
+    PlatCursor old = plat_cursor_get();
+    plat_cursor_set(plat_cursor_system(PLAT_CURSOR_WAIT));
     memset(g_rt + RT_EVENT_SLOTS, 0, 0x1900);
     for (unsigned i = 0; i < sizeof zero32 / sizeof *zero32; i++)
         RU(zero32[i]) = 0;
@@ -192,11 +192,11 @@ U __stdcall scene_load(char *name, U progress, U cb, U arg)
             ResCloseFile(RES);
         RU(RT_RES) = 0;
         RU(0x3e43) = 0;
-        SetCursor(old);
+        plat_cursor_set(old);
         return 0;
     }
     if (!scene_read(name)) {
-        SetCursor(old);
+        plat_cursor_set(old);
         return rt_script_error(100, 0);
     }
     if (RB(RT_PLAYER) || RB(RT_COMPONENT))
@@ -221,7 +221,7 @@ U __stdcall scene_load(char *name, U progress, U cb, U arg)
         RU(0x3e2f) = 0;
         winfree(R(void *, RT_LOAD_BUF));
     }
-    SetCursor(old);
+    plat_cursor_set(old);
     RB(RT_LOADING) = 0;
     ResSetCallBack(RES, NULL, 0);
     return 1;
@@ -281,10 +281,10 @@ U __stdcall scene_open(char *name)
     char title[0x51] = {0};
     ResGetTitle(RES, title, 0x50);
     if (!title[1]) {
-        SetWindowTextA(R(HWND, RT_HWND), (LPCSTR)(g_rt + RT_TITLE));
+        plat_window_set_title(R(PlatWindow, RT_HWND), (LPCSTR)(g_rt + RT_TITLE));
     } else {
         lstrcpyA((LPSTR)(g_rt + RT_RES_TITLE), title + 1);
-        SetWindowTextA(R(HWND, RT_HWND), (LPCSTR)(g_rt + RT_RES_TITLE));
+        plat_window_set_title(R(PlatWindow, RT_HWND), (LPCSTR)(g_rt + RT_RES_TITLE));
     }
     RU(RT_MAX_FADE) = ResGetMaxFadeColors(RES);
     RU(RT_PAL_RESERVED) = ResGetMaxTransColors(RES);
@@ -416,8 +416,8 @@ U __stdcall scene_enter_cb(char *path, U check_memory, U cb, U arg)
         return 0;
     plugins_notify_20(1, (U)(uintptr_t)name);
     SpriteSetTopMost(HSL, R(uint8_t *, RT_TOPMOST));
-    if (!IsWindowVisible(R(HWND, RT_HWND)) && !RB(RT_COMPONENT)) {
-        ShowWindow(R(HWND, RT_HWND), SW_SHOW);
+    if (!plat_window_visible(R(PlatWindow, RT_HWND)) && !RB(RT_COMPONENT)) {
+        plat_window_show(R(PlatWindow, RT_HWND), PLAT_SHOW);
         UpdateWindow(R(HWND, RT_HWND));
     }
     if (RB(RT_SHOWN)) {
@@ -460,9 +460,9 @@ void __cdecl scene_state_reset(void)
     RU(RT_GAME_INFO + 0x34) = RB(0x95de);
     RU(RT_GAME_INFO + 0x38) = RB(0x95e2);
     RU(RT_GAME_INFO + 0x3c) = RU(0x3e2b);
-    POINT pt;
-    GetCursorPos(&pt);
-    ScreenToClient(R(HWND, RT_HWND), &pt);
+    PlatPoint pt;
+    plat_mouse_pos(&pt);
+    plat_window_from_screen(R(PlatWindow, RT_HWND), &pt);
     R(LONG, RT_GAME_INFO + 0x10) = pt.x - R(int, 0x36c7);
     R(LONG, RT_GAME_INFO + 0x14) = pt.y - R(int, 0x36cb);
     RB(0xc8a) = 1;

@@ -292,7 +292,7 @@ void __stdcall builtin_call(U fn, U argc)
         if (R(char, 0x9703))
             new_scene((char *)g_rt + 0x9703, 1, 0);
         else
-            PostMessageA(R(HWND, RT_HWND), WM_CLOSE, 1, 0);
+            plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 1, 0);
         break;
     case 0x3b: {
         U index = popu();
@@ -404,7 +404,7 @@ void __stdcall builtin_call(U fn, U argc)
     }
     case 0x55: {
         ATOM a = AddAtomA(pop_str());
-        PostMessageA(R(HWND, RT_HWND), 0xf000, 0, a);
+        plat_msg_post(R(PlatWindow, RT_HWND), 0xf000, 0, a);
         break;
     }
     case 0x56: {
@@ -453,7 +453,7 @@ void __stdcall builtin_call(U fn, U argc)
         break;
     }
     case 0x6a:
-        ret(GetKeyState(pop()) < 0);
+        ret(plat_key_state(pop()) < 0);
         break;
     case 0x6f: { /* run a program; with a handler, it hears when the program ends */
         U handler = argc > 2 ? popu() : 0;
@@ -465,13 +465,13 @@ void __stdcall builtin_call(U fn, U argc)
         else if (handler)
             r = (int32_t)program_launch(cmd, dir, handler);
         else
-            r = WinExec(cmd, SW_SHOWNORMAL) >= 32;
+            r = WinExec(cmd, PLAT_SHOW_NORMAL) >= 32;
         ret(r);
         break;
     }
     case 0x74:
         if (R(char, 0xc8a))
-            PostMessageA(R(HWND, RT_HWND), 0x4c8, 0, 0);
+            plat_msg_post(R(PlatWindow, RT_HWND), 0x4c8, 0, 0);
         RU(0x3f0f) = popu();
         break;
     case 0x75: {
@@ -1189,7 +1189,7 @@ void __stdcall builtin_call(U fn, U argc)
     case 0xf3: { /* move the mouse pointer */
         RU(0x8d87) = popu();
         RU(0x8d83) = popu();
-        SetCursorPos(RU(0x36c7) + RU(0x8d83), RU(0x36cb) + RU(0x8d87));
+        plat_mouse_move_to(RU(0x36c7) + RU(0x8d83), RU(0x36cb) + RU(0x8d87));
         break;
     }
     case 0x100: {

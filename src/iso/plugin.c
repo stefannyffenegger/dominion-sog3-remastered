@@ -42,8 +42,8 @@ uint32_t __cdecl plugin_free(void)
         g_game_info.hook = 0;
         RtSetGameInfo(I(void *, ISO_APP), &g_game_info);
         SpriteSetPaintHook(I(void *, ISO_HSL), I(uint32_t, OLD_PAINT_HOOK), I(uint32_t, OLD_PAINT_DATA), 0);
-        if (I(LONG, OLD_PROC))
-            SetWindowLongA(I(HWND, WINDOW), GWL_WNDPROC, I(LONG, OLD_PROC));
+        if (I(PlatWndProc, OLD_PROC))
+            plat_window_set_proc(I(PlatWindow, WINDOW), I(PlatWndProc, OLD_PROC));
         if (I(int, 0x175))
             IsoStopNetProcess(g_iso);
         IsoStopMoveProcess(g_iso);
@@ -75,7 +75,7 @@ int __stdcall plugin_setup(void *app, uint8_t *info)
     I(uint32_t, OLD_PAINT_HOOK) = SpriteSetPaintHook(I(void *, ISO_HSL), (uint32_t)FN(0x10060191),
                                                      (uint32_t)g_iso, (uint32_t)(g_iso + OLD_PAINT_DATA));
     I(uint32_t, DIRECTDRAW) = RtGetDirectDrawMode(app);
-    I(LONG, OLD_PROC) = SetWindowLongA(I(HWND, WINDOW), GWL_WNDPROC, (LONG)FN(0x1005e5e0));
+    I(PlatWndProc, OLD_PROC) = plat_window_set_proc(I(PlatWindow, WINDOW), (PlatWndProc)FN(0x1005e5e0));
     I(int, 0x148) = 0;
     I(int, 0x175) = 0;
     I(uint32_t, LIB_WAVEPLAY) = RtGetLibraryState(I(void *, ISO_APP), S(0x1013f854));
@@ -106,8 +106,8 @@ int __stdcall plugin_setup(void *app, uint8_t *info)
     crt_srand((uint32_t)crt_time(0));
     init_state(g_iso);
     I(uint32_t, 0xd7fb) = plat_time_ms();
-    SetWindowTextA(I(HWND, WINDOW), S(0x1013f984));
-    return I(LONG, OLD_PROC) != 0;
+    plat_window_set_title(I(PlatWindow, WINDOW), S(0x1013f984));
+    return I(PlatWndProc, OLD_PROC) != 0;
 }
 
 /* RtLibInit (lib_init; hooks.c imports the name): the engine loads the plugin; returns the state block (or 0) */

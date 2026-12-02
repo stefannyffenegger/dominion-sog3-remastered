@@ -67,11 +67,11 @@ void __stdcall cmd_debug_string(const uint8_t *c)
 
 /* 0x10018fb1: starts a new scene (the record is 0x104 bytes; +0x102 forget the composed
  * sprite, +0x103 take the name from the scene table). Asking for the current scene by
- * table ends the game instead (WM_CLOSE). */
+ * table ends the game instead (PLAT_WM_CLOSE). */
 void __stdcall cmd_new_scene(uint8_t *c)
 {
     if (c[0x103] && R(uint32_t, RT_SCENE_INDEX) == R(uint32_t, RT_CURRENT_SCENE)) {
-        PostMessageA(R(HWND, RT_HWND), WM_CLOSE, 1, 0);
+        plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 1, 0);
         return;
     }
     memcpy(g_rt + RT_SCENE, c, 0x104);
@@ -80,7 +80,7 @@ void __stdcall cmd_new_scene(uint8_t *c)
     if (c[0x102])
         compose_reset(R(uint8_t, RT_COMPOSE_OWNS));
     AudioClearNotifications(R(uint8_t *, RT_AUDIO));
-    PostMessageA(R(HWND, RT_HWND), 0x4c9, 0, 0);
+    plat_msg_post(R(PlatWindow, RT_HWND), 0x4c9, 0, 0);
     memset(g_rt + RT_KEYS, 0, 0x1900);
     R(uint32_t, RT_3E63) = 0;
     R(uint32_t, RT_3E5F) = 0;
@@ -229,7 +229,7 @@ void __stdcall cmd_key_state(const uint8_t *c)
     if (key >= 0x100)
         return;
     int32_t *v = script_var(F(c, 2));
-    *v = GetKeyState(key) < 0;
+    *v = plat_key_state(key) < 0;
 }
 
 /* 0x1001980b, 0x10019869 */

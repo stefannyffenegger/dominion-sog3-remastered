@@ -54,7 +54,7 @@ void __stdcall paint_black(HDC dc)
     if (RB(RT_NO_PAINT))
         return;
     RECT r;
-    GetClientRect(R(HWND, RT_HWND), &r);
+    plat_window_client_rect(R(PlatWindow, RT_HWND), (PlatRect *)&r);
     OffsetRect(&r, -R(int, 0x36c7), -R(int, 0x36cb));
     U i = RU(RT_BKG_INDEX);
     if (!i) {
@@ -78,12 +78,12 @@ void __stdcall paint_black(HDC dc)
 /* 0x100265d0: the window became active or inactive. Unless AltTab is set, an inactive
  * game stops running: sound and joysticks off, the palette given back; coming back
  * restores the display mode and runs the resume handler. */
-void __stdcall window_activate(HWND hwnd, U active_arg, U unused)
+void __stdcall window_activate(PlatWindow hwnd, U active_arg, U unused)
 {
     (void)unused;
     if (RB(RT_CLOSING))
         return;
-    U active = active_arg && GetForegroundWindow() == hwnd;
+    U active = active_arg && plat_window_foreground() == hwnd;
     U changed = RB(RT_APP_ACTIVE) != active;
     if (changed) {
         plugins_notify_18(active);
@@ -121,34 +121,24 @@ void __stdcall window_activate(HWND hwnd, U active_arg, U unused)
             SpriteRealizePalette2(HSL, 1);
         } else {
             dd_set_mode(RU(0x3de3), RU(0x3e0f));
-            PostMessageA(hwnd, WM_SIZE, SIZE_MAXIMIZED, 0);
+            plat_msg_post(hwnd, PLAT_WM_SIZE, PLAT_SIZE_MAXIMIZED, 0);
         }
     } else {
         display_activate(HSL, RB(RT_ACTIVE));
     }
     RB(RT_RUNNING) = RB(RT_ACTIVE) && RU(RT_RES);
     if (changed && active)
-        PostMessageA(hwnd, WM_SYSCOMMAND, SC_RESTORE, 0);
+        plat_msg_post(hwnd, PLAT_WM_SYSCOMMAND, PLAT_SC_RESTORE, 0);
 }
 
-/* 0x10026a57: registers the window class "VIEW_CLASS" (unless `skip`) */
-ATOM __stdcall window_class_register(U skip)
+/* 0x10026a57: registers the window class "VIEW_CLASS" (unless `skip`): the window
+ * procedure and the original's icon 1000. (The original registered it for the module at
+ * 0x1007cef0; ours is our own module's: a mapped image is no module to Windows.) */
+U __stdcall window_class_register(U skip)
 {
     if (skip)
         return 1;
-    WNDCLASSA wc;
-    HINSTANCE inst = g_rt_instance; /* original: the module handle at 0x1007cef0 */
-    if (GetClassInfoA(inst, "VIEW_CLASS", &wc))
-        UnregisterClassA("VIEW_CLASS", inst);
-    memset(&wc, 0, sizeof wc);
-    wc.style = CS_VREDRAW | CS_HREDRAW | CS_OWNDC;
-    wc.lpfnWndProc = (WNDPROC)(void *)window_proc;
-    wc.hInstance = inst;
-    wc.hIcon = rt_load_icon(1000);
-    wc.hCursor = LoadCursorA(NULL, IDC_ARROW);
-    wc.lpszClassName = "VIEW_CLASS";
-    wc.hbrBackground = GetStockObject(BLACK_BRUSH);
-    return RegisterClassA(&wc);
+    return (U)plat_window_class(window_proc, plat_image_icon(g_orig, 1000));
 }
 
 /* 0x100277df: input came: the idle event moves on */
@@ -169,7 +159,7 @@ void __cdecl window_stopped(void)
         rt_message_box(NULL, RU(RT_STOPPED) == 0x590 ? 0x6e : 100, 0);
 }
 
-/* 0x10027328: WM_CLOSE: exit handler, then everything shut down and the window gone */
+/* 0x10027328: PLAT_WM_CLOSE: exit handler, then everything shut down and the window gone */
 void __cdecl window_close(void)
 {
     static const uint16_t cursors[7] = {0xc9c, 0xcb0, 0xcac, 0xcb4, 0xca8, 0xca4, 0xca0};
@@ -204,11 +194,11 @@ void __cdecl window_close(void)
         window_stopped();
     for (int i = 0; i < 7; i++)
         if (RU(cursors[i]))
-            DestroyCursor(R(HCURSOR, cursors[i]));
-    ReleaseDC(R(HWND, RT_HWND), R(HDC, RT_DC));
-    DestroyWindow(R(HWND, RT_HWND));
+            plat_cursor_destroy(R(PlatCursor, cursors[i]));
+    ReleaseDC(R(HWND, RT_HWND), R(HDC, RT_DC)); /* (display: subsystem 6) */
+    plat_window_destroy(R(PlatWindow, RT_HWND));
     RU(RT_HWND) = 0;
-    PostQuitMessage(0);
+    plat_msg_quit(0);
 }
 
 /* 0x10027687: message 0x4c8: runs the deferred handler */
@@ -224,7 +214,7 @@ void __cdecl deferred_run(void)
         compose_reset(1);
 }
 
-/* 0x10027713: WM_PAINT */
+/* 0x10027713: PLAT_WM_PAINT */
 void __cdecl window_paint(void)
 {
     PAINTSTRUCT ps;
@@ -238,9 +228,9 @@ void __cdecl window_paint(void)
 }
 
 /* 0x10027812: Alt+Tab and Alt+F4. Unless AltTab is set, Alt+Tab stops the game first. */
-void __stdcall window_alt_key(HWND hwnd, WPARAM wp, LPARAM lp)
+void __stdcall window_alt_key(PlatWindow hwnd, uintptr_t wp, intptr_t lp)
 {
-    if (wp == VK_TAB && !RB(RT_ALT_TAB)) {
+    if (wp == PLAT_VK_TAB && !RB(RT_ALT_TAB)) {
         RB(RT_RUNNING) = 0;
         RB(RT_ACTIVE) = 0;
         plugins_notify_18(0);
@@ -249,75 +239,75 @@ void __stdcall window_alt_key(HWND hwnd, WPARAM wp, LPARAM lp)
         RU(RT_CURSOR_MODE) = 1;
         cursor_update();
     }
-    DefWindowProcA(hwnd, WM_SYSKEYDOWN, wp, lp);
+    plat_window_default(hwnd, PLAT_WM_SYSKEYDOWN, wp, lp);
 }
 
-static void key_pressed(WPARAM wp)
+static void key_pressed(uintptr_t wp)
 {
     input_seen();
-    if (!RU(RT_FOCUS_TEXT) || wp != VK_DELETE)
+    if (!RU(RT_FOCUS_TEXT) || wp != PLAT_VK_DELETE)
         key_down((U)wp);
     else
-        edit_key(VK_DELETE);
+        edit_key(PLAT_VK_DELETE);
 }
 
 /* 0x10026b17: the engine window's procedure */
-LRESULT __stdcall window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+intptr_t PLAT_CALL window_proc(PlatWindow hwnd, uint32_t msg, uintptr_t wp, intptr_t lp)
 {
-    LRESULT res = 0;
+    intptr_t res = 0;
     int handled = 1;
     switch (msg) {
-    case WM_ACTIVATEAPP:
+    case PLAT_WM_ACTIVATEAPP:
         handled = RU(RT_RES) != 0;
         if (handled && RB(RT_ACTIVE) != wp)
             window_activate(hwnd, (U)wp, 0);
         break;
-    case WM_GETTEXT:
+    case PLAT_WM_GETTEXT:
         *(char *)lp = 0;
         return 0;
-    case WM_PAINT:
+    case PLAT_WM_PAINT:
         window_paint();
         break;
-    case WM_CLOSE:
+    case PLAT_WM_CLOSE:
         window_close();
         break;
-    case WM_NCPAINT:
+    case PLAT_WM_NCPAINT:
         return 0;
-    case WM_SETCURSOR:
-        res = (LRESULT)cursor_update();
+    case PLAT_WM_SETCURSOR:
+        res = (intptr_t)cursor_update();
         break;
-    case WM_PALETTECHANGED:
-        if ((HWND)wp == hwnd) {
+    case PLAT_WM_PALETTECHANGED:
+        if ((PlatWindow)wp == hwnd) {
             RB(RT_PALETTE_REALIZED) = 1;
             handled = 0;
             break;
         }
         res = 1;
         /* fall through */
-    case WM_QUERYNEWPALETTE:
+    case PLAT_WM_QUERYNEWPALETTE:
         if (SpriteRealizePalette(HSL))
-            InvalidateRect(hwnd, NULL, TRUE);
+            InvalidateRect((HWND)hwnd, NULL, TRUE); /* (display: subsystem 6) */
         break;
-    case WM_MOUSEMOVE:
+    case PLAT_WM_MOUSEMOVE:
         input_seen();
         mouse_move((U)lp);
         break;
-    case WM_LBUTTONDOWN:
-    case WM_RBUTTONDOWN:
+    case PLAT_WM_LBUTTONDOWN:
+    case PLAT_WM_RBUTTONDOWN:
         input_seen();
         mouse_down(msg, (uint8_t)wp, (U)lp);
         break;
-    case WM_LBUTTONUP:
-    case WM_RBUTTONUP:
+    case PLAT_WM_LBUTTONUP:
+    case PLAT_WM_RBUTTONUP:
         input_seen();
         mouse_up(msg, (U)lp);
         break;
-    case MM_JOY1MOVE:
-    case MM_JOY2MOVE:
-    case MM_JOY1BUTTONDOWN:
-    case MM_JOY2BUTTONDOWN:
-    case MM_JOY1BUTTONUP:
-    case MM_JOY2BUTTONUP:
+    case PLAT_WM_JOY1MOVE:
+    case PLAT_WM_JOY2MOVE:
+    case PLAT_WM_JOY1BUTTONDOWN:
+    case PLAT_WM_JOY2BUTTONDOWN:
+    case PLAT_WM_JOY1BUTTONUP:
+    case PLAT_WM_JOY2BUTTONUP:
         RU(RT_LAST_INPUT) = plat_time_ms();
         if (!RB(RT_PAUSED))
             joy_message(msg, (U)wp, (U)lp);
@@ -326,7 +316,7 @@ LRESULT __stdcall window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case 0x590:
         flush_engine_messages();
         RU(RT_STOPPED) = msg;
-        PostMessageA(hwnd, WM_CLOSE, 0, 0);
+        plat_msg_post(hwnd, PLAT_WM_CLOSE, 0, 0);
         break;
     case 0x52c:
         if (!(lp & 0xffff))
@@ -354,37 +344,37 @@ LRESULT __stdcall window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         break;
     case 0x5f5:
         if (watch_poll())
-            PostMessageA(hwnd, msg, wp, lp);
+            plat_msg_post(hwnd, msg, wp, lp);
         break;
-    case WM_SYSCOMMAND:
-        handled = wp == SC_SCREENSAVE && RU(RT_RUN_MODE) != 1;
+    case PLAT_WM_SYSCOMMAND:
+        handled = wp == PLAT_SC_SCREENSAVE && RU(RT_RUN_MODE) != 1;
         if (handled)
             res = 1;
-        else if (wp == SC_PREVWINDOW) {
-            PostMessageA(hwnd, WM_ACTIVATEAPP, 0, 0);
+        else if (wp == PLAT_SC_PREVWINDOW) {
+            plat_msg_post(hwnd, PLAT_WM_ACTIVATEAPP, 0, 0);
             G(U, 0x100871ac) = 1;
         }
         break;
-    case WM_KEYUP:
-    case WM_SYSKEYUP:
+    case PLAT_WM_KEYUP:
+    case PLAT_WM_SYSKEYUP:
         input_seen();
         key_up((U)wp);
         break;
-    case WM_CHAR:
+    case PLAT_WM_CHAR:
         input_seen();
         handled = RU(RT_FOCUS_TEXT) != 0;
         if (handled)
             edit_char((U)wp);
         break;
-    case WM_SYSKEYDOWN:
+    case PLAT_WM_SYSKEYDOWN:
         input_seen();
-        if (wp == VK_TAB || wp == VK_F4) {
+        if (wp == PLAT_VK_TAB || wp == PLAT_VK_F4) {
             window_alt_key(hwnd, wp, lp);
             break;
         }
         key_pressed(wp);
         break;
-    case WM_KEYDOWN:
+    case PLAT_WM_KEYDOWN:
         key_pressed(wp);
         break;
     default:
@@ -396,6 +386,6 @@ LRESULT __stdcall window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
     }
     if (!handled)
-        res = DefWindowProcA(hwnd, msg, wp, lp);
+        res = plat_window_default(hwnd, msg, wp, lp);
     return res;
 }

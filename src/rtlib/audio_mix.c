@@ -141,14 +141,14 @@ uint32_t __cdecl wave_mix(void)
 void __stdcall wave_sound_timeout(uint8_t *s)
 {
     if (!F(uint32_t, s, 0x4c)) {
-        PostMessageA(F(HWND, g_audio, A_WND), 0x52c, F(WPARAM, s, 0x74), F(LPARAM, s, 0x78));
+        plat_msg_post(F(PlatWindow, g_audio, A_WND), 0x52c, F(WPARAM, s, 0x74), F(LPARAM, s, 0x78));
     } else {
         uint32_t *msg = winmalloc(0xc, 0);
         if (msg) {
             msg[0] = F(uint32_t, s, 0x4c);
             msg[1] = F(uint32_t, s, 0x70);
             msg[2] = (uint32_t)(uintptr_t)s;
-            PostMessageA(F(HWND, g_audio, A_WND), 0x52d, 0, (LPARAM)msg);
+            plat_msg_post(F(PlatWindow, g_audio, A_WND), 0x52d, 0, (LPARAM)msg);
         }
     }
     s[W_NOTIFY_DUE] = 0;
