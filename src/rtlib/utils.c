@@ -380,7 +380,7 @@ char *__stdcall SkipPath(char *path)
 void __stdcall MakeModulePath(HMODULE module, LPSTR out, char *name)
 {
     char path[260];
-    GetModuleFileNameA(module, path, 0x100);
+    plat_module_path(module, path, 0x100);
     lstrcpyA(SkipPath(path), SkipPath(name));
     lstrcpyA(out, path);
 }

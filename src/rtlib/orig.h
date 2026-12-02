@@ -20,6 +20,9 @@
 
 extern uint8_t *g_orig;  /* where Rtlib32_orig.dll is mapped (as data) */
 extern uint8_t *g_odata; /* the original's data section: our own copy (main.c) */
+extern HINSTANCE g_rt_instance; /* our Rtlib32.dll, for the window class and the window */
+HCURSOR rt_load_cursor(uint32_t id); /* the original's cursor resource `id` (rt_resicon.c) */
+HICON rt_load_icon(uint32_t id);
 
 #define ORIG_DATA 0x10075000u     /* the original's .data, initialized and not */
 #define ORIG_DATA_SIZE 0x1bb48u

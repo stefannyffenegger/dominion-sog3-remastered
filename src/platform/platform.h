@@ -9,6 +9,7 @@
 #ifndef PLATFORM_H
 #define PLATFORM_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef _WIN32
@@ -123,6 +124,44 @@ int plat_reg_set(PlatKey k, const char *name, uint32_t type, const void *data, u
 int plat_reg_delete_key(PlatKey k, const char *path);
 int plat_reg_delete_value(PlatKey k, const char *name);
 void plat_reg_close(PlatKey k);
+
+/* ---- memory ---- */
+
+#define PLAT_MEM_READ 1
+#define PLAT_MEM_WRITE 2
+#define PLAT_MEM_EXEC 4
+void *plat_mem_alloc_at(void *addr, uint32_t size); /* zeroed, read-write; at addr (NULL: anywhere), NULL if not free */
+void plat_mem_free(void *p);
+int plat_mem_protect(void *p, uint32_t size, uint32_t prot);
+
+/* ---- the original files as data, and modules ----
+ * The original DLLs are mapped as data, as Windows' LoadLibraryEx(DONT_RESOLVE_DLL_REFERENCES)
+ * does: their sections at their preferred base if it is free, relocated otherwise, with the
+ * sections' protections (code only readable); no imports, no entry point. A mapped image's
+ * base stands for it, as a module handle does (peimage.c, the same on every system). */
+
+uint8_t *plat_image_map(const char *path); /* NULL on failure */
+/* resource `id` of numeric `type` (the first language), or NULL */
+const void *plat_image_resource(const uint8_t *image, uint32_t type, uint32_t id, uint32_t *size);
+/* string resource `id` as LoadStringA gives it (Windows-1252): the length, 0 if missing */
+int plat_image_string(const uint8_t *image, uint32_t id, char *buf, int n);
+/* section `name` (".text"): its address and size (NULL, 0 if none) */
+uint8_t *plat_image_section(const uint8_t *image, const char *name, uint32_t *size);
+/* calls fn for each 32-bit address the relocation table lists (its place in the image) */
+void plat_image_relocations(const uint8_t *image, void (*fn)(uint8_t *site, void *ctx), void *ctx);
+/* every section writable (to change the image), and back to the loader's protections */
+void plat_image_unprotect(const uint8_t *image);
+void plat_image_protect(const uint8_t *image);
+
+/* the file a module (one of ours, a mapped image, or NULL for the program) was loaded from */
+uint32_t plat_module_path(const void *module, char *buf, uint32_t n);
+uint32_t plat_module_path_of(const void *addr, char *buf, uint32_t n); /* of the module holding addr */
+
+/* modules the engine loads by name (its plugins); a name table in a native build */
+typedef struct PlatModule *PlatModule;
+PlatModule plat_module_load(const char *name);
+void *plat_module_symbol(PlatModule m, const char *name);
+void plat_module_free(PlatModule m);
 
 #endif
 
@@ -301,5 +340,43 @@ int plat_reg_set(PlatKey k, const char *name, uint32_t type, const void *data, u
 int plat_reg_delete_key(PlatKey k, const char *path);
 int plat_reg_delete_value(PlatKey k, const char *name);
 void plat_reg_close(PlatKey k);
+
+/* ---- memory ---- */
+
+#define PLAT_MEM_READ 1
+#define PLAT_MEM_WRITE 2
+#define PLAT_MEM_EXEC 4
+void *plat_mem_alloc_at(void *addr, uint32_t size); /* zeroed, read-write; at addr (NULL: anywhere), NULL if not free */
+void plat_mem_free(void *p);
+int plat_mem_protect(void *p, uint32_t size, uint32_t prot);
+
+/* ---- the original files as data, and modules ----
+ * The original DLLs are mapped as data, as Windows' LoadLibraryEx(DONT_RESOLVE_DLL_REFERENCES)
+ * does: their sections at their preferred base if it is free, relocated otherwise, with the
+ * sections' protections (code only readable); no imports, no entry point. A mapped image's
+ * base stands for it, as a module handle does (peimage.c, the same on every system). */
+
+uint8_t *plat_image_map(const char *path); /* NULL on failure */
+/* resource `id` of numeric `type` (the first language), or NULL */
+const void *plat_image_resource(const uint8_t *image, uint32_t type, uint32_t id, uint32_t *size);
+/* string resource `id` as LoadStringA gives it (Windows-1252): the length, 0 if missing */
+int plat_image_string(const uint8_t *image, uint32_t id, char *buf, int n);
+/* section `name` (".text"): its address and size (NULL, 0 if none) */
+uint8_t *plat_image_section(const uint8_t *image, const char *name, uint32_t *size);
+/* calls fn for each 32-bit address the relocation table lists (its place in the image) */
+void plat_image_relocations(const uint8_t *image, void (*fn)(uint8_t *site, void *ctx), void *ctx);
+/* every section writable (to change the image), and back to the loader's protections */
+void plat_image_unprotect(const uint8_t *image);
+void plat_image_protect(const uint8_t *image);
+
+/* the file a module (one of ours, a mapped image, or NULL for the program) was loaded from */
+uint32_t plat_module_path(const void *module, char *buf, uint32_t n);
+uint32_t plat_module_path_of(const void *addr, char *buf, uint32_t n); /* of the module holding addr */
+
+/* modules the engine loads by name (its plugins); a name table in a native build */
+typedef struct PlatModule *PlatModule;
+PlatModule plat_module_load(const char *name);
+void *plat_module_symbol(PlatModule m, const char *name);
+void plat_module_free(PlatModule m);
 
 #endif

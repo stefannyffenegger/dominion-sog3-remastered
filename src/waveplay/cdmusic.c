@@ -237,10 +237,7 @@ void music_init(WavePlay *wp)
     music.wp = wp;
     if (!music.lock_ready) {
         char *p, path[MAX_PATH];
-        HMODULE self;
-        GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           (LPCSTR)music_init, &self);
-        GetModuleFileNameA(self, path, MAX_PATH);
+        plat_module_path_of((const void *)music_init, path, MAX_PATH);
         p = path + lstrlenA(path);
         while (p > path && p[-1] != '\\' && p[-1] != '/')
             p--;

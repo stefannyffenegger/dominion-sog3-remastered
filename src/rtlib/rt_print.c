@@ -6,6 +6,7 @@
 #include "crt.h"
 #include "rt.h"
 #include "rt_print.h"
+#include "platform.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -195,12 +196,12 @@ HICON __stdcall icon_load(char *path, UINT index)
     if (!lstrcmpiA(crt_strrchr(path, '.'), ".ico")) {
         icon = LoadImageA(NULL, path, IMAGE_ICON, 32, 32, LR_LOADFROMFILE);
     } else {
-        icon = ExtractIconA(g_module, path, index);
+        icon = ExtractIconA(g_rt_instance, path, index);
         if ((uintptr_t)icon < 2)
             icon = NULL;
     }
     if (!icon)
-        icon = LoadIconA(g_module, MAKEINTRESOURCEA(0x3f0));
+        icon = rt_load_icon(0x3f0);
     return icon;
 }
 

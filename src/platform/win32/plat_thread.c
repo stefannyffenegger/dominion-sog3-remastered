@@ -91,3 +91,45 @@ int32_t plat_atomic_cas(volatile int32_t *p, int32_t v, int32_t expected)
 {
     return InterlockedCompareExchange((volatile LONG *)p, v, expected);
 }
+
+/* ---- memory and modules ---- */
+
+void *plat_mem_alloc_at(void *addr, uint32_t size)
+{
+    return VirtualAlloc(addr, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+}
+
+void plat_mem_free(void *p)
+{
+    if (p)
+        VirtualFree(p, 0, MEM_RELEASE);
+}
+
+int plat_mem_protect(void *p, uint32_t size, uint32_t prot)
+{
+    static const DWORD win[8] = {PAGE_NOACCESS, PAGE_READONLY, PAGE_READWRITE, PAGE_READWRITE,
+                                 PAGE_EXECUTE, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_READWRITE};
+    DWORD old;
+    return VirtualProtect(p, size, win[prot & 7], &old) != 0;
+}
+
+uint32_t plat_image_path(const void *module, char *buf, uint32_t n); /* peimage.c */
+
+uint32_t plat_module_path(const void *module, char *buf, uint32_t n)
+{
+    uint32_t len = plat_image_path(module, buf, n);
+    return len ? len : GetModuleFileNameA((HMODULE)module, buf, n);
+}
+
+uint32_t plat_module_path_of(const void *addr, char *buf, uint32_t n)
+{
+    HMODULE m;
+    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            (const char *)addr, &m))
+        return 0;
+    return GetModuleFileNameA(m, buf, n);
+}
+
+PlatModule plat_module_load(const char *name) { return (PlatModule)LoadLibraryA(name); }
+void *plat_module_symbol(PlatModule m, const char *name) { return (void *)GetProcAddress((HMODULE)m, name); }
+void plat_module_free(PlatModule m) { FreeLibrary((HMODULE)m); }

@@ -97,7 +97,7 @@ int __stdcall plugin_setup(void *app, uint8_t *info)
     DebugStr(I(uint32_t, LIB_WAVEPLAY) ? S(0x1013f928) : S(0x1013f934));
     DebugStr(I(uint32_t, LIB_NETPLAY) ? S(0x1013f944) : S(0x1013f950));
     DebugStr(I(uint32_t, LIB_BMPFONT) ? S(0x1013f95c) : S(0x1013f968));
-    if (GetModuleFileNameA(g_module, path, sizeof path))
+    if (plat_module_path(g_module, path, sizeof path))
         DebugStr(S(0x1013f974), path);
     for (int k = 0; k < 3; k++)
         I(uint32_t, 0xd807 + k * 4) = 0;

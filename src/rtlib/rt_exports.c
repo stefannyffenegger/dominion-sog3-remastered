@@ -7,6 +7,7 @@
 #include "crt.h"
 #include "rt.h"
 #include "rt_exports.h"
+#include "platform.h"
 
 typedef uint32_t U;
 #define SET(rt) (g_rt = (uint8_t *)(rt))
@@ -125,7 +126,7 @@ U __cdecl RtGetModulePath(uint8_t *rt, LPSTR out, int size)
     SET(rt);
     if (!out)
         return 0;
-    GetModuleFileNameA(G(HMODULE, 0x1007cef0), file, sizeof file);
+    plat_module_path(G(HMODULE, 0x1007cef0), file, sizeof file);
     GetPathAndFile(file, dir, name);
     lstrcpynA(out, dir, size);
     return (U)lstrlenA(out);

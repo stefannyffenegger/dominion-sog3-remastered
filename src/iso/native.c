@@ -1,9 +1,9 @@
 /* Our ISO.R32: the whole game logic, rewritten (step 3a, docs/STEP3A_ISO_DATA.md).
  *
  * The original game logic stays in the game folder as ISO_orig.dll, but none of its code
- * runs: it is mapped as data (no imports resolved, no entry point called). Its .data
- * section is the game logic's globals, used in place (writable, copy-on-write, already
- * relocated): G() and ORIG_PTR() name them by the original's addresses. Its .rdata holds
+ * runs: it is mapped as data by our own loader (platform.h: no imports resolved, no entry
+ * point called). Its .data section is the game logic's globals, used in place (writable,
+ * already relocated): G() and ORIG_PTR() name them by the original's addresses. Its .rdata holds
  * the strings and tables. Its code is made non-executable, so a jump into it faults at
  * once. The function addresses stored in its data (handler tables and such) are rewritten
  * to ours here, and FN() gives ours too. Every export is ours (iso_native.def).
@@ -13,6 +13,7 @@
 #include "orig.h"
 #include "iso.h"
 #include "statelog.h"
+#include "platform.h"
 
 const int g_iso_native = 1;
 
@@ -20,7 +21,7 @@ static uint32_t *g_by_addr; /* indexes into g_ported, sorted by original address
 
 static void sort_index(void)
 {
-    g_by_addr = HeapAlloc(GetProcessHeap(), 0, g_ported_count * sizeof *g_by_addr);
+    g_by_addr = plat_mem_alloc_at(NULL, g_ported_count * sizeof *g_by_addr);
     for (uint32_t i = 0; i < g_ported_count; i++)
         g_by_addr[i] = i;
     /* (a simple insertion sort: about 1,800 entries, sorted once) */
@@ -61,71 +62,51 @@ void *__cdecl iso_fn(uint32_t addr)
     return f;
 }
 
-/* the original's section `name`: its address and size */
-static uint8_t *section(const char *name, uint32_t *size)
-{
-    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(g_orig + ((IMAGE_DOS_HEADER *)g_orig)->e_lfanew);
-    IMAGE_SECTION_HEADER *s = IMAGE_FIRST_SECTION(nt);
-    for (int i = 0; i < nt->FileHeader.NumberOfSections; i++, s++)
-        if (!memcmp(s->Name, name, (size_t)lstrlenA(name) + 1 > 8 ? 8 : (size_t)lstrlenA(name) + 1)) {
-            *size = s->Misc.VirtualSize;
-            return g_orig + s->VirtualAddress;
-        }
-    *size = 0;
-    return NULL;
-}
-
 /* Every function address stored in the original's data and tables (found through its
  * relocation table) is rewritten to our function. Addresses of functions we don't have
  * (its C library's own tables) stay; calling one would fault. */
+typedef struct {
+    uint8_t *text;
+    uint32_t text_size, rewritten, left;
+} Rewrite;
+
+static void rewrite_site(uint8_t *site, void *ctx)
+{
+    Rewrite *r = ctx;
+    if (site >= r->text && site < r->text + r->text_size)
+        return; /* inside the original's code: never runs */
+    uint8_t *v = *(uint8_t **)site;
+    if (v < r->text || v >= r->text + r->text_size)
+        return; /* not a function address */
+    void *ours = ported_at((uint32_t)(v - g_orig) + ORIG_BASE);
+    if (!ours) {
+        r->left++;
+        return;
+    }
+    *(void **)site = ours;
+    r->rewritten++;
+}
+
 static void rewrite_code_pointers(void)
 {
-    uint32_t text_size, rewritten = 0, left = 0;
-    uint8_t *text = section(".text", &text_size);
-    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(g_orig + ((IMAGE_DOS_HEADER *)g_orig)->e_lfanew);
-    IMAGE_DATA_DIRECTORY dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC];
-    uint8_t *p = g_orig + dir.VirtualAddress, *end = p + dir.Size;
-    while (p < end) {
-        IMAGE_BASE_RELOCATION *b = (IMAGE_BASE_RELOCATION *)p;
-        if (!b->SizeOfBlock)
-            break;
-        uint16_t *e = (uint16_t *)(b + 1);
-        uint32_t n = (b->SizeOfBlock - sizeof *b) / 2;
-        for (uint32_t i = 0; i < n; i++) {
-            if (e[i] >> 12 != IMAGE_REL_BASED_HIGHLOW)
-                continue;
-            uint8_t *site = g_orig + b->VirtualAddress + (e[i] & 0xfff);
-            if (site >= text && site < text + text_size)
-                continue; /* inside the original's code: never runs */
-            uint8_t *v = *(uint8_t **)site;
-            if (v < text || v >= text + text_size)
-                continue; /* not a function address */
-            void *ours = ported_at((uint32_t)(v - g_orig) + ORIG_BASE);
-            if (!ours) {
-                left++;
-                continue;
-            }
-            DWORD old;
-            VirtualProtect(site, 4, PAGE_READWRITE, &old);
-            *(void **)site = ours;
-            VirtualProtect(site, 4, old == PAGE_WRITECOPY || old == PAGE_EXECUTE_WRITECOPY ? PAGE_READWRITE : old, &old);
-            rewritten++;
-        }
-        p += b->SizeOfBlock;
-    }
-    rt_debug("ISO: %u function addresses in the original's data rewritten, %u left\n", rewritten, left);
+    Rewrite r = {0};
+    r.text = plat_image_section(g_orig, ".text", &r.text_size);
+    plat_image_unprotect(g_orig);
+    plat_image_relocations(g_orig, rewrite_site, &r);
+    plat_image_protect(g_orig); /* (its code stays only readable: a jump into it faults) */
+    rt_debug("ISO: %u function addresses in the original's data rewritten, %u left\n", r.rewritten, r.left);
 }
 
 static BOOL map_original(HINSTANCE inst)
 {
     char path[MAX_PATH];
-    DWORD n = GetModuleFileNameA(inst, path, MAX_PATH);
+    uint32_t n = plat_module_path(inst, path, MAX_PATH);
     while (n && path[n - 1] != '\\' && path[n - 1] != '/')
         n--;
     if (n + sizeof "ISO_orig.dll" > MAX_PATH)
         return FALSE;
     lstrcpyA(path + n, "ISO_orig.dll");
-    g_orig = (uint8_t *)LoadLibraryExA(path, NULL, DONT_RESOLVE_DLL_REFERENCES);
+    g_orig = plat_image_map(path);
     return g_orig != NULL;
 }
 
@@ -140,11 +121,6 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     }
     sort_index();
     rewrite_code_pointers();
-    uint32_t text_size;
-    uint8_t *text = section(".text", &text_size);
-    DWORD old;
-    if (text)
-        VirtualProtect(text, text_size, PAGE_READONLY, &old);
     /* what the original's start-up did besides its C library: the 53-bit x87 precision
      * (its _fpmath, __setdefaultprecision) and the module handle (0x10060cfd) */
     uint16_t cw;

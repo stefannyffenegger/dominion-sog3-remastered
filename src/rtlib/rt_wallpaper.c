@@ -41,7 +41,7 @@ void __stdcall capture_name(char *out, char *name, U unused, U n)
     char dir[0x100], file[0x100], def[0x100];
     plat_current_dir(dir, 0x100);
     if (!name) {
-        LoadStringA(g_module, 0xc9, def, 0x100);
+        plat_image_string((const uint8_t *)g_module, 0xc9, def, 0x100);
         def[4] = 0;
         wsprintfA(file, "%s%04i", def, n);
     } else {
@@ -98,7 +98,7 @@ void __stdcall wallpaper_name(char *out, U unused)
     (void)unused;
     char dir[0x100], file[0x100], name[0x100];
     plat_windows_dir(dir, 0x100);
-    LoadStringA(g_module, 0xc9, name, 0x100);
+    plat_image_string((const uint8_t *)g_module, 0xc9, name, 0x100);
     name[4] = 0;
     for (uint16_t n = 0;;) {
         if (n > 99) {

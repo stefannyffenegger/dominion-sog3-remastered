@@ -137,14 +137,14 @@ ATOM __stdcall window_class_register(U skip)
     if (skip)
         return 1;
     WNDCLASSA wc;
-    HINSTANCE inst = G(HINSTANCE, 0x1007cef0);
+    HINSTANCE inst = g_rt_instance; /* original: the module handle at 0x1007cef0 */
     if (GetClassInfoA(inst, "VIEW_CLASS", &wc))
         UnregisterClassA("VIEW_CLASS", inst);
     memset(&wc, 0, sizeof wc);
     wc.style = CS_VREDRAW | CS_HREDRAW | CS_OWNDC;
     wc.lpfnWndProc = (WNDPROC)(void *)window_proc;
     wc.hInstance = inst;
-    wc.hIcon = LoadIconA(inst, MAKEINTRESOURCEA(1000));
+    wc.hIcon = rt_load_icon(1000);
     wc.hCursor = LoadCursorA(NULL, IDC_ARROW);
     wc.lpszClassName = "VIEW_CLASS";
     wc.hbrBackground = GetStockObject(BLACK_BRUSH);

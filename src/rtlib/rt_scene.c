@@ -342,7 +342,7 @@ U __stdcall scene_find(char *path)
     char title[128], msg[0x180], file[256];
     U cancel = 0, found;
     do {
-        GetModuleFileNameA(g_module, (LPSTR)(g_rt + RT_MODULE_DIR), 0x101);
+        plat_module_path(g_module, (LPSTR)(g_rt + RT_MODULE_DIR), 0x101);
         *SkipPath((char *)(g_rt + RT_MODULE_DIR)) = 0;
         char *signon = (char *)(g_rt + RT_SIGNON_PATH);
         GetPathAndFile(path, signon, file);

@@ -172,10 +172,10 @@ void __stdcall rt_fatal(U code, U unused)
     RU(RT_STOPPED) = code;
     RB(RT_RUNNING) = 0;
     if (!RB(RT_SCRIPT_DEBUG) || !RU(RT_SCRIPT_TEXT) || !RU(RT_SCRIPT_NAME)) {
-        LoadStringA(g_module, 0x77, fmt, 300);
+        plat_image_string((const uint8_t *)g_module, 0x77, fmt, 300);
         wsprintfA(text, fmt, code, RU(RT_SCRIPT_INDEX));
     } else {
-        LoadStringA(g_module, 0x78, fmt, 300);
+        plat_image_string((const uint8_t *)g_module, 0x78, fmt, 300);
         wsprintfA(text, fmt, code, RU(RT_SCRIPT_INDEX));
         append_script(text, fmt, (const char *)ORIG_PTR(0x10075610));
     }
@@ -189,7 +189,7 @@ U __stdcall rt_script_error(UINT id, U arg)
     char fmt[300], text[300];
     RU(RT_STOPPED) = id;
     RB(RT_RUNNING) = 0;
-    LoadStringA(g_module, id, arg ? fmt : text, 300);
+    plat_image_string((const uint8_t *)g_module, id, arg ? fmt : text, 300);
     if (arg)
         wsprintfA(text, fmt, arg);
     if (RU(RT_SCRIPT_TEXT) && RU(RT_SCRIPT_NAME))
@@ -202,7 +202,7 @@ U __stdcall rt_script_error(UINT id, U arg)
 void __stdcall rt_message_box(HWND owner, UINT id, U arg)
 {
     char fmt[300], text[300];
-    LoadStringA(g_module, id, arg ? fmt : text, 300);
+    plat_image_string((const uint8_t *)g_module, id, arg ? fmt : text, 300);
     if (arg)
         wsprintfA(text, fmt, arg);
     RtShowGDISurface(g_rt);

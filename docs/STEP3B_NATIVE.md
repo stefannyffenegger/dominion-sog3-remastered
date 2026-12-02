@@ -52,7 +52,7 @@ A thin interface (`src/platform/`) for everything the modules need from the syst
 6. **display:** DirectDraw's 8-bit surfaces, palette and page flips become one frame buffer and palette that the platform presents. The GDI drawing the modules do into surfaces is replaced by our own;
 7. **sound:** waveOut, DirectSound and the CD's MCI become one audio stream. The CD music already plays from ripped files;
 8. **sockets:** Winsock becomes BSD sockets;
-9. **the rest:** message boxes, printing (dropped or stubbed), the shell.
+9. **the rest:** memory (the engine's allocator `winmalloc` is built on Windows' moveable global memory; `LocalAlloc`, `HeapAlloc`), the C library helpers from Windows (`wsprintfA`, `lstrcpyA` and the like, about 400 calls), message boxes, printing (dropped or stubbed), the wallpaper, the shell.
 
 **How it is built:** `src/platform/platform.h` is the interface; `src/platform/win32/` the Windows implementation, a static library linked into every module. Each of its functions is the Windows call the modules made before.
 * Handles (threads, events) are pointers, 4 bytes in the 32-bit build, because some live in the original's data: ISO's network thread and its three events.
@@ -71,7 +71,16 @@ A thin interface (`src/platform/`) for everything the modules need from the syst
 * Failures are NULL handles instead of `INVALID_HANDLE_VALUE`. Smacker maps its videos through the layer.
 * No engine export passes a file handle to the game logic, so the shell's all-original runs never mix our handles with the original's code.
 * Left for later subsystems: `GetModuleFileName` (modules), the wallpaper's registry and profile writes (the rest).
-* For the POSIX implementation: the path layer (backslashes, case, drive letters), our own `mmio` (unbuffered reads and writes give the same files; `mmioAscend` as Wine's, without a pad byte), `.ini` files (one without a folder lives in the "Windows folder", which becomes the game's settings folder) and the registry (a small settings file).
+* For the POSIX implementation: the path layer (see below) (backslashes, case, drive letters), our own `mmio` (unbuffered reads and writes give the same files; `mmioAscend` as Wine's, without a pad byte), `.ini` files (one without a folder lives in the "Windows folder", which becomes the game's settings folder) and the registry (a small settings file).
+
+**Subsystems 3 and 4, the original files and modules (2026-12-02):** moved. Unlike the others, this part is our own code on every system, not a wrapper:
+* `src/platform/peimage.c` maps `Rtlib32_orig.dll` and `ISO_orig.dll` as Windows' `LoadLibraryEx(DONT_RESOLVE_DLL_REFERENCES)` did. The sections go to the preferred base if it is free, else anywhere, relocated. Each section gets the loader's protection, except that code is only readable: a jump into it faults.
+* Resources are found in the mapped image. `plat_image_string` is `LoadStringA`: Windows-1252, cut to the buffer.
+* The engine's cursors and icons are made from those resources (`rt_resicon.c`, the group's best entry for the system size), still with Windows' cursor functions until subsystem 5.
+* The engine's window class and window used the mapped original as their instance; a mapped image is no module to Windows, so they use our `Rtlib32.dll`'s handle instead.
+* `plat_module_path` knows the mapped images too (the engine finds the game folder by its original's path), and plugins load through `plat_module_load`.
+* Checked by `tests/platform/imagecheck.c`: it maps each original with Windows' loader and with ours, and compares the whole image, every resource and every string.
+* Left in the shell: the state log's patches of the original's code (test-only).
 
 ### Stage 3: the SDL3 implementation and the native build
 A second implementation of the platform layer, on SDL3 and POSIX. Then:

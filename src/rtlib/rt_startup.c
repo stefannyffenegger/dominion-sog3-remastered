@@ -82,7 +82,7 @@ U __stdcall window_create(U arg)
     if (!(uint16_t)(U)window_class_register((U)(arg)))
         return 0;
     HWND w = CreateWindowExA(WS_EX_APPWINDOW, "VIEW_CLASS", (LPCSTR)(g_rt + RT_APP_NAME), WS_POPUP | WS_VISIBLE, 0, 0,
-                             GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), NULL, NULL, g_module, NULL);
+                             GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), NULL, NULL, g_rt_instance, NULL);
     R(HWND, RT_HWND) = w;
     if (!w)
         return 0;
@@ -91,7 +91,7 @@ U __stdcall window_create(U arg)
         return 0;
     SetStretchBltMode(R(HDC, RT_DC), COLORONCOLOR);
     for (int i = 0; i < 7; i++)
-        R(HCURSOR, CURSOR_FIELDS[i]) = LoadCursorA(g_module, MAKEINTRESOURCEA(0x3e9 + i));
+        R(HCURSOR, CURSOR_FIELDS[i]) = rt_load_cursor(0x3e9 + (uint32_t)i);
     for (int i = 0; i < 7; i++)
         if (!R(HCURSOR, CURSOR_FIELDS[i]))
             return 0;
@@ -129,7 +129,7 @@ uint8_t *__cdecl RtInit(U unused, U arg)
     g_rt = rt_alloc();
     if (!g_rt)
         return NULL;
-    if (!LoadStringA(g_module, 200, (LPSTR)(g_rt + RT_APP_NAME), 0x40) || !window_create(arg) || !libraries_init()) {
+    if (!plat_image_string((const uint8_t *)g_module, 200, (char *)(g_rt + RT_APP_NAME), 0x40) || !window_create(arg) || !libraries_init()) {
         if (RU(RT_HWND))
             SendMessageA(R(HWND, RT_HWND), WM_CLOSE, 0, 0);
         g_rt = (uint8_t *)(uintptr_t)rt_block_free(g_rt);
@@ -252,7 +252,7 @@ U __cdecl RtStartup(HMODULE module, U arg, LPCSTR cmdline)
     char path[256];
     if (!RtInit((U)(uintptr_t)module, arg))
         return 0;
-    GetModuleFileNameA(module, path, sizeof path);
+    plat_module_path(module, path, sizeof path);
     char *dot = crt_strrchr(path, '.');
     if (dot)
         lstrcpyA(dot, (LPCSTR)ORIG_PTR(0x10075560));

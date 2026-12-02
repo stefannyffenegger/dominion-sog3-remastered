@@ -1077,7 +1077,7 @@ void *__stdcall ResInitLibrary(HMODULE module)
 {
     char path[256], file[256];
     g_res_module = module;
-    GetModuleFileNameA(module, path, sizeof path);
+    plat_module_path(module, path, sizeof path);
     GetPathAndFile(path, g_res_dir, file);
     res_delete_cached_files();
     return &g_res_module;

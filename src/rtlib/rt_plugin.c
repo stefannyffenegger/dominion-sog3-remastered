@@ -99,7 +99,7 @@ void __cdecl plugins_service(void)
 /* 0x1001180a */
 void __stdcall plugin_free(HMODULE dll, uint32_t ctx)
 {
-    FARPROC f = GetProcAddress(dll, "RtLibFree");
+    void *f = plat_module_symbol((PlatModule)dll, "RtLibFree");
     if (f)
         pcall((void *)f, 1, ctx, 0, 0);
 }
@@ -134,7 +134,7 @@ void __cdecl plugins_free_dlls(void)
     uint8_t **old = R(uint8_t **, RT_OLD_PLUGINS);
     for (int i = R(int, RT_N_OLD_PLUGINS) - 1; i >= 0; i--) {
         rt_debug_str("freeing %04x"); /* (the module handle is not passed along) */
-        FreeLibrary(P(HMODULE, old[i], 0));
+        plat_module_free((PlatModule)P(HMODULE, old[i], 0));
         winfree(old[i]);
     }
     if (old)
@@ -160,7 +160,7 @@ uint32_t __stdcall plugin_add(HMODULE dll, LPCSTR name)
     lstrcpyA((LPSTR)(p + 0xb), name);
     p[2] = 0x24;
     p[3] = 0x200;
-    FARPROC init = GetProcAddress(dll, "RtLibInit");
+    void *init = plat_module_symbol((PlatModule)dll, "RtLibInit");
     if (!init) {
         rt_error(1);
         return 0;
@@ -194,7 +194,7 @@ int __cdecl plugins_bind_functions(void)
     uint32_t pos = 0;
     for (int i = 0; pos < size; i++) {
         const char *name = names + pos;
-        table[i * 2 + 1] = (uint32_t)(uintptr_t)GetProcAddress(P(HMODULE, PLUGIN(R(uint32_t *, RT_EXTERN_PLUGIN)[i]), 0), name);
+        table[i * 2 + 1] = (uint32_t)(uintptr_t)plat_module_symbol((PlatModule)P(HMODULE, PLUGIN(R(uint32_t *, RT_EXTERN_PLUGIN)[i]), 0), name);
         if (!table[i * 2 + 1]) {
             rt_error(3);
             break;
@@ -237,7 +237,7 @@ uint32_t __cdecl plugins_load(void)
         }
         lstrcpyA(file, path);
         UINT mode = SetErrorMode(SEM_NOOPENFILEERRORBOX);
-        HMODULE dll = LoadLibraryA(file);
+        HMODULE dll = (HMODULE)plat_module_load(file);
         wsprintfA(msg, "Loading: %04x - %s", dll, file);
         DebugStr(msg);
         SetErrorMode(mode);
@@ -250,7 +250,7 @@ uint32_t __cdecl plugins_load(void)
         }
         ok = plugin_add(dll, name);
         if (!ok) {
-            FreeLibrary(dll);
+            plat_module_free((PlatModule)dll);
             MessageBoxA(R(HWND, RT_HWND), "Error initializing Dominion.\nPlease see the troubleshooting guide.",
                         "Dominion: Storm Over Gift3", MB_ICONINFORMATION);
             RtSetScreenRes(g_rt, 0, 0, 0);
