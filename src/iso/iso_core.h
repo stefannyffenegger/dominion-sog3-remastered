@@ -85,7 +85,7 @@ static inline uint16_t *selected(uint32_t player) { return I(uint16_t *, ISO_SEL
 /* original functions not rewritten yet. Check each one's convention (work/tmp/iso/
  * retinfo.py): the Iso* exports are not all cdecl (these three are stdcall). */
 /* pixel position to cell (in place); returns the cell index */
-#define IsoVTilePos ORIG(int32_t(__stdcall *)(uint8_t *, int *, int *, int *, int *), 0x100aed6a)
+#define IsoVTilePos ((int32_t(__stdcall *)(uint8_t *, int *, int *, int *, int *))FN(0x100aed6a)) /* ours (tilepos.c) */
 void __stdcall IsoRefreshScreen(uint8_t *iso); /* screen.c */
 int __stdcall IsoResetTileSet(uint8_t *iso);    /* maptiles.c */
 

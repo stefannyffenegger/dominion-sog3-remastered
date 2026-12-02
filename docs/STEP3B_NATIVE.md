@@ -79,6 +79,7 @@ A thin interface (`src/platform/`) for everything the modules need from the syst
 * The engine's cursors and icons are made from those resources (`rt_resicon.c`, the group's best entry for the system size), still with Windows' cursor functions until subsystem 5.
 * The engine's window class and window used the mapped original as their instance; a mapped image is no module to Windows, so they use our `Rtlib32.dll`'s handle instead.
 * `plat_module_path` knows the mapped images too (the engine finds the game folder by its original's path), and plugins load through `plat_module_load`.
+* Unlike Windows' mapping under Wine, ours really makes the original's code non-executable. That found one call our ISO.R32 still made into the original's code since step 3a: `IsoVTilePos` (0x100aed6a, from a screen point to its map cell) went to the original's function instead of ours. It now goes through `FN()` like every other original function address, which leads to ours.
 * Checked by `tests/platform/imagecheck.c`: it maps each original with Windows' loader and with ours, and compares the whole image, every resource and every string.
 * Left in the shell: the state log's patches of the original's code (test-only).
 
