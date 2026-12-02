@@ -5,6 +5,7 @@
 #include "iso_core.h"
 #include "mapedit.h"
 #include "crt.h"
+#include "platform.h"
 
 #define g_srand crt_srand
 #define g_rand crt_rand
@@ -123,12 +124,12 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
     if (!sizes && !whole)
         return 0;
     tiles_free();
-    HMMIO f = mmioOpenA(name, NULL, 0);
+    PlatMmio f = plat_mmio_open(name, 0);
     if (!f)
         return 0;
-    LONG got = mmioRead(f, (HPSTR)&h, 0x12);
+    LONG got = plat_mmio_read(f, (HPSTR)&h, 0x12);
     if (got != 0x12 || h.magic[0] != 'T' || h.magic[1] != 'L' || h.magic[2] != 'X') {
-        mmioClose(f, 0);
+        plat_mmio_close(f);
         return 0;
     }
     I(int32_t, 0xcda2) = h.count;
@@ -138,32 +139,32 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
     if (!I(void *, ISO_TILE_LIST)) {
         tiles_free();
         OutputDebugStringA((const char *)ORIG_PTR(0x10131004));
-        mmioClose(f, 0);
+        plat_mmio_close(f);
         return 0;
     }
-    LONG end = mmioSeek(f, 0, SEEK_END);
+    LONG end = plat_mmio_seek(f, 0, SEEK_END);
     int32_t data = end - 0x12;
     if (!whole) {
         debug_text((const char *)ORIG_PTR(0x101310b0), total, name);
         I(void *, ISO_TILE_DATA) = winmalloc((SIZE_T)(total + 1), 1);
         if (!I(void *, ISO_TILE_DATA)) {
             tiles_free();
-            mmioClose(f, 0);
+            plat_mmio_close(f);
             return 0;
         }
     } else {
-        mmioSeek(f, 0x12, SEEK_SET);
+        plat_mmio_seek(f, 0x12, SEEK_SET);
         debug_text((const char *)ORIG_PTR(0x10131034), data, name);
         I(void *, ISO_TILE_DATA) = winmalloc((SIZE_T)(data + 1), 1);
         got = 0;
         if (I(void *, ISO_TILE_DATA))
-            got = mmioRead(f, I(HPSTR, ISO_TILE_DATA), data);
+            got = plat_mmio_read(f, I(HPSTR, ISO_TILE_DATA), data);
         debug_text((const char *)ORIG_PTR(0x10131068), got);
         if (got < data || !I(void *, ISO_TILE_DATA)) {
             OutputDebugStringA((const char *)ORIG_PTR(0x10131094));
             if (I(void *, ISO_TILE_DATA) || I(void *, ISO_TILE_LIST))
                 tiles_free();
-            mmioClose(f, 0);
+            plat_mmio_close(f);
             return 0;
         }
     }
@@ -173,8 +174,8 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
         uint8_t **tiles = I(uint8_t **, ISO_TILE_LIST);
         if (wanted || whole == 1) {
             if (!whole) {
-                mmioSeek(f, pos, SEEK_SET);
-                got = mmioRead(f, I(HPSTR, ISO_TILE_DATA) + at, sizes[i] < 0 ? -sizes[i] : sizes[i]);
+                plat_mmio_seek(f, pos, SEEK_SET);
+                got = plat_mmio_read(f, I(HPSTR, ISO_TILE_DATA) + at, sizes[i] < 0 ? -sizes[i] : sizes[i]);
             }
             uint8_t *t = I(uint8_t *, ISO_TILE_DATA) + at;
             tiles[i] = t;
@@ -188,12 +189,12 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
             if (pos > end) {
                 tiles_free();
                 OutputDebugStringA((const char *)ORIG_PTR(0x101310e8));
-                mmioClose(f, 0);
+                plat_mmio_close(f);
                 return 0;
             }
         }
     }
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     return 1;
 }
 
@@ -231,7 +232,7 @@ int __stdcall IsoCompileTileLibrary(uint8_t *iso, uint32_t list, uint16_t tag, u
     int32_t *t = I(int32_t *, ISO_TILE_RES);
     if (!t)
         return -0xdc;
-    HMMIO f = mmioOpenA(name, NULL, MMIO_CREATE | MMIO_WRITE | MMIO_ALLOCBUF);
+    PlatMmio f = plat_mmio_open(name, PLAT_MMIO_CREATE | PLAT_MMIO_WRITE | PLAT_MMIO_ALLOCBUF);
     if (!f)
         return -0xe6;
     int32_t n = t[0x28 / 4];
@@ -240,8 +241,8 @@ int __stdcall IsoCompileTileLibrary(uint8_t *iso, uint32_t list, uint16_t tag, u
     h.count = 0;
     h.bytes = 0;
     h.header = 0x12;
-    if (mmioWrite(f, (char *)&h, 0x12) != 0x12) {
-        mmioClose(f, 0);
+    if (plat_mmio_write(f, (char *)&h, 0x12) != 0x12) {
+        plat_mmio_close(f);
         return -0xf0;
     }
     uint32_t size = 0;
@@ -255,23 +256,23 @@ int __stdcall IsoCompileTileLibrary(uint8_t *iso, uint32_t list, uint16_t tag, u
         if (tile && size) {
             P(uint32_t, tile, 0x18) = size;
             P(int32_t, tile, 0x1c) = row[1];
-            ok = mmioWrite(f, (char *)tile, (LONG)size) == (LONG)size;
+            ok = plat_mmio_write(f, (char *)tile, (LONG)size) == (LONG)size;
             h.bytes += (int32_t)size;
             h.count++;
         }
         if (!ok || !tile) {
             debug_text((const char *)ORIG_PTR(0x10131108), h.count, h.bytes);
-            mmioClose(f, 0);
+            plat_mmio_close(f);
             return -0xfa;
         }
     }
     debug_text((const char *)ORIG_PTR(0x10131140), h.count, h.bytes);
-    mmioSeek(f, 0, SEEK_SET);
-    if (mmioWrite(f, (char *)&h, 0x12) != 0x12) {
-        mmioClose(f, 0);
+    plat_mmio_seek(f, 0, SEEK_SET);
+    if (plat_mmio_write(f, (char *)&h, 0x12) != 0x12) {
+        plat_mmio_close(f);
         return -0xf0;
     }
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     if (loaded == 1)
         RtUnload(I(void *, ISO_APP), list);
     return 0;

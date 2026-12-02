@@ -6,6 +6,7 @@
 #include "terrain.h"
 #include "msgbox.h"
 #include "crt.h"
+#include "platform.h"
 
 #define S(a) ((const char *)ORIG_PTR(a))
 #define g_strcpy crt_strcpy
@@ -21,7 +22,7 @@
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 
 /* the text in `line`, written out; the number of bytes written */
-static LONG put(HMMIO f, const char *line) { return mmioWrite(f, line, (LONG)g_strlen(line)); }
+static LONG put(PlatMmio f, const char *line) { return plat_mmio_write(f, line, (LONG)g_strlen(line)); }
 
 /* a C string field (+off) of the game state, or `none` */
 static const char *or_none(int32_t off, uint32_t none) { return I(const char *, off) ? I(const char *, off) : S(none); }
@@ -86,7 +87,7 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
     if (!ext)
         return 0;
     g_strncpy(ext + 1, S(0x10134a70), 3);
-    HMMIO f = mmioOpenA(path, NULL, 0x1001);
+    PlatMmio f = plat_mmio_open(path, 0x1001);
     if (!f)
         return 0;
     wsprintfA(line, S(0x10134a74));
@@ -223,7 +224,7 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
         wsprintfA(line, S(0x10135060), P(uint8_t, u, 0x14), P(int32_t, u, 0xc), P(uint8_t, u, 0x79), P(uint8_t, u, 0x2b),
                   act, pad, P(int16_t, u, 0x52), P(int16_t, u, 0x54), level, difficulty);
         if (!put(f, line)) {
-            mmioClose(f, 0);
+            plat_mmio_close(f);
             DebugStr(S(0x10135098));
             return 0;
         }
@@ -270,6 +271,6 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
             put(f, line);
         }
     }
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     return 1;
 }

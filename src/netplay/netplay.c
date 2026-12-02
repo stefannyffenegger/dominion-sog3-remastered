@@ -65,7 +65,7 @@ typedef struct FileChunk {
     uint32_t size;   /* bytes of file data in this chunk */
     uint32_t offset; /* file offset */
     uint8_t data;    /* 1 = data (sender -> receiver), 0 = acknowledgement */
-    FILETIME created, accessed, written;
+    PlatFileTime created, accessed, written;
     uint32_t msg;    /* script message for progress, 0 = none */
 } FileChunk;
 #pragma pack(pop)
@@ -86,7 +86,7 @@ typedef struct Ctx {
     uint32_t file_msg;
     PlatEvent event;          /* signaled when a message arrives (DPGetPlayerEvent) */
     uint32_t max_buf, max_latency;
-    HANDLE file;              /* file being sent or received */
+    PlatFile file;            /* file being sent or received */
     int file_refs;
     int is_host;
     uint32_t host_slot;
@@ -199,7 +199,7 @@ static void free_buffers(Ctx *c)
 static void close_file(Ctx *c)
 {
     if (c->file) {
-        CloseHandle(c->file);
+        plat_file_close(c->file);
         c->file = NULL;
         c->file_refs = 0;
     }
@@ -225,7 +225,7 @@ static void after_leave(Ctx *c)
 
 static uint32_t ini_int(const char *key, int def)
 {
-    return GetPrivateProfileIntA("Dominion", key, def, "Dominion.ini");
+    return plat_ini_int("Dominion", key, def, "Dominion.ini");
 }
 
 /* ---- file transfer (maps), message type 1 ---- */
@@ -237,12 +237,12 @@ static int file_receive(Ctx *c, uint32_t from)
     char *data = (char *)c->recv_buf + sizeof *h;
     char path[300];
     uint32_t name_len = 0;
-    DWORD n;
+    uint32_t n;
     if (h->chunk == 0) {
         /* original: MapsDir + name, with doubled backslashes made single */
         char dir[256];
         uint32_t i = 0, j = 0;
-        GetPrivateProfileStringA("Dominion", "MapsDir", "", dir, 255, "Dominion.ini");
+        plat_ini_string("Dominion", "MapsDir", "", dir, 255, "Dominion.ini");
         np_strcpy(path, dir);
         np_strcat(path, data);
         while (path[i]) {
@@ -251,13 +251,11 @@ static int file_receive(Ctx *c, uint32_t from)
         }
         path[j] = 0;
         if (c->file_refs == 0) {
-            c->file = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
-                                  FILE_ATTRIBUTE_NORMAL, NULL);
-            if (c->file == INVALID_HANDLE_VALUE) {
-                SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
-                c->file = CreateFileA(data, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
-                                      FILE_ATTRIBUTE_NORMAL, NULL);
-                if (c->file == INVALID_HANDLE_VALUE) {
+            c->file = plat_file_open(path, PLAT_WRITE, PLAT_CREATE_ALWAYS);
+            if (c->file == NULL) {
+                plat_file_set_attributes(path, PLAT_ATTR_NORMAL);
+                c->file = plat_file_open(data, PLAT_WRITE, PLAT_CREATE_ALWAYS);
+                if (c->file == NULL) {
                     c->file = NULL;
                     RtShowGDISurface(c->app);
                     MessageBoxA(NULL, "Can't open destination file.", "Dominion", 0);
@@ -270,8 +268,8 @@ static int file_receive(Ctx *c, uint32_t from)
     }
     if (!c->file)
         return 0;
-    SetFilePointer(c->file, (LONG)h->offset, NULL, FILE_BEGIN);
-    WriteFile(c->file, data + name_len, h->size, &n, NULL);
+    plat_file_seek(c->file, (LONG)h->offset, PLAT_SEEK_SET);
+    plat_file_write(c->file, data + name_len, h->size, &n);
     if (!h->last) {
         h->offset += h->size;
         h->chunk++;
@@ -281,9 +279,9 @@ static int file_receive(Ctx *c, uint32_t from)
         if (send_raw(c, from, c->send_buf, sizeof *h) != NET_OK)
             return 0;
     } else {
-        SetFileTime(c->file, &h->created, &h->accessed, &h->written);
+        plat_file_set_times(c->file, &h->created, &h->accessed, &h->written);
         if (--c->file_refs == 0) {
-            CloseHandle(c->file);
+            plat_file_close(c->file);
             c->file = NULL;
         }
     }
@@ -298,24 +296,24 @@ static int file_receive(Ctx *c, uint32_t from)
 static int file_send_next(Ctx *c, uint32_t to)
 {
     FileChunk *h = (FileChunk *)c->recv_buf;
-    DWORD n;
+    uint32_t n;
     if (h->chunks < h->chunk) {
         if (c->file && --c->file_refs == 0) {
-            CloseHandle(c->file);
+            plat_file_close(c->file);
             c->file = NULL;
         }
         return 1;
     }
     if (!c->file)
         return 0;
-    SetFilePointer(c->file, (LONG)h->offset, NULL, FILE_BEGIN);
+    plat_file_seek(c->file, (LONG)h->offset, PLAT_SEEK_SET);
     h->data = 1;
-    ReadFile(c->file, c->send_buf + sizeof *h, h->size, &n, NULL);
+    plat_file_read(c->file, c->send_buf + sizeof *h, h->size, &n);
     if (n < h->size) {
         h->size = n;
         h->last = 1;
         if (--c->file_refs == 0) {
-            CloseHandle(c->file);
+            plat_file_close(c->file);
             c->file = NULL;
         }
     }
@@ -1466,24 +1464,21 @@ int __cdecl DPSendFile(Ctx *c, uint32_t slot, unsigned path_str, uint32_t *chunk
     const char *name;
     FileChunk h;
     uint32_t to, name_len, room;
-    DWORD size, got;
+    uint32_t size, got;
     if (!path || !c->send_buf)
         return 0;
     name = path + np_strlen(path);
     while (name > path && name[-1] != '\\')
         name--;
     if (c->file_refs == 0) {
-        c->file = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
-                              NULL);
-        if (c->file == INVALID_HANDLE_VALUE)
-            c->file = NULL;
+        c->file = plat_file_open(path, PLAT_READ, PLAT_OPEN_EXISTING);
     }
     if (!c->file)
         return 0;
     c->file_refs++;
     memset(&h, 0, sizeof h);
-    GetFileTime(c->file, &h.created, &h.accessed, &h.written);
-    size = GetFileSize(c->file, NULL);
+    plat_file_times(c->file, &h.created, &h.accessed, &h.written);
+    size = plat_file_size(c->file);
     to = slot_id(c, slot);
     name_len = (uint32_t)np_strlen(name) + 1;
     room = c->max_buf - sizeof h;
@@ -1495,8 +1490,8 @@ int __cdecl DPSendFile(Ctx *c, uint32_t slot, unsigned path_str, uint32_t *chunk
     h.data = 1;
     h.msg = msg;
     memcpy(c->send_buf + sizeof h, name, name_len);
-    SetFilePointer(c->file, 0, NULL, FILE_BEGIN);
-    ReadFile(c->file, c->send_buf + sizeof h + name_len, h.size, &got, NULL);
+    plat_file_seek(c->file, 0, PLAT_SEEK_SET);
+    plat_file_read(c->file, c->send_buf + sizeof h + name_len, h.size, &got);
     if (got < h.size) {
         h.size = got;
         h.chunks = 1;

@@ -19,7 +19,7 @@
 
 static UINT ini_int(uint32_t app, uint32_t key, int def, uint32_t file)
 {
-    return GetPrivateProfileIntA(STR(app), STR(key), def, STR(file));
+    return plat_ini_int(STR(app), STR(key), def, STR(file));
 }
 
 static void load_res(uint32_t id, uint32_t keep, uint32_t table)

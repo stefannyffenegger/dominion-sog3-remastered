@@ -4,6 +4,7 @@
 #include "orig.h"
 #include "res.h"
 #include "utils.h"
+#include "platform.h"
 
 #define BATCH_READ 64000
 
@@ -94,10 +95,10 @@ int __stdcall res_batch_read(ResFile *rf, ResBatchLoaded loaded, const ResEntry 
                 return 0;
             g_buf = b;
         }
-        HMMIO f = rf->data[e->file];
-        if (mmioSeek(f, (LONG)e->offset, SEEK_SET) != (LONG)e->offset)
+        PlatMmio f = rf->data[e->file];
+        if (plat_mmio_seek(f, (LONG)e->offset, SEEK_SET) != (LONG)e->offset)
             return 0;
-        if ((uint32_t)mmioRead(f, (HPSTR)g_buf, (LONG)size) != size)
+        if ((uint32_t)plat_mmio_read(f, (HPSTR)g_buf, (LONG)size) != size)
             return 0;
         uint32_t off = 0;
         for (uint32_t i = 0; i < k; i++) {

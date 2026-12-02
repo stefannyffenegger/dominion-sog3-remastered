@@ -4,10 +4,11 @@
 
 #include <stdint.h>
 #include <windows.h>
+#include "platform.h"
 
 int __cdecl records_init(void);
-int __cdecl records_load(HMMIO f);
-int __cdecl records_save(HMMIO f);
+int __cdecl records_load(PlatMmio f);
+int __cdecl records_save(PlatMmio f);
 void __cdecl records_free(void);
 uint32_t __cdecl records_size(void);
 uint8_t *__cdecl record_add(const uint32_t *from);

@@ -96,24 +96,24 @@ static int stricmp_ascii(const char *a, const char *b)
 
 static int rdf_open(WavePlay *wp, const char *path)
 {
-    HANDLE f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    if (f == INVALID_HANDLE_VALUE)
+    PlatFile f = plat_file_open(path, PLAT_READ | PLAT_SHARE_READ, PLAT_OPEN_EXISTING);
+    if (f == NULL)
         return 0;
     uint8_t hdr[0xcc];
-    DWORD n;
-    if (!ReadFile(f, hdr, sizeof hdr, &n, NULL) || n != sizeof hdr) {
+    uint32_t n;
+    if (!plat_file_read(f, hdr, sizeof hdr, &n) || n != sizeof hdr) {
         OutputDebugStringA("error reading in rdf header\n");
-        CloseHandle(f);
+        plat_file_close(f);
         return 0;
     }
     uint16_t files = rd16(hdr + 0xc6);
     uint32_t index_at = rd32(hdr + 0xc8);
     uint8_t *index = wp_alloc((size_t)files * RDF_REC);
-    SetFilePointer(f, (LONG)index_at, NULL, FILE_BEGIN);
-    if (!index || !ReadFile(f, index, (DWORD)files * RDF_REC, &n, NULL) || n != (DWORD)files * RDF_REC) {
+    plat_file_seek(f, (LONG)index_at, PLAT_SEEK_SET);
+    if (!index || !plat_file_read(f, index, (DWORD)files * RDF_REC, &n) || n != (DWORD)files * RDF_REC) {
         OutputDebugStringA("error reading in index records\n");
         wp_free(index);
-        CloseHandle(f);
+        plat_file_close(f);
         return 0;
     }
     OutputDebugStringA("rdf file opened...\n");
@@ -130,8 +130,8 @@ static void rdf_close(WavePlay *wp)
         wp_free(wp->rdf_index);
         wp->rdf_index = NULL;
     }
-    if (wp->rdf && wp->rdf != INVALID_HANDLE_VALUE)
-        CloseHandle(wp->rdf);
+    if (wp->rdf)
+        plat_file_close(wp->rdf);
     wp->rdf = NULL;
     wp->rdf_files = 0;
     wp->rdf_open = 0;
@@ -166,9 +166,9 @@ static uint8_t *rdf_read(WavePlay *wp, int idx, uint32_t *size)
     const uint8_t *rec = wp->rdf_index + idx * RDF_REC;
     uint32_t len = rd32(rec + 0x78), at = rd32(rec + 0x7c);
     uint8_t *buf = wp_alloc(len);
-    DWORD n;
-    if (!buf || SetFilePointer(wp->rdf, (LONG)at, NULL, FILE_BEGIN) != at ||
-        !ReadFile(wp->rdf, buf, len, &n, NULL) || n != len) {
+    uint32_t n;
+    if (!buf || plat_file_seek(wp->rdf, (int32_t)at, PLAT_SEEK_SET) != at ||
+        !plat_file_read(wp->rdf, buf, len, &n) || n != len) {
         wp_free(buf);
         return NULL;
     }
@@ -178,16 +178,16 @@ static uint8_t *rdf_read(WavePlay *wp, int idx, uint32_t *size)
 
 static uint8_t *file_read(const char *path, uint32_t *size)
 {
-    HANDLE f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    if (f == INVALID_HANDLE_VALUE)
+    PlatFile f = plat_file_open(path, PLAT_READ | PLAT_SHARE_READ, PLAT_OPEN_EXISTING);
+    if (f == NULL)
         return NULL;
-    DWORD len = GetFileSize(f, NULL), n;
-    uint8_t *buf = len != INVALID_FILE_SIZE ? wp_alloc(len) : NULL;
-    if (!buf || !ReadFile(f, buf, len, &n, NULL) || n != len) {
+    uint32_t len = plat_file_size(f), n;
+    uint8_t *buf = len != 0xffffffffu ? wp_alloc(len) : NULL;
+    if (!buf || !plat_file_read(f, buf, len, &n) || n != len) {
         wp_free(buf);
         buf = NULL;
     }
-    CloseHandle(f);
+    plat_file_close(f);
     *size = len;
     return buf;
 }
@@ -421,7 +421,7 @@ int __cdecl DSInitWavePlay(WavePlay *wp)
     if (wp->ds)
         return 1;
     wp->master_volume = 10000;
-    int n = (int)GetPrivateProfileIntA("Dominion", "SoundBuffers", 8, "dominion.ini");
+    int n = (int)plat_ini_int("Dominion", "SoundBuffers", 8, "dominion.ini");
     wp->n_channels = n < 8 ? 8 : n > MAX_CHANNELS ? MAX_CHANNELS : n;
     memset(wp->ch, 0, sizeof wp->ch);
     if (DirectSoundCreate(NULL, &wp->ds, NULL) != DS_OK ||
@@ -753,19 +753,19 @@ int __cdecl DSPlayWaveFile(WavePlay *wp, int slot, int volume, int pan, int loop
  * played by name (tests/game: compare the game logic's sounds with the original's) */
 static void wave_log(const char *name, int volume, int pan)
 {
-    static HANDLE log = INVALID_HANDLE_VALUE;
+    static PlatFile log = NULL;
     static int tried;
     char line[160];
     if (!tried) {
         char path[MAX_PATH];
         tried = 1;
-        if (GetEnvironmentVariableA("DOMINION_WAVE_LOG", path, sizeof path))
-            log = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
+        if (plat_getenv("DOMINION_WAVE_LOG", path, sizeof path))
+            log = plat_file_open(path, PLAT_WRITE | PLAT_SHARE_READ, PLAT_CREATE_ALWAYS);
     }
-    if (log == INVALID_HANDLE_VALUE)
+    if (log == NULL)
         return;
-    DWORD n = (DWORD)wsprintfA(line, "%s %d %d\r\n", name, volume, pan), done;
-    WriteFile(log, line, n, &done, NULL);
+    uint32_t n = (uint32_t)wsprintfA(line, "%s %d %d\r\n", name, volume, pan), done;
+    plat_file_write(log, line, n, &done);
 }
 
 int __cdecl rdfPlayWave(WavePlay *wp, const char *name, int volume, int pan, int loop, int msg,

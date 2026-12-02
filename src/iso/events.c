@@ -12,6 +12,7 @@
 #include "ailists.h"
 #include "unitorder.h"
 #include "crt.h"
+#include "platform.h"
 
 #define g_qsort crt_qsort
 #define g_strncmp crt_strncmp
@@ -53,18 +54,18 @@ static uint32_t run_after(uint32_t i)
 int __cdecl sdc_file_info(char *path, uint32_t *info)
 {
     uint8_t h[0x18];
-    HMMIO f = mmioOpenA(path, NULL, 0);
+    PlatMmio f = plat_mmio_open(path, 0);
     if (!f)
         return 0;
-    if (mmioRead(f, (HPSTR)h, 0x18) == 0x18 && !g_strncmp((const char *)h, S(0x10136398), 3)) {
-        mmioClose(f, 0);
+    if (plat_mmio_read(f, (HPSTR)h, 0x18) == 0x18 && !g_strncmp((const char *)h, S(0x10136398), 3)) {
+        plat_mmio_close(f);
         info[0] = h[6];
         info[1] = h[7];
         info[2] = P(uint32_t, h, 8) & 0xffff;
         info[3] = P(uint32_t, h, 8) >> 16;
         return 1;
     }
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     return 0;
 }
 
@@ -85,17 +86,17 @@ int __stdcall IsoGetSDCInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
     if (!I(int32_t, 0x148) && I(int, 0x175) && *(I(char *, 0x18f0) + index * 0x104)) {
         g_strcpy(name, I(char *, 0x18f0));
         g_strcat(path, name);
-        HMMIO f = mmioOpenA(path, NULL, 0);
+        PlatMmio f = plat_mmio_open(path, 0);
         if (!f) {
             rc = 0;
             DebugStr(S(0x1013639c), path);
         } else {
-            LONG got = mmioRead(f, (HPSTR)h, 0x18);
+            LONG got = plat_mmio_read(f, (HPSTR)h, 0x18);
             if (got != 0x18 || g_strncmp((const char *)h, S(0x101363b0), 3)) {
-                mmioClose(f, 0);
+                plat_mmio_close(f);
                 return -2;
             }
-            mmioClose(f, 0);
+            plat_mmio_close(f);
             rc = 1;
         }
     } else {
@@ -104,17 +105,17 @@ int __stdcall IsoGetSDCInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
         g_strcpy(name, I(char *, 0x18f0) + index * 0x104);
         g_strcat(path, name);
         memset(h, 0, 0x18);
-        HMMIO f = mmioOpenA(path, NULL, 0);
+        PlatMmio f = plat_mmio_open(path, 0);
         if (!f) {
             DebugStr(S(0x101363b4), path);
             return -5;
         }
-        LONG got = mmioRead(f, (HPSTR)h, 0x18);
+        LONG got = plat_mmio_read(f, (HPSTR)h, 0x18);
         if (got != 0x18 || g_strncmp((const char *)h, S(0x101363cc), 3)) {
-            mmioClose(f, 0);
+            plat_mmio_close(f);
             return -6;
         }
-        mmioClose(f, 0);
+        plat_mmio_close(f);
         rc = 1;
     }
     /* when the client lacks the file, h is whatever the stack held, as in the original */

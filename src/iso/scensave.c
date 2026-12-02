@@ -6,6 +6,7 @@
 #include "scensave.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define g_strcpy crt_strcpy
 #define g_strncpy crt_strncpy
@@ -24,11 +25,11 @@ typedef struct __attribute__((packed)) {
     uint8_t *grid;
 } Choke;
 
-static LONG here(HMMIO f) { return mmioSeek(f, 0, SEEK_CUR); }
+static LONG here(PlatMmio f) { return plat_mmio_seek(f, 0, SEEK_CUR); }
 
-static int32_t fail(HMMIO f, int32_t code)
+static int32_t fail(PlatMmio f, int32_t code)
 {
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     return code;
 }
 
@@ -59,7 +60,7 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
     for (int i = 0; i < 8; i++)
         race[i] = races[i];
     g_strcpy((char *)(g_iso + 0x1994), path);
-    HMMIO f = mmioOpenA((LPSTR)path, NULL, 0x11001);
+    PlatMmio f = plat_mmio_open((LPSTR)path, 0x11001);
     if (!f)
         return -0x6e;
     g_memset(h, 0, 0x80);
@@ -77,13 +78,13 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
     P(int16_t, h, 0x74) = 0;
     P(int16_t, h, 0x7a) = 0;
     P(int32_t, h, 0x76) = 0;
-    if (mmioWrite(f, (const char *)h, 0x80) != 0x80)
+    if (plat_mmio_write(f, (const char *)h, 0x80) != 0x80)
         return fail(f, -0x78);
     P(int16_t, h, 0x3c) = 0;
     P(uint32_t, h, 0x3e) = (uint32_t)P(uint16_t, h, 0x38) * P(uint16_t, h, 0x3a) * 4;
     P(LONG, h, 0x42) = here(f);
     P(uint32_t, h, 0x46) = P(uint32_t, h, 0x3e);
-    if (mmioWrite(f, I(const char *, 0x1904), P(LONG, h, 0x3e)) != P(LONG, h, 0x3e))
+    if (plat_mmio_write(f, I(const char *, 0x1904), P(LONG, h, 0x3e)) != P(LONG, h, 0x3e))
         return fail(f, -0x82);
     P(uint32_t, h, 0x7c) = table_sum(I(void *, 0x1904), P(uint32_t, h, 0x3e));
     P(int16_t, h, 0x4a) = 0;
@@ -95,7 +96,7 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
         for (int i = 0; i < 0x800; i++) {
             const char *o = I(const char *, 0x192c) + i * 0x12;
             if (*(const int32_t *)o > 0) {
-                if (mmioWrite(f, o, 0xc) != 0xc)
+                if (plat_mmio_write(f, o, 0xc) != 0xc)
                     return fail(f, -0x8c);
                 left -= 0xc;
             }
@@ -135,7 +136,7 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
                     }
                 }
             }
-            written = mmioWrite(f, (const char *)tiles, P(LONG, h, 0x5a));
+            written = plat_mmio_write(f, (const char *)tiles, P(LONG, h, 0x5a));
         }
         if (!I(int32_t *, 0x1974) || P(LONG, h, 0x5a) != written) {
             if (I(int32_t *, 0x1974)) {
@@ -168,24 +169,24 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
         P(int32_t, h, 0x68) = c->n_links * 0x2a + c->count * 0x46c + c->grid_size + 0xc;
         P(LONG, h, 0x6c) = here(f);
         P(int32_t, h, 0x70) = P(int32_t, h, 0x68);
-        if (mmioWrite(f, (const char *)&c->count, 4) != 4)
+        if (plat_mmio_write(f, (const char *)&c->count, 4) != 4)
             return fail(f, -0xaa);
         for (int32_t i = 0; i < c->count; i++)
-            if (mmioWrite(f, (const char *)c->points + i * 0x46c, 0x46c) != 0x46c)
+            if (plat_mmio_write(f, (const char *)c->points + i * 0x46c, 0x46c) != 0x46c)
                 return fail(f, -0xaa);
-        if (mmioWrite(f, (const char *)&c->n_links, 4) != 4)
+        if (plat_mmio_write(f, (const char *)&c->n_links, 4) != 4)
             return fail(f, -0xaa);
         for (int32_t i = 0; i < c->n_links; i++)
-            if (mmioWrite(f, (const char *)c->links + i * 0x2a, 0x2a) != 0x2a)
+            if (plat_mmio_write(f, (const char *)c->links + i * 0x2a, 0x2a) != 0x2a)
                 return fail(f, -0xaa);
-        if (mmioWrite(f, (const char *)&c->grid_w, 2) != 2 || mmioWrite(f, (const char *)&c->grid_h, 2) != 2 ||
-            mmioWrite(f, (const char *)c->grid, c->grid_size) != c->grid_size)
+        if (plat_mmio_write(f, (const char *)&c->grid_w, 2) != 2 || plat_mmio_write(f, (const char *)&c->grid_h, 2) != 2 ||
+            plat_mmio_write(f, (const char *)c->grid, c->grid_size) != c->grid_size)
             return fail(f, -0xaa);
     }
-    mmioSeek(f, 0, SEEK_SET);
-    if (mmioWrite(f, (const char *)h, 0x80) != 0x80)
+    plat_mmio_seek(f, 0, SEEK_SET);
+    if (plat_mmio_write(f, (const char *)h, 0x80) != 0x80)
         return fail(f, -0xbe);
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     if (!I(int32_t, 0x154))
         I(int32_t, 0x1b43) = units;
     return 0;

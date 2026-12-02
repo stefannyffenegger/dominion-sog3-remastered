@@ -46,6 +46,7 @@ void __cdecl sector_threats_log(void);
 void __stdcall IsoPrintSectorThreatsC(uint8_t *iso);
 int32_t __stdcall IsoGetTerrainTypeC(uint8_t *iso, int32_t sector);
 #include <windows.h>
-int32_t __cdecl ta_write(HMMIO f);
+#include "platform.h"
+int32_t __cdecl ta_write(PlatMmio f);
 
 #endif

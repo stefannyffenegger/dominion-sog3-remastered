@@ -6,12 +6,13 @@
 #include "mappath.h"
 #include "misc.h"
 #include "crt.h"
+#include "platform.h"
 
 #define g_strcpy crt_strcpy
 #define g_strcat crt_strcat
 #define g_strlen crt_strlen
 #define INI_STR(sec, key, def, out, n, file)                                                    \
-    GetPrivateProfileStringA((const char *)ORIG_PTR(sec), (const char *)ORIG_PTR(key),         \
+    plat_ini_string((const char *)ORIG_PTR(sec), (const char *)ORIG_PTR(key), \
                              (const char *)ORIG_PTR(def), out, n, (const char *)ORIG_PTR(file))
 
 /* 0x100480f7: dominion.ini's MapsDir with `name` after it, "\\" made "\". Unless `as_is`,
@@ -32,7 +33,7 @@ void __cdecl map_path(const char *name, char *out, int as_is)
         size_t n = g_strlen(path); /* the terminator moves too */
         for (size_t i = 0; i < n; i++)
             path[i] = path[i + 1];
-        GetCurrentDirectoryA(0x100, cwd);
+        plat_current_dir(cwd, 0x100);
         g_strcat(cwd, path);
         g_strcpy(out, cwd);
     } else {

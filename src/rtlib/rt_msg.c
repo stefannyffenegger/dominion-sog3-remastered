@@ -3,6 +3,7 @@
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_msg.h"
+#include "platform.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -106,15 +107,15 @@ void __cdecl load_progress(void)
 /* 0x100258e9: writes resource `id` to the file `path`; a failed write deletes it */
 U __stdcall res_extract_to_file(LPSTR path, U id)
 {
-    HMMIO h = mmioOpenA(path, NULL, MMIO_CREATE | MMIO_WRITE);
+    PlatMmio h = plat_mmio_open(path, PLAT_MMIO_CREATE | PLAT_MMIO_WRITE);
     if (!h)
         return 0;
     void *old = ResSetCallBack(RES, (void(__stdcall *)(void))(void *)load_progress, 0x2000);
     U r = (U)ResExtractFile(RES, id & 0xffff, h);
     ResSetCallBack(RES, (void(__stdcall *)(void))old, 0x2000);
-    mmioClose(h, 0);
+    plat_mmio_close(h);
     if (!r)
-        mmioOpenA(path, NULL, MMIO_DELETE);
+        plat_mmio_open(path, PLAT_MMIO_DELETE);
     return r;
 }
 

@@ -8,6 +8,7 @@
 #include "utils.h"
 #include <stdarg.h>
 #include <mmsystem.h>
+#include "platform.h"
 
 /* globals of the original */
 #define g_mem_used G(uint32_t, 0x10087420)       /* bytes allocated with winmalloc */
@@ -318,9 +319,9 @@ void __cdecl UtilsExitDebug(void)
 
 /* ---- paths ---- */
 
-HMMIO __stdcall FileExist(LPSTR path)
+PlatMmio __stdcall FileExist(LPSTR path)
 {
-    return mmioOpenA(path, NULL, MMIO_EXIST);
+    return plat_mmio_open(path, PLAT_MMIO_EXIST);
 }
 
 /* Splits path into folder (without the last backslash; a drive keeps its colon) and file */
@@ -364,7 +365,7 @@ void __stdcall MakeFullPath(char *out, char *dir, char *file)
     } else {
         lstrcpyA(out, file);
     }
-    mmioOpenA(out, NULL, MMIO_PARSE);
+    plat_mmio_open(out, PLAT_MMIO_PARSE);
 }
 
 char *__stdcall SkipPath(char *path)
@@ -406,7 +407,7 @@ uint32_t __cdecl utils_detect_processor(void)
 
 UINT __stdcall utils_ini_int(LPCSTR key, INT def)
 {
-    return GetPrivateProfileIntA("utils", key, def, "dominion.ini");
+    return plat_ini_int("utils", key, def, "dominion.ini");
 }
 
 uint32_t __cdecl UtilsInitLibrary(void)

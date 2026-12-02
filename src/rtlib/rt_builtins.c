@@ -122,14 +122,14 @@ static void new_scene(const char *name, uint8_t arg, uint8_t flag)
     cmd_new_scene(c);
 }
 
-static void reg_get_str(HKEY root, const char *path, int n, U argc)
+static void reg_get_str(PlatKey root, const char *path, int n, U argc)
 {
     U crypt = argc > (U)n ? popu() : 0;
     char *out = string_var(popu());
     char *name = pop_str(), *key = pop_str();
     if (!path)
         path = pop_str();
-    reg_get_string(root ? root : (HKEY)(uintptr_t)popu(), path, key, name, (LPBYTE)out, crypt);
+    reg_get_string(root ? root : (PlatKey)(uintptr_t)popu(), path, key, name, (LPBYTE)out, crypt);
 }
 
 void __stdcall builtin_call(U fn, U argc)
@@ -328,7 +328,7 @@ void __stdcall builtin_call(U fn, U argc)
         if (argc == 1) {
             char *s = pop_str();
             char root[4] = {s[0] == '"' ? s[1] : s[0], ':', '\\', 0};
-            ret((int32_t)GetDriveTypeA(root));
+            ret((int32_t)plat_drive_type(root));
         } else {
             ret((int32_t)RU(RT_DRIVE_TYPE));
         }
@@ -547,7 +547,7 @@ void __stdcall builtin_call(U fn, U argc)
         break;
     case 0x9d:
     case 0xf5:
-        reg_get_str(HKEY_LOCAL_MACHINE, REG_PATH, 3, argc);
+        reg_get_str(PLAT_HKEY_LOCAL_MACHINE, REG_PATH, 3, argc);
         break;
     case 0xf9:
         reg_get_str(NULL, NULL, 5, argc);
@@ -556,27 +556,27 @@ void __stdcall builtin_call(U fn, U argc)
         U crypt = argc > 3 ? popu() : 0;
         int32_t *out = pop_ptr();
         char *name = pop_str(), *key = pop_str();
-        reg_get_int(HKEY_LOCAL_MACHINE, REG_PATH, key, name, out, crypt);
+        reg_get_int(PLAT_HKEY_LOCAL_MACHINE, REG_PATH, key, name, out, crypt);
         break;
     }
     case 0xf8: {
         U crypt = argc > 5 ? popu() : 0;
         int32_t *out = pop_ptr();
         char *name = pop_str(), *key = pop_str(), *path = pop_str();
-        reg_get_int((HKEY)(uintptr_t)popu(), path, key, name, out, crypt);
+        reg_get_int((PlatKey)(uintptr_t)popu(), path, key, name, out, crypt);
         break;
     }
     case 0xe5:
     case 0xf7: {
         U crypt = argc > 3 ? popu() : 0;
         char *v = pop_str(), *name = pop_str(), *key = pop_str();
-        reg_set_string(HKEY_LOCAL_MACHINE, REG_PATH, key, name, (const BYTE *)v, crypt);
+        reg_set_string(PLAT_HKEY_LOCAL_MACHINE, REG_PATH, key, name, (const BYTE *)v, crypt);
         break;
     }
     case 0xfb: {
         U crypt = argc > 5 ? popu() : 0;
         char *v = pop_str(), *name = pop_str(), *key = pop_str(), *path = pop_str();
-        reg_set_string((HKEY)(uintptr_t)popu(), path, key, name, (const BYTE *)v, crypt);
+        reg_set_string((PlatKey)(uintptr_t)popu(), path, key, name, (const BYTE *)v, crypt);
         break;
     }
     case 0xf6: {
@@ -584,7 +584,7 @@ void __stdcall builtin_call(U fn, U argc)
         U del = argc > 3 ? popu() : 0;
         U v = popu();
         char *name = pop_str(), *key = pop_str();
-        reg_set_int(HKEY_LOCAL_MACHINE, REG_PATH, key, name, v, del, crypt);
+        reg_set_int(PLAT_HKEY_LOCAL_MACHINE, REG_PATH, key, name, v, del, crypt);
         break;
     }
     case 0xfa: {
@@ -592,7 +592,7 @@ void __stdcall builtin_call(U fn, U argc)
         U del = argc > 5 ? popu() : 0;
         U v = popu();
         char *name = pop_str(), *key = pop_str(), *path = pop_str();
-        reg_set_int((HKEY)(uintptr_t)popu(), path, key, name, v, del, crypt);
+        reg_set_int((PlatKey)(uintptr_t)popu(), path, key, name, v, del, crypt);
         break;
     }
     case 0xfe: {

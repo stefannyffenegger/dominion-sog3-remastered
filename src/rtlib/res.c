@@ -7,6 +7,7 @@
 #include "compress.h"
 #include "blit.h"
 #include "audio.h"
+#include "platform.h"
 
 /* ---- original engine functions we call (not rewritten yet) ---- */
 /* audio sounds are kept as 32-bit values */
@@ -29,35 +30,35 @@ static const char *const TYPE_NAMES[] = {
 
 /* ---- low-level file access ---- */
 
-int __stdcall res_read(HMMIO f, void *buf, int n)
+int __stdcall res_read(PlatMmio f, void *buf, int n)
 {
-    return mmioRead(f, buf, n) == n;
+    return plat_mmio_read(f, buf, n) == n;
 }
 
-int __stdcall res_seek(HMMIO f, LONG pos)
+int __stdcall res_seek(PlatMmio f, LONG pos)
 {
-    return mmioSeek(f, pos, SEEK_SET) == pos;
+    return plat_mmio_seek(f, pos, SEEK_SET) == pos;
 }
 
-LONG __stdcall res_tell(HMMIO f)
+LONG __stdcall res_tell(PlatMmio f)
 {
-    return mmioSeek(f, 0, SEEK_CUR);
+    return plat_mmio_seek(f, 0, SEEK_CUR);
 }
 
-int __stdcall res_write(HMMIO f, const void *buf, int n)
+int __stdcall res_write(PlatMmio f, const void *buf, int n)
 {
-    return mmioWrite(f, buf, n) == n;
+    return plat_mmio_write(f, buf, n) == n;
 }
 
 /* The file itself, or the same name in the engine's folder. */
-HMMIO __stdcall res_open(LPSTR path, DWORD flags)
+PlatMmio __stdcall res_open(LPSTR path, DWORD flags)
 {
     char dir[256], file[256], full[256];
     if (FileExist(path))
-        return mmioOpenA(path, NULL, flags | MMIO_ALLOCBUF);
+        return plat_mmio_open(path, flags | PLAT_MMIO_ALLOCBUF);
     GetPathAndFile(path, dir, file);
     MakeFullPath(full, g_res_dir, file);
-    return mmioOpenA(full, NULL, flags | MMIO_ALLOCBUF);
+    return plat_mmio_open(full, flags | PLAT_MMIO_ALLOCBUF);
 }
 
 ResEntry *__stdcall res_entry(ResFile *rf, uint32_t id)
@@ -74,7 +75,7 @@ void __stdcall res_notify(ResFile *rf, UINT msg)
 /* Reads n bytes, calling the file's callback every cb_every bytes (a loading screen
  * keeps itself alive this way). The callback may read from the same file, so the
  * position is restored afterwards. */
-int __stdcall res_read_chunked(ResFile *rf, HMMIO f, uint8_t *buf, int n)
+int __stdcall res_read_chunked(ResFile *rf, PlatMmio f, uint8_t *buf, int n)
 {
     while (n) {
         int k = n < rf->cb_every ? n : rf->cb_every;
@@ -96,7 +97,7 @@ int __stdcall res_read_chunked(ResFile *rf, HMMIO f, uint8_t *buf, int n)
     return 1;
 }
 
-static int read_data(ResFile *rf, HMMIO f, void *buf, int n)
+static int read_data(ResFile *rf, PlatMmio f, void *buf, int n)
 {
     if (rf->callback)
         return res_read_chunked(rf, f, buf, n);
@@ -106,7 +107,7 @@ static int read_data(ResFile *rf, HMMIO f, void *buf, int n)
 /* ---- opening ---- */
 
 /* An old (version 2) header is shorter: the fields from 0x134 on are moved up. */
-int __stdcall res_read_old_header(HMMIO f, ResHeader *h, uint32_t rest)
+int __stdcall res_read_old_header(PlatMmio f, ResHeader *h, uint32_t rest)
 {
     uint8_t old[0x58 + 0x1dc];
     uint8_t sum = 0;
@@ -128,7 +129,7 @@ int __stdcall res_read_old_header(HMMIO f, ResHeader *h, uint32_t rest)
     return sum == 0;
 }
 
-int __stdcall res_read_header(HMMIO f, ResHeader *h)
+int __stdcall res_read_header(PlatMmio f, ResHeader *h)
 {
     uint8_t first[0x58];
     uint16_t magic, size, version;
@@ -284,9 +285,9 @@ int __stdcall res_open_data_files(ResFile *rf, LPCSTR path)
     for (uint32_t i = 0; i < rf->n_index; i++) {
         ResEntry *e = res_entry(rf, i);
         if (e->type && e->type < RTYPE_MOVIE && !rf->data[e->file]) {
-            HMMIO f;
+            PlatMmio f;
             wsprintfA(dot, ".%03i", e->file);
-            f = res_open(name, MMIO_READ);
+            f = res_open(name, PLAT_MMIO_READ);
             if (!f)
                 return 0;
             rf->data[e->file] = f;
@@ -319,7 +320,7 @@ void __stdcall res_close_data_files(ResFile *rf)
 {
     for (int i = 0; i < RES_MAX_FILES; i++) {
         if (rf->data[i]) {
-            mmioClose(rf->data[i], 0);
+            plat_mmio_close(rf->data[i]);
             rf->data[i] = NULL;
             if (rf->cached[i])
                 res_uncache(rf, i);
@@ -337,7 +338,7 @@ int __stdcall ResCloseFile(ResFile *rf)
         res_write_header(rf);
     res_close_data_files(rf);
     if (rf->main)
-        mmioClose(rf->main, 0);
+        plat_mmio_close(rf->main);
     if (rf->unknown_29c)
         winfree(rf->unknown_29c);
     if (rf->entries)
@@ -388,7 +389,7 @@ uint8_t *__stdcall res_expand_bitmap(ResFile *rf, ResDib *src, uint32_t *size)
 
 /* A stored bitmap: a 0x18-byte record (width, height, flags, ...), then the packed
  * pixels. Returned as a ResDib; run-length coded sprites stay coded. */
-uint8_t *__stdcall res_load_bitmap(ResFile *rf, HMMIO f, uint32_t size, uint32_t *out_size)
+uint8_t *__stdcall res_load_bitmap(ResFile *rf, PlatMmio f, uint32_t size, uint32_t *out_size)
 {
     const uint32_t extra = 0xc;
     uint8_t *p = winmalloc(size + extra, 0);
@@ -428,7 +429,7 @@ uint8_t *__stdcall ResLoadResource(ResFile *rf, uint32_t id, uint32_t *size)
         return NULL;
     e = res_entry(rf, id);
     if (!RES_IN_MEMORY(e->type)) {
-        HMMIO f = rf->data[e->file];
+        PlatMmio f = rf->data[e->file];
         if (!res_seek(f, (LONG)e->offset))
             return NULL;
         rf->cb_unknown = 0;
@@ -466,7 +467,7 @@ uint8_t *__stdcall ResLoadResource(ResFile *rf, uint32_t id, uint32_t *size)
 int __stdcall ResReadResourceData(ResFile *rf, uint32_t id, void *buf, int size, int offset)
 {
     ResEntry *e;
-    HMMIO f;
+    PlatMmio f;
     if (!rf || id >= rf->n_index)
         return 0;
     e = res_entry(rf, id);
@@ -598,7 +599,7 @@ int __stdcall ResDeleteResource(ResFile *rf, uint32_t id)
 /* ---- extracting a file resource ---- */
 
 /* Packed data, unpacked with the bitmap decompressor */
-int __stdcall res_extract_packed(void *decomp, HMMIO in, HMMIO out, uint32_t packed, uint32_t size)
+int __stdcall res_extract_packed(void *decomp, PlatMmio in, PlatMmio out, uint32_t packed, uint32_t size)
 {
     uint8_t *src = winmalloc(packed, 0), *dst;
     int ok;
@@ -606,7 +607,7 @@ int __stdcall res_extract_packed(void *decomp, HMMIO in, HMMIO out, uint32_t pac
         return 0;
     dst = winmalloc(size, 0);
     ok = dst && res_read(in, src, (int)packed) && DecompressBitmapData(decomp, src, dst, size) &&
-         mmioWrite(out, (HPSTR)dst, (LONG)size) == (LONG)size;
+         plat_mmio_write(out, (HPSTR)dst, (LONG)size) == (LONG)size;
     if (dst)
         winfree(dst);
     winfree(src);
@@ -615,10 +616,10 @@ int __stdcall res_extract_packed(void *decomp, HMMIO in, HMMIO out, uint32_t pac
 
 /* A stored file (types 1-12): a 6-byte head (u32 unpacked size, u8 packed flag, u8),
  * then the data. Writes it to out. */
-int __stdcall ResExtractFile(ResFile *rf, uint32_t id, HMMIO out)
+int __stdcall ResExtractFile(ResFile *rf, uint32_t id, PlatMmio out)
 {
     ResEntry *e;
-    HMMIO f;
+    PlatMmio f;
     uint8_t head[6];
     uint32_t unpacked, left;
     LONG pos;
@@ -643,7 +644,7 @@ int __stdcall ResExtractFile(ResFile *rf, uint32_t id, HMMIO out)
         while (ok && (int32_t)left > 0) {
             uint32_t n = (int32_t)left > 63999 ? 64000 : left;
             ok = res_seek(f, pos) && res_read(f, buf, (int)n) &&
-                 mmioWrite(out, (HPSTR)buf, (LONG)n) == (LONG)n;
+                 plat_mmio_write(out, (HPSTR)buf, (LONG)n) == (LONG)n;
             if (ok) {
                 pos += (LONG)n;
                 left -= n;
@@ -852,9 +853,9 @@ int __stdcall res_write_header(ResFile *rf)
         sum += ((uint8_t *)&rf->header)[i];
     rf->header.checksum = (uint8_t)-sum;
     pos = res_tell(rf->main);
-    mmioSeek(rf->main, 0, SEEK_SET);
+    plat_mmio_seek(rf->main, 0, SEEK_SET);
     ok = res_write(rf->main, &rf->header, RES_HEADER_SIZE);
-    mmioSeek(rf->main, pos, SEEK_SET);
+    plat_mmio_seek(rf->main, pos, SEEK_SET);
     return ok;
 }
 
@@ -863,7 +864,7 @@ ResFile *__stdcall ResCreateFile(LPSTR path)
     ResFile *rf = LocalAlloc(LPTR, sizeof *rf);
     if (!rf)
         return NULL;
-    rf->main = mmioOpenA(path, NULL, MMIO_CREATE | MMIO_ALLOCBUF | MMIO_READWRITE);
+    rf->main = plat_mmio_open(path, PLAT_MMIO_CREATE | PLAT_MMIO_ALLOCBUF | PLAT_MMIO_READWRITE);
     if (!rf->main) {
         LocalFree(rf);
         return NULL;
@@ -991,7 +992,7 @@ void __stdcall res_stream_free(HLOCAL s)
 
 int __stdcall res_stream_read(ResStream *s, void *buf, int n)
 {
-    if (mmioSeek(s->file, (LONG)s->pos, SEEK_SET) != (LONG)s->pos || mmioRead(s->file, buf, n) != n)
+    if (plat_mmio_seek(s->file, (LONG)s->pos, SEEK_SET) != (LONG)s->pos || plat_mmio_read(s->file, buf, n) != n)
         return 0;
     s->pos += (uint32_t)n;
     return n;
@@ -1019,8 +1020,8 @@ ResStream *__stdcall res_stream_open(ResFile *rf, uint32_t id, void *head, int n
         return NULL;
     e = res_entry(rf, id);
     s->file = rf->data[e->file];
-    if (!s->file || mmioSeek(s->file, (LONG)e->offset, SEEK_SET) != (LONG)e->offset ||
-        mmioRead(s->file, head, n) != n)
+    if (!s->file || plat_mmio_seek(s->file, (LONG)e->offset, SEEK_SET) != (LONG)e->offset ||
+        plat_mmio_read(s->file, head, n) != n)
         return res_stream_close(s);
     s->pos = e->offset + (uint32_t)n;
     s->start = s->pos;
@@ -1088,7 +1089,7 @@ void *__stdcall ResInitLibrary(HMODULE module)
 
 void __stdcall res_mark_cached(LPCSTR path, int cached)
 {
-    WritePrivateProfileStringA(INI_SECTION, path, cached ? "delete" : NULL, INI);
+    plat_ini_write(INI_SECTION, path, cached ? "delete" : NULL, INI);
 }
 
 void __cdecl res_delete_cached_files(void)
@@ -1097,13 +1098,13 @@ void __cdecl res_delete_cached_files(void)
     DWORD left;
     if (!list)
         return;
-    left = GetPrivateProfileStringA(INI_SECTION, NULL, "", list, 65000, INI);
+    left = plat_ini_string(INI_SECTION, NULL, "", list, 65000, INI);
     p = list;
     while (left && *p) {
         int n;
         res_mark_cached(p, 0);
         if (FileExist(p))
-            mmioOpenA(p, NULL, MMIO_DELETE);
+            plat_mmio_open(p, PLAT_MMIO_DELETE);
         n = lstrlenA(p);
         left -= (DWORD)n;
         if (left)
@@ -1128,24 +1129,24 @@ void __stdcall res_uncache(ResFile *rf, int file)
         return;
     res_cache_path(rf, file, path);
     if (FileExist(path)) {
-        mmioOpenA(path, NULL, MMIO_DELETE);
+        plat_mmio_open(path, PLAT_MMIO_DELETE);
         rf->cached[file] = 0;
         res_mark_cached(path, 0);
     }
 }
 
-int __stdcall res_copy_file(ResFile *rf, HMMIO dst, HMMIO src)
+int __stdcall res_copy_file(ResFile *rf, PlatMmio dst, PlatMmio src)
 {
     uint8_t *buf = winmalloc(0xffff, 0);
     LONG left, pos = 0;
     if (!buf)
         return 0;
-    left = mmioSeek(src, 0, SEEK_END);
+    left = plat_mmio_seek(src, 0, SEEK_END);
     while (left) {
         LONG n = left > 0xfffe ? 0xffff : left;
-        mmioSeek(src, pos, SEEK_SET);
-        mmioSeek(dst, pos, SEEK_SET);
-        if (mmioRead(src, (HPSTR)buf, n) != n || mmioWrite(dst, (HPSTR)buf, n) != n)
+        plat_mmio_seek(src, pos, SEEK_SET);
+        plat_mmio_seek(dst, pos, SEEK_SET);
+        if (plat_mmio_read(src, (HPSTR)buf, n) != n || plat_mmio_write(dst, (HPSTR)buf, n) != n)
             break;
         pos += n;
         left -= n;
@@ -1162,23 +1163,23 @@ void __stdcall res_cache_file(ResFile *rf, int file, uint32_t unused)
 {
     (void)unused;
     char path[264];
-    HMMIO f;
+    PlatMmio f;
     if (!rf->data[file] || rf->cached[file])
         return;
     res_cache_path(rf, file, path);
     if (FileExist(path))
         return;
-    f = mmioOpenA(path, NULL, MMIO_CREATE | MMIO_ALLOCBUF | MMIO_READWRITE);
+    f = plat_mmio_open(path, PLAT_MMIO_CREATE | PLAT_MMIO_ALLOCBUF | PLAT_MMIO_READWRITE);
     if (!f)
         return;
     if (!res_copy_file(rf, f, rf->data[file])) {
-        mmioClose(f, 0);
-        mmioOpenA(path, NULL, MMIO_DELETE);
+        plat_mmio_close(f);
+        plat_mmio_open(path, PLAT_MMIO_DELETE);
         return;
     }
-    mmioClose(f, 0);
-    f = mmioOpenA(path, NULL, MMIO_ALLOCBUF);
-    mmioClose(rf->data[file], 0);
+    plat_mmio_close(f);
+    f = plat_mmio_open(path, PLAT_MMIO_ALLOCBUF);
+    plat_mmio_close(rf->data[file]);
     rf->data[file] = f;
     rf->cached[file] = 1;
     res_mark_cached(path, 1);
@@ -1192,10 +1193,10 @@ void __stdcall res_drop_cache(ResFile *rf, int file)
     res_cache_path(rf, file, path);
     if (!FileExist(path))
         return;
-    mmioClose(rf->data[file], 0);
-    mmioOpenA(path, NULL, MMIO_DELETE);
+    plat_mmio_close(rf->data[file]);
+    plat_mmio_open(path, PLAT_MMIO_DELETE);
     res_mark_cached(path, 0);
     wsprintfA(path, "%s.%03i", rf->base, file);
-    rf->data[file] = mmioOpenA(path, NULL, MMIO_ALLOCBUF);
+    rf->data[file] = plat_mmio_open(path, PLAT_MMIO_ALLOCBUF);
     rf->cached[file] = 0;
 }

@@ -34,7 +34,7 @@
 #include "crt.h"
 #include "platform.h"
 
-#define FILE_H I(HMMIO, 0xe028)
+#define FILE_H I(PlatMmio, 0xe028)
 #define BUF I(uint8_t *, 0xe024)
 #define MSG ((char *)(g_iso + 0xdea))
 #define S(a) ((const char *)ORIG_PTR(a))
@@ -78,7 +78,7 @@ int32_t __cdecl save_create(const char *name)
 {
     if (!save_slot_valid(name))
         return 0;
-    FILE_H = mmioOpenA((char *)name, 0, 0x1002);
+    FILE_H = plat_mmio_open((char *)name, 0x1002);
     if (!FILE_H) {
         DebugStr(S(0x10147604));
         return 0;
@@ -89,7 +89,7 @@ int32_t __cdecl save_open(const char *name)
 {
     if (!save_slot_valid(name))
         return 0;
-    FILE_H = mmioOpenA((char *)name, 0, 0);
+    FILE_H = plat_mmio_open((char *)name, 0);
     if (!FILE_H) {
         DebugStr(S(0x10147640));
         return 0;
@@ -102,7 +102,7 @@ int32_t __cdecl save_close(void)
 {
     int open = FILE_H != 0;
     if (open) {
-        mmioClose(FILE_H, 0);
+        plat_mmio_close(FILE_H);
         FILE_H = 0;
     }
     return open;
@@ -132,7 +132,7 @@ int32_t __cdecl save_chunk_write(const int32_t *chunk)
         DebugStr(S(0x10147678));
         return 0;
     }
-    G(int32_t, 0x101475dc) = mmioWrite(FILE_H, (char *)chunk, chunk[1]);
+    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)chunk, chunk[1]);
     if (chunk[1] != G(int32_t, 0x101475dc)) {
         DebugStr(S(0x10147694));
         return 0;
@@ -146,10 +146,10 @@ int32_t __cdecl save_chunk_write(const int32_t *chunk)
 int32_t __cdecl save_chunk_peek(int32_t *type)
 {
     int32_t head[2] = {0, 0};
-    LONG at = mmioSeek(FILE_H, 0, SEEK_CUR);
-    G(int32_t, 0x101475d8) = mmioRead(FILE_H, (HPSTR)head, 8);
+    LONG at = plat_mmio_seek(FILE_H, 0, SEEK_CUR);
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)head, 8);
     if (G(int32_t, 0x101475d8) == 8) {
-        mmioSeek(FILE_H, at, SEEK_SET);
+        plat_mmio_seek(FILE_H, at, SEEK_SET);
         *type = head[0];
         return head[1];
     }
@@ -180,7 +180,7 @@ int32_t __cdecl save_chunk_read(void)
         wsprintfA(MSG, S(0x10147750), size);
         return 0;
     }
-    G(int32_t, 0x101475d8) = mmioRead(FILE_H, (HPSTR)BUF, size);
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)BUF, size);
     if (size != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x10147770));
         wsprintfA(MSG, S(0x1014778c), type, size);
@@ -216,7 +216,7 @@ int32_t __cdecl save_write_walls(void)
         DebugStr(S(0x10147848));
         return 0;
     }
-    G(int32_t, 0x101475dc) = mmioWrite(FILE_H, (char *)I(uint8_t *, 0xe123), c[2]);
+    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)I(uint8_t *, 0xe123), c[2]);
     if (c[2] != G(int32_t, 0x101475dc)) {
         DebugStr(S(0x1014786c));
         return 0;
@@ -230,7 +230,7 @@ int32_t __cdecl save_read_walls(const uint8_t *chunk)
 {
     DebugStr(S(0x10147884));
     wsprintfA(MSG, S(0x101478a0));
-    G(int32_t, 0x101475d8) = mmioRead(FILE_H, (HPSTR)I(uint8_t *, 0xe123), P(int32_t, chunk, 8));
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)I(uint8_t *, 0xe123), P(int32_t, chunk, 8));
     if (P(int32_t, chunk, 8) != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x101478bc));
         return 0;
@@ -296,7 +296,7 @@ int32_t __cdecl save_write_sdl(void)
         DebugStr(S(0x10148d00));
         return 0;
     }
-    G(int32_t, 0x101475dc) = mmioWrite(FILE_H, (char *)I(uint8_t *, 0xc2e5), (LONG)len);
+    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)I(uint8_t *, 0xc2e5), (LONG)len);
     if ((int32_t)len != G(int32_t, 0x101475dc)) {
         DebugStr(S(0x10148d20));
         return 0;
@@ -324,7 +324,7 @@ int32_t __cdecl save_read_sdl(const uint8_t *chunk)
         winfree(I(uint8_t *, 0xc2e5));
     I(uint8_t *, 0xc2e5) = winmalloc((uint32_t)len, 1);
     I(int16_t, 0xc2e9) = (int16_t)n;
-    G(int32_t, 0x101475d8) = mmioRead(FILE_H, (HPSTR)I(uint8_t *, 0xc2e5), len);
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)I(uint8_t *, 0xc2e5), len);
     if (len != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x10148dc4));
         return 0;
@@ -363,10 +363,10 @@ int32_t __cdecl save_write_ai(void)
         DebugStr(S(0x10148b64));
         return 0;
     }
-    LONG from = mmioSeek(FILE_H, 0, SEEK_END);
+    LONG from = plat_mmio_seek(FILE_H, 0, SEEK_END);
     if (!ai_command(0xd, FILE_H))
         return 0;
-    DebugStr(S(0x10148ba8), mmioSeek(FILE_H, 0, SEEK_END) - from);
+    DebugStr(S(0x10148ba8), plat_mmio_seek(FILE_H, 0, SEEK_END) - from);
     return 1;
 }
 
@@ -394,7 +394,7 @@ static int32_t write_blob(int32_t type, const void *data, int32_t len, uint32_t 
         DebugStr(S(bad_head));
         return 0;
     }
-    G(int32_t, 0x101475dc) = mmioWrite(FILE_H, (char *)data, len);
+    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)data, len);
     if (len != G(int32_t, 0x101475dc)) {
         DebugStr(S(bad_data));
         return 0;
@@ -422,7 +422,7 @@ int32_t __cdecl save_read_sectors(const uint8_t *chunk)
         return 0;
     }
     char *buf = winmalloc((uint32_t)len, 1);
-    G(int32_t, 0x101475d8) = mmioRead(FILE_H, buf, len);
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, buf, len);
     if (len != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x10148b04));
         return 0; /* (the original keeps the buffer) */
@@ -447,7 +447,7 @@ static int32_t read_blob_to(uint8_t **slot, int32_t len, int32_t want, uint32_t 
     if (*slot)
         winfree(*slot);
     *slot = winmalloc((uint32_t)len, 1);
-    G(int32_t, 0x101475d8) = mmioRead(FILE_H, (HPSTR)*slot, len);
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)*slot, len);
     int ok = len == G(int32_t, 0x101475d8);
     if (ok)
         DebugStr(S(done), G(int32_t, 0x101475d8));
@@ -502,9 +502,9 @@ int32_t __cdecl save_read_map(const uint8_t *chunk)
     I(uint8_t *, 0x1904) = winmalloc((uint32_t)n, 1);
     if (!I(uint8_t *, 0x1904))
         return 0;
-    G(int32_t, 0x101475d8) = mmioRead(FILE_H, (HPSTR)I(uint8_t *, 0x1904), n);
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)I(uint8_t *, 0x1904), n);
     if (len / 2 == n)
-        mmioSeek(FILE_H, n, SEEK_CUR);
+        plat_mmio_seek(FILE_H, n, SEEK_CUR);
     if (G(int32_t, 0x101475d8) != n) {
         DebugStr(S(0x101484b8));
         return 0;
@@ -541,7 +541,7 @@ int32_t __cdecl save_read_selection(const uint8_t *chunk)
     if (I(uint8_t *, 0x1938))
         winfree(I(uint8_t *, 0x1938));
     I(uint8_t *, 0x1938) = winmalloc((uint32_t)len, 1);
-    G(int32_t, 0x101475d8) = mmioRead(FILE_H, (HPSTR)I(uint8_t *, 0x1938), len);
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)I(uint8_t *, 0x1938), len);
     if (len != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x10148764));
         return 0;
@@ -716,7 +716,7 @@ int32_t __cdecl save_write_apc_list(int32_t id)
         DebugStr(S(0x10147c88));
         return 0;
     }
-    G(int32_t, 0x101475dc) = mmioWrite(FILE_H, (char *)P(uint8_t *, u, 0x173), c[4]);
+    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)P(uint8_t *, u, 0x173), c[4]);
     if (c[4] != G(int32_t, 0x101475dc)) {
         DebugStr(S(0x10147cb0));
         return 0;
@@ -742,7 +742,7 @@ int32_t __cdecl save_write_hover(int32_t id)
         DebugStr(S(0x10147d5c));
         return 0;
     }
-    G(int32_t, 0x101475dc) = mmioWrite(FILE_H, (char *)P(uint8_t *, u, 0x39d), 0x124);
+    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)P(uint8_t *, u, 0x39d), 0x124);
     if (G(int32_t, 0x101475dc) != 0x124) {
         DebugStr(S(0x10147d7c));
         return 0;
@@ -783,7 +783,7 @@ int32_t __cdecl save_read_apc_list(const uint8_t *chunk)
         return 0;
     }
     P(uint8_t, u, 0x153) = chunk[0xc];
-    G(int32_t, 0x101475d8) = mmioRead(FILE_H, (HPSTR)P(uint8_t *, u, 0x173), P(int32_t, chunk, 0x10));
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)P(uint8_t *, u, 0x173), P(int32_t, chunk, 0x10));
     if (P(int32_t, chunk, 0x10) != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x10148034), id);
         return 0;
@@ -809,7 +809,7 @@ int32_t __cdecl save_read_hover(const uint8_t *chunk)
         return 0;
     }
     uint32_t *h = P(uint32_t *, u, 0x39d), a = h[0], b = h[1];
-    G(int32_t, 0x101475d8) = mmioRead(FILE_H, (HPSTR)h, P(int32_t, chunk, 0xc));
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)h, P(int32_t, chunk, 0xc));
     if (P(int32_t, chunk, 0xc) != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x10148120), id);
         return 0;
@@ -1316,7 +1316,7 @@ void __cdecl IsoQuickSaveGameC(uint8_t *iso, int32_t autosave)
         status_text(S(0x10148fe0), 6000);
     }
     if (!named) {
-        GetPrivateProfileStringA(S(0x1014902c), S(0x10149020), S(0x1014901c), path, 0x104, S(0x1014900c));
+        plat_ini_string(S(0x1014902c), S(0x10149020), S(0x1014901c), path, 0x104, S(0x1014900c));
         orig_strcat(path, S(0x10149038));
         path_unescape(path);
     }

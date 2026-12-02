@@ -18,7 +18,7 @@
 #define begin_thread crt_beginthreadex
 #define send_first_turn ((uint32_t(__cdecl *)(void))(void *)&net_send_first_turn)
 #define INI_INT(sec, key, def, file) \
-    GetPrivateProfileIntA((const char *)ORIG_PTR(sec), (const char *)ORIG_PTR(key), def, (const char *)ORIG_PTR(file))
+    plat_ini_int((const char *)ORIG_PTR(sec), (const char *)ORIG_PTR(key), def, (const char *)ORIG_PTR(file))
 #define READY I(int32_t, 0x1b17)
 #define MSG_PLAYER_READY 0xc48
 

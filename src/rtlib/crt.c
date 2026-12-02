@@ -105,7 +105,7 @@ int crt_scan_hex(const char *s, uint32_t *out, int n)
 char *crt_getdcwd(int drive, char *buf, int n)
 {
     (void)drive;
-    return GetCurrentDirectoryA((DWORD)n, buf) ? buf : NULL;
+    return plat_current_dir(buf, (DWORD)n) ? buf : NULL;
 }
 
 /* A failed assertion of the engine's debug build. The original's debug C library

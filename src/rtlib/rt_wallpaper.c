@@ -7,6 +7,7 @@
 #include "crt.h"
 #include "rt.h"
 #include "rt_wallpaper.h"
+#include "platform.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -38,7 +39,7 @@ void __stdcall capture_name(char *out, char *name, U unused, U n)
 {
     (void)unused;
     char dir[0x100], file[0x100], def[0x100];
-    GetCurrentDirectoryA(0x100, dir);
+    plat_current_dir(dir, 0x100);
     if (!name) {
         LoadStringA(g_module, 0xc9, def, 0x100);
         def[4] = 0;
@@ -96,7 +97,7 @@ void __stdcall wallpaper_name(char *out, U unused)
 {
     (void)unused;
     char dir[0x100], file[0x100], name[0x100];
-    GetWindowsDirectoryA(dir, 0x100);
+    plat_windows_dir(dir, 0x100);
     LoadStringA(g_module, 0xc9, name, 0x100);
     name[4] = 0;
     for (uint16_t n = 0;;) {
@@ -110,7 +111,7 @@ void __stdcall wallpaper_name(char *out, U unused)
         wsprintfA(file, "%s%04i", name, n);
         lstrcatA(file, ".bmp");
         MakeFullPath(out, dir, file);
-        if (!mmioOpenA(out, NULL, MMIO_EXIST))
+        if (!plat_mmio_open(out, PLAT_MMIO_EXIST))
             return;
     }
 }

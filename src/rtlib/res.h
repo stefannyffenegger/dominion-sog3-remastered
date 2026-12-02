@@ -14,6 +14,7 @@
 #include <stdint.h>
 #include <windows.h>
 #include <mmsystem.h>
+#include "platform.h"
 
 #define RES_MAGIC 0x4c37
 #define RES_VERSION 0x102
@@ -82,8 +83,8 @@ typedef struct ResHeader {           /* at the start of the main file */
 } ResHeader;
 
 typedef struct ResFile {
-    HMMIO main;                      /* 0x000 */
-    HMMIO data[RES_MAX_FILES];       /* 0x004 */
+    PlatMmio main;                      /* 0x000 */
+    PlatMmio data[RES_MAX_FILES];       /* 0x004 */
     HWND notify;                     /* 0x194 gets message 0x590 when a bitmap can't be expanded */
     void(__stdcall *callback)(void); /* 0x198 called while reading big resources */
     ResEntry *index[11];             /* 0x19c blocks of RES_BLOCK entries */
@@ -131,7 +132,7 @@ typedef struct ResDib {
 
 /* A reader the audio code can pull a MIDI or wave resource from */
 typedef struct ResStream {
-    HMMIO file;
+    PlatMmio file;
     uint32_t pos;
     uint32_t start;
 } ResStream;
@@ -150,7 +151,7 @@ uint32_t __stdcall ResDynamicResource(ResFile *rf, uint8_t type, uint32_t data);
 int __stdcall ResDeleteResource(ResFile *rf, uint32_t id);
 uint8_t *__stdcall ResExpandBitmapDib(ResFile *rf, ResDib *dib);
 uint8_t *__stdcall ResExpandBitmapRec(ResFile *rf, uint32_t *rec, uint8_t *bits);
-int __stdcall ResExtractFile(ResFile *rf, uint32_t id, HMMIO out);
+int __stdcall ResExtractFile(ResFile *rf, uint32_t id, PlatMmio out);
 uint32_t __stdcall ResGetTitle(ResFile *rf, void *out, uint32_t size);
 uint32_t __stdcall ResCountResources(ResFile *rf, uint32_t *n_static);
 uint32_t __stdcall ResCountStrings(ResFile *rf);
@@ -193,29 +194,29 @@ void *__stdcall ResInitLibrary(HMODULE module);
 ResEntry *__stdcall res_entry(ResFile *rf, uint32_t id);
 uint8_t *__stdcall res_expand_bitmap(ResFile *rf, ResDib *src, uint32_t *size);
 void __stdcall res_notify(ResFile *rf, UINT msg);
-LONG __stdcall res_tell(HMMIO f);
+LONG __stdcall res_tell(PlatMmio f);
 void __stdcall res_close_data_files(ResFile *rf);
 void __stdcall res_reset_sprite(uint32_t *s);
-int __stdcall res_extract_packed(void *decomp, HMMIO in, HMMIO out, uint32_t packed, uint32_t size);
-int __stdcall res_read(HMMIO f, void *buf, int n);
-int __stdcall res_seek(HMMIO f, LONG pos);
-uint8_t *__stdcall res_load_bitmap(ResFile *rf, HMMIO f, uint32_t size, uint32_t *out_size);
-int __stdcall res_read_chunked(ResFile *rf, HMMIO f, uint8_t *buf, int n);
+int __stdcall res_extract_packed(void *decomp, PlatMmio in, PlatMmio out, uint32_t packed, uint32_t size);
+int __stdcall res_read(PlatMmio f, void *buf, int n);
+int __stdcall res_seek(PlatMmio f, LONG pos);
+uint8_t *__stdcall res_load_bitmap(ResFile *rf, PlatMmio f, uint32_t size, uint32_t *out_size);
+int __stdcall res_read_chunked(ResFile *rf, PlatMmio f, uint8_t *buf, int n);
 int __stdcall res_load_entries(ResFile *rf);
 int __stdcall res_load_index(ResFile *rf);
 int __stdcall res_load_variables(ResFile *rf);
 int __stdcall res_load_scripts(ResFile *rf);
 int __stdcall res_load_const_strings(ResFile *rf);
 int __stdcall res_load_names(ResFile *rf);
-HMMIO __stdcall res_open(LPSTR path, DWORD flags);
+PlatMmio __stdcall res_open(LPSTR path, DWORD flags);
 int __stdcall res_open_data_files(ResFile *rf, LPCSTR path);
-int __stdcall res_read_header(HMMIO f, ResHeader *h);
-int __stdcall res_read_old_header(HMMIO f, ResHeader *h, uint32_t rest);
+int __stdcall res_read_header(PlatMmio f, ResHeader *h);
+int __stdcall res_read_old_header(PlatMmio f, ResHeader *h, uint32_t rest);
 uint32_t __stdcall res_get_entry_id(ResFile *rf);
 uint32_t __stdcall res_get_offset(ResFile *rf, uint32_t id);
 int __stdcall res_is_dynamic(ResFile *rf, uint32_t id);
 int __stdcall res_write_header(ResFile *rf);
-int __stdcall res_write(HMMIO f, const void *buf, int n);
+int __stdcall res_write(PlatMmio f, const void *buf, int n);
 void __stdcall res_stream_free(HLOCAL s);
 int __stdcall res_stream_read(ResStream *s, void *buf, int n);
 uint32_t __stdcall res_stream_rewind(ResStream *s);
@@ -226,7 +227,7 @@ void __stdcall res_mark_cached(LPCSTR path, int cached);
 void __stdcall res_uncache(ResFile *rf, int file);
 void __stdcall res_cache_path(ResFile *rf, int file, char *out);
 void __stdcall res_cache_file(ResFile *rf, int file, uint32_t unused);
-int __stdcall res_copy_file(ResFile *rf, HMMIO dst, HMMIO src);
+int __stdcall res_copy_file(ResFile *rf, PlatMmio dst, PlatMmio src);
 void __stdcall res_drop_cache(ResFile *rf, int file);
 
 /* res_batch.c: loading many bitmaps at once, run-length expansion */

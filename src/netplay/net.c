@@ -344,7 +344,7 @@ static uint32_t parse_ip(const char *s)
 
 static uint16_t ini_port(void)
 {
-    UINT p = GetPrivateProfileIntA("Dominion", "NetPort", NET_DEFAULT_PORT, "Dominion.ini");
+    UINT p = plat_ini_int("Dominion", "NetPort", NET_DEFAULT_PORT, "Dominion.ini");
     return (uint16_t)(p ? p : NET_DEFAULT_PORT);
 }
 
@@ -1157,7 +1157,7 @@ int net_join_session(const NetSessionInfo *s, const char *password)
         return NET_ERR;
     net_close();
     {
-        UINT pp = GetPrivateProfileIntA("Dominion", "NetPeerPort", 0, "Dominion.ini");
+        UINT pp = plat_ini_int("Dominion", "NetPeerPort", 0, "Dominion.ini");
         N.listen_s = listen_on((uint16_t)pp, &N.listen_port);
     }
     if (N.listen_s == INVALID_SOCKET)

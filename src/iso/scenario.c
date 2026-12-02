@@ -17,6 +17,7 @@
 #include "ringinit.h"
 #include "unitlists.h"
 #include "crt.h"
+#include "platform.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define choke_link_fix ((void(__cdecl *)(void *))(void *)&path_slots_walk)
@@ -70,19 +71,19 @@ static void points_clear_links(Choke *c, int from)
         }
 }
 
-static int fail(HMMIO f, int rc)
+static int fail(PlatMmio f, int rc)
 {
     map_free();
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     return rc;
 }
 
 /* the points of a version 3 file: 0x36c bytes each, the cells as 6-byte entries */
-static void read_points_v3(HMMIO f, Choke *c)
+static void read_points_v3(PlatMmio f, Choke *c)
 {
     uint8_t r[0x36c];
     for (int i = 0; i < c->count; i++) {
-        mmioRead(f, (HPSTR)r, 0x36c);
+        plat_mmio_read(f, (HPSTR)r, 0x36c);
         uint8_t *p = POINT(c, i);
         memcpy(p, r, 0x18);
         P(int16_t, p, 0x18) = P(int16_t, r, 0x18);
@@ -105,12 +106,12 @@ static void read_points_v3(HMMIO f, Choke *c)
 }
 
 /* versions 3-5: the choke points, their links and their grid; 0 or -0x50 */
-static int read_choke(HMMIO f, int version)
+static int read_choke(PlatMmio f, int version)
 {
     if (!I(void *, 0xe113))
         path_table_init();
     Choke *c = I(Choke *, 0xe113);
-    mmioRead(f, (HPSTR)&c->count, 4);
+    plat_mmio_read(f, (HPSTR)&c->count, 4);
     c->cap = c->count + 0x14;
     c->points = winmalloc((SIZE_T)(c->cap * 0x46c), 0);
     if (!c->points)
@@ -121,12 +122,12 @@ static int read_choke(HMMIO f, int version)
         read_points_v3(f, c);
     } else {
         for (int i = 0; i < c->count; i++) {
-            mmioRead(f, (HPSTR)POINT(c, i), 0x46c);
+            plat_mmio_read(f, (HPSTR)POINT(c, i), 0x46c);
             point_fix(POINT(c, i));
         }
     }
     points_clear_links(c, c->count);
-    mmioRead(f, (HPSTR)&c->n_links, 4);
+    plat_mmio_read(f, (HPSTR)&c->n_links, 4);
     c->links = winmalloc((SIZE_T)(c->n_links * 0x2a), 0);
     if (!c->links)
         return -0x50;
@@ -137,10 +138,10 @@ static int read_choke(HMMIO f, int version)
     for (int i = 0; i < c->n_links; i++) {
         uint8_t *l = c->links + i * 0x2a;
         if (version == 5) {
-            mmioRead(f, (HPSTR)l, 0x2a);
+            plat_mmio_read(f, (HPSTR)l, 0x2a);
         } else { /* a count and 10 points */
             int16_t r[11];
-            mmioRead(f, (HPSTR)r, 0x16);
+            plat_mmio_read(f, (HPSTR)r, 0x16);
             P(int16_t, l, 0) = r[0];
             for (int k = 0; k < 10; k++)
                 P(int16_t, l, 2 + k * 2) = r[1 + k];
@@ -152,14 +153,14 @@ static int read_choke(HMMIO f, int version)
             l[k + 1] = -1;
         choke_link_fix(l);
     }
-    mmioRead(f, (HPSTR)&c->grid_w, 2);
-    mmioRead(f, (HPSTR)&c->grid_h, 2);
+    plat_mmio_read(f, (HPSTR)&c->grid_w, 2);
+    plat_mmio_read(f, (HPSTR)&c->grid_h, 2);
     c->grid_size = c->grid_w * c->grid_h;
     c->grid = winmalloc((SIZE_T)c->grid_size, 0);
     if (!c->grid)
         return -0x50;
     memset(c->grid, 0, (size_t)c->grid_size);
-    mmioRead(f, (HPSTR)c->grid, c->grid_size);
+    plat_mmio_read(f, (HPSTR)c->grid, c->grid_size);
     move_buffer_alloc();
     for (int i = 0; i < c->count; i++)
         sector_check(POINT(c, i));
@@ -231,14 +232,14 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
     memset(h, 0, 0x80);
     lstrcpyA((char *)(g_iso + 0x1994), name);
     wsprintfA(path, (const char *)ORIG_PTR(0x10131318), g_iso + 0xc1e1, g_iso + 0x1994);
-    HMMIO f = mmioOpenA(path, NULL, 0);
+    PlatMmio f = plat_mmio_open(path, 0);
     if (!f)
         return -0x32;
-    LONG got = mmioRead(f, (HPSTR)h, 0x80);
+    LONG got = plat_mmio_read(f, (HPSTR)h, 0x80);
     g_strcmp((const char *)h, (const char *)ORIG_PTR(0x10131360)); /* a .wxm (unused) */
     if (got != 0x80 || (g_strcmp((const char *)h, (const char *)ORIG_PTR(0x10131364)) &&
                         g_strcmp((const char *)h, (const char *)ORIG_PTR(0x10131368)))) {
-        mmioClose(f, 0);
+        plat_mmio_close(f);
         return -0x3c;
     }
     DebugStr((const char *)ORIG_PTR(0x101313ac), h[4], h[5]);
@@ -254,15 +255,15 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
     uint32_t w = P(uint16_t, h, 0x3a), ht = P(uint16_t, h, 0x38);
     int rc = IsoCreateMap(iso, w, ht, h[0x2e], 0, 0, 0, 0, 0);
     if (rc < 0) {
-        mmioClose(f, 0);
+        plat_mmio_close(f);
         return rc;
     }
-    mmioSeek(f, P(LONG, h, 0x42), SEEK_SET);
-    got = mmioRead(f, I(HPSTR, ISO_MAP), (LONG)(ht * w * 4));
+    plat_mmio_seek(f, P(LONG, h, 0x42), SEEK_SET);
+    got = plat_mmio_read(f, I(HPSTR, ISO_MAP), (LONG)(ht * w * 4));
     if (ht * w * 4 != (uint32_t)got) {
         memset(g_iso + 0x1994, 0, 0x104);
         map_free();
-        mmioClose(f, 0);
+        plat_mmio_close(f);
         return -0x46;
     }
     DebugStr((const char *)ORIG_PTR(0x101313c0), got);
@@ -277,13 +278,13 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
     } else {
         I(void *, 0x1974) = winmalloc(P(uint32_t, h, 0x5a), 1);
         if (I(void *, 0x1974)) {
-            mmioSeek(f, P(LONG, h, 0x5e), SEEK_SET);
-            got = mmioRead(f, I(HPSTR, 0x1974), P(LONG, h, 0x5a));
+            plat_mmio_seek(f, P(LONG, h, 0x5e), SEEK_SET);
+            got = plat_mmio_read(f, I(HPSTR, 0x1974), P(LONG, h, 0x5a));
         }
         if (!I(void *, 0x1974) || P(LONG, h, 0x5a) != got ||
             !tilelib_load(lib, I(void *, 0x1974), P(int32_t, h, 0x76), hi | P(uint16_t, h, 0x74), 0)) {
             forget_scenario();
-            mmioClose(f, 0);
+            plat_mmio_close(f);
             return -0x5a;
         }
         if (I(void *, 0x1974)) {
@@ -296,21 +297,21 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
     if (!rc) {
         tilelib_free();
         forget_scenario();
-        mmioClose(f, 0);
+        plat_mmio_close(f);
         return -0x104;
     }
     if (P(uint32_t, h, HDR_OBJ_SIZE)) {
         uint8_t *buf = winmalloc(P(uint32_t, h, HDR_OBJ_SIZE), 1);
         if (buf) {
-            mmioSeek(f, P(LONG, h, HDR_OBJ_AT), SEEK_SET);
-            got = mmioRead(f, (HPSTR)buf, P(LONG, h, HDR_OBJ_SIZE));
+            plat_mmio_seek(f, P(LONG, h, HDR_OBJ_AT), SEEK_SET);
+            got = plat_mmio_read(f, (HPSTR)buf, P(LONG, h, HDR_OBJ_SIZE));
         }
         if (!buf || P(LONG, h, HDR_OBJ_SIZE) != got) {
             memset(g_iso + 0x1994, 0, 0x104);
             if (buf)
                 winfree(buf);
             map_free();
-            mmioClose(f, 0);
+            plat_mmio_close(f);
             return -0x50;
         }
         if (h[5] <= 5)
@@ -321,12 +322,12 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
         view_to_player_start(I(int32_t, ISO_LOCAL_PLAYER));
     DebugStr((const char *)ORIG_PTR(0x101313ec), P(int32_t, h, HDR_UNIT_SIZE));
     if (P(uint32_t, h, HDR_UNIT_SIZE)) {
-        mmioSeek(f, P(LONG, h, HDR_UNIT_AT), SEEK_SET);
+        plat_mmio_seek(f, P(LONG, h, HDR_UNIT_AT), SEEK_SET);
         if (h[5] >= 3 && h[5] <= 5 && read_choke(f, h[5]) < 0)
             return fail(f, -0x50);
     }
     occ_new();
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     int32_t cells = I(int32_t, ISO_MAP_H) * I(int32_t, ISO_MAP_W);
     for (int i = 0; i < cells; i++)
         I(uint32_t *, ISO_MAP)[i] &= 0xff00ffff;

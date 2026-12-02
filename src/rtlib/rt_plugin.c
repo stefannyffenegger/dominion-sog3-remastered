@@ -14,6 +14,7 @@
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_plugin.h"
+#include "platform.h"
 
 #define RT_EXTERN_TABLE 0x324f  /* 8 bytes per extern function: 0 if its name starts with '_', address */
 #define RT_PLUGINS 0x325b
@@ -221,7 +222,7 @@ uint32_t __cdecl plugins_load(void)
         /* (ours, for tests) the reference runs, DOMINION_ISO_ORIGINAL set, run the original
          * game logic inside the test-only shell, ISO_shell.r32, when it is there */
         char keep[8];
-        if (!lstrcmpiA(name, "ISO") && GetEnvironmentVariableA("DOMINION_ISO_ORIGINAL", keep, sizeof keep)) {
+        if (!lstrcmpiA(name, "ISO") && plat_getenv("DOMINION_ISO_ORIGINAL", keep, sizeof keep)) {
             MakeFullPath(path, (char *)(g_rt + RT_GAME_DIR), "ISO_shell.r32");
             if (FileExist(path))
                 lstrcpyA(file, "ISO_shell.r32");

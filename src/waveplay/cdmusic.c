@@ -31,7 +31,7 @@ typedef struct Music {
     int paused;
     int msg;   /* message to send when the track ends */
     volatile int32_t ended;
-    HANDLE file;
+    PlatFile file;
     uint32_t data_left;
     IDirectSoundBuffer *buf;
     uint32_t buf_size, write_pos, last_play, block;
@@ -66,57 +66,57 @@ typedef struct WavInfo {
     uint32_t data_size;
 } WavInfo;
 
-static HANDLE track_open(int track, WavInfo *wi)
+static PlatFile track_open(int track, WavInfo *wi)
 {
     static const char *const patterns[] = {"%s%s\\track%02d.wav", "%s%s\\track%02d.cdda.wav"};
     char path[MAX_PATH];
-    HANDLE f = INVALID_HANDLE_VALUE;
-    for (int i = 0; i < 2 && f == INVALID_HANDLE_VALUE; i++) {
+    PlatFile f = NULL;
+    for (int i = 0; i < 2 && f == NULL; i++) {
         wsprintfA(path, patterns[i], music.base, music.disc, track);
-        f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+        f = plat_file_open(path, PLAT_READ | PLAT_SHARE_READ, PLAT_OPEN_EXISTING);
     }
-    if (f == INVALID_HANDLE_VALUE)
+    if (f == NULL)
         return NULL;
 
     uint8_t hdr[12];
-    DWORD n;
+    uint32_t n;
     int have_fmt = 0;
-    if (!ReadFile(f, hdr, 12, &n, NULL) || n != 12 || memcmp(hdr, "RIFF", 4) || memcmp(hdr + 8, "WAVE", 4))
+    if (!plat_file_read(f, hdr, 12, &n) || n != 12 || memcmp(hdr, "RIFF", 4) || memcmp(hdr + 8, "WAVE", 4))
         goto fail;
     for (;;) {
         uint8_t ck[8];
-        if (!ReadFile(f, ck, 8, &n, NULL) || n != 8)
+        if (!plat_file_read(f, ck, 8, &n) || n != 8)
             goto fail;
         uint32_t size = ck[4] | ck[5] << 8 | ck[6] << 16 | (uint32_t)ck[7] << 24;
         if (!memcmp(ck, "fmt ", 4)) {
             uint8_t fm[16];
-            if (size < 16 || !ReadFile(f, fm, 16, &n, NULL) || n != 16)
+            if (size < 16 || !plat_file_read(f, fm, 16, &n) || n != 16)
                 goto fail;
             memset(&wi->fmt, 0, sizeof wi->fmt);
             memcpy(&wi->fmt, fm, 16);
             have_fmt = 1;
-            SetFilePointer(f, (size - 16 + 1) & ~1u, NULL, FILE_CURRENT);
+            plat_file_seek(f, (size - 16 + 1) & ~1u, PLAT_SEEK_CUR);
         } else if (!memcmp(ck, "data", 4)) {
             if (!have_fmt || wi->fmt.wFormatTag != WAVE_FORMAT_PCM || !wi->fmt.nBlockAlign)
                 goto fail;
             wi->data_size = size - size % wi->fmt.nBlockAlign;
             return f;
         } else {
-            SetFilePointer(f, (size + 1) & ~1u, NULL, FILE_CURRENT);
+            plat_file_seek(f, (size + 1) & ~1u, PLAT_SEEK_CUR);
         }
     }
 fail:
-    CloseHandle(f);
+    plat_file_close(f);
     return NULL;
 }
 
 static uint32_t track_length_ms(int track)
 {
     WavInfo wi;
-    HANDLE f = track_open(track, &wi);
+    PlatFile f = track_open(track, &wi);
     if (!f)
         return 0;
-    CloseHandle(f);
+    plat_file_close(f);
     return (uint32_t)((uint64_t)wi.data_size * 1000 / wi.fmt.nAvgBytesPerSec);
 }
 
@@ -130,7 +130,7 @@ static void stream_close(void)
         music.buf = NULL;
     }
     if (music.file) {
-        CloseHandle(music.file);
+        plat_file_close(music.file);
         music.file = NULL;
     }
     music.track = 0;
@@ -147,9 +147,9 @@ static void stream_write(uint32_t n)
     for (int i = 0; i < 2; i++) {
         if (!p[i])
             continue;
-        DWORD got = 0;
+        uint32_t got = 0;
         uint32_t want = len[i] < music.data_left ? len[i] : music.data_left;
-        if (want && ReadFile(music.file, p[i], want, &got, NULL)) {
+        if (want && plat_file_read(music.file, p[i], want, &got)) {
             music.data_left -= got;
             music.written_real += got;
         }
@@ -185,11 +185,11 @@ static void stream_pump(void)
 static int stream_open(int track)
 {
     WavInfo wi;
-    HANDLE f = track_open(track, &wi);
+    PlatFile f = track_open(track, &wi);
     if (!f)
         return 0;
     if (!music.wp || !music.wp->ds) {
-        CloseHandle(f);
+        plat_file_close(f);
         return 0;
     }
     DSBUFFERDESC desc = {0};
@@ -202,7 +202,7 @@ static int stream_open(int track)
     desc.lpwfxFormat = &wi.fmt;
     if (IDirectSound_CreateSoundBuffer(music.wp->ds, &desc, &music.buf, NULL) != DS_OK) {
         music.buf = NULL;
-        CloseHandle(f);
+        plat_file_close(f);
         return 0;
     }
     music.file = f;

@@ -34,15 +34,15 @@
 
 /* the radar's move order: player, x, y, 2, 10, 0, flag */
 
-static HANDLE g_log = INVALID_HANDLE_VALUE;
+static PlatFile g_log;
 static int g_log_units, g_orders;
 static uint32_t g_units_from, g_units_to = 0xffffffff;
 static uint32_t g_last_tick = 0xffffffff;
 
 static void out(const char *text)
 {
-    DWORD n;
-    WriteFile(g_log, text, (DWORD)lstrlenA(text), &n, NULL);
+    uint32_t n;
+    plat_file_write(g_log, text, (uint32_t)lstrlenA(text), &n);
 }
 
 static uint32_t fnv(uint32_t h, const void *p, int n)
@@ -180,7 +180,7 @@ static void give_base_orders(void)
         base_note("upgrade", plant, 0);
         break;
     case 600: /* with DOMINION_ISO_STATELOG_SAVE=<file>: what the save screen's button calls */
-        if (GetEnvironmentVariableA("DOMINION_ISO_STATELOG_SAVE", save_name, sizeof save_name)) {
+        if (plat_getenv("DOMINION_ISO_STATELOG_SAVE", save_name, sizeof save_name)) {
             int ok = save_game(save_name, 0);
             save_close();
             base_note("save", ok, 0);
@@ -304,12 +304,12 @@ void statelog_install(void)
 {
     char path[MAX_PATH], units[32] = "";
     clock_install();
-    if (!GetEnvironmentVariableA("DOMINION_ISO_STATELOG", path, sizeof path))
+    if (!plat_getenv("DOMINION_ISO_STATELOG", path, sizeof path))
         return;
-    g_log = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
-    if (g_log == INVALID_HANDLE_VALUE)
+    g_log = plat_file_open(path, PLAT_WRITE | PLAT_SHARE_READ, PLAT_CREATE_ALWAYS);
+    if (!g_log)
         return;
-    GetEnvironmentVariableA("DOMINION_ISO_STATELOG_UNITS", units, sizeof units);
+    plat_getenv("DOMINION_ISO_STATELOG_UNITS", units, sizeof units);
     g_log_units = units[0] != 0;
     if (units[0] && (units[0] != '1' || units[1])) { /* a tick range "from-to" */
         char *p = units;
@@ -323,7 +323,7 @@ void statelog_install(void)
         }
     }
     units[0] = 0;
-    GetEnvironmentVariableA("DOMINION_ISO_STATELOG_ORDERS", units, sizeof units);
+    plat_getenv("DOMINION_ISO_STATELOG_ORDERS", units, sizeof units);
     g_orders = units[0] == '1' ? 1 : units[0] == '2' ? 2 : units[0] == '5' ? 5 : units[0] == '6' ? 6 : units[0] == '7' ? 7 : 0;
     statelog_tick = tick_stub;
     if (g_iso_native)
@@ -433,7 +433,7 @@ static void clock_original_frames(void)
 static void clock_install(void)
 {
     char v[16] = "";
-    if (!GetEnvironmentVariableA("DOMINION_ISO_STATELOG_CLOCK", v, sizeof v))
+    if (!plat_getenv("DOMINION_ISO_STATELOG_CLOCK", v, sizeof v))
         return;
     for (char *p = v; *p >= '0' && *p <= '9'; p++)
         g_clock_step = g_clock_step * 10 + (uint32_t)(*p - '0');

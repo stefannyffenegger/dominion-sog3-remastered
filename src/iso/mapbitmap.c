@@ -4,6 +4,7 @@
 #include "loop.h"
 #include "status.h"
 #include "mapbitmap.h"
+#include "platform.h"
 
 #define MSG ((char *)(g_iso + 0xdea))
 
@@ -37,15 +38,15 @@ int32_t __cdecl bitmap_save(HBITMAP bm, HDC dc)
         return 0;
     }
     char name[256];
-    HANDLE f = INVALID_HANDLE_VALUE;
-    for (int32_t n = 0; f == INVALID_HANDLE_VALUE; n++) {
+    PlatFile f = NULL;
+    for (int32_t n = 0; f == NULL; n++) {
         wsprintfA(name, (const char *)ORIG_PTR(0x1015b750), n);
-        f = CreateFileA(name, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+        f = plat_file_open(name, PLAT_WRITE, PLAT_CREATE_NEW);
     }
-    DWORD done;
-    WriteFile(f, head, 0xe, &done, NULL);
-    WriteFile(f, bmi, size, &done, NULL);
-    CloseHandle(f);
+    uint32_t done;
+    plat_file_write(f, head, 0xe, &done);
+    plat_file_write(f, bmi, size, &done);
+    plat_file_close(f);
     return 1; /* (the original never frees the buffer) */
 }
 

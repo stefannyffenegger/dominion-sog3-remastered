@@ -4,6 +4,7 @@
 #include "iso_core.h"
 #include "tables.h"
 #include "crt.h"
+#include "platform.h"
 
 /* the original's C library */
 #define orig_access crt_access
@@ -93,21 +94,21 @@ int32_t __stdcall IsoLoadExternalTable(uint8_t *iso, uint32_t res, uint32_t file
         rows = t[0xb];
         cols = t[0xc];
     }
-    HMMIO f = mmioOpenA((LPSTR)RtGetString(I(void *, 0x180e), file), NULL, 0);
+    PlatMmio f = plat_mmio_open((LPSTR)RtGetString(I(void *, 0x180e), file), 0);
     if (!f)
         return 0;
     char line[0x400], clean[0x400];
     LONG pos = 0;
     for (int32_t row = 0; row < layers * rows;) {
         char *p = line, *q = clean;
-        mmioSeek(f, pos, SEEK_SET);
-        if (mmioRead(f, line, 0x400) < 1) {
-            mmioClose(f, 0);
+        plat_mmio_seek(f, pos, SEEK_SET);
+        if (plat_mmio_read(f, line, 0x400) < 1) {
+            plat_mmio_close(f);
             return 0;
         }
         char *cr = orig_strchr(line, '\r');
         if (!cr) {
-            mmioClose(f, 0);
+            plat_mmio_close(f);
             return 0;
         }
         *cr = 0;
@@ -128,7 +129,7 @@ int32_t __stdcall IsoLoadExternalTable(uint8_t *iso, uint32_t res, uint32_t file
         char *tok = orig_strtok(clean, (const char *)ORIG_PTR(0x1013d770));
         for (int32_t c = 0; c < cols; c++) {
             if (!tok) {
-                mmioClose(f, 0);
+                plat_mmio_close(f);
                 return 0;
             }
             if (!orig_isalpha(*tok))
@@ -138,7 +139,7 @@ int32_t __stdcall IsoLoadExternalTable(uint8_t *iso, uint32_t res, uint32_t file
         }
         row++;
     }
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     return 1;
 }
 

@@ -7,6 +7,7 @@
 #include "utils.h"
 #include "audio.h"
 #include "audio_int.h"
+#include "platform.h"
 
 #define MIDI_MAX 20
 #define WAVE_MAX 100
@@ -246,7 +247,7 @@ void *__stdcall file_source_close(FileSource *s)
         if (s->data)
             winfree(s->data);
         if (s->f)
-            mmioClose(s->f, 0);
+            plat_mmio_close(s->f);
         LocalFree(s);
     }
     return NULL;
@@ -259,7 +260,7 @@ void __stdcall file_source_close_cb(FileSource *s) { file_source_close(s); }
 uint32_t __stdcall file_source_read(FileSource *s, void *buf, uint32_t n)
 {
     if (!s->in_memory)
-        return (uint32_t)mmioRead(s->f, buf, (LONG)n);
+        return (uint32_t)plat_mmio_read(s->f, buf, (LONG)n);
     CopyHugeBytes(buf, s->data + s->pos, n);
     s->pos += n;
     return n;
@@ -269,7 +270,7 @@ uint32_t __stdcall file_source_read(FileSource *s, void *buf, uint32_t n)
 int __stdcall file_source_rewind(FileSource *s)
 {
     if (!s->in_memory)
-        return mmioSeek(s->f, (LONG)s->pos, SEEK_SET) == (LONG)s->pos;
+        return plat_mmio_seek(s->f, (LONG)s->pos, SEEK_SET) == (LONG)s->pos;
     s->pos = 0;
     return 1;
 }
@@ -280,17 +281,17 @@ FileSource *__stdcall file_source_open(LPSTR path)
     FileSource *s = LocalAlloc(LMEM_ZEROINIT, sizeof *s);
     if (!s)
         return NULL;
-    s->f = mmioOpenA(path, NULL, 0);
+    s->f = plat_mmio_open(path, 0);
     if (!s->f)
         s = file_source_close(s);
     return s;
 }
 
 /* 0x10042220 */
-LONG __stdcall mmio_size(HMMIO f)
+LONG __stdcall mmio_size(PlatMmio f)
 {
-    LONG at = mmioSeek(f, 0, SEEK_CUR), end = mmioSeek(f, 0, SEEK_END);
-    mmioSeek(f, at, SEEK_SET);
+    LONG at = plat_mmio_seek(f, 0, SEEK_CUR), end = plat_mmio_seek(f, 0, SEEK_END);
+    plat_mmio_seek(f, at, SEEK_SET);
     return end;
 }
 
@@ -306,8 +307,8 @@ uint8_t *__stdcall midi_create_from_file(uint8_t *a, LPSTR path, uint32_t unused
     uint8_t *raw = winmalloc(size, 0);
     if (!raw)
         return file_source_close(fs);
-    mmioRead(fs->f, (HPSTR)raw, (LONG)size);
-    mmioClose(fs->f, 0);
+    plat_mmio_read(fs->f, (HPSTR)raw, (LONG)size);
+    plat_mmio_close(fs->f);
     fs->f = NULL;
     uint32_t info[2] = {0, 0};
     fs->data = (uint8_t *)AudioPrepareMidiData(raw, size, info);

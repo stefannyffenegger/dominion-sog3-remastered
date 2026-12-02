@@ -11,6 +11,7 @@
 #include "rendezvous.h"
 #include "dlist.h"
 #include "crt.h"
+#include "platform.h"
 
 /* the list library (0x100c9cf0-0x100ca30a), not rewritten yet */
 #define list_new ((void *(__cdecl *)(void))(void *)&dlist_new)
@@ -752,12 +753,12 @@ int32_t __stdcall IsoGetTerrainTypeC(uint8_t *iso, int32_t sector)
     return -1;
 }
 
-static void put_line(HMMIO f, const char *line) { mmioWrite(f, line, (LONG)g_strlen(line)); }
+static void put_line(PlatMmio f, const char *line) { plat_mmio_write(f, line, (LONG)g_strlen(line)); }
 
 /* 0x1004ad6c: runs the analysis and writes its results into the scenario description
  * being saved: each AOA (direction, line, crossed, open ends) with its sectors, then the
  * key terrains (sector, type, value). 1 */
-int32_t __cdecl ta_write(HMMIO f)
+int32_t __cdecl ta_write(PlatMmio f)
 {
     char line[256];
     DebugStr((const char *)ORIG_PTR(0x1013a404), I(uint16_t, 0xc2fd));

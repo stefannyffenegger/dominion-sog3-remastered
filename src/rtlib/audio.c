@@ -15,12 +15,12 @@
 
 UINT __stdcall audio_ini_int(LPCSTR key, INT def)
 {
-    return GetPrivateProfileIntA("audio", key, def, "dominion.ini");
+    return plat_ini_int("audio", key, def, "dominion.ini");
 }
 
 void __stdcall audio_ini_write(LPCSTR key, LPCSTR value)
 {
-    WritePrivateProfileStringA("audio", key, value, "dominion.ini");
+    plat_ini_write("audio", key, value, "dominion.ini");
 }
 
 void __stdcall audio_ini_write_int(LPCSTR key, uint32_t value)

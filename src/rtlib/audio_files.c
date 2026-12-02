@@ -7,46 +7,47 @@
 #include "compress.h"
 #include "audio.h"
 #include "audio_int.h"
+#include "platform.h"
 
-#define FOURCC_WAVE mmioFOURCC('W', 'A', 'V', 'E')
-#define FOURCC_WAV7 mmioFOURCC('W', 'A', 'V', '7')
+#define FOURCC_WAVE PLAT_FOURCC('W', 'A', 'V', 'E')
+#define FOURCC_WAV7 PLAT_FOURCC('W', 'A', 'V', '7')
 
 static ImaState g_ima; /* 0x100887d0 */
 
 /* 0x100424b0: enters the RIFF chunk; a WAV7 file is marked packed */
 int __stdcall wave_file_riff(FileSource *fs)
 {
-    MMCKINFO ck;
-    ck.fccType = 0;
-    if (mmioDescend(fs->f, &ck, NULL, MMIO_FINDRIFF))
+    PlatChunk ck;
+    ck.type = 0;
+    if (plat_mmio_descend(fs->f, &ck, NULL, PLAT_MMIO_FINDRIFF))
         return 0;
-    if (ck.fccType == FOURCC_WAV7)
+    if (ck.type == FOURCC_WAV7)
         fs->packed = 1;
-    else if (ck.fccType != FOURCC_WAVE)
+    else if (ck.type != FOURCC_WAVE)
         return 0;
     return 1;
 }
 
 /* 0x100423e8: reads the 16-byte PCM format chunk */
-int __stdcall wave_file_format(HMMIO f, WAVEFORMAT *fmt)
+int __stdcall wave_file_format(PlatMmio f, WAVEFORMAT *fmt)
 {
-    MMCKINFO ck;
-    ck.ckid = mmioFOURCC('f', 'm', 't', ' ');
-    if (mmioDescend(f, &ck, NULL, MMIO_FINDCHUNK) || ck.cksize != 0x10 ||
-        (DWORD)mmioRead(f, (HPSTR)fmt, 0x10) != ck.cksize || fmt->wFormatTag != WAVE_FORMAT_PCM)
+    PlatChunk ck;
+    ck.id = PLAT_FOURCC('f', 'm', 't', ' ');
+    if (plat_mmio_descend(f, &ck, NULL, PLAT_MMIO_FINDCHUNK) || ck.size != 0x10 ||
+        (DWORD)plat_mmio_read(f, (HPSTR)fmt, 0x10) != ck.size || fmt->wFormatTag != WAVE_FORMAT_PCM)
         return 0;
-    mmioAscend(f, &ck, 0);
+    plat_mmio_ascend(f, &ck);
     return 1;
 }
 
 /* 0x10042470: enters the data chunk; its size, 0 for none */
-DWORD __stdcall wave_file_data(HMMIO f)
+DWORD __stdcall wave_file_data(PlatMmio f)
 {
-    MMCKINFO ck;
-    ck.ckid = mmioFOURCC('d', 'a', 't', 'a');
-    if (mmioDescend(f, &ck, NULL, MMIO_FINDCHUNK))
-        ck.cksize = 0;
-    return ck.cksize;
+    PlatChunk ck;
+    ck.id = PLAT_FOURCC('d', 'a', 't', 'a');
+    if (plat_mmio_descend(f, &ck, NULL, PLAT_MMIO_FINDCHUNK))
+        ck.size = 0;
+    return ck.size;
 }
 
 /* 0x10042335: info for AudioCreateWave (length +0, packed +6, format +0x10) */
@@ -60,9 +61,9 @@ int __stdcall wave_file_info(FileSource *fs, uint8_t *info)
     if (fs->packed) {
         info[6] = 1;
         F(DWORD, info, 0) -= 10;
-        mmioSeek(fs->f, 10, SEEK_CUR);
+        plat_mmio_seek(fs->f, 10, SEEK_CUR);
     }
-    fs->pos = (uint32_t)mmioSeek(fs->f, 0, SEEK_CUR);
+    fs->pos = (uint32_t)plat_mmio_seek(fs->f, 0, SEEK_CUR);
     return 1;
 }
 
@@ -91,7 +92,7 @@ uint8_t *__stdcall AudioCreateWaveFileSound(uint8_t *a, LPSTR path, uint8_t flag
 }
 
 /* 0x100426f4: unpacks a WAV7 data chunk into 16-bit samples */
-int __stdcall wave_file_unpack(HMMIO f, int16_t *out, const uint8_t *fmt)
+int __stdcall wave_file_unpack(PlatMmio f, int16_t *out, const uint8_t *fmt)
 {
     uint8_t *buf = winmalloc(0x2004, 0);
     if (!buf)
@@ -102,7 +103,7 @@ int __stdcall wave_file_unpack(HMMIO f, int16_t *out, const uint8_t *fmt)
     int ok = 1;
     for (int32_t left = F(int32_t, fmt, 0x10), n; left; left -= n) {
         n = left > 0x2003 ? 0x2004 : left;
-        ok = mmioRead(f, (HPSTR)buf, n) == n;
+        ok = plat_mmio_read(f, (HPSTR)buf, n) == n;
         if (!ok)
             break;
         ima2pcm(&g_ima, out, buf, (uint32_t)n, stereo);
@@ -114,7 +115,7 @@ int __stdcall wave_file_unpack(HMMIO f, int16_t *out, const uint8_t *fmt)
 
 /* 0x10042598: reads the format and the whole data; out: the format, the stored size
  * (+0x10), the size in memory (+0x14) */
-uint8_t *__stdcall wave_file_read(HMMIO f, int packed, uint8_t *out)
+uint8_t *__stdcall wave_file_read(PlatMmio f, int packed, uint8_t *out)
 {
     if (!wave_file_format(f, (WAVEFORMAT *)out))
         return NULL;
@@ -123,14 +124,14 @@ uint8_t *__stdcall wave_file_read(HMMIO f, int packed, uint8_t *out)
         return NULL;
     F(DWORD, out, 0x14) = F(DWORD, out, 0x10);
     if (packed) {
-        if (F(DWORD, out, 0x10) < 10 || mmioSeek(f, 10, SEEK_CUR) == -1)
+        if (F(DWORD, out, 0x10) < 10 || plat_mmio_seek(f, 10, SEEK_CUR) == -1)
             return NULL;
         F(DWORD, out, 0x10) -= 10;
         F(DWORD, out, 0x14) <<= F(int16_t, out, 0xe) == 16 ? 2 : 1;
     }
     uint8_t *data = winmalloc(F(DWORD, out, 0x14), 0); /* original: not checked */
     int ok = packed ? wave_file_unpack(f, (int16_t *)data, out)
-                    : mmioRead(f, (HPSTR)data, F(LONG, out, 0x14)) == F(LONG, out, 0x14);
+                    : plat_mmio_read(f, (HPSTR)data, F(LONG, out, 0x14)) == F(LONG, out, 0x14);
     if (!ok)
         data = winfree(data);
     return data;
@@ -150,11 +151,11 @@ uint8_t *__stdcall wave_file_load(LPSTR path, uint8_t *out)
 /* 0x10042a7d: CompressWave's output */
 int __stdcall wave_file_write_cb(uint32_t f, void *buf, uint32_t n)
 {
-    return (uint32_t)mmioWrite((HMMIO)(uintptr_t)f, buf, (LONG)n) == n;
+    return (uint32_t)plat_mmio_write((PlatMmio)(uintptr_t)f, buf, (LONG)n) == n;
 }
 
 /* 0x10042a18 */
-int __stdcall wave_file_write_packed(HMMIO f, const int16_t *data, uint32_t n, const uint8_t *fmt)
+int __stdcall wave_file_write_packed(PlatMmio f, const int16_t *data, uint32_t n, const uint8_t *fmt)
 {
     struct WavePacker *p = CompressWaveInit(F(int16_t, fmt, 2), n, wave_file_write_cb, (uint32_t)(uintptr_t)f, 1);
     if (!p)
@@ -168,28 +169,28 @@ int __stdcall wave_file_write_packed(HMMIO f, const int16_t *data, uint32_t n, c
  * deleted */
 int __stdcall wave_file_save(LPSTR path, const uint8_t *fmt, const int16_t *data, uint32_t size, int pack)
 {
-    HMMIO f = mmioOpenA(path, NULL, MMIO_CREATE | MMIO_WRITE);
+    PlatMmio f = plat_mmio_open(path, PLAT_MMIO_CREATE | PLAT_MMIO_WRITE);
     if (!f)
         return 0;
     if (F(int16_t, fmt, 0xe) != 16)
         pack = 0;
-    MMCKINFO riff, fmtck, datack;
-    riff.fccType = pack ? FOURCC_WAV7 : FOURCC_WAVE;
-    fmtck.ckid = mmioFOURCC('f', 'm', 't', ' ');
-    fmtck.cksize = 0x10;
-    datack.ckid = mmioFOURCC('d', 'a', 't', 'a');
-    datack.cksize = size;
-    if (!mmioCreateChunk(f, &riff, MMIO_CREATERIFF) && !mmioCreateChunk(f, &fmtck, 0) &&
-        mmioWrite(f, (const char *)fmt, 0x10) == 0x10 && !mmioAscend(f, &fmtck, 0) &&
-        !mmioCreateChunk(f, &datack, 0)) {
+    PlatChunk riff, fmtck, datack;
+    riff.type = pack ? FOURCC_WAV7 : FOURCC_WAVE;
+    fmtck.id = PLAT_FOURCC('f', 'm', 't', ' ');
+    fmtck.size = 0x10;
+    datack.id = PLAT_FOURCC('d', 'a', 't', 'a');
+    datack.size = size;
+    if (!plat_mmio_create_chunk(f, &riff, PLAT_MMIO_CREATERIFF) && !plat_mmio_create_chunk(f, &fmtck, 0) &&
+        plat_mmio_write(f, (const char *)fmt, 0x10) == 0x10 && !plat_mmio_ascend(f, &fmtck) &&
+        !plat_mmio_create_chunk(f, &datack, 0)) {
         int failed = pack ? !wave_file_write_packed(f, data, size, fmt)
-                          : (uint32_t)mmioWrite(f, (const char *)data, (LONG)size) != size;
-        if (!failed && !mmioAscend(f, &datack, 0) && !mmioAscend(f, &riff, 0)) {
-            mmioClose(f, 0);
+                          : (uint32_t)plat_mmio_write(f, (const char *)data, (LONG)size) != size;
+        if (!failed && !plat_mmio_ascend(f, &datack) && !plat_mmio_ascend(f, &riff)) {
+            plat_mmio_close(f);
             return 1;
         }
     }
-    mmioClose(f, 0);
-    mmioOpenA(path, NULL, MMIO_DELETE);
+    plat_mmio_close(f);
+    plat_mmio_open(path, PLAT_MMIO_DELETE);
     return 0;
 }

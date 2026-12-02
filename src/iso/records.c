@@ -3,6 +3,7 @@
  * and a unit's category for the interface. */
 #include "iso_core.h"
 #include "records.h"
+#include "platform.h"
 
 #define RECORDS G(uint8_t *, 0x1017bb08)
 #define RECORD(i) (RECORDS + (i) * 0x4c)
@@ -25,10 +26,10 @@ int __cdecl records_init(void)
 }
 
 /* 0x100164be */
-int __cdecl records_load(HMMIO f) { return mmioRead(f, (HPSTR)RECORDS, RECORDS_SIZE) > 0; }
+int __cdecl records_load(PlatMmio f) { return plat_mmio_read(f, (HPSTR)RECORDS, RECORDS_SIZE) > 0; }
 
 /* 0x100164f7 */
-int __cdecl records_save(HMMIO f) { return mmioWrite(f, (const char *)RECORDS, RECORDS_SIZE) != 0; }
+int __cdecl records_save(PlatMmio f) { return plat_mmio_write(f, (const char *)RECORDS, RECORDS_SIZE) != 0; }
 
 /* 0x10016530 */
 void __cdecl records_free(void)

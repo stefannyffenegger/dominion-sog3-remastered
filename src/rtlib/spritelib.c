@@ -233,13 +233,13 @@ uint8_t *__stdcall SpriteInitLibrary(HWND hwnd, HDC dc, int depth)
     H(uint32_t, HSL_HEAD) = H(uint32_t, HSL_TAIL) = H(uint32_t, HSL_CURRENT) = 0;
     H(uint32_t, HSL_COUNT) = 0;
     H(uint32_t, HSL_ANIMATED) = 0;
-    g_allow_triple = GetPrivateProfileIntA("DirectDraw", "AllowTripleBuffer", 1, "dominion.ini");
-    g_no_blt_wait = GetPrivateProfileIntA("DirectDraw", "NoWaitForIFBlit", 0, "dominion.ini");
-    g_flip_late = GetPrivateProfileIntA("DirectDraw", "WaitForFlip", 0, "dominion.ini");
-    g_wait_drawing = GetPrivateProfileIntA("DirectDraw", "WaitIfStillDrawing", 0, "dominion.ini");
+    g_allow_triple = plat_ini_int("DirectDraw", "AllowTripleBuffer", 1, "dominion.ini");
+    g_no_blt_wait = plat_ini_int("DirectDraw", "NoWaitForIFBlit", 0, "dominion.ini");
+    g_flip_late = plat_ini_int("DirectDraw", "WaitForFlip", 0, "dominion.ini");
+    g_wait_drawing = plat_ini_int("DirectDraw", "WaitIfStillDrawing", 0, "dominion.ini");
     H(uint32_t, HSL_QUALITY_B74) = 1;
     H(uint32_t, HSL_B78) = 0;
-    H(uint32_t, HSL_SAFE_MODE) = GetPrivateProfileIntA("dominion", "SafeModeSwitch", 0, "dominion.ini");
+    H(uint32_t, HSL_SAFE_MODE) = plat_ini_int("dominion", "SafeModeSwitch", 0, "dominion.ini");
     H(uint32_t, HSL_B80) = 0;
     H(uint32_t, HSL_B84) = 0;
     H(uint32_t, HSL_PAINTING) = 0;

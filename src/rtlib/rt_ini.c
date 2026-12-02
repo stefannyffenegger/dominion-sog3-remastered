@@ -65,12 +65,12 @@ void __stdcall cmd_stop_wave(uint32_t id, int32_t *params)
 /* 0x1001ac20, 0x1001ac46 */
 void __stdcall ini_delete_key(LPCSTR file, LPCSTR section, LPCSTR key)
 {
-    WritePrivateProfileStringA(section, key, NULL, file);
+    plat_ini_write(section, key, NULL, file);
 }
 
 void __stdcall ini_delete_section(LPCSTR file, LPCSTR section)
 {
-    WritePrivateProfileStringA(section, NULL, NULL, file);
+    plat_ini_write(section, NULL, NULL, file);
 }
 
 static LPCSTR section_name(uint32_t id)
@@ -85,7 +85,7 @@ void __stdcall cmd_ini_delete_section(const uint8_t *c)
 {
     LPCSTR s = section_name(P(uint32_t, c, 2));
     if (s)
-        WritePrivateProfileStringA(s, NULL, NULL, "DOMINION.INI");
+        plat_ini_write(s, NULL, NULL, "DOMINION.INI");
 }
 
 /* 0x1001b19d: reads \n, \", \r, \t and \\ escapes */
@@ -165,7 +165,7 @@ void __stdcall ini_unscramble(char *s, char key)
 void __stdcall ini_get_string(LPCSTR file, LPCSTR section, LPCSTR key, LPSTR out, int crypt)
 {
     char raw[0x404];
-    if (!file || !out || !key || !GetPrivateProfileStringA(section, key, "", raw, 0x401, file))
+    if (!file || !out || !key || !plat_ini_string(section, key, "", raw, 0x401, file))
         return;
     ini_unescape(g_value, raw);
     if (crypt)
@@ -176,7 +176,7 @@ void __stdcall ini_get_string(LPCSTR file, LPCSTR section, LPCSTR key, LPSTR out
 /* 0x1001b368 */
 void __stdcall ini_get_int(LPCSTR file, LPCSTR section, LPCSTR key, int32_t *out, int crypt)
 {
-    if (!file || !section || !key || !out || !GetPrivateProfileStringA(section, key, "", g_value, 0x401, file))
+    if (!file || !section || !key || !out || !plat_ini_string(section, key, "", g_value, 0x401, file))
         return;
     if (crypt)
         ini_unscramble(g_value, *key);
@@ -199,7 +199,7 @@ void __stdcall ini_set_string(LPCSTR file, LPCSTR section, LPCSTR key, LPCSTR va
     const char *p = value;
     while (*p == ' ')
         p++;
-    WritePrivateProfileStringA(section, key, *p ? value : NULL, file);
+    plat_ini_write(section, key, *p ? value : NULL, file);
 }
 
 /* 0x1001b9ad */
@@ -210,7 +210,7 @@ void __stdcall ini_set_int(LPCSTR file, LPCSTR section, LPCSTR key, int32_t valu
     wsprintfA(g_value, "%d", value);
     if (crypt)
         ini_scramble(g_value, *key);
-    WritePrivateProfileStringA(section, key, g_value, file);
+    plat_ini_write(section, key, g_value, file);
 }
 
 /* 0x1001acf5: read or write (command 0xe4) DOMINION.INI: +2 variable or string, +6 key,
@@ -237,18 +237,18 @@ void __stdcall cmd_ini(const uint8_t *c)
 }
 
 /* 0x1001af6f: copies one file to another */
-int __stdcall file_copy_mmio(HMMIO dst, HMMIO src)
+int __stdcall file_copy_mmio(PlatMmio dst, PlatMmio src)
 {
     char *buf = winmalloc(0x400, 0);
     if (!buf)
         return 0;
-    LONG left = mmioSeek(src, 0, SEEK_END);
-    mmioSeek(src, 0, SEEK_SET);
+    LONG left = plat_mmio_seek(src, 0, SEEK_END);
+    plat_mmio_seek(src, 0, SEEK_SET);
     int ok = 1;
     while (left && ok) {
         LONG n = left > 0x3ff ? 0x400 : left;
         left -= n;
-        ok = mmioRead(src, buf, n) == n && mmioWrite(dst, buf, n) == n;
+        ok = plat_mmio_read(src, buf, n) == n && plat_mmio_write(dst, buf, n) == n;
     }
     winfree(buf);
     return ok;
@@ -261,7 +261,7 @@ void __stdcall backup_name(char *out, char *dir)
     for (uint32_t i = 1; i <= 0x3e7; i++) {
         wsprintfA(name, "7thlevel.%03i", i);
         MakeFullPath(out, dir, name);
-        if (!mmioOpenA(out, NULL, MMIO_EXIST)) /* (an existing one stays open) */
+        if (!plat_mmio_open(out, PLAT_MMIO_EXIST)) /* (an existing one stays open) */
             return;
     }
     MakeFullPath(out, dir, "7thlevel.999");
@@ -272,18 +272,18 @@ void __stdcall ini_backup(uint32_t unused)
 {
     (void)unused; /* the command record */
     char dir[256], path[256], backup[256];
-    GetWindowsDirectoryA(dir, sizeof dir);
+    plat_windows_dir(dir, sizeof dir);
     MakeFullPath(path, dir, "DOMINION.INI");
-    HMMIO src = mmioOpenA(path, NULL, MMIO_READ);
+    PlatMmio src = plat_mmio_open(path, PLAT_MMIO_READ);
     if (!src)
         return;
     backup_name(backup, dir);
-    HMMIO dst = mmioOpenA(backup, NULL, MMIO_CREATE | MMIO_WRITE);
+    PlatMmio dst = plat_mmio_open(backup, PLAT_MMIO_CREATE | PLAT_MMIO_WRITE);
     if (dst) {
         file_copy_mmio(dst, src);
-        mmioClose(dst, 0);
+        plat_mmio_close(dst);
     }
-    mmioClose(src, 0);
+    plat_mmio_close(src);
 }
 
 /* ---- the registry ---- */
@@ -328,89 +328,87 @@ uint32_t __stdcall reg_int_unscramble(uint32_t v)
 }
 
 /* 0x1001b401: reads string value `name` of root\path\key */
-void __stdcall reg_get_string(HKEY root, LPCSTR path, LPCSTR key, LPCSTR name, LPBYTE out, int crypt)
+void __stdcall reg_get_string(PlatKey root, LPCSTR path, LPCSTR key, LPCSTR name, LPBYTE out, int crypt)
 {
-    HKEY a, b;
-    DWORD size = 0x200;
+    PlatKey a, b;
+    uint32_t size = 0x200;
     char buf[0x404];
     if (out)
         *out = 0;
-    if (!path || !key || !name || !out || RegOpenKeyA(root, path, &a))
+    if (!path || !key || !name || !out || plat_reg_open(root, path, &a))
         return;
-    if (!RegOpenKeyA(a, key, &b)) {
-        RegQueryValueExA(b, name, NULL, NULL, out, &size);
-        RegCloseKey(b);
+    if (!plat_reg_open(a, key, &b)) {
+        plat_reg_get(b, name, out, &size);
+        plat_reg_close(b);
         if (crypt) {
             lstrcpynA(buf, (LPCSTR)out, 0x200);
             ini_unscramble(buf, *key);
             lstrcpynA((LPSTR)out, buf, 0x200);
         }
     }
-    RegCloseKey(a);
+    plat_reg_close(a);
 }
 
 /* 0x1001b50c */
-void __stdcall reg_get_int(HKEY root, LPCSTR path, LPCSTR key, LPCSTR name, int32_t *out, int crypt)
+void __stdcall reg_get_int(PlatKey root, LPCSTR path, LPCSTR key, LPCSTR name, int32_t *out, int crypt)
 {
-    HKEY a, b;
-    DWORD size = 4;
-    if (!path || !key || !name || RegOpenKeyA(root, path, &a))
+    PlatKey a, b;
+    uint32_t size = 4;
+    if (!path || !key || !name || plat_reg_open(root, path, &a))
         return;
-    if (!RegOpenKeyA(a, key, &b)) {
-        RegQueryValueExA(b, name, NULL, NULL, (LPBYTE)out, &size);
+    if (!plat_reg_open(a, key, &b)) {
+        plat_reg_get(b, name, out, &size);
         if (crypt)
             *out = (int32_t)reg_int_unscramble((uint32_t)*out);
-        RegCloseKey(b);
+        plat_reg_close(b);
     }
-    RegCloseKey(a);
+    plat_reg_close(a);
 }
 
 /* 0x1001ba26: writes a string value; an empty name deletes the key, an empty value the
  * value */
-void __stdcall reg_set_string(HKEY root, LPCSTR path, LPCSTR key, LPCSTR name, const BYTE *value, int crypt)
+void __stdcall reg_set_string(PlatKey root, LPCSTR path, LPCSTR key, LPCSTR name, const BYTE *value, int crypt)
 {
-    HKEY a, b;
-    DWORD disp;
+    PlatKey a, b;
     char buf[0x404];
-    if (!path || !key || !name || !value || RegCreateKeyExA(root, path, 0, NULL, 0, KEY_ALL_ACCESS, NULL, &a, &disp))
+    if (!path || !key || !name || !value || plat_reg_create(root, path, &a))
         return;
     if (!*name)
-        RegDeleteKeyA(a, key);
-    else if (!RegCreateKeyExA(a, key, 0, NULL, 0, KEY_ALL_ACCESS, NULL, &b, &disp)) {
+        plat_reg_delete_key(a, key);
+    else if (!plat_reg_create(a, key, &b)) {
         if (!*value)
-            RegDeleteValueA(b, name);
+            plat_reg_delete_value(b, name);
         else {
             if (crypt) {
                 lstrcpynA(buf, (LPCSTR)value, 0x200);
                 ini_scramble(buf, *key);
                 value = (const BYTE *)buf;
             }
-            RegSetValueExA(b, name, 0, REG_SZ, value, lstrlenA((LPCSTR)value));
+            plat_reg_set(b, name, PLAT_REG_SZ, value, (uint32_t)lstrlenA((LPCSTR)value));
         }
-        RegCloseKey(b);
+        plat_reg_close(b);
     }
-    RegCloseKey(a);
+    plat_reg_close(a);
 }
 
 /* 0x1001bb78: writes a number (as 4 binary bytes); del deletes the value */
-void __stdcall reg_set_int(HKEY root, LPCSTR path, LPCSTR key, LPCSTR name, uint32_t value, int del, int crypt)
+void __stdcall reg_set_int(PlatKey root, LPCSTR path, LPCSTR key, LPCSTR name, uint32_t value, int del, int crypt)
 {
-    HKEY a, b;
-    DWORD disp;
-    if (!path || !key || !name || RegCreateKeyExA(root, path, 0, NULL, 0, KEY_ALL_ACCESS, NULL, &a, &disp))
+    PlatKey a, b;
+    if (!path || !key || !name || plat_reg_create(root, path, &a))
         return;
     if (!*name)
-        RegDeleteKeyA(a, key);
-    else if (!RegCreateKeyExA(a, key, 0, NULL, 0, KEY_ALL_ACCESS, NULL, &b, &disp)) {
+        plat_reg_delete_key(a, key);
+    else if (!plat_reg_create(a, key, &b)) {
         if (!del) {
             if (crypt)
                 value = reg_int_scramble(value);
-            RegSetValueExA(b, name, 0, REG_BINARY, (BYTE *)&value, 4);
+            plat_reg_set(b, name, PLAT_REG_BINARY, &value, 4);
         } else
-            RegDeleteValueA(b, name);
-        RegCloseKey(b);
+            plat_reg_delete_value(b, name);
+        plat_reg_close(b);
     }
-    RegCloseKey(a);
+    plat_reg_close(a);
 }
 
 /* ---- display mode ---- */

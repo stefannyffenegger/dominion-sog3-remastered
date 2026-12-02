@@ -2,6 +2,7 @@
  * Dominion.ini, and the direction (0-7) between two points. */
 #include "iso_core.h"
 #include "shade.h"
+#include "platform.h"
 
 #define SHADOW_LEVELS ((const uint8_t *)ORIG_PTR(0x1014eb78)) /* 14 levels of 256 */
 #define HILITE_LEVELS ((const uint8_t *)ORIG_PTR(0x1014f978))
@@ -30,16 +31,16 @@ int32_t __stdcall IsoSetShadeLevel(uint8_t *iso, uint32_t unused, int32_t which,
 void __cdecl ini_write_default(void)
 {
     char path[0x100];
-    DWORD written;
-    GetWindowsDirectoryA(path, 0xff);
+    uint32_t written;
+    plat_windows_dir(path, 0xff);
     lstrcatA(path, (const char *)ORIG_PTR(0x10150d54));
-    HANDLE f = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f == INVALID_HANDLE_VALUE) {
+    PlatFile f = plat_file_open(path, PLAT_READ, PLAT_OPEN_EXISTING);
+    if (f == NULL) {
         const char *text = (const char *)ORIG_PTR(0x10150778);
-        f = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-        WriteFile(f, text, (DWORD)lstrlenA(text), &written, NULL);
+        f = plat_file_open(path, PLAT_WRITE, PLAT_CREATE_ALWAYS);
+        plat_file_write(f, text, (uint32_t)lstrlenA(text), &written);
     }
-    CloseHandle(f);
+    plat_file_close(f);
 }
 
 /* 0x10091860: copies entry `k` (8 bytes) of the table at 0x10150d68 */

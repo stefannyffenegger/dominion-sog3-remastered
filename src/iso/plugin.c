@@ -87,10 +87,10 @@ int __stdcall plugin_setup(void *app, uint8_t *info)
             crt_sprintf(line, S(0x1013f88c), S(0x1013f870));
             crc = calc_crc32(line, crt_strlen(line));
         }
-        UINT sync = GetPrivateProfileIntA(S(0x1013f8e8), S(0x1013f8d8), 0, S(0x1013f8c8));
-        UINT ping = GetPrivateProfileIntA(S(0x1013f8bc), S(0x1013f8b0), 3000, S(0x1013f8a0));
+        UINT sync = plat_ini_int(S(0x1013f8e8), S(0x1013f8d8), 0, S(0x1013f8c8));
+        UINT ping = plat_ini_int(S(0x1013f8bc), S(0x1013f8b0), 3000, S(0x1013f8a0));
         net = sync << 16 | (ping & 0xffff);
-        terrain = GetPrivateProfileIntA(S(0x1013f91c), S(0x1013f904), 0, S(0x1013f8f4)) & 0xffff;
+        terrain = plat_ini_int(S(0x1013f91c), S(0x1013f904), 0, S(0x1013f8f4)) & 0xffff;
         DPSetGameData(I(uint32_t, LIB_NETPLAY), crc, net, terrain, 0);
     }
     I(int, 0x170) = 0;

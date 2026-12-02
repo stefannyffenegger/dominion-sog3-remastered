@@ -11,6 +11,7 @@
 #include "groups.h"
 #include "unitrange.h"
 #include "playerinfo.h"
+#include "platform.h"
 
 #define GROUPS(p, k) G(int32_t, 0x1017c8a0 + (p) * 0x28 + (k) * 4)
 #define can_attack_with ((int(__cdecl *)(uint32_t, uint32_t))(void *)&unit_in_range)
@@ -29,8 +30,8 @@ int32_t __cdecl records_1017c888_alloc(int32_t n)
 
 /* 0x10094de5, 0x10094e1f: the group records read from / written to a saved game's file.
  * Not reached by a test. */
-int32_t __cdecl groups_read(void *f) { return mmioRead((HMMIO)f, G(char *, 0x1017c888), G(int32_t, 0x1017c894)) > 0; }
-int32_t __cdecl groups_write(void *f) { return mmioWrite((HMMIO)f, G(char *, 0x1017c888), G(int32_t, 0x1017c894)) != 0; }
+int32_t __cdecl groups_read(void *f) { return plat_mmio_read((PlatMmio)f, G(char *, 0x1017c888), G(int32_t, 0x1017c894)) > 0; }
+int32_t __cdecl groups_write(void *f) { return plat_mmio_write((PlatMmio)f, G(char *, 0x1017c888), G(int32_t, 0x1017c894)) != 0; }
 
 /* 0x10094e59: the group records freed (the pointer kept, as the original). Not reached by
  * a test. */

@@ -263,7 +263,7 @@ U __stdcall scene_open(char *name)
         return rt_script_error(0x79, (U)(uintptr_t)path);
     if (path[1] == ':') {
         char root[4] = {path[0], ':', '\\', 0};
-        RU(RT_DRIVE_TYPE) = GetDriveTypeA(root);
+        RU(RT_DRIVE_TYPE) = plat_drive_type(root);
     }
     ResSetNotify(RES, R(HWND, RT_HWND));
     RU(RT_SCRIPT_START) = res_get_entry_id(RES);
@@ -365,7 +365,7 @@ U __stdcall scene_find(char *path)
         }
         lstrcpyA(msg, path);
         msg[3] = 0;
-        if (GetDriveTypeA(msg) != DRIVE_CDROM) {
+        if (plat_drive_type(msg) != DRIVE_CDROM) {
             rt_message_box(NULL, 0x79, (U)(uintptr_t)path);
             cancel = 1;
             continue;
@@ -449,10 +449,8 @@ void __cdecl scene_state_reset(void)
     static const uint16_t zero8[] = {0x9601, 0x95f8, 0x95f5, 0x95e4, 0x95e5, 0x95e6,
                                      0x95e8, 0x95da, 0x95d5, 0x95d3, 0x95d2};
     static const uint16_t one8[] = {0x95d1, 0x95ce, 0x95cd, 0x95f6, 0x9600};
-    RB(0x95cc) = (uint8_t)GetPrivateProfileIntA(ini_section(), (LPCSTR)ORIG_PTR(0x100755d8), RB(0x95cc),
-                                                (LPCSTR)ORIG_PTR(0x100755c8));
-    RB(0x95e7) = (uint8_t)GetPrivateProfileIntA(ini_section(), (LPCSTR)ORIG_PTR(0x100755f0), RB(0x95e7),
-                                                (LPCSTR)ORIG_PTR(0x100755e0));
+    RB(0x95cc) = (uint8_t)plat_ini_int(ini_section(), (LPCSTR)ORIG_PTR(0x100755d8), RB(0x95cc), (LPCSTR)ORIG_PTR(0x100755c8));
+    RB(0x95e7) = (uint8_t)plat_ini_int(ini_section(), (LPCSTR)ORIG_PTR(0x100755f0), RB(0x95e7), (LPCSTR)ORIG_PTR(0x100755e0));
     RU(RT_GAME_INFO + 0x04) = RB(0x95e7);
     RU(RT_GAME_INFO + 0x08) = RU(0x3de3);
     RU(RT_GAME_INFO + 0x0c) = RU(0x3e0f);

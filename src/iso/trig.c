@@ -4,6 +4,7 @@
 #include "iso_core.h"
 #include "trig.h"
 #include "crt.h"
+#include "platform.h"
 
 #define SINE ((uint16_t *)ORIG_PTR(0x10140760)) /* sin * 10000 for 0-90 degrees in tenths */
 
@@ -99,13 +100,11 @@ int32_t __cdecl colormap_load(void)
     G(char *, 0x10140e70) = winmalloc(0xc6000, 0);
     if (!G(char *, 0x10140e70))
         return 0;
-    HMMIO h = mmioOpenA((char *)ORIG_PTR(0x101464f8), 0, 0);
+    PlatMmio h = plat_mmio_open((char *)ORIG_PTR(0x101464f8), 0);
     if (!h)
         return 0;
-    mmioRead(h, G(char *, 0x10140e70), 0xc6000);
-    mmioClose(h, 0);
-    I(char, 0xe098) = (char)GetPrivateProfileIntA((const char *)ORIG_PTR(0x10146528),
-                                                  (const char *)ORIG_PTR(0x10146518), 0,
-                                                  (const char *)ORIG_PTR(0x10146508));
+    plat_mmio_read(h, G(char *, 0x10140e70), 0xc6000);
+    plat_mmio_close(h);
+    I(char, 0xe098) = (char)plat_ini_int((const char *)ORIG_PTR(0x10146528), (const char *)ORIG_PTR(0x10146518), 0, (const char *)ORIG_PTR(0x10146508));
     return 1;
 }

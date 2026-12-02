@@ -8,6 +8,7 @@
 #include "squadlist.h"
 #include "aitasks.h"
 #include "imports.h"
+#include "platform.h"
 
 #define AI G(uint8_t *, 0x1018b604)
 #define TABLE_A G(uint8_t *, 0x1018b610)
@@ -104,19 +105,19 @@ void __cdecl ai_shutdown(void) { ai_tables_free(); }
  * failure. Not reached by a test. */
 int32_t __cdecl ai_data_write(int32_t f)
 {
-    HMMIO h = (HMMIO)(uintptr_t)f;
-    return mmioWrite(h, G(char *, 0x1018b604), 0xa4c) >= 1 && mmioWrite(h, G(char *, 0x1018b610), 0x8ca00) >= 1 &&
-           mmioWrite(h, G(char *, 0x1018b600), 0x38a40) >= 1 && mmioWrite(h, G(char *, 0x1018b608), 0x94700) >= 1 &&
+    PlatMmio h = (PlatMmio)(uintptr_t)f;
+    return plat_mmio_write(h, G(char *, 0x1018b604), 0xa4c) >= 1 && plat_mmio_write(h, G(char *, 0x1018b610), 0x8ca00) >= 1 &&
+           plat_mmio_write(h, G(char *, 0x1018b600), 0x38a40) >= 1 && plat_mmio_write(h, G(char *, 0x1018b608), 0x94700) >= 1 &&
            ai_records_write(h) && groups_write(h);
 }
 
 /* 0x100e2727: the AI's data read back (the tables made first when there are none) */
 int32_t __cdecl ai_data_read(int32_t f)
 {
-    HMMIO h = (HMMIO)(uintptr_t)f;
+    PlatMmio h = (PlatMmio)(uintptr_t)f;
     if (!G(char *, 0x1018b604))
         ai_map_loaded();
-    return mmioRead(h, G(char *, 0x1018b604), 0xa4c) >= 1 && mmioRead(h, G(char *, 0x1018b610), 0x8ca00) >= 1 &&
-           mmioRead(h, G(char *, 0x1018b600), 0x38a40) >= 1 && mmioRead(h, G(char *, 0x1018b608), 0x94700) >= 1 &&
+    return plat_mmio_read(h, G(char *, 0x1018b604), 0xa4c) >= 1 && plat_mmio_read(h, G(char *, 0x1018b610), 0x8ca00) >= 1 &&
+           plat_mmio_read(h, G(char *, 0x1018b600), 0x38a40) >= 1 && plat_mmio_read(h, G(char *, 0x1018b608), 0x94700) >= 1 &&
            ai_records_read(h) && groups_read(h);
 }

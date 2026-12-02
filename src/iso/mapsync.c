@@ -9,6 +9,7 @@
 #include "msgbox.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define g_strcpy crt_strcpy
@@ -47,8 +48,8 @@ void __cdecl file_missing(const char *name)
 #pragma pack(push, 1)
 typedef struct {
     char header[0x80];
-    FILETIME wxp_times[3];
-    FILETIME scn_created, scn_accessed, scn_written;
+    PlatFileTime wxp_times[3];
+    PlatFileTime scn_created, scn_accessed, scn_written;
     DWORD wxp_size, scn_size;
     uint32_t sdl_override;
 } MapInfo;
@@ -77,15 +78,14 @@ uint32_t __cdecl map_receive_name(uint8_t *iso, uint32_t player, const char *nam
     map_path(name, path, 1);
     name_buffer();
     g_strcpy(MAP_NAME, name);
-    exists[0] = mmioOpenA(path, NULL, MMIO_EXIST) != 0;
-    GetPrivateProfileStringA((const char *)ORIG_PTR(0x10136c5c), (const char *)ORIG_PTR(0x10136c54),
-                             (const char *)ORIG_PTR(0x10136c50), path, 0x100, (const char *)ORIG_PTR(0x10136c40));
+    exists[0] = plat_mmio_open(path, PLAT_MMIO_EXIST) != 0;
+    plat_ini_string((const char *)ORIG_PTR(0x10136c5c), (const char *)ORIG_PTR(0x10136c54), (const char *)ORIG_PTR(0x10136c50), path, 0x100, (const char *)ORIG_PTR(0x10136c40));
     g_strcat(path, name);
     path_unescape(path);
     /* the extension is replaced: SDL or SDC */
     g_strcpy(path + strlen(path) - 3, (const char *)ORIG_PTR(SDL_OVERRIDE ? 0x10136c68 : 0x10136c6c));
     DebugStr((const char *)ORIG_PTR(0x10136ca0), player, path);
-    exists[1] = mmioOpenA(path, NULL, MMIO_EXIST) != 0;
+    exists[1] = plat_mmio_open(path, PLAT_MMIO_EXIST) != 0;
     DebugStr((const char *)ORIG_PTR(0x10136cd0), exists[0]);
     DebugStr((const char *)ORIG_PTR(0x10136ce4), exists[1]);
     dp_send(NET_SESSION, player, 1, MSG_EXISTS, exists, sizeof exists);
@@ -100,9 +100,9 @@ void __cdecl map_receive_info(uint8_t *iso, uint32_t player, const uint8_t *info
     const MapInfo *m = (const MapInfo *)info;
     uint32_t valid[2] = {0, 0};
     char path[0x100], head[0x80];
-    FILETIME created, accessed, written;
-    DWORD size, got;
-    HANDLE f;
+    PlatFileTime created, accessed, written;
+    uint32_t size, got;
+    PlatFile f;
     g_iso = iso;
     name_buffer();
     SDL_OVERRIDE = m->sdl_override;
@@ -114,29 +114,29 @@ void __cdecl map_receive_info(uint8_t *iso, uint32_t player, const uint8_t *info
     }
     map_path(MAP_NAME, path, 1);
     MAP_PROBLEM = 0;
-    f = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f == INVALID_HANDLE_VALUE) {
+    f = plat_file_open(path, PLAT_READ, PLAT_OPEN_EXISTING);
+    if (f == NULL) {
         file_missing(path);
         MAP_PROBLEM = 1;
     } else {
-        GetFileTime(f, &created, &accessed, &written);
-        size = GetFileSize(f, NULL);
-        ReadFile(f, head, 0x80, &got, NULL);
-        CloseHandle(f);
+        plat_file_times(f, &created, &accessed, &written);
+        size = plat_file_size(f);
+        plat_file_read(f, head, 0x80, &got);
+        plat_file_close(f);
         valid[0] = got == 0x80 && !memcmp(head, g_iso + MAP_HEADER, 0x80) && m->wxp_size == size;
         if (!valid[0])
             MAP_PROBLEM = 2;
     }
     map_path(MAP_NAME, path, 0);
-    f = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f == INVALID_HANDLE_VALUE) {
+    f = plat_file_open(path, PLAT_READ, PLAT_OPEN_EXISTING);
+    if (f == NULL) {
         MAP_PROBLEM |= 0x20;
         file_missing(path);
     } else {
-        GetFileTime(f, &created, &accessed, &written);
-        size = GetFileSize(f, NULL);
-        CloseHandle(f);
-        valid[1] = m->scn_size == size && CompareFileTime(&written, &m->scn_written) == 0;
+        plat_file_times(f, &created, &accessed, &written);
+        size = plat_file_size(f);
+        plat_file_close(f);
+        valid[1] = m->scn_size == size && written.low == m->scn_written.low && written.high == m->scn_written.high; /* CompareFileTime == 0 */
         if (!valid[1])
             MAP_PROBLEM |= 0x10;
     }
@@ -148,26 +148,25 @@ uint32_t __cdecl map_send_info(uint8_t *iso, uint32_t player, const char *name)
 {
     char path[0x100];
     MapInfo m;
-    DWORD got;
-    HANDLE f;
+    uint32_t got;
+    PlatFile f;
     g_iso = iso;
     if (!I(int32_t, 0x148))
         return 1;
-    m.sdl_override = GetPrivateProfileIntA((const char *)ORIG_PTR(0x10136de4), (const char *)ORIG_PTR(0x10136dd8), 0,
-                                           (const char *)ORIG_PTR(0x10136dc8));
+    m.sdl_override = plat_ini_int((const char *)ORIG_PTR(0x10136de4), (const char *)ORIG_PTR(0x10136dd8), 0, (const char *)ORIG_PTR(0x10136dc8));
     SDL_OVERRIDE = m.sdl_override;
     map_path(name, path, 1);
     if (!name || !*name)
         return 1;
-    f = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f == INVALID_HANDLE_VALUE) {
+    f = plat_file_open(path, PLAT_READ, PLAT_OPEN_EXISTING);
+    if (f == NULL) {
         file_missing(path);
         return 0;
     }
-    GetFileTime(f, &m.wxp_times[0], &m.wxp_times[1], &m.wxp_times[2]);
-    m.wxp_size = GetFileSize(f, NULL);
-    ReadFile(f, m.header, 0x80, &got, NULL);
-    CloseHandle(f);
+    plat_file_times(f, &m.wxp_times[0], &m.wxp_times[1], &m.wxp_times[2]);
+    m.wxp_size = plat_file_size(f);
+    plat_file_read(f, m.header, 0x80, &got);
+    plat_file_close(f);
     if (got != 0x80) {
         message_box(0, (const char *)ORIG_PTR(0x10136e20), (const char *)ORIG_PTR(0x10136e14), 0);
         return 0;
@@ -178,14 +177,14 @@ uint32_t __cdecl map_send_info(uint8_t *iso, uint32_t player, const char *name)
         return 0;
     }
     map_path(name, path, 0);
-    f = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f == INVALID_HANDLE_VALUE) {
+    f = plat_file_open(path, PLAT_READ, PLAT_OPEN_EXISTING);
+    if (f == NULL) {
         file_missing(path);
         return 0;
     }
-    GetFileTime(f, &m.scn_created, &m.scn_accessed, &m.scn_written);
-    m.scn_size = GetFileSize(f, NULL);
-    CloseHandle(f);
+    plat_file_times(f, &m.scn_created, &m.scn_accessed, &m.scn_written);
+    m.scn_size = plat_file_size(f);
+    plat_file_close(f);
     return dp_send(NET_SESSION, player, 1, MSG_INFO, &m, sizeof m);
 }
 

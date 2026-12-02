@@ -35,7 +35,7 @@
 enum { METHOD_1X, METHOD_2X, METHOD_2X_SMOOTH, METHOD_2X_INTERLACE };
 
 typedef struct Movie {
-    HANDLE file, mapping;
+    PlatFile file;
     const uint8_t *data;
     Smk *smk;
 } Movie;
@@ -144,11 +144,8 @@ static void movie_close(Movie *m)
         return;
     smk_close(m->smk);
     if (m->data)
-        UnmapViewOfFile(m->data);
-    if (m->mapping)
-        CloseHandle(m->mapping);
-    if (m->file != INVALID_HANDLE_VALUE)
-        CloseHandle(m->file);
+        plat_file_unmap(m->data);
+    plat_file_close(m->file);
     mem_free(m);
 }
 
@@ -157,14 +154,11 @@ static Movie *movie_open(const char *path)
     Movie *m = mem_alloc(sizeof *m);
     if (!m)
         return NULL;
-    m->file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    DWORD size = m->file == INVALID_HANDLE_VALUE ? 0 : GetFileSize(m->file, NULL);
-    if (size == 0 || size == INVALID_FILE_SIZE)
+    m->file = plat_file_open(path, PLAT_READ | PLAT_SHARE_READ, PLAT_OPEN_EXISTING);
+    uint32_t size = m->file ? plat_file_size(m->file) : 0;
+    if (size == 0 || size == 0xffffffffu)
         goto fail;
-    m->mapping = CreateFileMappingA(m->file, NULL, PAGE_READONLY, 0, 0, NULL);
-    if (!m->mapping)
-        goto fail;
-    m->data = MapViewOfFile(m->mapping, FILE_MAP_READ, 0, 0, 0);
+    m->data = plat_file_map(m->file);
     if (!m->data)
         goto fail;
     m->smk = smk_open(m->data, size, &smk_alloc);
@@ -468,7 +462,7 @@ static void present(Smacker *sm, int palette_changed)
 static void save_method(const Smacker *sm)
 {
     char num[4] = {(char)('0' + sm->method), 0};
-    WritePrivateProfileStringA("Dominion", "CinePlaybackMethod", num, "Dominion.ini");
+    plat_ini_write("Dominion", "CinePlaybackMethod", num, "Dominion.ini");
 }
 
 /* End of a movie (or Escape): clean up and tell the script. */
@@ -586,8 +580,7 @@ int __cdecl SmackerSetupView(Smacker *sm, int use_ddraw, int use_sound, IDirectS
     sm->use_ddraw = use_ddraw != 0;
     sm->use_sound = use_sound != 0;
     sm->dsound = dsound;
-    int m = (int)GetPrivateProfileIntA("Dominion", "CinePlaybackMethod", METHOD_2X_SMOOTH,
-                                       "Dominion.ini");
+    int m = (int)plat_ini_int("Dominion", "CinePlaybackMethod", METHOD_2X_SMOOTH, "Dominion.ini");
     sm->method = (m < 0 || m > 3) ? METHOD_2X_SMOOTH : m;
     return sm->method;
 }

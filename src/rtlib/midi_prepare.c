@@ -8,6 +8,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include "midi_prepare.h"
+#include "platform.h"
 
 #define F(type, p, off) (*(type *)((const uint8_t *)(p) + (off)))
 
@@ -31,7 +32,7 @@ static uint32_t be32(const uint8_t *p) { return be16(p) << 16 | be16(p + 2); }
 /* 0x10043d94: the MThd chunk (format 0 or 1, ticks per quarter) */
 int __cdecl midi_read_header(void)
 {
-    if (g_in_left < 14 || F(uint32_t, g_in, 0) != mmioFOURCC('M', 'T', 'h', 'd') || be16(g_in + 8) > 1 ||
+    if (g_in_left < 14 || F(uint32_t, g_in, 0) != PLAT_FOURCC('M', 'T', 'h', 'd') || be16(g_in + 8) > 1 ||
         (g_in[12] & 0x80))
         return 0;
     g_tracks = be16(g_in + 10);
@@ -189,7 +190,7 @@ int __stdcall midi_read_events(uint32_t len)
 int __stdcall midi_read_track(uint32_t unused)
 {
     (void)unused;
-    if (g_in_left < 8 || F(uint32_t, g_in, 0) != mmioFOURCC('M', 'T', 'r', 'k'))
+    if (g_in_left < 8 || F(uint32_t, g_in, 0) != PLAT_FOURCC('M', 'T', 'r', 'k'))
         return 0;
     uint32_t len = be32(g_in + 4);
     g_in += 8;

@@ -6,6 +6,7 @@
 #define COBJMACROS
 #include <windows.h>
 #include <dsound.h>
+#include "platform.h"
 
 #define MAX_CHANNELS 20
 #define UNLOAD_QUEUE 64
@@ -67,7 +68,7 @@ typedef struct WavePlay {
 
     /* audio.rdf */
     int rdf_open;
-    HANDLE rdf;
+    PlatFile rdf;
     uint16_t rdf_files;
     uint8_t *rdf_index; /* 128-byte records sorted by name */
 

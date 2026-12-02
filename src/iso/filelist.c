@@ -6,6 +6,7 @@
 #include "filelist.h"
 #include "msgbox.h"
 #include "crt.h"
+#include "platform.h"
 
 #define g_strlen crt_strlen
 #define g_strcmpi crt_strcmpi
@@ -25,7 +26,7 @@ int __cdecl file_listed(const char *name, const char *ini, const char *key, cons
         return 0;
     for (uint32_t i = 0; i < n; i++) {
         wsprintfA(entry, (const char *)ORIG_PTR(0x101314e4), key, i + 1);
-        GetPrivateProfileStringA(section, entry, (const char *)ORIG_PTR(0x101314ec), value, 0x104, ini);
+        plat_ini_string(section, entry, (const char *)ORIG_PTR(0x101314ec), value, 0x104, ini);
         if (g_strlen(value) && !g_strcmpi(name, value)) {
             winfree(entry);
             winfree(value);
@@ -42,12 +43,12 @@ static int keep_list(void)
     return !I(int32_t, 0x148) && I(int, 0x175);
 }
 
-static int list_failed(HANDLE find)
+static int list_failed(PlatFind find)
 {
     winfree(I(void *, ISO_FILES));
     I(void *, ISO_FILES) = NULL;
     I(int32_t, ISO_FILE_COUNT) = 0;
-    FindClose(find);
+    plat_find_close(find);
     return 0;
 }
 
@@ -56,7 +57,7 @@ static int list_failed(HANDLE find)
 uint32_t __stdcall IsoBuildFileListIni(uint8_t *iso, uint32_t pattern_id, uint32_t key_id, uint32_t ini_id,
                                        uint32_t section_id, uint32_t n)
 {
-    WIN32_FIND_DATAA fd;
+    PlatFindData fd;
     g_iso = iso;
     if (keep_list())
         return *I(char *, ISO_FILES) != 0;
@@ -64,15 +65,13 @@ uint32_t __stdcall IsoBuildFileListIni(uint8_t *iso, uint32_t pattern_id, uint32
     const char *key = RtGetString(I(void *, ISO_APP), key_id);
     const char *ini = RtGetString(I(void *, ISO_APP), ini_id);
     const char *section = RtGetString(I(void *, ISO_APP), section_id);
-    HANDLE find = FindFirstFileA(pattern, &fd);
-    if (find == INVALID_HANDLE_VALUE) {
-        FindClose(INVALID_HANDLE_VALUE);
+    PlatFind find = plat_find_first(pattern, &fd);
+    if (!find) /* the original closes the invalid handle too */
         return 0;
-    }
-    uint32_t count = file_listed(fd.cFileName, ini, key, section, n) != 0;
+    uint32_t count = file_listed(fd.name, ini, key, section, n) != 0;
     int files = 1;
-    while (FindNextFileA(find, &fd) == 1) {
-        if (file_listed(fd.cFileName, ini, key, section, n))
+    while (plat_find_next(find, &fd) == 1) {
+        if (file_listed(fd.name, ini, key, section, n))
             count++;
         files++;
     }
@@ -82,21 +81,21 @@ uint32_t __stdcall IsoBuildFileListIni(uint8_t *iso, uint32_t pattern_id, uint32
         I(int32_t, ISO_FILE_COUNT) = 0;
     }
     I(void *, ISO_FILES) = winmalloc(count * 0x104, 1);
-    find = FindFirstFileA(pattern, &fd);
-    int listed = file_listed(fd.cFileName, ini, key, section, n);
+    find = plat_find_first(pattern, &fd);
+    int listed = file_listed(fd.name, ini, key, section, n);
     if (listed)
-        lstrcpyA(NAME(0), fd.cFileName);
+        lstrcpyA(NAME(0), fd.name);
     uint32_t at = listed != 0;
     for (int i = 1; i < files; i++) {
-        if (!FindNextFileA(find, &fd))
+        if (!plat_find_next(find, &fd))
             return list_failed(find);
-        if (file_listed(fd.cFileName, ini, key, section, n)) {
-            lstrcpyA(NAME(at), fd.cFileName);
+        if (file_listed(fd.name, ini, key, section, n)) {
+            lstrcpyA(NAME(at), fd.name);
             at++;
         }
     }
     I(uint32_t, ISO_FILE_COUNT) = count;
-    FindClose(find);
+    plat_find_close(find);
     g_qsort(I(void *, ISO_FILES), I(uint32_t, ISO_FILE_COUNT), 0x104, name_compare);
     return count;
 }
@@ -104,34 +103,32 @@ uint32_t __stdcall IsoBuildFileListIni(uint8_t *iso, uint32_t pattern_id, uint32
 /* 0x100226f0: all files matching pattern string `pattern_id` */
 int __stdcall IsoBuildFileList(uint8_t *iso, uint32_t pattern_id)
 {
-    WIN32_FIND_DATAA fd;
+    PlatFindData fd;
     g_iso = iso;
     DebugStr((const char *)ORIG_PTR(0x101314f0));
     if (keep_list())
         return *I(char *, ISO_FILES) != 0;
     const char *pattern = RtGetString(I(void *, ISO_APP), pattern_id);
-    HANDLE find = FindFirstFileA(pattern, &fd);
-    if (find == INVALID_HANDLE_VALUE) {
-        FindClose(INVALID_HANDLE_VALUE);
+    PlatFind find = plat_find_first(pattern, &fd);
+    if (!find) /* the original closes the invalid handle too */
         return 0;
-    }
     int count = 1;
-    while (FindNextFileA(find, &fd) == 1)
+    while (plat_find_next(find, &fd) == 1)
         count++;
     if (I(void *, ISO_FILES)) {
         winfree(I(void *, ISO_FILES));
         I(void *, ISO_FILES) = NULL;
     }
     I(void *, ISO_FILES) = winmalloc((SIZE_T)(count * 0x104), 1);
-    find = FindFirstFileA(pattern, &fd);
-    lstrcpyA(NAME(0), fd.cFileName);
+    find = plat_find_first(pattern, &fd);
+    lstrcpyA(NAME(0), fd.name);
     for (int i = 1; i < count; i++) {
-        if (!FindNextFileA(find, &fd))
+        if (!plat_find_next(find, &fd))
             return list_failed(find);
-        lstrcpyA(NAME(i), fd.cFileName);
+        lstrcpyA(NAME(i), fd.name);
     }
     I(int32_t, ISO_FILE_COUNT) = count;
-    FindClose(find);
+    plat_find_close(find);
     g_qsort(I(void *, ISO_FILES), I(uint32_t, ISO_FILE_COUNT), 0x104, name_compare);
     return count;
 }
@@ -188,14 +185,14 @@ int __stdcall IsoGetWXPInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
         lstrcatA(path, name);
         name[g_strlen(name) - 4] = 0;
         path_unescape(path);
-        HMMIO f = mmioOpenA(path, NULL, 0);
+        PlatMmio f = plat_mmio_open(path, 0);
         if (!f) {
             rc = 0;
             memcpy(h, g_iso + 0xbf40, 0x80);
             DebugStr((const char *)ORIG_PTR(0x101315f4), path);
         } else {
-            LONG got = mmioRead(f, (HPSTR)h, 0x80);
-            mmioClose(f, 0);
+            LONG got = plat_mmio_read(f, (HPSTR)h, 0x80);
+            plat_mmio_close(f);
             if (got != 0x80) {
                 wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10131608), path);
                 message_box(0, (const char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1013161c), 0);
@@ -219,18 +216,18 @@ int __stdcall IsoGetWXPInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
         name[g_strlen(name) - 4] = 0;
         path_unescape(path);
         memset(h, 0, 0x80);
-        HMMIO f = mmioOpenA(path, NULL, 0);
+        PlatMmio f = plat_mmio_open(path, 0);
         if (!f) {
             DebugStr((const char *)ORIG_PTR(0x10131658), path);
             return 1;
         }
-        LONG got = mmioRead(f, (HPSTR)h, 0x80);
+        LONG got = plat_mmio_read(f, (HPSTR)h, 0x80);
         if (got != 0x80 || (g_strcmp((const char *)h, (const char *)ORIG_PTR(0x1013166c)) &&
                             g_strcmp((const char *)h, (const char *)ORIG_PTR(0x10131670)))) {
-            mmioClose(f, 0);
+            plat_mmio_close(f);
             return 1;
         }
-        mmioClose(f, 0);
+        plat_mmio_close(f);
         rc = 1;
     }
     lstrcpyA(title, (const char *)h + 6);
@@ -243,17 +240,17 @@ int __stdcall IsoGetWXPInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
 int __cdecl map_file_info(char *path, uint32_t *info)
 {
     uint8_t h[0x80];
-    HMMIO f = mmioOpenA(path, NULL, 0);
+    PlatMmio f = plat_mmio_open(path, 0);
     if (!f)
         return 0;
-    LONG got = mmioRead(f, (HPSTR)h, 0x80);
+    LONG got = plat_mmio_read(f, (HPSTR)h, 0x80);
     if (got == 0x80 && (!g_strcmp((const char *)h, (const char *)ORIG_PTR(0x10131678)) ||
                         !g_strcmp((const char *)h, (const char *)ORIG_PTR(0x1013167c)))) {
-        mmioClose(f, 0);
+        plat_mmio_close(f);
         header_info(h, info);
         return 1;
     }
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     return 0;
 }
 
@@ -279,7 +276,7 @@ MMRESULT __cdecl IsoRenameFile(uint8_t *iso, uint32_t from_id, uint32_t to_id)
     (void)iso;
     const char *from = RtGetString(I(void *, ISO_APP), from_id);
     const char *to = RtGetString(I(void *, ISO_APP), to_id);
-    return mmioRenameA(from, to, NULL, 2);
+    return plat_mmio_rename(from, to);
 }
 
 /* 0x10023f5a: deletes the file of string `name_id` (`in_save_dir`: in the save folder) */
@@ -290,7 +287,7 @@ BOOL __cdecl IsoDeleteFile(uint8_t *iso, uint32_t name_id, int in_save_dir)
     lstrcpyA(path, RtGetString(I(void *, ISO_APP), name_id));
     if (in_save_dir)
         path_to_save_dir(path);
-    return DeleteFileA(path);
+    return plat_file_delete(path);
 }
 
 /* 0x10023ff9: copies the current scenario's name into string `name_id` */

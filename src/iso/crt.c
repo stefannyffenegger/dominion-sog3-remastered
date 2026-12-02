@@ -626,10 +626,10 @@ void *__cdecl crt_bsearch(const void *key, const void *base, size_t num, size_t 
 /* ---- files ---- */
 
 typedef struct {
-    HANDLE h;
+    PlatFile h;
     int used, append, eof, have_back;
     int back;
-    DWORD pos, len;
+    uint32_t pos, len;
     unsigned char buf[4096];
 } IsoFile;
 
@@ -637,20 +637,20 @@ static IsoFile g_files[20]; /* slots 0-2 stand for stdin, stdout and stderr, nev
 
 void *__cdecl crt_fopen(const char *name, const char *mode)
 {
-    DWORD access = 0, create = 0;
-    int append = 0;
+    uint32_t access = 0;
+    int create = 0, append = 0;
     switch (mode[0]) {
     case 'r':
-        access = GENERIC_READ;
-        create = OPEN_EXISTING;
+        access = PLAT_READ;
+        create = PLAT_OPEN_EXISTING;
         break;
     case 'w':
-        access = GENERIC_WRITE;
-        create = CREATE_ALWAYS;
+        access = PLAT_WRITE;
+        create = PLAT_CREATE_ALWAYS;
         break;
     case 'a':
-        access = GENERIC_WRITE;
-        create = OPEN_ALWAYS;
+        access = PLAT_WRITE;
+        create = PLAT_OPEN_ALWAYS;
         append = 1;
         break;
     default:
@@ -658,13 +658,13 @@ void *__cdecl crt_fopen(const char *name, const char *mode)
     }
     for (const char *m = mode + 1; *m; m++)
         if (*m == '+')
-            access = GENERIC_READ | GENERIC_WRITE;
+            access = PLAT_READ | PLAT_WRITE;
     for (int i = 3; i < 20; i++) {
         IsoFile *f = &g_files[i];
         if (f->used)
             continue;
-        HANDLE h = CreateFileA(name, access, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, create, FILE_ATTRIBUTE_NORMAL, NULL);
-        if (h == INVALID_HANDLE_VALUE)
+        PlatFile h = plat_file_open(name, access | PLAT_SHARE_READ | PLAT_SHARE_WRITE, create);
+        if (!h)
             return NULL;
         f->h = h;
         f->used = 1;
@@ -681,7 +681,7 @@ int __cdecl crt_fclose(void *p)
     IsoFile *f = p;
     if (!f || !f->used)
         return -1;
-    CloseHandle(f->h);
+    plat_file_close(f->h);
     f->used = 0;
     return 0;
 }
@@ -690,7 +690,7 @@ int __cdecl crt_fclose(void *p)
 static int raw_byte(IsoFile *f)
 {
     if (f->pos == f->len) {
-        if (!ReadFile(f->h, f->buf, sizeof f->buf, &f->len, NULL) || !f->len) {
+        if (!plat_file_read(f->h, f->buf, sizeof f->buf, &f->len) || !f->len) {
             f->len = f->pos = 0;
             return -1;
         }
@@ -753,10 +753,10 @@ int __cdecl crt_fputs(const char *s, void *p)
     if (!f || !f->used)
         return -1;
     if (f->append)
-        SetFilePointer(f->h, 0, NULL, FILE_END);
+        plat_file_seek(f->h, 0, PLAT_SEEK_END);
     for (; *s; s++) {
-        DWORD done;
-        if (*s == '\n' ? !WriteFile(f->h, "\r\n", 2, &done, NULL) : !WriteFile(f->h, s, 1, &done, NULL))
+        uint32_t done;
+        if (*s == '\n' ? !plat_file_write(f->h, "\r\n", 2, &done) : !plat_file_write(f->h, s, 1, &done))
             return -1;
     }
     return 0;
@@ -769,15 +769,15 @@ int __cdecl crt_fseek(void *p, long off, int whence)
         return -1;
     f->pos = f->len = 0;
     f->eof = f->have_back = 0;
-    return SetFilePointer(f->h, off, NULL, (DWORD)whence) == INVALID_SET_FILE_POINTER ? -1 : 0;
+    return plat_file_seek(f->h, off, whence) == 0xffffffffu ? -1 : 0;
 }
 
 int __cdecl crt_access(const char *name, int mode)
 {
-    DWORD a = GetFileAttributesA(name);
-    if (a == INVALID_FILE_ATTRIBUTES)
+    uint32_t a = plat_file_attributes(name);
+    if (a == PLAT_ATTR_NONE)
         return -1;
-    if ((mode & 2) && (a & FILE_ATTRIBUTE_READONLY))
+    if ((mode & 2) && (a & PLAT_ATTR_READONLY))
         return -1;
     return 0;
 }

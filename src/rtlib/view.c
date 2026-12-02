@@ -17,6 +17,7 @@
 #include "sprite.h"
 #include "queue.h"
 #include "utils.h"
+#include "platform.h"
 
 #define g_hsl G(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
@@ -585,16 +586,16 @@ void __stdcall SpriteSaveScreenShot(uint8_t *p, char *path)
     fh.bfType = 0x4d42;
     fh.bfOffBits = 0x400 + 0x36;
     fh.bfSize = fh.bfOffBits + size;
-    HMMIO f = mmioOpenA(path, NULL, MMIO_CREATE | MMIO_WRITE);
+    PlatMmio f = plat_mmio_open(path, PLAT_MMIO_CREATE | PLAT_MMIO_WRITE);
     if (!f) {
         winfree(colors);
         return;
     }
-    int ok = mmioWrite(f, (char *)&fh, 0xe) && mmioWrite(f, (char *)&ih, 0x28) && mmioWrite(f, (char *)colors, 0x400) &&
-             mmioWrite(f, S(char *, p, 0x20), size);
-    mmioClose(f, 0);
+    int ok = plat_mmio_write(f, (char *)&fh, 0xe) && plat_mmio_write(f, (char *)&ih, 0x28) && plat_mmio_write(f, (char *)colors, 0x400) &&
+             plat_mmio_write(f, S(char *, p, 0x20), size);
+    plat_mmio_close(f);
     if (!ok)
-        mmioOpenA(path, NULL, MMIO_DELETE);
+        plat_mmio_open(path, PLAT_MMIO_DELETE);
     winfree(colors);
 }
 

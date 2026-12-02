@@ -6,6 +6,7 @@
 #include "debugtime.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define AI G(uint8_t *, 0x1018b604)
 #define AI_TIMING G(int32_t, 0x1017c9e0)
@@ -25,17 +26,16 @@ int32_t __cdecl ai_ready(void)
 int32_t __cdecl ai_map_loaded(void)
 {
     char buf[12];
-    AI_TIMING = (int32_t)GetPrivateProfileStringA(STR(0x1015aa20), STR(0x1015aa14), STR(0x1015aa10), buf, 10,
-                                                  STR(0x1015aa00));
+    AI_TIMING = (int32_t)plat_ini_string(STR(0x1015aa20), STR(0x1015aa14), STR(0x1015aa10), buf, 10, STR(0x1015aa00));
     AI_TIMING = buf[0] ? orig_atoi(buf) : 0;
-    HMMIO h = mmioOpenA(STR(0x1015aa2c), NULL, 0);
+    PlatMmio h = plat_mmio_open(STR(0x1015aa2c), 0);
     if (!h)
         return 0;
-    if (mmioRead(h, (HPSTR)ORIG_PTR(0x10181400), 0xa200) <= 0) {
-        mmioClose(h, 0);
+    if (plat_mmio_read(h, (HPSTR)ORIG_PTR(0x10181400), 0xa200) <= 0) {
+        plat_mmio_close(h);
         return 0;
     }
-    mmioClose(h, 0);
+    plat_mmio_close(h);
     AI = orig_malloc(0xa4c, 1);
     if (!AI)
         return 0;

@@ -4,6 +4,7 @@
 #include "iso_core.h"
 #include "radarmap.h"
 #include "crt.h"
+#include "platform.h"
 
 #define RADAR(b) I(uint8_t *, (b) ? 0xbefe : 0xbf06)
 #define PITCH ((uint32_t)I(uint16_t, 0xbf22))
@@ -129,17 +130,17 @@ int32_t __stdcall IsoCreateRadarBgndBitmap(uint8_t *iso)
         return 0;
     }
     ext[3] = 'H';
-    HMMIO f = mmioOpenA(name, NULL, 0);
+    PlatMmio f = plat_mmio_open(name, 0);
     if (!f) {
         winfree(colours);
         return 0;
     }
-    if (mmioRead(f, colours, size) < 1) {
-        mmioClose(f, 0);
+    if (plat_mmio_read(f, colours, size) < 1) {
+        plat_mmio_close(f);
         winfree(colours);
         return 0;
     }
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     int32_t x0 = 0x20 - I(int32_t, 0xd709), y0 = 0x10 - I(int32_t, 0xd71e);
     int32_t x1 = I(int32_t, 0xd709) - 0x20, y1 = I(int32_t, 0xd71e) - 0x10;
     uint8_t *bg = I(uint8_t *, 0xbefe), *fog = I(uint8_t *, 0xbf02), *r = I(uint8_t *, 0xbf06);

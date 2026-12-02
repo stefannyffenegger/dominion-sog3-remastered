@@ -5,6 +5,7 @@
 #include "iso_core.h"
 #include "aiconds.h"
 #include "aislots.h"
+#include "platform.h"
 
 #define AI G(uint8_t *, 0x1018b604)
 #define CONDS 0x101534f0
@@ -69,5 +70,5 @@ void __cdecl ai_records_free(void)
 
 /* 0x1009c6bb, 0x1009c6f4: the AI records (24000 bytes) read from / written to a saved game.
  * Not reached by a test. */
-int32_t __cdecl ai_records_read(void *f) { return mmioRead((HMMIO)f, (HPSTR)RECORDS, 24000) > 0; }
-int32_t __cdecl ai_records_write(void *f) { return mmioWrite((HMMIO)f, (char *)RECORDS, 24000) != 0; }
+int32_t __cdecl ai_records_read(void *f) { return plat_mmio_read((PlatMmio)f, (HPSTR)RECORDS, 24000) > 0; }
+int32_t __cdecl ai_records_write(void *f) { return plat_mmio_write((PlatMmio)f, (char *)RECORDS, 24000) != 0; }

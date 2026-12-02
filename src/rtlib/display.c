@@ -185,7 +185,7 @@ int __cdecl dd_create(void)
         IDirectDraw_QueryInterface(dd, &IID_IDirectDraw2, (void **)&d->dd2) == DD_OK) {
         d->dd = dd;
         if (g_use_ddraw1 == 0xffffffff)
-            g_use_ddraw1 = GetPrivateProfileIntA("Dominion", "UseDDraw1", 0, "Dominion.ini");
+            g_use_ddraw1 = plat_ini_int("Dominion", "UseDDraw1", 0, "Dominion.ini");
         g_use_ddraw1 = g_use_ddraw1 != 0;
         if (!g_use_ddraw1)
             r = IDirectDraw2_SetCooperativeLevel(d->dd2, H(HWND, HSL_WND),
@@ -1730,18 +1730,18 @@ static int parse_uint(const char **p, uint32_t *out)
  * (HKEY_CURRENT_CONFIG\Display\Settings: "BitsPerPixel", "Resolution" as "w,h") */
 uint32_t __stdcall desktop_mode_from_registry(uint32_t *w, uint32_t *h, uint32_t *bpp)
 {
-    HKEY display, settings;
+    PlatKey display, settings;
     char depth[32], res[32]; /* uninitialized when the values are missing, as in the original */
-    DWORD size = 0x20;
-    if (RegOpenKeyA(HKEY_CURRENT_CONFIG, "Display", &display))
+    uint32_t size = 0x20;
+    if (plat_reg_open(PLAT_HKEY_CURRENT_CONFIG, "Display", &display))
         return 0;
-    if (!RegOpenKeyA(display, "Settings", &settings)) {
-        RegQueryValueExA(settings, "BitsPerPixel", NULL, NULL, (BYTE *)depth, &size);
+    if (!plat_reg_open(display, "Settings", &settings)) {
+        plat_reg_get(settings, "BitsPerPixel", depth, &size);
         size = 0x20;
-        RegQueryValueExA(settings, "Resolution", NULL, NULL, (BYTE *)res, &size);
-        RegCloseKey(settings);
+        plat_reg_get(settings, "Resolution", res, &size);
+        plat_reg_close(settings);
     }
-    RegCloseKey(display);
+    plat_reg_close(display);
     const char *p = depth;
     if (!parse_uint(&p, bpp)) {
         *bpp = 0;

@@ -64,6 +64,15 @@ A thin interface (`src/platform/`) for everything the modules need from the syst
 * The state log's virtual clock (`TESTING.md` section 3) no longer patches our module's import of `timeGetTime`: the layer has an override for it (`plat_time_override`). The original's import is still patched in the shell, for the reference runs.
 * ISO's wait for its network thread to end spins on the thread's exit code, as the original does.
 
+**Subsystem 2, files and settings (2026-12-02):** moved; the Windows implementation is again a thin wrapper each.
+* Files (`CreateFile` and the rest), finding files, attributes, deleting, the current and Windows folders, the environment and drive types.
+* Windows' `mmio` functions, which the modules use for most of their files (about 400 calls), including the RIFF chunks of wave files. A `PlatChunk` is laid out like `MMCKINFO`.
+* `.ini` files (`GetPrivateProfile*`) and the registry functions the scripts can call, plus the display mode read from the registry.
+* Failures are NULL handles instead of `INVALID_HANDLE_VALUE`. Smacker maps its videos through the layer.
+* No engine export passes a file handle to the game logic, so the shell's all-original runs never mix our handles with the original's code.
+* Left for later subsystems: `GetModuleFileName` (modules), the wallpaper's registry and profile writes (the rest).
+* For the POSIX implementation: the path layer (backslashes, case, drive letters), our own `mmio` (unbuffered reads and writes give the same files; `mmioAscend` as Wine's, without a pad byte), `.ini` files (one without a folder lives in the "Windows folder", which becomes the game's settings folder) and the registry (a small settings file).
+
 ### Stage 3: the SDL3 implementation and the native build
 A second implementation of the platform layer, on SDL3 and POSIX. Then:
 * a native 32-bit Linux build: one executable with every module linked in. It needs `SDL3-devel.i686` and `glibc-devel.i686`;

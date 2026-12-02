@@ -504,17 +504,17 @@ BITMAPINFO *__stdcall screen_grab(int32_t *r)
 static int bmp_write(LPSTR path, const void *file_head, const void *a, LONG na, const void *b, LONG nb,
                      const void *c, LONG nc, int exact)
 {
-    HMMIO f = mmioOpenA(path, NULL, MMIO_CREATE | MMIO_WRITE);
+    PlatMmio f = plat_mmio_open(path, PLAT_MMIO_CREATE | PLAT_MMIO_WRITE);
     if (!f)
         return -1;
     int ok;
     if (exact) /* 0x100027e9 checks the byte counts, 0x100025d4 only for 0 */
-        ok = mmioWrite(f, file_head, 0xe) == 0xe && mmioWrite(f, a, na) == na;
+        ok = plat_mmio_write(f, file_head, 0xe) == 0xe && plat_mmio_write(f, a, na) == na;
     else
-        ok = mmioWrite(f, file_head, 0xe) && mmioWrite(f, a, na) && mmioWrite(f, b, nb) && mmioWrite(f, c, nc);
-    mmioClose(f, 0);
+        ok = plat_mmio_write(f, file_head, 0xe) && plat_mmio_write(f, a, na) && plat_mmio_write(f, b, nb) && plat_mmio_write(f, c, nc);
+    plat_mmio_close(f);
     if (!ok)
-        mmioOpenA(path, NULL, MMIO_DELETE);
+        plat_mmio_open(path, PLAT_MMIO_DELETE);
     return ok;
 }
 

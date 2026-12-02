@@ -6,6 +6,7 @@
 #include "crt.h"
 #include "rt.h"
 #include "rt_startup.h"
+#include "platform.h"
 
 typedef uint32_t U;
 #define RU(off) R(U, off)
@@ -67,7 +68,7 @@ void __stdcall joystick_calibrate(int n)
     HDRVR drv = OpenDriver(L"joystick", NULL, n);
     if (!drv)
         return;
-    GetPrivateProfileStringA("joystick.drv", n ? "joycal1" : "joycal0", "", line, sizeof line, "system.ini");
+    plat_ini_string("joystick.drv", n ? "joycal1" : "joycal0", "", line, sizeof line, "system.ini");
     lstrcpyA(fmt, "%x %x %x %x %x %x");
     memset(v, 0, sizeof v); /* the original sent what was on the stack for numbers it couldn't read */
     crt_scan_hex(line, v, 6);
@@ -135,7 +136,7 @@ uint8_t *__cdecl RtInit(U unused, U arg)
         return g_rt;
     }
     LPCSTR app = (LPCSTR)(g_rt + RT_APP_NAME);
-    R(uint8_t, RT_ALLOW_DD) = (uint8_t)GetPrivateProfileIntA("DirectDraw", "AllowDirectDraw", 1, "DOMINION.INI");
+    R(uint8_t, RT_ALLOW_DD) = (uint8_t)plat_ini_int("DirectDraw", "AllowDirectDraw", 1, "DOMINION.INI");
     GetViewportOrgEx(R(HDC, RT_DC), (POINT *)(g_rt + 0x36c7));
     R(uint8_t, RT_95CB) = (uint8_t)(U)AudioGetWaveDeviceInfo((uint8_t *)(uintptr_t)(RU(RT_AUDIO)), (uint32_t *)(uintptr_t)(0));
     R(uint8_t, RT_95FE) = 1;
@@ -145,11 +146,11 @@ uint8_t *__cdecl RtInit(U unused, U arg)
     RU(RT_SCREEN_W) = GetDeviceCaps(R(HDC, RT_DC), HORZRES);
     RU(RT_SCREEN_H) = GetDeviceCaps(R(HDC, RT_DC), VERTRES);
     R(uint8_t, RT_95CC) = GetSystemMetrics(SM_CXSCREEN) < 0x281;
-    R(uint8_t, RT_ALT_TAB) = (uint8_t)GetPrivateProfileIntA(app, "AltTab", 0, "DOMINION.INI");
-    R(uint8_t, RT_SCRIPT_DEBUG) = (uint8_t)GetPrivateProfileIntA(app, "Debug", 0, "DOMINION.INI");
+    R(uint8_t, RT_ALT_TAB) = (uint8_t)plat_ini_int(app, "AltTab", 0, "DOMINION.INI");
+    R(uint8_t, RT_SCRIPT_DEBUG) = (uint8_t)plat_ini_int(app, "Debug", 0, "DOMINION.INI");
     R(uint8_t, RT_SCRIPT_DEBUG) = 1;
-    RU(RT_JOYSTICKS) = GetPrivateProfileIntA(app, "MaxJoySticks", 2, "DOMINION.INI");
-    RU(RT_DROP_FRAMES) = GetPrivateProfileIntA(app, "MaxDropFrames", 1, "DOMINION.INI");
+    RU(RT_JOYSTICKS) = plat_ini_int(app, "MaxJoySticks", 2, "DOMINION.INI");
+    RU(RT_DROP_FRAMES) = plat_ini_int(app, "MaxDropFrames", 1, "DOMINION.INI");
     RU(RT_MODE) = 1;
     MemSetNotify(RU(RT_HWND));
     if (RU(RT_JOYSTICKS))
@@ -158,7 +159,7 @@ uint8_t *__cdecl RtInit(U unused, U arg)
         joystick_calibrate(1);
     if (!R(uint8_t, RT_COMPONENT))
         joystick_capture();
-    RU(RT_INPUT_TIMEOUT) = GetPrivateProfileIntA("Input", "Timeout", 200, "DOMINION.INI");
+    RU(RT_INPUT_TIMEOUT) = plat_ini_int("Input", "Timeout", 200, "DOMINION.INI");
     return g_rt;
 }
 

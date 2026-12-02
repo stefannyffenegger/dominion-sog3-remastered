@@ -6,6 +6,7 @@
 #include "footprint.h"
 #include "tilepos.h"
 #include "aifoot.h"
+#include "platform.h"
 
 #define STEP ((const int8_t *)ORIG_PTR(0x1013b468)) /* dx, dy per direction, even and odd rows */
 #define CELLS(x, y) I(uint32_t *, 0x1904)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
@@ -149,14 +150,14 @@ int32_t __stdcall ai_footprints(uint8_t *iso)
             sight_mark(0, 0, 0, radius, 0);
         }
     }
-    HMMIO f = mmioOpenA((LPSTR)ORIG_PTR(0x1013d780), NULL, 0x1001);
+    PlatMmio f = plat_mmio_open((LPSTR)ORIG_PTR(0x1013d780), 0x1001);
     if (!f)
         return 0;
-    if (!mmioWrite(f, (const char *)table, 0xa200)) {
-        mmioClose(f, 0);
-        mmioOpenA((LPSTR)ORIG_PTR(0x1013d790), NULL, 0x200);
+    if (!plat_mmio_write(f, (const char *)table, 0xa200)) {
+        plat_mmio_close(f);
+        plat_mmio_open((LPSTR)ORIG_PTR(0x1013d790), 0x200);
         return 0;
     }
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     return 1;
 }

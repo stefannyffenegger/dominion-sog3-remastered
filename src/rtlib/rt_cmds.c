@@ -325,7 +325,7 @@ void __stdcall cmd_save_resource(const uint8_t *c)
     if (!name)
         return;
     char dir[256], path[256];
-    GetWindowsDirectoryA(dir, sizeof dir);
+    plat_windows_dir(dir, sizeof dir);
     MakeFullPath(path, dir, name);
     uint32_t id = F(c, 2);
     uint16_t t = ResGetType(RES, id);

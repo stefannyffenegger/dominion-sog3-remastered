@@ -14,6 +14,7 @@
 #include "lineofsight.h"
 #include "walls.h"
 #include "crt.h"
+#include "platform.h"
 
 #define link_possible ((int(__cdecl *)(uint32_t, uint32_t))(void *)&unit_fire_line_clear)
 #define g_strcpy crt_strcpy
@@ -123,7 +124,7 @@ int32_t __cdecl sdc_save(char *file, int32_t keep)
 {
     if (!I(uint8_t *, 0xc2e5) || !I(uint16_t, 0xc2e9))
         return -0xc4;
-    HMMIO f = mmioOpenA(file, NULL, 0x1001);
+    PlatMmio f = plat_mmio_open(file, 0x1001);
     if (!f)
         return -0xc4;
     char *map = 0, path[260];
@@ -156,9 +157,9 @@ int32_t __cdecl sdc_save(char *file, int32_t keep)
     P(uint32_t, h, 0x10) = 0x18;
     uint32_t n = I(uint16_t, 0xc2e9);
     P(uint32_t, h, 0x14) = n;
-    LONG written = mmioWrite(f, (const char *)h, 0x18);
-    written += mmioWrite(f, I(const char *, 0xc2e5), (LONG)(n * 0x5a));
-    mmioClose(f, 0);
+    LONG written = plat_mmio_write(f, (const char *)h, 0x18);
+    written += plat_mmio_write(f, I(const char *, 0xc2e5), (LONG)(n * 0x5a));
+    plat_mmio_close(f);
     if (n * 0x5a + 0x18 != (uint32_t)written) {
         DebugStr((const char *)ORIG_PTR(0x10136204));
         return -0xc4;
@@ -192,11 +193,11 @@ int __cdecl sdc_load(char *file, char *dir, int run)
     g_strcpy((char *)(g_iso + 0xbfd9), file);
     g_strcpy((char *)(g_iso + 0xc1e1), dir);
     wsprintfA(path, (const char *)ORIG_PTR(0x101362c8), dir, file);
-    HMMIO f = mmioOpenA(path, NULL, 0);
+    PlatMmio f = plat_mmio_open(path, 0);
     if (!f)
         return 0;
-    if (mmioRead(f, (HPSTR)&h, 0x18) != 0x18) {
-        mmioClose(f, 0);
+    if (plat_mmio_read(f, (HPSTR)&h, 0x18) != 0x18) {
+        plat_mmio_close(f);
         return 0;
     }
     I(int16_t, 0xc2e9) = (int16_t)h.count;
@@ -206,13 +207,13 @@ int __cdecl sdc_load(char *file, char *dir, int run)
     }
     I(void *, 0xc2e5) = winmalloc((SIZE_T)(I(uint16_t, 0xc2e9) * 0x5a), 1);
     if (!I(void *, 0xc2e5)) {
-        mmioClose(f, 0);
+        plat_mmio_close(f);
         return 0;
     }
-    if (mmioRead(f, I(HPSTR, 0xc2e5), h.count * 0x5a) != h.count * 0x5a) {
+    if (plat_mmio_read(f, I(HPSTR, 0xc2e5), h.count * 0x5a) != h.count * 0x5a) {
         winfree(I(void *, 0xc2e5));
         I(void *, 0xc2e5) = NULL;
-        mmioClose(f, 0);
+        plat_mmio_close(f);
         return 0;
     }
     for (int k = 0; k < 0x1e; k++)
@@ -234,7 +235,7 @@ int __cdecl sdc_load(char *file, char *dir, int run)
             if (!sdl_exec(i)) {
                 winfree(I(void *, 0xc2e5));
                 I(void *, 0xc2e5) = NULL;
-                mmioClose(f, 0);
+                plat_mmio_close(f);
                 return 0;
             }
         } else if (g_brief_lines) { /* the lines after the briefing record */
@@ -246,7 +247,7 @@ int __cdecl sdc_load(char *file, char *dir, int run)
             }
         }
     }
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     if (run && I(int32_t, ISO_HAVE_SPRITES) && !G(int32_t, 0x10139e68)) {
         if (I(int, 0x175) && !I(int32_t, 0x138))
             return 1;

@@ -3,6 +3,7 @@
  * blitter effect a sprite gets by its kind. */
 #include "iso_core.h"
 #include "clut.h"
+#include "platform.h"
 
 /* IsoLoadClut (C++ name ?IsoLoadClut@@YAHPAXI@Z): loads clut<n>.dat. 0 if it cannot */
 int32_t __cdecl IsoLoadClutC(uint8_t *iso, uint32_t n)
@@ -17,19 +18,19 @@ int32_t __cdecl IsoLoadClutC(uint8_t *iso, uint32_t n)
         return 0;
     wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10152a7c), 0x10000, name);
     OutputDebugStringA((const char *)(g_iso + 0xdea));
-    HMMIO h = mmioOpenA(name, NULL, 0);
+    PlatMmio h = plat_mmio_open(name, 0);
     if (!h) {
         winfree(I(void *, 0x18e0));
         I(void *, 0x18e0) = 0;
         return 0;
     }
-    if (mmioRead(h, I(char *, 0x18e0), 0x10000) != 0x10000) {
+    if (plat_mmio_read(h, I(char *, 0x18e0), 0x10000) != 0x10000) {
         winfree(I(void *, 0x18e0));
         I(void *, 0x18e0) = 0;
-        mmioClose(h, 0);
+        plat_mmio_close(h);
         return 0;
     }
-    mmioClose(h, 0);
+    plat_mmio_close(h);
     RtSetBlitLookupTable(I(void *, ISO_APP), 2, I(void *, 0x18e0));
     return 1;
 }
@@ -49,24 +50,24 @@ int32_t __cdecl IsoLoadBlutC(uint8_t *iso)
         return 0;
     wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10152ab4), 0x1400, name);
     OutputDebugStringA((const char *)(g_iso + 0xdea));
-    HMMIO h = mmioOpenA(name, NULL, 0);
+    PlatMmio h = plat_mmio_open(name, 0);
     if (!h) {
         winfree(I(void *, 0x185c));
         winfree(raw);
         I(void *, 0x185c) = 0;
         return 0;
     }
-    if (mmioRead(h, (char *)raw, 0x500) != 0x500) {
+    if (plat_mmio_read(h, (char *)raw, 0x500) != 0x500) {
         winfree(I(void *, 0x185c));
         winfree(raw);
         I(void *, 0x185c) = 0;
-        mmioClose(h, 0);
+        plat_mmio_close(h);
         return 0;
     }
     for (int k = 0; k < 0x500; k++)
         I(uint32_t *, 0x185c)[k] = raw[k];
     winfree(raw);
-    mmioClose(h, 0);
+    plat_mmio_close(h);
     RtSetBlitLookupTable(I(void *, ISO_APP), 1, I(void *, 0x185c));
     return 1;
 }

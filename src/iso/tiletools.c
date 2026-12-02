@@ -6,6 +6,7 @@
 #include "tiletools.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define tile_merge ((void(__cdecl *)(void *, void *, uint32_t, uint32_t, int, int, uint32_t, uint32_t))imp_SpriteTileMerge)
 #define dib_free ((void(__stdcall *)(void *))imp_SpriteDibFree)
@@ -78,18 +79,18 @@ int32_t __stdcall IsoBuildTileHistogramFileC(uint8_t *iso, uint32_t name_id, uin
         return 0;
     }
     ext[3] = 'H';
-    HMMIO f = mmioOpenA(path, NULL, 0x1001);
+    PlatMmio f = plat_mmio_open(path, 0x1001);
     if (!f) {
         winfree(out);
         return 0;
     }
-    if (!mmioWrite(f, (const char *)out, n)) {
-        mmioClose(f, 0);
-        mmioOpenA(path, NULL, 0x200);
+    if (!plat_mmio_write(f, (const char *)out, n)) {
+        plat_mmio_close(f);
+        plat_mmio_open(path, 0x200);
         winfree(out);
         return 0;
     }
-    mmioClose(f, 0);
+    plat_mmio_close(f);
     winfree(out);
     return 1;
 }

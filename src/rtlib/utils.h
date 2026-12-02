@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <windows.h>
 #include <mmsystem.h>
+#include "platform.h"
 
 void __stdcall CopyHugeBytes(void *dst, const void *src, uint32_t n);
 void __stdcall CopyHugeStr(char *dst, const char *src);
@@ -36,7 +37,7 @@ void __cdecl DebugStr(LPCSTR fmt, ...);
 void __cdecl SetDebugOutputHook(void(__stdcall *hook)(char *, uint32_t), uint32_t arg);
 void __stdcall UtilsInitDebug(HWND wnd);
 void __cdecl UtilsExitDebug(void);
-HMMIO __stdcall FileExist(LPSTR path);
+PlatMmio __stdcall FileExist(LPSTR path);
 void __stdcall GetPathAndFile(LPCSTR path, char *dir, LPSTR file);
 void __stdcall MakeFullPath(char *out, char *dir, char *file);
 char *__stdcall SkipPath(char *path);
