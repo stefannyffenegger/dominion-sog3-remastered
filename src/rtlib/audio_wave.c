@@ -5,6 +5,7 @@
 #include "utils.h"
 #include "audio.h"
 #include "audio_int.h"
+#include "platform.h"
 
 /* The formats a device may support (WAVE_FORMAT_* flags), in the order tried */
 static const struct {
@@ -76,7 +77,7 @@ void __stdcall wave_fade_all(uint32_t ms)
     uint32_t steps = F(uint16_t, g_audio, A_FADE_STEPS);
     F(uint16_t, g_audio, A_FADE_LEFT) = (uint16_t)(((steps >> 1) + F(uint16_t, g_audio, A_FADE_FROM)) / steps);
     F(uint16_t, g_audio, A_FADE_RIGHT) = (uint16_t)(((F(uint32_t, g_audio, A_FADE_FROM) >> 16) + (steps >> 1)) / steps);
-    F(uint32_t, g_audio, A_FADE_TIME) = timeGetTime() + 200;
+    F(uint32_t, g_audio, A_FADE_TIME) = plat_time_ms() + 200;
 }
 
 /* 0x100407d5 */
@@ -230,7 +231,7 @@ void __stdcall wave_pause(int pause)
 {
     if (!F(HWAVEOUT, g_audio, A_WAVEOUT))
         return;
-    DWORD now = timeGetTime();
+    DWORD now = plat_time_ms();
     if (!pause) {
         uint32_t since = F(uint32_t, g_audio, A_PAUSE_TIME);
         for (uint8_t **p = (uint8_t **)(g_audio + A_WAVES); p < F(uint8_t **, g_audio, A_WAVES_END); p++)

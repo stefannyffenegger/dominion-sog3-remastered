@@ -5,6 +5,7 @@
 #include "utils.h"
 #include "audio.h"
 #include "audio_int.h"
+#include "platform.h"
 
 /* ---- the device ---- */
 
@@ -112,7 +113,7 @@ uint32_t __cdecl midi_open(void)
     if (!midi_device_open())
         return 0;
     if (F(UINT, g_audio, A_MIDI_TIMER))
-        timeKillEvent(F(UINT, g_audio, A_MIDI_TIMER));
+        plat_timer_cancel(F(UINT, g_audio, A_MIDI_TIMER));
     F(UINT, g_audio, A_MIDI_TIMER) = 0;
     midi_all_notes_off();
     F(DWORD, g_audio, A_MIDI_VOLUME_NOW) = (DWORD)g_midi_volume << 16 | g_midi_volume;
@@ -131,7 +132,7 @@ void __stdcall midi_pause(int pause)
         return;
     }
     if (F(UINT, g_audio, A_MIDI_TIMER))
-        timeKillEvent(F(UINT, g_audio, A_MIDI_TIMER));
+        plat_timer_cancel(F(UINT, g_audio, A_MIDI_TIMER));
     F(UINT, g_audio, A_MIDI_TIMER) = 0;
     midi_all_notes_off();
 }

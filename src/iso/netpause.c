@@ -8,12 +8,13 @@
 #include "netflags.h"
 #include "movement.h"
 #include "imports.h"
+#include "platform.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define net_delay_ticks ((int32_t(__cdecl *)(void))(void *)&net_delay)
 #define clock_resume ((uint32_t(__cdecl *)(void))(void *)&paused_clock)
-#define CS_PAUSE ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bcc0))
-#define CS_NET ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
+#define CS_PAUSE ((PlatMutex *)ORIG_PTR(0x1017bcc0))
+#define CS_NET ((PlatMutex *)ORIG_PTR(0x1017bc28))
 #define LOCKS I(int32_t, 0xd813)
 
 /* the pause (`pause`) or resume at tick `t` is due: +0xd8af/+0xd8b7 or +0xd8b3/+0xd8bb */
@@ -54,10 +55,10 @@ uint32_t __cdecl net_pause_request(uint8_t *iso, int32_t from, const uint8_t *m)
     r[5] = (uint8_t)(from - 1);
     I(int32_t, 0x179) = from - 1;
     if (LOCKS)
-        EnterCriticalSection(CS_PAUSE);
+        plat_mutex_lock(CS_PAUSE);
     due(pause, t);
     if (LOCKS)
-        LeaveCriticalSection(CS_PAUSE);
+        plat_mutex_unlock(CS_PAUSE);
     return dp_send(I(uint32_t, 0x1816), 0, 1, 0xc32, r, 6);
 }
 
@@ -73,11 +74,11 @@ uint32_t __cdecl net_pause_reply(uint8_t *iso, int32_t from, const uint8_t *m)
     int ok_resume = pause || (I(uint8_t, 0x17e) && !I(int32_t, 0xd8bb)) || I(int32_t, 0xd8b7);
     if (ok_pause && ok_resume) {
         if (LOCKS)
-            EnterCriticalSection(CS_PAUSE);
+            plat_mutex_lock(CS_PAUSE);
         I(uint32_t, 0x179) = m[5];
         due(pause, P(uint32_t, m, 0));
         if (LOCKS)
-            LeaveCriticalSection(CS_PAUSE);
+            plat_mutex_unlock(CS_PAUSE);
     }
     return 1;
 }
@@ -97,7 +98,7 @@ uint32_t __cdecl net_pause_peer(uint8_t *iso, int32_t from, const uint8_t *m)
     int ok_resume = pause || (I(uint8_t, 0x180) && !I(int32_t, 0xd8ab)) || I(int32_t, 0xd8a7);
     if (ok_pause && ok_resume) {
         if (LOCKS)
-            EnterCriticalSection(CS_NET);
+            plat_mutex_lock(CS_NET);
         if (!pause) {
             I(uint32_t, 0xd8a3) = P(uint32_t, m, 0);
             I(int32_t, 0xd8ab) = 1;

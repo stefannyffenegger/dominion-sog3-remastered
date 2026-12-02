@@ -8,6 +8,7 @@
 #include "ailogplayer.h"
 #include "airule.h"
 #include "aihandlers.h"
+#include "platform.h"
 
 #define AI G(uint8_t *, 0x1018b604)
 #define PLAYER(k) (AI + (k) * 0x143 + 0xc)
@@ -21,7 +22,7 @@ void __cdecl ai_player_rules(int32_t k)
     P(uint32_t, PLAYER(k), 0xe)++;
     if (P(uint32_t, PLAYER(k), 0xe) < P(uint32_t, PLAYER(k), 0x12))
         return;
-    DWORD start = timeGetTime();
+    DWORD start = plat_time_ms();
     for (int32_t i = 0; i < P(uint16_t, AI, 0xa26); i++) {
         uint8_t *r = ai_record(i);
         if (P(int32_t, r, 0) && P(int32_t, r, 0xc) && P(int32_t, r, 4) == k)
@@ -35,7 +36,7 @@ void __cdecl ai_player_rules(int32_t k)
  * rules and tasks. Returns 1 */
 int32_t __cdecl ai_tick(void)
 {
-    DWORD start = timeGetTime();
+    DWORD start = plat_time_ms();
     iso_debug_print(0x10, STR(0x1015abdc), I(int32_t, 0x17dd));
     for (int32_t k = 0; k < 8; k++) {
         if (!player_is_ai(k))

@@ -5,9 +5,10 @@
 #include "netping.h"
 #include "unitsettarget.h"
 #include "imports.h"
+#include "platform.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
-#define NET_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
+#define NET_LOCK ((PlatMutex *)ORIG_PTR(0x1017bc28))
 #define TRIP(p) I(uint32_t, (p) * ISO_PLAYER_SIZE + 0x2fc0)
 #define NETFLAGS(p) I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7)
 #define LONGEST I(uint32_t, 0xd85b)      /* this player's longest trip since the last ping */
@@ -25,11 +26,11 @@ uint32_t __cdecl net_send_ping(void)
     if (I(int32_t, 0x148))
         return 0;
     PingMsg m;
-    m.time = timeGetTime();
+    m.time = plat_time_ms();
     m.player = (uint8_t)I(uint32_t, 0x1b65);
     m.longest = LONGEST;
     I(uint32_t, 0xd92a) = m.time;
-    I(uint32_t, 0xd91e) = timeGetTime();
+    I(uint32_t, 0xd91e) = plat_time_ms();
     LONGEST = 0;
     return dp_send(I(uint32_t, 0x1816), 0, 1, MSG_PING, &m, sizeof m);
 }
@@ -41,12 +42,12 @@ uint32_t __cdecl net_receive_ping(uint32_t unused, int32_t from, const PingMsg *
 {
     (void)unused;
     if (I(int32_t, 0xd813))
-        EnterCriticalSection(NET_LOCK);
+        plat_mutex_lock(NET_LOCK);
     if (m->player == I(uint32_t, 0x1b65)) {
-        DWORD now = timeGetTime();
+        DWORD now = plat_time_ms();
         if (I(uint32_t, 0xd92a) != m->time) {
             if (I(int32_t, 0xd813))
-                LeaveCriticalSection(NET_LOCK);
+                plat_mutex_unlock(NET_LOCK);
             return 0;
         }
         uint32_t trip = now < m->time ? now - m->time - 1 : now - m->time;
@@ -59,7 +60,7 @@ uint32_t __cdecl net_receive_ping(uint32_t unused, int32_t from, const PingMsg *
         dp_send(I(uint32_t, 0x1816), (uint32_t)m->player + 1, 1, MSG_PING, m, sizeof *m);
     }
     if (I(int32_t, 0xd813))
-        LeaveCriticalSection(NET_LOCK);
+        plat_mutex_unlock(NET_LOCK);
     return 1;
 }
 

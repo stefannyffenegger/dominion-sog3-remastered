@@ -7,13 +7,14 @@
 #include "display.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define dp_num_players ((uint32_t(__cdecl *)(uint32_t))imp_DPGetNumPlayers)
 #define dp_max_buf_len ((uint32_t(__cdecl *)(uint32_t))imp_DPGetMaxBufLen)
 #define dp_host_player ((uint32_t(__cdecl *)(uint32_t))imp_DPGetHostPlayer)
 #define dp_game_data ((int(__cdecl *)(uint32_t, void *, void *, void *, void *))imp_DPGetGameData)
-#define dp_player_event ((HANDLE(__cdecl *)(uint32_t))imp_DPGetPlayerEvent)
+#define dp_player_event ((PlatEvent(__cdecl *)(uint32_t))imp_DPGetPlayerEvent)
 #define begin_thread crt_beginthreadex
 #define send_first_turn ((uint32_t(__cdecl *)(void))(void *)&net_send_first_turn)
 #define INI_INT(sec, key, def, file) \
@@ -50,22 +51,22 @@ uint32_t __stdcall IsoInitNetProcess(uint8_t *iso, uint32_t arg)
     I(uint32_t, 0xd89b) = I(uint32_t, 0xd922);
     if (!I(int32_t, 0x148)) {
         I(uint8_t, 0xd910) = 0;
-        I(uint32_t, 0xd873) = timeGetTime();
+        I(uint32_t, 0xd873) = plat_time_ms();
     } else {
-        I(uint32_t, 0xd873) = timeGetTime();
+        I(uint32_t, 0xd873) = plat_time_ms();
         I(uint8_t, 0xd910) = 1;
     }
-    I(uint32_t, 0xd7fb) = timeGetTime();
+    I(uint32_t, 0xd7fb) = plat_time_ms();
     I(int32_t, 0xd911) = 1;
     I(uint32_t, 0xd8ec) = (data >> 16) / 5;
-    I(uint32_t, 0xd91e) = timeGetTime();
+    I(uint32_t, 0xd91e) = plat_time_ms();
     I(uint32_t, 0xd932) = INI_INT(0x10139bf8, 0x10139be8, 0x682, 0x10139bd8);
     I(uint32_t, 0xd92e) = I(uint32_t, 0xd932);
     I(uint32_t, 0xd887) = 0;
     I(uint32_t, 0xd88b) = (uint32_t)READY;
     I(uint32_t, 0xd88f) = 0;
     I(uint32_t, 0xd867) = 10;
-    I(uint32_t, 0xd86f) = timeGetTime();
+    I(uint32_t, 0xd86f) = plat_time_ms();
     I(int32_t, 0xd803) = 0;
     I(uint8_t, 0xd946) = (uint8_t)INI_INT(0x10139c2c, 0x10139c14, 0, 0x10139c04);
     I(int32_t, 0x1b1f) = 0;
@@ -84,15 +85,15 @@ uint32_t __stdcall IsoInitNetProcess(uint8_t *iso, uint32_t arg)
         I(void *, 0x1ac7) = winmalloc(0x20000, 1);
     I(uint32_t, 0x1aed) = 0;
     I(uint32_t, 0x1ae9) = 0;
-    I(HANDLE, 0xd807) = dp_player_event(I(uint32_t, 0x1816));
-    I(HANDLE, 0xd80b) = CreateEventA(NULL, TRUE, FALSE, NULL);
-    I(HANDLE, 0xd80f) = CreateEventA(NULL, TRUE, FALSE, NULL);
+    I(PlatEvent, 0xd807) = dp_player_event(I(uint32_t, 0x1816));
+    I(PlatEvent, 0xd80b) = plat_event_create(1);
+    I(PlatEvent, 0xd80f) = plat_event_create(1);
     I(uint32_t, 0x1add) = arg;
     I(uint32_t, 0xd8bf) = 0;
     I(uint32_t, 0xd86b) = 0;
     static const uint32_t locks[] = {0x1017bb68, 0x1017bcd8, 0x1017bc28, 0x1017bcc0, 0x1017c788};
     for (int i = 0; i < 5; i++)
-        InitializeCriticalSection((LPCRITICAL_SECTION)ORIG_PTR(locks[i]));
+        plat_mutex_init((PlatMutex *)ORIG_PTR(locks[i]));
     unsigned thread_id;
     I(uintptr_t, 0xd813) = begin_thread(NULL, 0, FN(0x10045ab0), iso, 0, &thread_id); /* IsoNetworkLoop */
     if (!I(int32_t, 0x148))
@@ -167,6 +168,6 @@ void __stdcall IsoSetNetworkTimer(uint8_t *iso, int32_t timer, uint32_t value)
         return;
     I(int32_t, 0xd936) = timer;
     I(uint32_t, 0xd93a) = value;
-    I(uint32_t, 0xd93e) = timeGetTime();
+    I(uint32_t, 0xd93e) = plat_time_ms();
     I(uint32_t, 0xd942) = 0;
 }

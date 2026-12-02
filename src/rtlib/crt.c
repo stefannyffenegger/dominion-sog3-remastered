@@ -2,34 +2,34 @@
  * debug) C library, so we no longer borrow them from the original DLL. */
 #include <windows.h>
 #include "crt.h"
+#include "platform.h"
 
 /* rand and srand: the C library's generator, kept per thread as the original's is.
  * A thread starts at seed 1; the TLS slot holds the seed XOR 1 so that its initial 0
  * means 1. */
-static DWORD g_rand_slot = TLS_OUT_OF_INDEXES;
+static uint32_t g_rand_slot = PLAT_TLS_NONE;
 
-static DWORD rand_slot(void)
+static uint32_t rand_slot(void)
 {
-    if (g_rand_slot == TLS_OUT_OF_INDEXES) {
-        DWORD s = TlsAlloc();
-        if (InterlockedCompareExchange((LONG *)&g_rand_slot, (LONG)s, (LONG)TLS_OUT_OF_INDEXES) !=
-            (LONG)TLS_OUT_OF_INDEXES)
-            TlsFree(s);
+    if (g_rand_slot == PLAT_TLS_NONE) {
+        uint32_t s = plat_tls_alloc();
+        if (plat_atomic_cas((volatile int32_t *)&g_rand_slot, (int32_t)s, (int32_t)PLAT_TLS_NONE) != (int32_t)PLAT_TLS_NONE)
+            plat_tls_free(s);
     }
     return g_rand_slot;
 }
 
 void crt_srand(unsigned seed)
 {
-    TlsSetValue(rand_slot(), (void *)(uintptr_t)(seed ^ 1));
+    plat_tls_set(rand_slot(), (void *)(uintptr_t)(seed ^ 1));
 }
 
 int crt_rand(void)
 {
-    DWORD slot = rand_slot();
-    uint32_t seed = (uint32_t)(uintptr_t)TlsGetValue(slot) ^ 1;
+    uint32_t slot = rand_slot();
+    uint32_t seed = (uint32_t)(uintptr_t)plat_tls_get(slot) ^ 1;
     seed = seed * 214013 + 2531011;
-    TlsSetValue(slot, (void *)(uintptr_t)(seed ^ 1));
+    plat_tls_set(slot, (void *)(uintptr_t)(seed ^ 1));
     return (int)(seed >> 16 & 0x7fff);
 }
 

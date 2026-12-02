@@ -11,6 +11,7 @@
 #include "debugtime.h"
 #include "squadlist.h"
 #include "targets.h"
+#include "platform.h"
 
 #define SQUAD(k) (G(uint8_t *, 0x1018b608) + (k) * 0x130)
 #define TARGET(t) (G(uint8_t *, 0x1018b610) + (t) * 0x120)
@@ -50,7 +51,7 @@ int32_t __cdecl squad_setup_defense(int32_t s)
  * time goes to the AI's timing log ("Handle Detatched Attack Groups - ") */
 void __cdecl ai_player_review(int32_t player)
 {
-    uint32_t start = timeGetTime();
+    uint32_t start = plat_time_ms();
     int32_t k = ai_list_first(player, 2);
     while (k != -1) {
         int32_t next = squad_next(k);
@@ -90,7 +91,7 @@ void __cdecl ai_player_review(int32_t player)
  * Groups - ") */
 void __cdecl ai_player_plan(int32_t player)
 {
-    uint32_t start = timeGetTime();
+    uint32_t start = plat_time_ms();
     int32_t k = ai_list_first(player, 2);
     while (k != -1) {
         int32_t next = squad_next(k);

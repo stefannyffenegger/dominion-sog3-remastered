@@ -11,35 +11,35 @@
 #include <windows.h>
 #include <stdarg.h>
 #include "crt.h"
+#include "platform.h"
 
 /* ---- random numbers ---- */
 
-static DWORD g_rand_slot = TLS_OUT_OF_INDEXES;
+static uint32_t g_rand_slot = PLAT_TLS_NONE;
 
 /* the thread slot for the state, made on first use; the state is kept XOR 1, so a thread's
  * empty slot (0) means seed 1, as in the original */
 static void rand_slot(void)
 {
-    if (g_rand_slot == TLS_OUT_OF_INDEXES) {
-        DWORD s = TlsAlloc();
-        if (InterlockedCompareExchange((LONG *)&g_rand_slot, (LONG)s, (LONG)TLS_OUT_OF_INDEXES) !=
-            (LONG)TLS_OUT_OF_INDEXES)
-            TlsFree(s);
+    if (g_rand_slot == PLAT_TLS_NONE) {
+        uint32_t s = plat_tls_alloc();
+        if (plat_atomic_cas((volatile int32_t *)&g_rand_slot, (int32_t)s, (int32_t)PLAT_TLS_NONE) != (int32_t)PLAT_TLS_NONE)
+            plat_tls_free(s);
     }
 }
 
 void __cdecl crt_srand(uint32_t seed)
 {
     rand_slot();
-    TlsSetValue(g_rand_slot, (void *)(uintptr_t)(seed ^ 1));
+    plat_tls_set(g_rand_slot, (void *)(uintptr_t)(seed ^ 1));
 }
 
 int __cdecl crt_rand(void)
 {
     rand_slot();
-    uint32_t s = (uint32_t)(uintptr_t)TlsGetValue(g_rand_slot) ^ 1;
+    uint32_t s = (uint32_t)(uintptr_t)plat_tls_get(g_rand_slot) ^ 1;
     s = s * 214013u + 2531011u;
-    TlsSetValue(g_rand_slot, (void *)(uintptr_t)(s ^ 1));
+    plat_tls_set(g_rand_slot, (void *)(uintptr_t)(s ^ 1));
     return (int)(s >> 16 & 0x7fff);
 }
 
@@ -786,9 +786,7 @@ int __cdecl crt_access(const char *name, int mode)
 
 int32_t __cdecl crt_time(int32_t *t)
 {
-    FILETIME ft;
-    GetSystemTimeAsFileTime(&ft);
-    int32_t now = (int32_t)((((uint64_t)ft.dwHighDateTime << 32 | ft.dwLowDateTime) - 116444736000000000ull) / 10000000u);
+    int32_t now = plat_unix_time();
     if (t)
         *t = now;
     return now;
@@ -797,8 +795,10 @@ int32_t __cdecl crt_time(int32_t *t)
 uintptr_t __cdecl crt_beginthreadex(void *security, unsigned stack, void *start, void *arg, unsigned flags,
                                     unsigned *id)
 {
-    return (uintptr_t)CreateThread((LPSECURITY_ATTRIBUTES)security, stack, (LPTHREAD_START_ROUTINE)start, arg, flags,
-                                   (LPDWORD)id);
+    (void)security, (void)stack, (void)flags; /* the game passes none */
+    if (id)
+        *id = 0;
+    return (uintptr_t)plat_thread_start((PlatThreadFn)start, arg);
 }
 
-void __cdecl crt_endthreadex(unsigned code) { ExitThread(code); }
+void __cdecl crt_endthreadex(unsigned code) { plat_thread_exit(code); }

@@ -22,6 +22,7 @@
 #include "rtlib32.h"
 #include "waveplay.h"
 #include <mmsystem.h>
+#include "platform.h"
 
 WavePlay *g_wp;
 
@@ -275,7 +276,7 @@ static void queue_for_unload(WavePlay *wp, int slot)
     if (wp->n_queue >= UNLOAD_QUEUE)
         return;
     wp->queue[wp->n_queue].wave = slot;
-    wp->queue[wp->n_queue].since = timeGetTime();
+    wp->queue[wp->n_queue].since = plat_time_ms();
     wp->waves[slot].queue_pos = wp->n_queue++;
 }
 
@@ -489,7 +490,7 @@ int __cdecl DSDeInitWavePlay(WavePlay *wp)
 void __stdcall DSAudioService(WavePlay *wp)
 {
     music_service();
-    DWORD now = timeGetTime();
+    DWORD now = plat_time_ms();
     if (now - wp->last_service <= 4)
         return;
     wp->last_service = now;

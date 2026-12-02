@@ -6,6 +6,7 @@
 #include "dlist.h"
 #include "aitick.h"
 #include "crt.h"
+#include "platform.h"
 
 #define NODE(data) ((uint8_t *)(data) - 0xc)
 #define NEXT(n) P(uint8_t *, n, 0)
@@ -228,7 +229,7 @@ int32_t __stdcall IsoInitAIProcessC(uint8_t *iso)
 {
     g_iso = iso;
     I(int32_t, 0xd837) = 0x1e;
-    I(uint32_t, 0xd83b) = timeGetTime();
+    I(uint32_t, 0xd83b) = plat_time_ms();
     return 1;
 }
 

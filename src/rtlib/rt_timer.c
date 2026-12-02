@@ -4,6 +4,7 @@
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_timer.h"
+#include "platform.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -91,7 +92,7 @@ void __stdcall timer_set(U id, U handler, U interval, uint8_t flag)
     uint8_t *t = timer(i);
     P(U, t, 8) = id;
     P(U, t, 4) = interval;
-    P(U, t, 0) = interval + timeGetTime();
+    P(U, t, 0) = interval + plat_time_ms();
     P(U, t, 0xc) = handler;
     t[0x10] = flag;
 }
@@ -114,7 +115,7 @@ void __stdcall ctimer_set(U key, U interval, U callback, uint8_t flag)
     uint8_t *t = ctimer(i);
     P(U, t, 8) = key;
     P(U, t, 4) = interval;
-    P(U, t, 0) = interval + timeGetTime();
+    P(U, t, 0) = interval + plat_time_ms();
     P(U, t, 0xc) = callback;
     t[0x10] = flag;
 }
@@ -127,7 +128,7 @@ void __stdcall ctimer_set(U key, U interval, U callback, uint8_t flag)
 /* 0x10024db2: sends the delayed event when its time has come */
 void __cdecl delayed_event_service(void)
 {
-    if (RU(RT_DELAYED_EVENT) && RU(RT_DELAYED_DUE) <= timeGetTime()) {
+    if (RU(RT_DELAYED_EVENT) && RU(RT_DELAYED_DUE) <= plat_time_ms()) {
         event_send(RU(RT_DELAYED_EVENT), 0, 0);
         RU(RT_DELAYED_EVENT) = 0;
     }
@@ -140,13 +141,13 @@ void __cdecl timers_service(void)
         return;
     for (g_timer_iter = 0; g_timer_iter < (int)RU(RT_TIMER_COUNT); g_timer_iter++) {
         uint8_t *t = timer((U)g_timer_iter);
-        if (P(U, t, 0) > timeGetTime())
+        if (P(U, t, 0) > plat_time_ms())
             continue;
         U handler = P(U, t, 0xc);
         if (!t[0x10])
             timer_delete(g_timer_iter);
         else
-            P(U, timer((U)g_timer_iter), 0) = P(U, timer((U)g_timer_iter), 4) + timeGetTime();
+            P(U, timer((U)g_timer_iter), 0) = P(U, timer((U)g_timer_iter), 4) + plat_time_ms();
         script_run(handler);
     }
 }
@@ -158,14 +159,14 @@ void __cdecl ctimers_service(void)
         return;
     for (int i = 0; i < (int)RU(RT_CTIMER_COUNT); i++) {
         uint8_t *t = ctimer((U)i);
-        if (P(U, t, 0) > timeGetTime())
+        if (P(U, t, 0) > plat_time_ms())
             continue;
         void *cb = P(void *, t, 0xc);
         U key = P(U, t, 8);
         if (!t[0x10])
             i = ctimer_delete(i);
         else
-            P(U, ctimer((U)i), 0) = P(U, ctimer((U)i), 4) + timeGetTime();
+            P(U, ctimer((U)i), 0) = P(U, ctimer((U)i), 4) + plat_time_ms();
         orig_stdcall_unsafe(cb, 1, &key);
     }
 }
@@ -173,7 +174,7 @@ void __cdecl ctimers_service(void)
 /* 0x10025037: pauses all timers; unpausing moves them on by the time paused */
 void __stdcall timers_pause(uint8_t paused)
 {
-    U now = timeGetTime();
+    U now = plat_time_ms();
     RB(RT_TIMERS_PAUSED) = paused;
     if (paused) {
         RU(RT_PAUSE_TIME) = now;

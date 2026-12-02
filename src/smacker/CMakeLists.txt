@@ -3,4 +3,4 @@ add_library(smacker SHARED smacker.c smk.c smacker.def ${PROJECT_SOURCE_DIR}/src
 set_target_properties(smacker PROPERTIES PREFIX "" OUTPUT_NAME "Smacker" SUFFIX ".r32")
 target_compile_options(smacker PRIVATE ${DOM_MODULE_FLAGS})
 target_link_options(smacker PRIVATE ${DOM_MODULE_LINK})
-target_link_libraries(smacker PRIVATE rtlib32 kernel32 user32 gdi32 winmm ddraw gcc)
+target_link_libraries(smacker PRIVATE platform rtlib32 kernel32 user32 gdi32 winmm ddraw gcc)

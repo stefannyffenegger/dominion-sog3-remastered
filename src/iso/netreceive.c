@@ -12,24 +12,25 @@
 #include "netstart.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define transfer_buf ((uint8_t *(__cdecl *)(uint32_t))imp_DPGetTransferBuf) /* DPGetTransferBuf */
 /* sending all units to a player: the next unit after one (0xc24; 0 when none is left), a
  * stub that returns 0, and the end (0xc28) */
-#define NET_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
+#define NET_LOCK ((PlatMutex *)ORIG_PTR(0x1017bc28))
 #define NETFLAGS(p) I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7)
 
 /* a player gone: unless it already left (flag 8), it gets flag 5 and iso+0xd949 is set */
 static void mark_gone(int32_t p)
 {
     if (I(int32_t, 0xd813))
-        EnterCriticalSection(NET_LOCK);
+        plat_mutex_lock(NET_LOCK);
     if (!(NETFLAGS(p) >> 8 & 1)) {
         NETFLAGS(p) |= 0x20;
         I(uint8_t, 0xd949) = 1;
     }
     if (I(int32_t, 0xd813))
-        LeaveCriticalSection(NET_LOCK);
+        plat_mutex_unlock(NET_LOCK);
 }
 
 /* 0x1004320f: a system message of the session: 5, player `from` (its id plus 1) gone; 0x31,
@@ -75,7 +76,7 @@ static const struct {
 #define BUF() transfer_buf(I(uint32_t, 0x1816))
 #define QUEUE_POS I(uint32_t, 0x1aed) /* the write position in the queue at iso+0x1ac7 */
 #define QUEUE_AT() (I(uint8_t *, 0x1ac7) + QUEUE_POS)
-#define QUEUE_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bb68))
+#define QUEUE_LOCK ((PlatMutex *)ORIG_PTR(0x1017bb68))
 
 /* message `type` from player `from` (its id plus 1) to its handler: `msg`, or with none
  * the session's transfer buffer, read only for a handler that takes it. 0xc5a and 0xc5d
@@ -193,19 +194,19 @@ uint32_t __stdcall net_queue_receive(uint8_t *iso, int32_t from, int32_t system,
     if (type == 0xc5d)
         net_started(g_iso, from, (const uint32_t *)(QUEUE_AT() + 10));
     if (I(int32_t, 0xd813)) { /* an empty locked section, kept */
-        EnterCriticalSection(QUEUE_LOCK);
-        LeaveCriticalSection(QUEUE_LOCK);
+        plat_mutex_lock(QUEUE_LOCK);
+        plat_mutex_unlock(QUEUE_LOCK);
     }
     uint8_t *e = QUEUE_AT();
     P(int32_t, e, 0) = from;
     P(int16_t, e, 4) = (int16_t)(len + 6);
     if (I(int32_t, 0xd813))
-        EnterCriticalSection(QUEUE_LOCK);
+        plat_mutex_lock(QUEUE_LOCK);
     QUEUE_POS += (uint32_t)(int32_t)P(int16_t, e, 4);
     if (QUEUE_POS + 0x200 > 0x20000)
         QUEUE_POS = 0;
     if (I(int32_t, 0xd813))
-        LeaveCriticalSection(QUEUE_LOCK);
+        plat_mutex_unlock(QUEUE_LOCK);
     return 1;
 }
 
@@ -219,26 +220,26 @@ uint32_t __stdcall IsoNetworkLoop(uint8_t *iso)
 {
     g_iso = iso;
     for (;;) {
-        if (!g_iso || (WaitForMultipleObjects(3, &I(HANDLE, 0xd807), FALSE, INFINITE), !g_iso) ||
+        if (!g_iso || (plat_event_wait_any(3, &I(PlatEvent, 0xd807), PLAT_FOREVER), !g_iso) ||
             I(int32_t, 0xd803)) {
-            CloseHandle(I(HANDLE, 0xd807));
-            CloseHandle(I(HANDLE, 0xd80b));
-            CloseHandle(I(HANDLE, 0xd80f));
+            plat_event_close(I(PlatEvent, 0xd807));
+            plat_event_close(I(PlatEvent, 0xd80b));
+            plat_event_close(I(PlatEvent, 0xd80f));
             end_thread(1);
             return 1;
         }
         for (int more = 1; more;) {
             int32_t from = 0, system, len = 0x200;
             if (I(int32_t, 0xd813))
-                EnterCriticalSection(QUEUE_LOCK);
+                plat_mutex_lock(QUEUE_LOCK);
             if (!I(uint8_t *, 0x1ac7)) {
                 if (I(int32_t, 0xd813))
-                    LeaveCriticalSection(QUEUE_LOCK);
+                    plat_mutex_unlock(QUEUE_LOCK);
                 break;
             }
             uint32_t *m = (uint32_t *)(QUEUE_AT() + 6);
             if (I(int32_t, 0xd813))
-                LeaveCriticalSection(QUEUE_LOCK);
+                plat_mutex_unlock(QUEUE_LOCK);
             more = dp_receive(I(uint32_t, 0x1816), &system, &from, m, &len);
             if (more)
                 ((uint32_t(__stdcall *)(uint8_t *, int32_t, int32_t, uint32_t, int16_t))(void *)&net_queue_receive)(

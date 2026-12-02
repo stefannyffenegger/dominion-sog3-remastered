@@ -13,6 +13,7 @@
 #include "sprite.h"
 #include "view.h"
 #include "utils.h"
+#include "platform.h"
 
 #define g_hsl G(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
@@ -375,7 +376,7 @@ void __stdcall background_draw(int x, int y, uint8_t *bm)
 /* Command 1 step: show the next cel when its time has come; returns 1 when done */
 uint32_t __stdcall cmd_cels(uint8_t *s)
 {
-    DWORD now = timeGetTime();
+    DWORD now = plat_time_ms();
     if (now < S(uint32_t, s, SP_NEXT_MOVE))
         return 0;
     uint8_t *c = S(uint8_t *, s, SP_QUEUE_CUR);
@@ -444,7 +445,7 @@ void __stdcall parts_update_bounds(uint8_t *s)
 uint32_t __stdcall cmd_parts(uint8_t *s)
 {
     static int32_t before[8][4]; /* 0x1008f858 */
-    DWORD now = timeGetTime();
+    DWORD now = plat_time_ms();
     if (now < S(uint32_t, s, SP_NEXT_MOVE))
         return 0;
     uint8_t *c = S(uint8_t *, s, SP_QUEUE_CUR);
@@ -576,7 +577,7 @@ uint32_t __stdcall curve_step(uint8_t *s)
 
 static uint32_t cmd_path(uint8_t *s, uint32_t(__stdcall *step)(uint8_t *))
 {
-    DWORD now = timeGetTime();
+    DWORD now = plat_time_ms();
     if (!step_due(s, now)) {
         if (cel_due(s, now)) {
             S(uint32_t, s, SP_OVERLAPS) = 1;
@@ -595,7 +596,7 @@ uint32_t __stdcall cmd_curve(uint8_t *s) { return cmd_path(s, curve_step); }
 /* Command 10 (0x10063368): jump to a position when the step is due */
 uint32_t __stdcall cmd_10(uint8_t *s)
 {
-    DWORD now = timeGetTime();
+    DWORD now = plat_time_ms();
     int cel = cel_due(s, now);
     if (!step_due(s, now)) {
         if (cel)

@@ -6,6 +6,7 @@
 #include "debugtime.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define orig_strcpy crt_strcpy
 #define orig_memset memset
@@ -55,7 +56,7 @@ int __cdecl status_text(const char *text, int ms)
     if (!ms)
         I(uint32_t, 0xd8d0) = 0;
     else
-        I(uint32_t, 0xd8d0) = (uint32_t)ms + timeGetTime();
+        I(uint32_t, 0xd8d0) = (uint32_t)ms + plat_time_ms();
     return rc;
 }
 

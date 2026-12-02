@@ -44,11 +44,12 @@
 #include "cheats.h"
 #include "netflags.h"
 #include "imports.h"
+#include "platform.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define net_delay_ticks ((int32_t(__cdecl *)(void))(void *)&net_delay)
 #define fn_100a2b0a ((void(__cdecl *)(uint8_t, uint8_t))(void *)&cheat_all_buildings)
-#define CS_NET ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
+#define CS_NET ((PlatMutex *)ORIG_PTR(0x1017bc28))
 #define NETF(p) I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7)
 #define ALLIES(p) I(uint8_t, (p) * ISO_PLAYER_SIZE + 0x1ba0)
 #define OFFERS(p) I(uint8_t, (p) * ISO_PLAYER_SIZE + 0x1ba1)
@@ -685,10 +686,10 @@ uint32_t __cdecl net_in_waiting(uint8_t *iso, int32_t from, const uint8_t *m)
     (void)iso;
     int32_t p = from - 1;
     if (I(int32_t, 0xd813))
-        EnterCriticalSection(CS_NET);
+        plat_mutex_lock(CS_NET);
     if (NETF(p) >> 3 & 1) {
         if (I(int32_t, 0xd813))
-            LeaveCriticalSection(CS_NET);
+            plat_mutex_unlock(CS_NET);
         return 0;
     }
     if (!P(int32_t, m, 4)) {
@@ -713,7 +714,7 @@ uint32_t __cdecl net_in_waiting(uint8_t *iso, int32_t from, const uint8_t *m)
         I(uint8_t, 0x180) = 1;
     }
     if (I(int32_t, 0xd813))
-        LeaveCriticalSection(CS_NET);
+        plat_mutex_unlock(CS_NET);
     return 1;
 }
 

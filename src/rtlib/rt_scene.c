@@ -6,6 +6,7 @@
 #include "crt.h"
 #include "rt.h"
 #include "rt_scene.h"
+#include "platform.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -396,7 +397,7 @@ U __stdcall scene_enter_cb(char *path, U check_memory, U cb, U arg)
 {
     if (!scene_find(path))
         return 0;
-    crt_srand(timeGetTime());
+    crt_srand(plat_time_ms());
     memset(g_rt + 0x9703, 0, 0x100);
     memset(g_rt + 0xb88, 0, 0x104);
     memset(g_rt + 0x8d73, 0, 0x1d4);
@@ -409,7 +410,7 @@ U __stdcall scene_enter_cb(char *path, U check_memory, U cb, U arg)
     char *name = SkipPath(path);
     if (!RB(RT_PALETTE_DEVICE))
         SpriteSetBkgTransparent(HSL, 1);
-    RU(0xb68) = timeGetTime();
+    RU(0xb68) = plat_time_ms();
     paint_black(R(HDC, RT_DC));
     if (!scene_load(name, 0, cb, arg))
         return 0;

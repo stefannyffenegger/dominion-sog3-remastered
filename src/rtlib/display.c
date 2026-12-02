@@ -16,6 +16,7 @@
 #include "utils.h"
 #include "res.h"
 #include <ddraw.h>
+#include "platform.h"
 
 #define g_hsl G(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
@@ -1301,7 +1302,7 @@ int __stdcall SpriteFlipPages(uint8_t *hsl)
                 return 0;
             g_flips++;
         }
-        start = timeGetTime();
+        start = plat_time_ms();
         display_draw_sprites();
         /* the interface goes into every buffer once after a change */
         was_dirty = (int32_t)H(uint32_t, HSL_DIRTY_N);
@@ -1320,7 +1321,7 @@ int __stdcall SpriteFlipPages(uint8_t *hsl)
                 return 0;
             g_flips++;
         }
-        took = (int)(timeGetTime() - start);
+        took = (int)(plat_time_ms() - start);
     }
     return took ? took : 1;
 }

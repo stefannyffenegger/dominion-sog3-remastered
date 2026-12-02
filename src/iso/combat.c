@@ -25,6 +25,7 @@
 #include "unittarget.h"
 #include "unitorder.h"
 #include "unitsettarget.h"
+#include "platform.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define unit_set_anim ((void(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_order)
@@ -305,9 +306,9 @@ void __cdecl unit_kill(uint32_t id, uint32_t anim, int sync, uint32_t quiet)
     DebugStr((const char *)ORIG_PTR(0x10118c60), id, anim, sync, quiet);
     if (!u || (I(int, 0x175) && !I(int, 0x148) && sync))
         return;
-    LPCRITICAL_SECTION lock = (LPCRITICAL_SECTION)ORIG_PTR(0x1017bcd8);
+    PlatMutex * lock = (PlatMutex *)ORIG_PTR(0x1017bcd8);
     if (I(int, 0xd813))
-        EnterCriticalSection(lock);
+        plat_mutex_lock(lock);
     P(uint32_t, u, U_FLAGS) = (P(uint32_t, u, U_FLAGS) & 0xfffdffff) | (quiet & 1) << 0x11;
     P(uint32_t, u, U_FLAGS) &= 0xfffffffd;
     P(uint32_t, u, U_FLAGS) &= 0xfffffffe;
@@ -333,7 +334,7 @@ void __cdecl unit_kill(uint32_t id, uint32_t anim, int sync, uint32_t quiet)
         structure_kill(id, anim, sync);
     }
     if (I(int, 0xd813))
-        LeaveCriticalSection(lock);
+        plat_mutex_unlock(lock);
 }
 
 /* ---- structures and what is on or in them ---- */

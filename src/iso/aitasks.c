@@ -12,6 +12,7 @@
 #include "squadlist.h"
 #include "targets.h"
 #include "aibuild.h"
+#include "platform.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define own_target_next ((int32_t(__cdecl *)(int32_t, int32_t))(void *)&target_next_by_player)
@@ -228,7 +229,7 @@ void __cdecl ai_run_tasks(int32_t player)
 {
     if (!PLAYER(player, uint16_t, 0x70))
         return;
-    uint32_t start = timeGetTime();
+    uint32_t start = plat_time_ms();
     int32_t t = ai_list_first(player, 7);
     while (t > -1 && t < 2000) {
         int32_t next = task_next(t);

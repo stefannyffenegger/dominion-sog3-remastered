@@ -6,6 +6,7 @@
 #include "utils.h"
 #include "audio.h"
 #include "audio_int.h"
+#include "platform.h"
 
 #define SLOT(p, off) F(uint32_t, (p), (off)) /* a buffer slot: WAVEHDR *, data, used */
 
@@ -43,7 +44,7 @@ void __cdecl wave_fade_down(void)
 /* 0x100447fb: A_FADE 1 fades up, else down */
 void __cdecl wave_fade_step(void)
 {
-    DWORD now = timeGetTime();
+    DWORD now = plat_time_ms();
     if (F(uint32_t, g_audio, A_FADE_TIME) > now)
         return;
     F(uint32_t, g_audio, A_FADE_TIME) = now + 200;
@@ -174,7 +175,7 @@ void __cdecl midi_stop_playing(void)
 {
     F(uint8_t *, g_audio, A_MIDI_CURRENT) = NULL;
     if (F(UINT, g_audio, A_MIDI_TIMER))
-        timeKillEvent(F(UINT, g_audio, A_MIDI_TIMER));
+        plat_timer_cancel(F(UINT, g_audio, A_MIDI_TIMER));
     F(UINT, g_audio, A_MIDI_TIMER) = 0;
 }
 
@@ -205,13 +206,12 @@ void __stdcall midi_play_events(uint8_t *m)
     } while (!ms);
     if (ms < 3)
         ms = 3;
-    F(UINT, g_audio, A_MIDI_TIMER) = timeSetEvent(ms, 1, AudioTimerProc, 0, TIME_ONESHOT);
+    F(UINT, g_audio, A_MIDI_TIMER) = plat_timer_once(ms, AudioTimerProc);
 }
 
 /* the timer's callback */
-void CALLBACK AudioTimerProc(UINT id, UINT msg, DWORD_PTR user, DWORD_PTR dw1, DWORD_PTR dw2)
+void AudioTimerProc(void)
 {
-    (void)id, (void)msg, (void)user, (void)dw1, (void)dw2;
     F(UINT, g_audio, A_MIDI_TIMER) = 0;
     if (F(uint8_t *, g_audio, A_MIDI_CURRENT) && F(HMIDIOUT, g_audio, A_MIDIOUT))
         midi_play_events(F(uint8_t *, g_audio, A_MIDI_CURRENT));

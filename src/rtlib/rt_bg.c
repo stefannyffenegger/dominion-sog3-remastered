@@ -5,6 +5,7 @@
 #include "rt.h"
 #include "rt_bg.h"
 #include <mmsystem.h>
+#include "platform.h"
 
 #define HSL R(uint8_t *, RT_HSL)
 
@@ -681,9 +682,9 @@ void __stdcall fx_roll(uint32_t n, uint32_t ms)
     int32_t r[4] = {0, 0, R(int32_t, RT_BKG_W), 0};
     uint32_t stride = n == 1 ? 1 : n - 1;
     uint32_t done = 0, end = stride;
-    uint32_t next = timeGetTime();
+    uint32_t next = plat_time_ms();
     while (done < R(uint32_t, RT_BKG_H)) {
-        if (timeGetTime() < next) {
+        if (plat_time_ms() < next) {
             SpriteAnimate(HSL);
             continue;
         }
@@ -716,10 +717,10 @@ static void fx_slide(uint32_t n, uint32_t ms, int dir, int vertical)
     r[hi] = step < 0 ? (int32_t)len : step;
     r[1 - lo] = 0;
     r[3 - lo] = R(int32_t, vertical ? RT_BKG_W : RT_BKG_H);
-    uint32_t wait = ms / n, next = timeGetTime();
+    uint32_t wait = ms / n, next = plat_time_ms();
     while ((uint32_t)r[lo] < R(uint32_t, vertical ? RT_BKG_H : RT_BKG_W) && r[hi] >= 0) {
         SpriteAnimate(HSL);
-        if (next <= timeGetTime()) {
+        if (next <= plat_time_ms()) {
             next += wait;
             fx_show(r);
             r[lo] += step;

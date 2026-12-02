@@ -30,6 +30,7 @@
 #include "aihandlers.h"
 #include "ailists.h"
 #include "crt.h"
+#include "platform.h"
 
 #define TASK(i, off) P(int32_t, G(uint8_t *, 0x1018b600), (i) * 0x74 + (off))
 #define SQUAD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
@@ -169,7 +170,7 @@ void __cdecl defend_cleared(int32_t t, int32_t squad, int32_t a3)
  * attack. Every step logs its time. */
 int32_t __cdecl task_defend(int32_t t)
 {
-    uint32_t start = timeGetTime();
+    uint32_t start = plat_time_ms();
     int32_t player = TASK(t, 8), squad = TASK(t, 0x38), partner = SQUAD(squad, 0xdc);
     int32_t home = AIP(player, int16_t, 0x135), step = TASK(t, 0x2c), target = TASK(t, 0x44), pending = TASK(t, 0x48);
     if (pending != -1 && TARGET(pending, 0x20)) {
@@ -296,7 +297,7 @@ int32_t __cdecl task_new_rush(int32_t player, int32_t type, int32_t steps)
  * it attacks on. 1 when engaged */
 int32_t __cdecl task_rush(int32_t t)
 {
-    uint32_t start = timeGetTime();
+    uint32_t start = plat_time_ms();
     uint32_t player = (uint32_t)TASK(t, 8);
     int32_t home = AIP(player, int16_t, 0x135), type = TASK(t, 0x50), target = TASK(t, 0x40), step = TASK(t, 0x2c);
     int32_t pick = TASK(t, 0x44), squad = TASK(t, 0x38);
@@ -385,7 +386,7 @@ int32_t __cdecl task_new_strike(int32_t player, int32_t steps)
  * (the squad back into the reserves), else attacks on. */
 int32_t __cdecl task_strike(int32_t t)
 {
-    uint32_t start = timeGetTime();
+    uint32_t start = plat_time_ms();
     uint32_t player = (uint32_t)TASK(t, 8);
     int32_t type = TASK(t, 0x50), threat = TASK(t, 0x40), target = TASK(t, 0x44), squad = TASK(t, 0x38);
     int32_t home = AIP(player, int16_t, 0x135), step = TASK(t, 0x2c), unit = TASK(t, 0x48);
@@ -652,7 +653,7 @@ int32_t __cdecl task_new_suppress(int32_t player, int32_t parent, int32_t steps)
  * after 300 ticks retreats into the reserves and ends. */
 int32_t __cdecl task_suppress(int32_t t)
 {
-    uint32_t start = timeGetTime();
+    uint32_t start = plat_time_ms();
     uint32_t player = (uint32_t)TASK(t, 8);
     int32_t enemy = TASK(t, 0x40), squad = TASK(t, 0x38), spot = TASK(t, 0x5c), step = TASK(t, 0x2c);
     int32_t unit = TASK(t, 0x48), target = TASK(t, 0x44);
@@ -966,7 +967,7 @@ int32_t __cdecl squad_move_to(int32_t s, int32_t x, uint32_t y)
  * `squad`, `n` and the squad's size), +0x128 cleared, state 5. Not reached by a test. */
 void __cdecl squad_return_to_base(int32_t s, int32_t squad, uint32_t n)
 {
-    uint32_t start = timeGetTime();
+    uint32_t start = plat_time_ms();
     int32_t player = SQUAD(s, 0x20);
     uint16_t size = P(uint16_t, G(uint8_t *, 0x1018b608), s * 0x130 + 0x34);
     SQUAD(s, 0x128) = 0;
@@ -1012,7 +1013,7 @@ int32_t __cdecl base_call_help(int32_t base, int32_t squad, int32_t threat)
  * test. */
 int32_t __cdecl squad_repair_mode(int32_t s, int32_t mode)
 {
-    uint32_t start = timeGetTime();
+    uint32_t start = plat_time_ms();
     int32_t player = SQUAD(s, 0x20);
     if (!SQUAD(s, 300))
         return 0;
@@ -1077,7 +1078,7 @@ int32_t __cdecl base_squad_pick(int32_t player)
  * Not reached by a test. */
 int32_t __cdecl structure_lost(uint32_t id, int32_t player)
 {
-    timeGetTime();
+    plat_time_ms();
     uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
     int32_t target = u ? P(int16_t, u, 0x1b1) : -1, prio = 5, t = -1;
     if (AIP(player, int16_t, 0x123) == -1 || !P(int16_t, G(uint8_t *, 0x1018b608), AIP(player, int16_t, 0x123) * 0x130 + 0x34))

@@ -15,6 +15,7 @@
  * Behavior kept from the original on purpose is marked "original:". */
 #include "net.h"
 #include <mmsystem.h>
+#include "platform.h"
 
 /* engine (Rtlib32.dll) */
 char *__cdecl RtGetString(void *app, unsigned id);
@@ -83,18 +84,18 @@ typedef struct Ctx {
     int have_slots;
     uint32_t my_id, my_slot;
     uint32_t file_msg;
-    HANDLE event;             /* signaled when a message arrives (DPGetPlayerEvent) */
+    PlatEvent event;          /* signaled when a message arrives (DPGetPlayerEvent) */
     uint32_t max_buf, max_latency;
     HANDLE file;              /* file being sent or received */
     int file_refs;
     int is_host;
     uint32_t host_slot;
     uint8_t *recv_buf, *send_buf;
-    CRITICAL_SECTION send_lock;
+    PlatMutex send_lock;
     int send_lock_ready;
     int(__stdcall *msg_proc)(void *, unsigned, unsigned, unsigned);
     void *msg_proc_ctx;
-    HANDLE msg_thread;
+    PlatThread msg_thread;
     uint32_t send_bytes, recv_bytes, send_msgs, recv_msgs;
     uint32_t game_data[4];    /* DPSetGameData; [0] is the game's version check */
 } Ctx;
@@ -208,7 +209,7 @@ static void close_file(Ctx *c)
 static void after_leave(Ctx *c)
 {
     if (c->send_lock_ready) {
-        DeleteCriticalSection(&c->send_lock);
+        plat_mutex_destroy(&c->send_lock);
         c->send_lock_ready = 0;
     }
     net_close();
@@ -335,7 +336,7 @@ static void handle_ping(Ctx *c, uint32_t from, uint32_t *ping)
 {
     /* {4, sender id, rounds, done, time sent, script message} */
     if (ping[1] == c->my_id) {
-        DWORD now = timeGetTime();
+        DWORD now = plat_time_ms();
         uint32_t slot = id_slot(c, from), rtt;
         Slot *s;
         if (slot == 0)
@@ -345,7 +346,7 @@ static void handle_ping(Ctx *c, uint32_t from, uint32_t *ping)
         s->latency_sum += rtt;
         ping[3]++;
         if (ping[3] < ping[2]) {
-            ping[4] = timeGetTime();
+            ping[4] = plat_time_ms();
             send_raw(c, from, ping, 0x18);
         } else {
             s->latency = s->latency_sum / ping[2];
@@ -480,8 +481,8 @@ void __cdecl RtLibFree(Ctx *c)
     if (!c)
         return;
     if (c->msg_thread) {
-        TerminateThread(c->msg_thread, 0);
-        CloseHandle(c->msg_thread);
+        plat_thread_kill(c->msg_thread);
+        plat_thread_close(c->msg_thread);
     }
     if (c->my_id)
         net_destroy_player(c->my_id);
@@ -489,7 +490,7 @@ void __cdecl RtLibFree(Ctx *c)
     free_buffers(c);
     close_file(c);
     if (c->event)
-        CloseHandle(c->event);
+        plat_event_close(c->event);
     if (g_ctx == c)
         g_ctx = NULL;
     np_free(c);
@@ -871,7 +872,7 @@ int __cdecl DPCreatePlayer(Ctx *c, unsigned name_str, unsigned long_str)
     if (!name || !lname || !c->provider)
         return 0;
     if (!c->event)
-        c->event = CreateEventA(NULL, FALSE, FALSE, NULL); /* original: named "DominionNet" */
+        c->event = plat_event_create(0); /* original: named "DominionNet" */
     if (net_create_player(name, lname, c->event, data, sizeof data, &id) != NET_OK)
         return 0;
     c->max_buf = MAX_BUF;
@@ -881,7 +882,7 @@ int __cdecl DPCreatePlayer(Ctx *c, unsigned name_str, unsigned long_str)
         c->send_buf = np_alloc(BUF_SIZE);
     c->my_id = id;
     if (!c->send_lock_ready) {
-        InitializeCriticalSection(&c->send_lock);
+        plat_mutex_init(&c->send_lock);
         c->send_lock_ready = 1;
     }
     if (c->is_host) {
@@ -1100,7 +1101,7 @@ int __cdecl DPGetHostPlayer(Ctx *c)
     return (int)c->host_slot;
 }
 
-HANDLE __cdecl DPGetPlayerEvent(Ctx *c)
+PlatEvent __cdecl DPGetPlayerEvent(Ctx *c)
 {
     return c->event;
 }
@@ -1191,14 +1192,14 @@ int __cdecl DPSendMsg(Ctx *c, uint32_t slot, uint32_t flags, uint32_t type, cons
         return 0;
     if (!c->send_buf || size > BUF_SIZE - 4)
         return 0;
-    EnterCriticalSection(&c->send_lock);
+    plat_mutex_lock(&c->send_lock);
     c->send_bytes += size + 4;
     c->send_msgs++;
     memcpy(c->send_buf, &type, 4);
     if (data)
         memcpy(c->send_buf + 4, data, size);
     r = send_raw(c, to, c->send_buf, size + 4);
-    LeaveCriticalSection(&c->send_lock);
+    plat_mutex_unlock(&c->send_lock);
     return r == NET_OK;
 }
 
@@ -1382,18 +1383,18 @@ uint32_t __cdecl DPGetReceiveMsgs(Ctx *c) { return c->recv_msgs; }
 DWORD __cdecl DPGetTime(Ctx *c)
 {
     (void)c;
-    return timeGetTime();
+    return plat_time_ms();
 }
 
 /* A thread that waits for messages and calls proc(ctx, is_sys, slot, type) for each. */
-static DWORD WINAPI msg_thread(LPVOID p)
+static uint32_t PLAT_CALL msg_thread(void *p)
 {
     Ctx *c = p;
     for (;;) {
         if (c->event)
-            WaitForSingleObject(c->event, INFINITE);
+            plat_event_wait(c->event, PLAT_FOREVER);
         else
-            Sleep(10);
+            plat_sleep(10);
         for (;;) {
             int is_sys = 0;
             uint32_t slot = 0, type = 0, size = 0xfc;
@@ -1410,7 +1411,7 @@ unsigned __cdecl DPInitMsgProcess(Ctx *c, void *proc_ctx,
 {
     c->msg_proc = proc;
     c->msg_proc_ctx = proc_ctx;
-    c->msg_thread = CreateThread(NULL, 0, msg_thread, c, 0, NULL);
+    c->msg_thread = plat_thread_start(msg_thread, c);
     return 1;
 }
 
@@ -1430,7 +1431,7 @@ int __cdecl DPSyncPlayer(Ctx *c, uint32_t rounds, uint32_t msg)
     ping[1] = c->my_id;
     ping[2] = rounds;
     ping[3] = 0;
-    ping[4] = timeGetTime();
+    ping[4] = plat_time_ms();
     ping[5] = msg;
     return send_raw(c, 0, ping, sizeof ping) == NET_OK;
 }

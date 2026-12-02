@@ -230,7 +230,7 @@ void __stdcall wave_sound_timeout(uint8_t *s);
 int __stdcall midi_loop(uint8_t *m);
 void __cdecl midi_stop_playing(void);
 void __stdcall midi_play_events(uint8_t *m);
-void CALLBACK AudioTimerProc(UINT id, UINT msg, DWORD_PTR user, DWORD_PTR dw1, DWORD_PTR dw2);
+void AudioTimerProc(void);
 
 /* audio_stream.c */
 int __stdcall wave_source_rewind(uint8_t *s);

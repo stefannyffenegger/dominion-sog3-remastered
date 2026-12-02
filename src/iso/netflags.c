@@ -7,18 +7,19 @@
 #include "netreceive.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
-#define NET_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
+#define NET_LOCK ((PlatMutex *)ORIG_PTR(0x1017bc28))
 
 /* 0x1003f390: the network delay in ticks (two counters, read under the lock while the
  * network thread runs) */
 int32_t __cdecl net_delay(void)
 {
     if (I(int32_t, 0xd813))
-        EnterCriticalSection(NET_LOCK);
+        plat_mutex_lock(NET_LOCK);
     int32_t n = I(int32_t, 0xd857) + I(int32_t, 0xd86b);
     if (I(int32_t, 0xd813))
-        LeaveCriticalSection(NET_LOCK);
+        plat_mutex_unlock(NET_LOCK);
     return n;
 }
 
@@ -53,7 +54,7 @@ int32_t __stdcall IsoGetNetworkPlay(uint8_t *iso)
     return I(int32_t, 0x175);
 }
 
-#define MSG_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bb68))
+#define MSG_LOCK ((PlatMutex *)ORIG_PTR(0x1017bb68))
 /* the network code's message handler, not ported yet */
 #define orig_memcpy memcpy
 #define orig_memset memset
@@ -88,14 +89,14 @@ int32_t __stdcall net_pump(uint8_t *iso)
         if (n >= 0x100 || !I(int32_t, 0x1ac7))
             break;
         if (I(int32_t, 0xd813))
-            EnterCriticalSection(MSG_LOCK);
+            plat_mutex_lock(MSG_LOCK);
         if (I(int32_t, 0x1ae9) == I(int32_t, 0x1aed)) {
             if (I(int32_t, 0xd813))
-                LeaveCriticalSection(MSG_LOCK);
+                plat_mutex_unlock(MSG_LOCK);
             break;
         }
         if (I(int32_t, 0xd813))
-            LeaveCriticalSection(MSG_LOCK);
+            plat_mutex_unlock(MSG_LOCK);
         uint8_t *m = I(uint8_t *, 0x1ac7) + I(int32_t, 0x1ae9);
         int32_t ok;
         net_deliver(iso, *(int32_t *)m, *(uint32_t *)(I(uint8_t *, 0x1ac7) + I(int32_t, 0x1ae9) + 6),
@@ -103,12 +104,12 @@ int32_t __stdcall net_pump(uint8_t *iso)
         if (!ok || !I(int32_t, 0x1ac7))
             break;
         if (I(int32_t, 0xd813))
-            EnterCriticalSection(MSG_LOCK);
+            plat_mutex_lock(MSG_LOCK);
         I(int32_t, 0x1ae9) += *(int16_t *)(m + 4);
         if ((uint32_t)I(int32_t, 0x1ae9) + 0x200 > 0x20000)
             I(int32_t, 0x1ae9) = 0;
         if (I(int32_t, 0xd813))
-            LeaveCriticalSection(MSG_LOCK);
+            plat_mutex_unlock(MSG_LOCK);
     }
     return 1;
 }

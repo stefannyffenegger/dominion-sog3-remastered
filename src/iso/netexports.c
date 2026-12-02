@@ -6,10 +6,11 @@
 #include "netchat.h"
 #include "movement.h"
 #include "imports.h"
+#include "platform.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
-#define dp_player_event ((HANDLE(__cdecl *)(uint32_t))imp_DPGetPlayerEvent) /* DPGetPlayerEvent */
-#define CS(a) ((LPCRITICAL_SECTION)ORIG_PTR(a))
+#define dp_player_event ((PlatEvent(__cdecl *)(uint32_t))imp_DPGetPlayerEvent) /* DPGetPlayerEvent */
+#define CS(a) ((PlatMutex *)ORIG_PTR(a))
 #define BF_BlastText ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
 #define HSL I(void *, 0x181e)
 #define STATS_IN G(uint8_t, 0x1017bcbc) /* players whose statistics came */
@@ -123,27 +124,26 @@ uint32_t __cdecl net_send_player_out(uint8_t player, uint8_t a, uint8_t b)
 void __stdcall IsoStopNetProcessC(uint8_t *iso)
 {
     g_iso = iso;
-    DWORD code = STILL_ACTIVE;
+    uint32_t code;
     I(int32_t, 0xd867) = 0;
     if (!I(int32_t, 0xd813))
         return;
     I(int32_t, 0xd803) = 1;
-    SetEvent(I(HANDLE, 0xd80f));
-    SetEvent(dp_player_event(I(uint32_t, 0x1816)));
-    while (code == STILL_ACTIVE)
-        while (!GetExitCodeThread(I(HANDLE, 0xd813), &code))
-            ;
-    CloseHandle(I(HANDLE, 0xd813));
+    plat_event_set(I(PlatEvent, 0xd80f));
+    plat_event_set(dp_player_event(I(uint32_t, 0x1816)));
+    while (!plat_thread_exit_code(I(PlatThread, 0xd813), &code)) /* spins, as the original does */
+        ;
+    plat_thread_close(I(PlatThread, 0xd813));
     I(int32_t, 0xd813) = 0;
     if (I(void *, 0x1ac7)) {
         winfree(I(void *, 0x1ac7));
         I(void *, 0x1ac7) = 0;
     }
-    DeleteCriticalSection(CS(0x1017bc28));
-    DeleteCriticalSection(CS(0x1017bcc0));
-    DeleteCriticalSection(CS(0x1017c788));
-    DeleteCriticalSection(CS(0x1017bb68));
-    DeleteCriticalSection(CS(0x1017bcd8));
+    plat_mutex_destroy(CS(0x1017bc28));
+    plat_mutex_destroy(CS(0x1017bcc0));
+    plat_mutex_destroy(CS(0x1017c788));
+    plat_mutex_destroy(CS(0x1017bb68));
+    plat_mutex_destroy(CS(0x1017bcd8));
 }
 
 /* 0x10045f78 (exported): unless the local player is out or gone, chat text `text_id` (a
@@ -354,7 +354,7 @@ void __stdcall IsoResetElapsedClockC(uint8_t *iso)
 {
     (void)iso;
     if (!I(uint8_t, 0x180))
-        I(uint32_t, 0xd7fb) = timeGetTime();
+        I(uint32_t, 0xd7fb) = plat_time_ms();
 }
 
 /* 0x10047b75 (exported): the game window loses (`away` 1) or regains (0) the focus.
@@ -394,7 +394,7 @@ void __stdcall IsoTaskSwitchC(uint8_t *iso, uint32_t away)
     if (away)
         return;
     if (I(int32_t, 0xd813))
-        EnterCriticalSection(CS(0x1017bc28));
+        plat_mutex_lock(CS(0x1017bc28));
     for (int32_t q = 0; q < I(int32_t, 0x1b1f); q++) {
         uint16_t f = I(uint16_t, q * ISO_PLAYER_SIZE + 0x2fc7);
         if (me != q && (f >> 9 & 1) && ((f & 1) || (f >> 2 & 1)) && !(f >> 3 & 1)) {
@@ -403,11 +403,11 @@ void __stdcall IsoTaskSwitchC(uint8_t *iso, uint32_t away)
             I(int32_t, 0x1b05) = q;
             I(uint8_t, 0x180) = 1;
             if (I(int32_t, 0xd813))
-                LeaveCriticalSection(CS(0x1017bc28));
+                plat_mutex_unlock(CS(0x1017bc28));
             return;
         }
     }
     IsoResetElapsedClockC(g_iso);
     if (I(int32_t, 0xd813))
-        LeaveCriticalSection(CS(0x1017bc28));
+        plat_mutex_unlock(CS(0x1017bc28));
 }

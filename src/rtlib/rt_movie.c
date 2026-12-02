@@ -6,6 +6,7 @@
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_movie.h"
+#include "platform.h"
 
 #define RU(off) R(U, off)
 #define HSL R(uint8_t *, RT_HSL)
@@ -392,12 +393,12 @@ U __stdcall movie_exec(Movie *m, uint8_t *sprite)
     case 3:
         ok = movie_sound_start(m);
         m->timed = 1;
-        m->next_time = timeGetTime();
+        m->next_time = plat_time_ms();
         len = 0x22;
         break;
     case 4: /* timing on or off */
         m->timed = P(U, m->cmd, 2);
-        m->next_time = timeGetTime();
+        m->next_time = plat_time_ms();
         len = 6;
         break;
     case 5:
@@ -480,7 +481,7 @@ U __stdcall movie_start(uint8_t *sprite, uint8_t *rec)
     if (m->started && !movie_restart(m, 1))
         return movie_stop(m);
     movie_advance(m, 0);
-    m->next_time = timeGetTime();
+    m->next_time = plat_time_ms();
     m->started = 1;
     return m->started;
 }
@@ -497,7 +498,7 @@ U __stdcall movie_step(uint8_t *sprite, uint8_t *rec)
     rec[10] = 0;
     if (!m->speed)
         return 1;
-    DWORD now = timeGetTime();
+    DWORD now = plat_time_ms();
     if (now < m->next_time)
         return 1;
     m->changed = 0;
@@ -523,7 +524,7 @@ U __stdcall movie_step(uint8_t *sprite, uint8_t *rec)
 /* 0x100166eb: RtPauseMovies: while paused the clocks stand still */
 void __stdcall movies_pause(U on)
 {
-    DWORD now = timeGetTime();
+    DWORD now = plat_time_ms();
     R(uint8_t, RT_MOVIES_PAUSED) = (uint8_t)on;
     if (R(uint8_t, RT_MOVIES_PAUSED)) {
         R(DWORD, RT_PAUSED_AT) = now;

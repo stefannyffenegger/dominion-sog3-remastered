@@ -10,6 +10,7 @@
 #include "popupconf.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define DRAG_DC 0xd7b3
 #define WINDOW 0xd7c3
@@ -104,7 +105,7 @@ int __stdcall plugin_setup(void *app, uint8_t *info)
     I(int, 0xd9da) = 1;
     crt_srand((uint32_t)crt_time(0));
     init_state(g_iso);
-    I(uint32_t, 0xd7fb) = timeGetTime();
+    I(uint32_t, 0xd7fb) = plat_time_ms();
     SetWindowTextA(I(HWND, WINDOW), S(0x1013f984));
     return I(LONG, OLD_PROC) != 0;
 }

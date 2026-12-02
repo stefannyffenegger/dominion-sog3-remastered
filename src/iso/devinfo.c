@@ -18,6 +18,7 @@
 #include "msgbox.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define S(a) ((const char *)ORIG_PTR(a))
 #define g_strcat crt_strcat
@@ -142,7 +143,7 @@ int32_t __cdecl IsoShowSelectedUnitInfoC(uint8_t *iso)
     }
     g_strcat(text, more);
     message_box(0, text, title, 0);
-    I(uint32_t, 0xd7fb) = timeGetTime();
+    I(uint32_t, 0xd7fb) = plat_time_ms();
     IsoPauseGame(iso, 0, 1);
     return 1;
 }
@@ -154,7 +155,7 @@ int32_t __cdecl IsoShowSelectedUnitInfoC(uint8_t *iso)
 static void dev_box(uint8_t *iso, const char *text, const char *title)
 {
     message_box(0, text, title, 0);
-    I(uint32_t, 0xd7fb) = timeGetTime();
+    I(uint32_t, 0xd7fb) = plat_time_ms();
     IsoPauseGame(iso, 0, 1);
 }
 
@@ -374,7 +375,7 @@ int32_t __cdecl IsoShowSelectedSectorInfoC(uint8_t *iso)
                   b1 >> 5 & 1, b1 >> 4 & 1, b1 >> 3 & 1, b1 >> 2 & 1, b1 >> 1 & 1, b1 & 1, b2 >> 7, b2 >> 6 & 1, b2 >> 5 & 1,
                   b2 >> 4 & 1, b2 >> 3 & 1, b2 >> 2 & 1, b2 >> 1 & 1, b2 & 1, q[0x1b], bal, 0, 0, 0, 0);
         message_box(0, text, title, 0);
-        I(uint32_t, 0xd7fb) = timeGetTime();
+        I(uint32_t, 0xd7fb) = plat_time_ms();
         r = 1;
     }
     IsoPauseGame(iso, 0, 1);

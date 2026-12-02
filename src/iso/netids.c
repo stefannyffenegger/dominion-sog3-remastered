@@ -6,13 +6,14 @@
 #include "netids.h"
 #include "engineexp.h"
 #include "imports.h"
+#include "platform.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define IDS ((uint16_t *)ORIG_PTR(0x1017bc40)) /* the ids, up to 24 */
 #define ID_COUNT G(uint8_t, 0x1017bcf0)
 #define ID_NEXT G(uint8_t, 0x1017bc70)
 #define dp_latency ((uint32_t(__cdecl *)(uint32_t, uint32_t))imp_DPGetPlayerLatency) /* DPGetPlayerLatency */
-#define CS_CLOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017c788))
+#define CS_CLOCK ((PlatMutex *)ORIG_PTR(0x1017c788))
 
 /* 0x10038540: without `take`, `*count` ids from `ids` are kept; with it, the next kept id
  * goes to `*ids` and `*count` becomes the number left */
@@ -98,9 +99,9 @@ uint32_t __cdecl net_in_unit_info(uint8_t *iso, int32_t from, const uint8_t *m)
 void __cdecl net_in_units_done(uint8_t *iso, int32_t from, const uint32_t *m)
 {
     (void)iso;
-    EnterCriticalSection(CS_CLOCK);
+    plat_mutex_lock(CS_CLOCK);
     I(uint32_t, 0xd877) = m[0] + dp_latency(I(uint32_t, 0x1816), (uint32_t)from) / 5;
-    LeaveCriticalSection(CS_CLOCK);
+    plat_mutex_unlock(CS_CLOCK);
     I(uint32_t, 0x17dd) = m[1] + dp_latency(I(uint32_t, 0x1816), (uint32_t)from) / (I(uint32_t, 0xd863) * 5);
     I(uint32_t, 0xd893) = m[3] + dp_latency(I(uint32_t, 0x1816), (uint32_t)from) / (I(uint32_t, 0xd897) * 5);
     uint8_t msg[0x22] = {0};

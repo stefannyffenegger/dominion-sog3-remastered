@@ -2,4 +2,4 @@ add_library(bmpfont SHARED bmpfont.c bmpfont.def ${PROJECT_SOURCE_DIR}/src/commo
 set_target_properties(bmpfont PROPERTIES PREFIX "" OUTPUT_NAME "BmpFont" SUFFIX ".r32")
 target_compile_options(bmpfont PRIVATE ${DOM_MODULE_FLAGS})
 target_link_options(bmpfont PRIVATE ${DOM_MODULE_LINK})
-target_link_libraries(bmpfont PRIVATE rtlib32 kernel32 winmm gcc)
+target_link_libraries(bmpfont PRIVATE platform rtlib32 kernel32 winmm gcc)

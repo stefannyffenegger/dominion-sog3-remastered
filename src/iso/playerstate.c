@@ -11,6 +11,7 @@
 #include "status.h"
 #include "pathtable.h"
 #include "playerstate.h"
+#include "platform.h"
 
 #define OBJ(k) (I(uint8_t *, 0x192c) + (k) * 0x12)
 
@@ -189,7 +190,7 @@ int32_t __cdecl game_continues(void)
     uint8_t mask = 0xff;
     int32_t fight = 0;
     if (I(int32_t, 0xd813))
-        EnterCriticalSection((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28));
+        plat_mutex_lock((PlatMutex *)ORIG_PTR(0x1017bc28));
 #define STILL_IN(p) ((I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7) >> 9 & 1) && !(I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7) >> 3 & 1) && \
                !(I(uint16_t, (p) * ISO_PLAYER_SIZE + 0x2fc7) >> 8 & 1) && I(int32_t, (p) * ISO_PLAYER_SIZE + 0x1b93))
     for (int32_t p = 0; p < I(int32_t, 0x1b1f); p++)
@@ -213,6 +214,6 @@ int32_t __cdecl game_continues(void)
         I(int32_t, 0x164) = 1;
     }
     if (I(int32_t, 0xd813))
-        LeaveCriticalSection((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28));
+        plat_mutex_unlock((PlatMutex *)ORIG_PTR(0x1017bc28));
     return fight;
 }

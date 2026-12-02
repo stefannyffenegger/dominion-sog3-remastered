@@ -8,6 +8,7 @@
 #include "sectors.h"
 #include "tilepos.h"
 #include "spriteinit.h"
+#include "platform.h"
 
 #define IsoSnapTilePos ((int32_t(__stdcall *)(uint8_t *, int *, uint32_t *, int *, int *))(void *)&IsoSnapTilePosC)
 #define DX(k) G(int8_t, 0x1015b568 + (k))
@@ -18,7 +19,7 @@ int32_t __stdcall IsoInitFlipProcessC(uint8_t *iso)
 {
     g_iso = iso;
     I(uint32_t, 0xd83f) = 5;
-    I(uint32_t, 0xd843) = timeGetTime();
+    I(uint32_t, 0xd843) = plat_time_ms();
     return 1;
 }
 

@@ -6,6 +6,7 @@
 #include "rt.h"
 #include "rt_launch.h"
 #include <shellapi.h>
+#include "platform.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -114,7 +115,7 @@ U __cdecl watch_poll(void)
 {
     if (!RB(RT_LAUNCHED))
         return 0;
-    U now = timeGetTime();
+    U now = plat_time_ms();
     if (now < g_watch_next)
         return 1;
     g_watch_next = now + 1000;
@@ -145,7 +146,7 @@ U __cdecl input_hook_2(void)
 U __stdcall watch_start(U handler)
 {
     g_watch_handler = handler;
-    g_watch_next = timeGetTime() + 1000;
+    g_watch_next = plat_time_ms() + 1000;
     g_watch_grace = 60;
     SendMessageA(R(HWND, RT_HWND), WM_ACTIVATEAPP, 0, 0);
     ShowWindow(R(HWND, RT_HWND), SW_HIDE);

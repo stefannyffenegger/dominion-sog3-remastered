@@ -30,6 +30,7 @@
 
 #include "rtlib32.h"
 #include "smk.h"
+#include "platform.h"
 
 enum { METHOD_1X, METHOD_2X, METHOD_2X_SMOOTH, METHOD_2X_INTERLACE };
 
@@ -518,7 +519,7 @@ void __stdcall SmackerUpdateHook(Smacker *sm)
 {
     if (!sm->playing)
         return;
-    DWORD now = timeGetTime();
+    DWORD now = plat_time_ms();
     if (!sm->active) { /* window inactive: pause */
         if (!sm->paused_at) {
             sm->paused_at = now ? now : 1;

@@ -14,6 +14,7 @@
 #include "aigroup.h"
 #include "squadlist.h"
 #include "targets.h"
+#include "platform.h"
 
 #define AI G(uint8_t *, 0x1018b604)
 #define TASKS G(uint8_t *, 0x1018b600)
@@ -168,7 +169,7 @@ int32_t __cdecl ai_squad_review(int32_t squad)
  * its list, +0x24 / +0x34): to the meeting point of that target's unit; `target` is returned */
 int32_t __cdecl ai_send_to_base(int32_t target, int32_t squad, uint32_t n, int32_t a4, int32_t a5)
 {
-    timeGetTime();
+    plat_time_ms();
     uint8_t *sq = SQUADS + squad * 0x130;
     int32_t list = P(int32_t, sq, 0x20);
     int32_t x = 0, y = 0;
@@ -183,7 +184,7 @@ int32_t __cdecl ai_send_to_base(int32_t target, int32_t squad, uint32_t n, int32
     int32_t spot = t ? pick_rendezvous(t, 0, 6) : -1;
     if (spot != -1 && unit) {
         IsoGetSectorCoordinates(g_iso, spot, &x, &y);
-        uint32_t since = timeGetTime();
+        uint32_t since = plat_time_ms();
         unit_move_ai(unit, x, y, a4, a5);
         ai_timing_log(0x10, (const char *)ORIG_PTR(0x10152938), since);
     }

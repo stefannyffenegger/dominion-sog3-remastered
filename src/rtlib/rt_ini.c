@@ -9,6 +9,7 @@
 #include "rt.h"
 #include "rt_ini.h"
 #include <mmsystem.h>
+#include "platform.h"
 
 #define HSL R(uint8_t *, RT_HSL)
 #define AUDIO R(uint8_t *, 0x0c90)
@@ -416,20 +417,20 @@ void __stdcall reg_set_int(HKEY root, LPCSTR path, LPCSTR key, LPCSTR name, uint
 
 /* 0x1001bd80, 0x1001bda7: ChangeDisplaySettings in a thread of its own (CDS_FULLSCREEN);
  * returns its result, -1 when the thread can't start */
-DWORD __stdcall display_change_thread(void *mode)
+uint32_t PLAT_CALL display_change_thread(void *mode)
 {
-    return (DWORD)ChangeDisplaySettingsA(mode, CDS_FULLSCREEN);
+    return (uint32_t)ChangeDisplaySettingsA(mode, CDS_FULLSCREEN);
 }
 
 DWORD __cdecl display_change(void *mode)
 {
-    DWORD code;
-    HANDLE t = CreateThread(NULL, 0, display_change_thread, mode, 0, &code);
+    uint32_t code = 0;
+    PlatThread t = plat_thread_start(display_change_thread, mode);
     if (!t)
         return 0xffffffff;
-    WaitForSingleObject(t, INFINITE);
-    GetExitCodeThread(t, &code);
-    CloseHandle(t);
+    plat_thread_wait(t, PLAT_FOREVER);
+    plat_thread_exit_code(t, &code);
+    plat_thread_close(t);
     return code;
 }
 

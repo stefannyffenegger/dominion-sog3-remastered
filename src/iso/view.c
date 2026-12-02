@@ -10,6 +10,7 @@
 #include "popupitem.h"
 #include "tilepos.h"
 #include "rubber.h"
+#include "platform.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define IsoHidePopupMenu ((void(__stdcall *)(uint8_t *))(void *)&IsoHidePopupMenuC)
@@ -368,7 +369,7 @@ int __cdecl view_scroll(int forced, int dx, int dy)
             SpriteShow(HSL, s, P(uint32_t, s, 0x74), 1);
         }
         if (I(int, 0xd7a7))
-            I(uint32_t, 0xd7ff) = timeGetTime();
+            I(uint32_t, 0xd7ff) = plat_time_ms();
     }
     return 1;
 }

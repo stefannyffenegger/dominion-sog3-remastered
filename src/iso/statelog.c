@@ -22,6 +22,7 @@
 #include "savegame.h"
 #include "unitinfo.h"
 #include "statelog.h"
+#include "platform.h"
 #include "loop.h"
 #include "buttons.h"
 #include "netrequest.h"
@@ -342,17 +343,17 @@ void statelog_install(void)
 
 static uint32_t g_clock, g_clock_step;
 static int g_clock_on; /* from the first displayed frame of a mission; real time before */
-static DWORD(WINAPI *real_time)(void); /* winmm's (our own import of it is redirected too) */
+static uint32_t (*real_time)(void); /* the real clock (plat_time_ms is overridden) */
 
 static DWORD g_frame_real; /* the real time of the last displayed frame */
 
 /* with no frame for half a second (loading a saved game waits on the clock with nothing
  * displayed) the clock follows real time until the frames come back */
-static DWORD WINAPI virtual_time(void)
+static uint32_t virtual_time(void) /* no arguments: cdecl and stdcall alike, so it can go in an import table too */
 {
     if (!g_clock_on)
         return real_time();
-    DWORD now = real_time();
+    uint32_t now = real_time();
     if (now - g_frame_real > 500) {
         g_clock += now - g_frame_real;
         g_frame_real = now;
@@ -372,7 +373,7 @@ void statelog_frame(void)
     g_frame_real = real_time();
 }
 
-/* points the module's import of winmm's timeGetTime at the virtual clock */
+/* points a module's import of winmm's timeGetTime at the virtual clock (the original's, in the shell) */
 static void patch_import(HMODULE mod)
 {
     uint8_t *base = (uint8_t *)mod;
@@ -438,15 +439,8 @@ static void clock_install(void)
         g_clock_step = g_clock_step * 10 + (uint32_t)(*p - '0');
     if (!g_clock_step)
         return;
-    real_time = (DWORD(WINAPI *)(void))(void *)GetProcAddress(GetModuleHandleA("winmm.dll"), "timeGetTime");
-    if (!real_time) {
-        g_clock_step = 0;
-        return;
-    }
-    HMODULE self;
-    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       (const char *)clock_install, &self);
-    patch_import(self);
+    real_time = plat_time_real_ms;
+    plat_time_override(virtual_time);
     if (!g_iso_native) { /* the shell: the original's code runs too */
         patch_import(GetModuleHandleA("ISO_orig.dll"));
         clock_original_frames();

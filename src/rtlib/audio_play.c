@@ -7,6 +7,7 @@
 #include "utils.h"
 #include "audio.h"
 #include "audio_int.h"
+#include "platform.h"
 
 static const uint8_t g_midi_defaults[8]; /* 0x100887c8: no loops, no notification */
 
@@ -173,7 +174,7 @@ void __stdcall wave_sound_ended(uint8_t *s)
         F(int16_t, g_audio, A_WAVES_ACTIVE)--;
     }
     if (s[W_REPEAT]) {
-        wave_sound_schedule(s, timeGetTime());
+        wave_sound_schedule(s, plat_time_ms());
     } else if (s[W_NOTIFY] && F(HWND, g_audio, A_WND)) {
         s[W_NOTIFY_DUE] = 1;
         s[W_NOTIFY] = 0;
@@ -317,7 +318,7 @@ int __stdcall wave_sound_delay(uint8_t *s, const uint8_t *params)
     uint8_t from = (uint8_t)(F(uint32_t, params, 8) / 1000), to = (uint8_t)(F(uint32_t, params, 0xc) / 1000);
     s[W_DELAY_RANGE] = from < to ? (uint8_t)(to - from + 1) : 0;
     s[W_DELAY] = from;
-    wave_sound_schedule(s, timeGetTime());
+    wave_sound_schedule(s, plat_time_ms());
     return 1;
 }
 
@@ -386,12 +387,12 @@ int __stdcall wave_sound_play(uint8_t *s, const uint8_t *params)
     if (F(uint32_t, s, 0x4c)) {
         s[W_NOTIFY] = 1;
         F(uint32_t, s, 0x78) = 0;
-        F(uint32_t, s, W_END_TIME) += timeGetTime();
+        F(uint32_t, s, W_END_TIME) += plat_time_ms();
     } else {
         s[W_NOTIFY] = params[0x19] != 0;
         F(uint32_t, s, 0x78) = s[W_NOTIFY] ? F(uint32_t, params, 0x14) : 0;
         uint32_t ms = wave_sound_ms(s);
-        F(uint32_t, s, W_END_TIME) = ms + timeGetTime();
+        F(uint32_t, s, W_END_TIME) = ms + plat_time_ms();
     }
     return 1;
 }

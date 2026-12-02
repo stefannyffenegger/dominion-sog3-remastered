@@ -18,6 +18,7 @@
 #include <string.h>
 #include <winsock2.h>
 #include <windows.h>
+#include "platform.h"
 
 #define NET_DEFAULT_PORT 47624 /* DirectPlay's port, so old firewall rules still apply */
 #define NET_NAME_LEN 64
@@ -52,7 +53,7 @@ typedef struct NetSessionInfo {
     char name[128];
     uint32_t ip;   /* network byte order */
     uint16_t port; /* host byte order */
-    DWORD seen;    /* GetTickCount() of the last answer */
+    DWORD seen;    /* plat_tick_count() of the last answer */
     int n_players;
     uint32_t player_id[NET_LIST_PLAYERS];
     char player_short[NET_LIST_PLAYERS][21];
@@ -75,7 +76,7 @@ int net_get_session(uint32_t *flags, uint32_t *max_players);
 int net_set_session(uint32_t flags, uint32_t max_players); /* host only */
 
 /* Players */
-int net_create_player(const char *short_name, const char *long_name, HANDLE event,
+int net_create_player(const char *short_name, const char *long_name, PlatEvent event,
                       const void *data, uint32_t size, uint32_t *id);
 int net_destroy_player(uint32_t id);
 int net_get_player_name(uint32_t id, char *short_name, int short_size, char *long_name,

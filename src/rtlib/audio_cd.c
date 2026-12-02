@@ -7,6 +7,7 @@
 #include "utils.h"
 #include "audio.h"
 #include "audio_int.h"
+#include "platform.h"
 
 /* globals of the original */
 #define g_cd_pos G(uint32_t, 0x10088482)      /* the last position read */
@@ -190,13 +191,13 @@ int __stdcall AudioIsCDPlaying(uint8_t *a)
 void __cdecl cd_sync(void)
 {
     g_cd_polls = 0;
-    g_cd_now = timeGetTime();
+    g_cd_now = plat_time_ms();
     g_cd_deadline = g_cd_now + 1000;
     for (;;) {
         g_cd_pos = cd_position();
         if (g_cd_from != g_cd_pos)
             break;
-        g_cd_now = timeGetTime();
+        g_cd_now = plat_time_ms();
         if (g_cd_deadline <= g_cd_now)
             break;
         g_cd_polls++;

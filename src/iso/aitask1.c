@@ -17,6 +17,7 @@
 #include "squadlist.h"
 #include "targets.h"
 #include "unitorder.h"
+#include "platform.h"
 
 #define TASKS G(uint8_t *, 0x1018b600)
 #define AI G(uint8_t *, 0x1018b604)
@@ -137,7 +138,7 @@ int32_t __cdecl task_new_scan(int32_t player, int32_t steps)
 /* 0x100612f2: scanning for threats: assigns the AI's targets */
 int32_t __cdecl task_scan(int32_t t)
 {
-    uint32_t start = timeGetTime();
+    uint32_t start = plat_time_ms();
     ai_assign_targets(TASK(t, 8));
     ai_timing_log(0x10, (const char *)ORIG_PTR(0x1013f9a0), start);
     return 1;
@@ -184,7 +185,7 @@ int32_t __cdecl task_new_base(int32_t player, int32_t steps)
  * kind 0x10-0x13 there is removed), then the buildings and repairs are checked */
 int32_t __cdecl task_base(int32_t t)
 {
-    uint32_t start = timeGetTime();
+    uint32_t start = plat_time_ms();
     int32_t player = TASK(t, 8);
     int32_t target = TASK(t, 0x48);
     if (target != -1) {
@@ -220,7 +221,7 @@ int32_t __cdecl task_new_reserves(int32_t player, int32_t steps)
  * 0xe down (not 8) the player can build. 1 when it asked */
 int32_t __cdecl task_reserves(int32_t t)
 {
-    uint32_t start = timeGetTime();
+    uint32_t start = plat_time_ms();
     int32_t player = TASK(t, 8);
     uint8_t *ai = AI + player * 0x143;
     uint32_t race = P(uint8_t, ai, 0xd);

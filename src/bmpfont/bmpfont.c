@@ -15,6 +15,7 @@
 #include "rtlib32.h"
 
 #include <mmsystem.h>
+#include "platform.h"
 
 typedef struct BmpFont {
     void *app; /* engine application handle */
@@ -436,7 +437,7 @@ int __cdecl BFBrightWrite(BmpFont *bf, unsigned dst_id, int font_base, const int
         return -6;
     }
 
-    DWORD t0 = timeGetTime();
+    DWORD t0 = plat_time_ms();
     int pos = 0, more = 1;
     while (more) {
         int word_start = pos;
@@ -481,9 +482,9 @@ int __cdecl BFBrightWrite(BmpFont *bf, unsigned dst_id, int font_base, const int
             }
             repaint(bf, x + shadow, y + shadow, x + word_w + shadow, y + shadow + max_h);
             DWORD until = delay_ms + t0;
-            while (timeGetTime() < until)
-                Sleep(0);
-            t0 = timeGetTime();
+            while (plat_time_ms() < until)
+                plat_sleep(0);
+            t0 = plat_time_ms();
         }
         x += word_w + space_advance;
         pos++;

@@ -9,9 +9,10 @@
 #include "playerset.h"
 #include "vision.h"
 #include "imports.h"
+#include "platform.h"
 
-#define NET_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
-#define PAUSE_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bcc0))
+#define NET_LOCK ((PlatMutex *)ORIG_PTR(0x1017bc28))
+#define PAUSE_LOCK ((PlatMutex *)ORIG_PTR(0x1017bcc0))
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define dp_max_buf_len ((uint32_t(__cdecl *)(uint32_t))imp_DPGetMaxBufLen)
 #define dp_num_players ((uint32_t(__cdecl *)(uint32_t))imp_DPGetNumPlayers)
@@ -96,21 +97,21 @@ uint32_t __cdecl net_started(uint8_t *iso, int32_t from, const uint32_t *msg)
     I(uint32_t, 0xd88b) = dp_num_players(NET_SESSION);
     READY_COUNT = (int32_t)I(uint32_t, 0xd88b);
     if (THREADED)
-        EnterCriticalSection(PAUSE_LOCK);
+        plat_mutex_lock(PAUSE_LOCK);
     I(uint8_t, 0x17e) = 0;
     if (I(uint8_t, 0x181))
         I(uint8_t, 0x181) = 0;
     if (THREADED)
-        LeaveCriticalSection(PAUSE_LOCK);
+        plat_mutex_unlock(PAUSE_LOCK);
     if (!IS_HOST) {
         if (THREADED)
-            EnterCriticalSection(NET_LOCK);
+            plat_mutex_lock(NET_LOCK);
         uint32_t clock = I(uint32_t, 0xd7fb);
         uint32_t trip = I(uint32_t, I(int32_t, ISO_LOCAL_PLAYER) * ISO_PLAYER_SIZE + 0x2fbc);
         /* across the wrap the original counts as if from 0xffffffff */
         I(uint32_t, 0xd7fb) = clock - trip > clock ? clock - (trip - (0xffffffff - clock)) : clock - trip;
         if (THREADED)
-            LeaveCriticalSection(NET_LOCK);
+            plat_mutex_unlock(NET_LOCK);
     }
     return 1;
 }
@@ -127,7 +128,7 @@ uint32_t __cdecl net_start(uint8_t *iso, int32_t from, const uint32_t *msg)
     dp_num_players(NET_SESSION);  /* only for the debug print */
     fade_out(I(void *, ISO_APP), 0);
     if (IS_HOST) {
-        I(uint32_t, 0xd873) = timeGetTime();
+        I(uint32_t, 0xd873) = plat_time_ms();
         I(uint8_t, 0x17e) = 0;
     }
     for (int i = 0; i < (int)sizeof rec; i++)

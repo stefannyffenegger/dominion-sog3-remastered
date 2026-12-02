@@ -3,6 +3,7 @@
 #define DOMINION_RTLIB_RT_INI_H
 
 #include <stdint.h>
+#include "platform.h"
 #include <windows.h>
 #include <mmsystem.h>
 
@@ -32,7 +33,7 @@ void __stdcall reg_set_string(HKEY root, LPCSTR path, LPCSTR key, LPCSTR name, c
 void __stdcall reg_set_int(HKEY root, LPCSTR path, LPCSTR key, LPCSTR name, uint32_t value, int del, int crypt);
 uint32_t __stdcall reg_int_scramble(uint32_t v);
 uint32_t __stdcall bits_scramble(uint8_t b);
-DWORD __stdcall display_change_thread(void *mode);
+uint32_t PLAT_CALL display_change_thread(void *mode);
 DWORD __cdecl display_change(void *mode);
 uint32_t __stdcall display_mode_set(DWORD w, DWORD h, uint32_t bpp);
 int __cdecl windows_has_display_modes(void);

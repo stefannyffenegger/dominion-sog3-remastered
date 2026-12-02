@@ -18,6 +18,7 @@
 #include "view.h"
 #include "queue.h"
 #include "utils.h"
+#include "platform.h"
 
 #define g_hsl G(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
@@ -570,7 +571,7 @@ int __cdecl sprite_delay(int value, char indexed)
 int __stdcall sprite_wait_done(uint8_t *s)
 {
     uint8_t *q = S(uint8_t *, s, SP_QUEUE_CUR);
-    DWORD now = timeGetTime();
+    DWORD now = plat_time_ms();
     if (!q[6]) {
         int32_t delay;
         q[6] = 1;
@@ -651,7 +652,7 @@ void __stdcall sprite_set_paused(uint8_t *s, uint8_t pause)
     DWORD now;
     if (pause == S(uint32_t, s, SP_PAUSED))
         return;
-    now = timeGetTime();
+    now = plat_time_ms();
     if (!pause)
         S(uint32_t, s, SP_NEXT_MOVE) += now - S(uint32_t, S(uint8_t *, s, SP_INFO), INFO_PAUSED_AT);
     else
@@ -727,7 +728,7 @@ void __stdcall SpriteSetMotion(uint8_t *s, int32_t ms)
 {
     DWORD now;
     S(int32_t, s, SP_MOTION) = ms;
-    now = timeGetTime();
+    now = plat_time_ms();
     S(uint32_t, s, SP_NEXT_STEP) = S(uint32_t, s, SP_SPEED) + now;
     S(uint32_t, s, SP_NEXT_MOVE) = (uint32_t)ms + now;
 }
@@ -736,7 +737,7 @@ void __stdcall SpriteSetSpeed(uint8_t *s, int32_t ms)
 {
     DWORD now;
     S(int32_t, s, SP_SPEED) = ms;
-    now = timeGetTime();
+    now = plat_time_ms();
     S(uint32_t, s, SP_NEXT_STEP) = now + (uint32_t)ms;
     S(uint32_t, s, SP_NEXT_MOVE) = S(uint32_t, s, SP_MOTION) + now;
 }
@@ -1199,7 +1200,7 @@ void __stdcall SpriteSetPriority(uint8_t *s, uint32_t priority)
 {
     S(uint32_t, s, SP_PRIORITY) = priority;
     S(uint32_t, s, SP_NEXT_STEP) = 0;
-    S(uint32_t, s, SP_NEXT_MOVE) = priority ? timeGetTime() : 0;
+    S(uint32_t, s, SP_NEXT_MOVE) = priority ? plat_time_ms() : 0;
 }
 
 void __stdcall SpriteSetSpotColor(uint8_t *hsl, uint8_t color)

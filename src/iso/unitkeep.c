@@ -7,6 +7,7 @@
 #include "aisquads.h"
 #include "unitinfo.h"
 #include "debugtime.h"
+#include "platform.h"
 
 #define UNITS I(uint8_t **, ISO_UNITS)
 #define S193(u) P(uint16_t, u, 0x193)
@@ -58,7 +59,7 @@ uint16_t __cdecl unit_find_threat(uint16_t id, uint32_t player, int32_t range, i
         x = P(int16_t, u, 0x52);
         y = P(int16_t, u, 0x54);
     }
-    uint32_t since = timeGetTime();
+    uint32_t since = plat_time_ms();
     iso_debug_print();
     for (int32_t k = 0; k < I(int32_t, 0x1b43); k++) {
         uint8_t *t = UNITS[I(int32_t *, 0xd67a)[k]];

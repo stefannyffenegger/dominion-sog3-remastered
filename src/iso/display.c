@@ -4,6 +4,7 @@
 #include "lineofsight.h"
 #include "display.h"
 #include "imports.h"
+#include "platform.h"
 
 /* 0x1007bd4c: what a wall line from `player`'s post finds in cell (x, y) going `dir` (only
  * the low 16 bits count): 0 free (no blocking bits 0 and 1) or a wall piece lying along the
@@ -224,7 +225,7 @@ int __stdcall IsoInitDisplayProcess(uint8_t *iso)
 {
     g_iso = iso;
     I(uint32_t, ISO_FRAME_DELAY) = 0x28;
-    I(uint32_t, 0xd883) = timeGetTime();
+    I(uint32_t, 0xd883) = plat_time_ms();
     I(uint32_t, 0xd853) = I(uint32_t, 0xd883);
     G(int32_t, 0x1017baf8) = 1;
     return 1;

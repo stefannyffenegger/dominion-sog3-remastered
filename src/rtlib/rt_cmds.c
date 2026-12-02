@@ -7,6 +7,7 @@
 #include "crt.h"
 #include "rt.h"
 #include "rt_cmds.h"
+#include "platform.h"
 
 #define HSL R(uint8_t *, RT_HSL)
 #define F(c, off) P(uint32_t, c, off)
@@ -121,16 +122,16 @@ void __stdcall cmd_get_bitmap_ids(const uint8_t *c)
 /* 0x100192c3: the date: +2 weekday, +6 month, +10 day, +0xe year (0: not wanted) */
 void __stdcall cmd_get_date(const uint8_t *c)
 {
-    SYSTEMTIME t;
-    GetLocalTime(&t);
+    PlatDateTime t;
+    plat_local_time(&t);
     if (F(c, 0xe))
-        VAR(c, 0xe) = t.wYear;
+        VAR(c, 0xe) = t.year;
     if (F(c, 10))
-        VAR(c, 10) = t.wDay;
+        VAR(c, 10) = t.day;
     if (F(c, 6))
-        VAR(c, 6) = t.wMonth;
+        VAR(c, 6) = t.month;
     if (F(c, 2))
-        VAR(c, 2) = t.wDayOfWeek;
+        VAR(c, 2) = t.day_of_week;
 }
 
 /* 0x1001938e: a sprite's position into two variables (0, 0 when it has no sprite) */
@@ -149,16 +150,16 @@ void __stdcall cmd_get_position(const uint8_t *c)
 /* 0x10019429: the time: +2 hours, +6 minutes, +10 seconds, +0xe hundredths */
 void __stdcall cmd_get_time(const uint8_t *c)
 {
-    SYSTEMTIME t;
-    GetLocalTime(&t);
+    PlatDateTime t;
+    plat_local_time(&t);
     if (F(c, 2))
-        VAR(c, 2) = t.wHour;
+        VAR(c, 2) = t.hour;
     if (F(c, 6))
-        VAR(c, 6) = t.wMinute;
+        VAR(c, 6) = t.minute;
     if (F(c, 10))
-        VAR(c, 10) = t.wSecond;
+        VAR(c, 10) = t.second;
     if (F(c, 0xe))
-        VAR(c, 0xe) = t.wMilliseconds / 10;
+        VAR(c, 0xe) = t.ms / 10;
 }
 
 /* 0x100195c4: the test of a condition: op bits 1 ==, 2 >, 4 <, 8 |, 0x10 &, 0x20 %, none

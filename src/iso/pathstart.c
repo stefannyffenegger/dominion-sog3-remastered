@@ -27,6 +27,7 @@
 #include "unitorder.h"
 #include "unitsettarget.h"
 #include "crt.h"
+#include "platform.h"
 
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define F (P(uint32_t, u, 0x10e))
@@ -83,7 +84,7 @@ int32_t __cdecl path_start(uint32_t unit, int32_t keep, int32_t a3, int32_t forc
         return 0;
     F &= 0xfbffffff;
     if (P(int8_t, u, 0x177) >= 0) {
-        uint32_t now = timeGetTime(), elapsed;
+        uint32_t now = plat_time_ms(), elapsed;
         if (P(uint32_t, u, 0x16f) < now)
             elapsed = now - P(uint32_t, u, 0x16f);
         else
@@ -263,7 +264,7 @@ int32_t __cdecl path_start(uint32_t unit, int32_t keep, int32_t a3, int32_t forc
                 P(uint32_t, u, 0x16f) = 0;
             } else {
                 /* try again in 50 ticks ("Decrementing Crash Count", compiled out) */
-                P(uint32_t, u, 0x16f) = timeGetTime();
+                P(uint32_t, u, 0x16f) = plat_time_ms();
                 if (!P(uint32_t, u, 0x16f))
                     P(uint32_t, u, 0x16f) = 1;
                 if (P(int8_t, u, 0x177) < 0 || (P(int8_t, u, 0x177) == 0 && P(uint8_t, u, 0x196) == 0x10))

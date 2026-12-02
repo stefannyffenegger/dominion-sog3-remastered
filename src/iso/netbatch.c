@@ -5,6 +5,7 @@
 #include "iso_core.h"
 #include "netbatch.h"
 #include "imports.h"
+#include "platform.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define HEALTH_BUF ((uint8_t *)ORIG_PTR(0x1017bb80))
@@ -72,7 +73,7 @@ uint32_t __cdecl net_batch_kill(uint32_t id, uint8_t a, uint8_t b, uint8_t mode)
     return 1;
 }
 
-#define CS_QUEUE ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bb68))
+#define CS_QUEUE ((PlatMutex *)ORIG_PTR(0x1017bb68))
 
 /* 0x100350a3: in a network game the host tells everyone that `player` lost (0xc4a: the
  * tick, `how`, the player), also putting the message in its own queue (+0x1ac7 at +0x1aed,
@@ -86,7 +87,7 @@ uint32_t __cdecl net_send_defeat(uint32_t player, uint8_t how, int32_t drop)
     if (drop)
         return ((uint32_t(__cdecl *)(uint32_t, uint32_t))imp_DPDestroyPlayerRemote)(I(uint32_t, 0x1816), player + 1);
     if (I(int32_t, 0xd813))
-        EnterCriticalSection(CS_QUEUE);
+        plat_mutex_lock(CS_QUEUE);
     uint8_t *q = I(uint8_t *, 0x1ac7) + I(uint32_t, 0x1aed);
     P(uint32_t, q, 6) = 0xc4a;
     P(uint32_t, q, 10) = I(uint32_t, 0x17dd);
@@ -99,7 +100,7 @@ uint32_t __cdecl net_send_defeat(uint32_t player, uint8_t how, int32_t drop)
     if (I(uint32_t, 0x1aed) + 0x200 > 0x20000)
         I(uint32_t, 0x1aed) = 0;
     if (I(int32_t, 0xd813))
-        LeaveCriticalSection(CS_QUEUE);
+        plat_mutex_unlock(CS_QUEUE);
     return dp_send(I(uint32_t, 0x1816), 0, 1, 0xc4a, q + 10, 10);
 }
 

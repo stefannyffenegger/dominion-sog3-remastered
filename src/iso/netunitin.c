@@ -16,6 +16,7 @@
 #include "pathnodes.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define post_msg ((void(__cdecl *)(uint32_t, void *))imp_RtPostMsg) /* RtPostMsg */
@@ -168,7 +169,7 @@ uint32_t __cdecl net_receive_new_unit(uint8_t *iso, int32_t from, const BuildReq
         I(uint16_t, 0xd6cb + (int32_t)m->player * 2) = m->player_next;
     if (iso_unit(m->id)) {
         int8_t i = 0;
-        DWORD now = timeGetTime();
+        DWORD now = plat_time_ms();
         for (; i <= 9 && GONE_ID(i); i++) {
             uint32_t age = now < GONE_AT(i) ? now - GONE_AT(i) - 1 : now - GONE_AT(i);
             if (age > 2000) {
@@ -179,7 +180,7 @@ uint32_t __cdecl net_receive_new_unit(uint8_t *iso, int32_t from, const BuildReq
         }
         if (i < 10) {
             GONE_ID(i) = m->id;
-            GONE_AT(i) = timeGetTime();
+            GONE_AT(i) = plat_time_ms();
         }
         delete_unit(g_iso, m->id, 0);
     }

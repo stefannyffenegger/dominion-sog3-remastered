@@ -4,6 +4,7 @@
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_wndproc.h"
+#include "platform.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -155,7 +156,7 @@ void __cdecl idle_rearm(void) { RU(RT_IDLE_DUE) = RU(RT_LAST_INPUT) + RU(RT_IDLE
 
 static void input_seen(void)
 {
-    RU(RT_LAST_INPUT) = timeGetTime();
+    RU(RT_LAST_INPUT) = plat_time_ms();
     if (RU(RT_IDLE_EVENT))
         idle_rearm();
 }
@@ -317,7 +318,7 @@ LRESULT __stdcall window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case MM_JOY2BUTTONDOWN:
     case MM_JOY1BUTTONUP:
     case MM_JOY2BUTTONUP:
-        RU(RT_LAST_INPUT) = timeGetTime();
+        RU(RT_LAST_INPUT) = plat_time_ms();
         if (!RB(RT_PAUSED))
             joy_message(msg, (U)wp, (U)lp);
         break;

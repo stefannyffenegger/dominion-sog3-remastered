@@ -9,6 +9,7 @@
 #include "crt.h"
 #include "audio.h"
 #include "audio_int.h"
+#include "platform.h"
 
 /* ---- settings in dominion.ini [audio] ---- */
 
@@ -107,7 +108,7 @@ void __cdecl audio_library_start(void)
 {
     g_audio_ready = 1;
     audio_read_settings();
-    crt_srand(timeGetTime()); /* the engine's own C runtime: the same random sequence */
+    crt_srand(plat_time_ms()); /* the engine's own C runtime: the same random sequence */
     audio_find_cd_aux();
     audio_check_midi();
     audio_check_wave();
@@ -193,7 +194,7 @@ void __stdcall AudioService(uint8_t *a)
         F(ServiceFn, a, A_SERVICE)(F(void *, a, A_SERVICE_ARG));
     if (!F(HWAVEOUT, a, A_WAVEOUT) ||
         (F(int16_t, a, A_WAVE_COUNT) == 0 && F(int16_t, a, A_BUFFERS_QUEUED) == 0)) {
-        timeGetTime(); /* original: result unused */
+        plat_time_ms(); /* original: result unused */
         return;
     }
     /* the wave mixer is running (never in Dominion, see the top) */
@@ -202,7 +203,7 @@ void __stdcall AudioService(uint8_t *a)
     F(int32_t, a, A_PRIORITY) = 0;
     if (wave_mix())
         return;
-    now = timeGetTime();
+    now = plat_time_ms();
     for (uint8_t **p = (uint8_t **)(a + A_WAVES); p < F(uint8_t **, a, A_WAVES_END); p++) {
         uint8_t *s = *p;
         if (!s[0x82])

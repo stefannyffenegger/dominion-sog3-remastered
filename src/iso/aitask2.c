@@ -16,6 +16,7 @@
 #include "unitinfo.h"
 #include "aitask2.h"
 #include "debugtime.h"
+#include "platform.h"
 
 #define TASKS G(uint8_t *, 0x1018b600)
 #define AI G(uint8_t *, 0x1018b604)
@@ -65,7 +66,7 @@ static void unlink_escort(int32_t escort)
  * transit, else 1 */
 int32_t __cdecl task_attack(int32_t t)
 {
-    uint32_t start = timeGetTime();
+    uint32_t start = plat_time_ms();
     int32_t player = TASK(t, 8), threat = TASK(t, 0x40), group = TASK(t, 0x38);
     uint32_t kind = (uint32_t)TASK(t, 0x4c);
     int32_t state = TASK(t, 0x2c), joining = TASK(t, 0x48), target = TASK(t, 0x44), escort = TASK(t, 0x6c);

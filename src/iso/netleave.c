@@ -6,6 +6,7 @@
 #include "playerset.h"
 #include "combat.h"
 #include "imports.h"
+#include "platform.h"
 
 #define dp_num_players ((uint32_t(__cdecl *)(uint32_t))imp_DPGetNumPlayers)
 #define dp_destroy_player_remote ((uint32_t(__cdecl *)(uint32_t, int32_t))imp_DPDestroyPlayerRemote)
@@ -110,7 +111,7 @@ uint32_t __cdecl net_player_left(int32_t player)
             int32_t n = (int32_t)dp_num_players(I(uint32_t, 0x1816));
             I(int32_t, 0x148) = 1;
             I(uint8_t, 0xd947) = 1;
-            I(uint32_t, 0xd873) = timeGetTime();
+            I(uint32_t, 0xd873) = plat_time_ms();
             I(int32_t, 0xd88b) = READY;
             I(int32_t, 0xd887) = 0;
             for (int32_t i = 0; i < n; i++)

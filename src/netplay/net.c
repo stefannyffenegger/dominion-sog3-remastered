@@ -6,6 +6,7 @@
 #include "net.h"
 #include <stdarg.h>
 #include <ws2tcpip.h>
+#include "platform.h"
 
 #define NET_VERSION 1
 #define MAX_PEERS 32
@@ -55,7 +56,7 @@ typedef struct Msg {
 } Msg;
 
 static struct {
-    CRITICAL_SECTION lock;
+    PlatMutex lock;
     int ready;
     /* session */
     int in_session, is_host, new_players;
@@ -69,9 +70,9 @@ static struct {
     Peer peers[MAX_PEERS];
     Player players[NET_MAX_PLAYERS];
     uint32_t local_id;
-    HANDLE local_event;
+    PlatEvent local_event;
     Msg *qhead, *qtail;
-    HANDLE thread;
+    PlatThread thread;
     volatile LONG running;
     /* LAN search */
     SOCKET enum_s;
@@ -284,14 +285,14 @@ static SOCKET connect_to(uint32_t ip, uint16_t port, DWORD timeout)
 /* Reads one whole frame with a timeout (used while joining, before the thread runs). */
 static int recv_frame(SOCKET s, uint8_t **out, uint32_t *len, DWORD timeout)
 {
-    DWORD start = GetTickCount();
+    DWORD start = plat_tick_count();
     uint8_t hdr[4];
     uint32_t got = 0, need = 4;
     uint8_t *body = NULL;
     while (got < need) {
         fd_set r;
         struct timeval tv;
-        DWORD left, el = GetTickCount() - start;
+        DWORD left, el = plat_tick_count() - start;
         int k;
         if (el >= timeout)
             goto fail;
@@ -445,7 +446,7 @@ static void queue_msg(uint32_t from, uint32_t to, const void *data, uint32_t siz
         N.qhead = m;
     N.qtail = m;
     if (N.local_event)
-        SetEvent(N.local_event);
+        plat_event_set(N.local_event);
 }
 
 static void flush_queue(void)
@@ -824,14 +825,14 @@ static void answer_query(void)
     np_free(b);
 }
 
-static DWORD WINAPI net_thread(LPVOID unused)
+static uint32_t PLAT_CALL net_thread(void *unused)
 {
     (void)unused;
     while (N.running) {
         fd_set r;
         struct timeval tv = {0, 50000};
         FD_ZERO(&r);
-        EnterCriticalSection(&N.lock);
+        plat_mutex_lock(&N.lock);
         if (N.listen_s != INVALID_SOCKET)
             FD_SET(N.listen_s, &r);
         if (N.udp_s != INVALID_SOCKET)
@@ -839,14 +840,14 @@ static DWORD WINAPI net_thread(LPVOID unused)
         for (int i = 0; i < MAX_PEERS; i++)
             if (N.peers[i].used)
                 FD_SET(N.peers[i].s, &r);
-        LeaveCriticalSection(&N.lock);
+        plat_mutex_unlock(&N.lock);
         if (r.fd_count == 0) {
-            Sleep(50);
+            plat_sleep(50);
             continue;
         }
         if (select(0, &r, NULL, NULL, &tv) <= 0)
             continue;
-        EnterCriticalSection(&N.lock);
+        plat_mutex_lock(&N.lock);
         if (N.running) {
             if (N.listen_s != INVALID_SOCKET && FD_ISSET(N.listen_s, &r)) {
                 struct sockaddr_in a;
@@ -863,7 +864,7 @@ static DWORD WINAPI net_thread(LPVOID unused)
                 if (N.peers[i].used && FD_ISSET(N.peers[i].s, &r))
                     read_peer(&N.peers[i]);
         }
-        LeaveCriticalSection(&N.lock);
+        plat_mutex_unlock(&N.lock);
     }
     return 0;
 }
@@ -877,7 +878,7 @@ int net_init(void)
         return NET_OK;
     if (WSAStartup(MAKEWORD(2, 2), &w) != 0)
         return NET_ERR;
-    InitializeCriticalSection(&N.lock);
+    plat_mutex_init(&N.lock);
     N.listen_s = N.udp_s = N.enum_s = INVALID_SOCKET;
     for (int i = 0; i < MAX_PEERS; i++)
         N.peers[i].s = INVALID_SOCKET;
@@ -893,7 +894,7 @@ void net_shutdown(void)
     if (N.enum_s != INVALID_SOCKET)
         closesocket(N.enum_s);
     N.enum_s = INVALID_SOCKET;
-    DeleteCriticalSection(&N.lock);
+    plat_mutex_destroy(&N.lock);
     WSACleanup();
     N.ready = 0;
 }
@@ -902,10 +903,10 @@ void net_set_target(const char *address)
 {
     if (!N.ready)
         return;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     copy_name(N.target, sizeof N.target, address);
     memset(N.cache, 0, sizeof N.cache);
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
 }
 
 static void read_answers(void)
@@ -948,12 +949,12 @@ static void read_answers(void)
         if (r.bad)
             continue;
         s.ip = from.sin_addr.s_addr;
-        s.seen = GetTickCount();
+        s.seen = plat_tick_count();
         for (int i = 0; i < MAX_SESSIONS && !slot; i++)
             if (N.cache[i].seen && !memcmp(N.cache[i].guid, s.guid, 16))
                 slot = &N.cache[i];
         for (int i = 0; i < MAX_SESSIONS && !slot; i++)
-            if (!N.cache[i].seen || GetTickCount() - N.cache[i].seen > SESSION_TIMEOUT)
+            if (!N.cache[i].seen || plat_tick_count() - N.cache[i].seen > SESSION_TIMEOUT)
                 slot = &N.cache[i];
         if (slot)
             *slot = s;
@@ -968,7 +969,7 @@ int net_enum_sessions(NetSessionInfo *out, int max)
     uint16_t port = ini_port();
     if (!N.ready)
         return 0;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     if (N.enum_s == INVALID_SOCKET) {
         int one = 1;
         N.enum_s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -976,7 +977,7 @@ int net_enum_sessions(NetSessionInfo *out, int max)
             setsockopt(N.enum_s, SOL_SOCKET, SO_BROADCAST, (const char *)&one, sizeof one);
     }
     if (N.enum_s == INVALID_SOCKET) {
-        LeaveCriticalSection(&N.lock);
+        plat_mutex_unlock(&N.lock);
         return 0;
     }
     memcpy(q, "DOMQ", 4);
@@ -1015,23 +1016,20 @@ int net_enum_sessions(NetSessionInfo *out, int max)
         a.sin_addr.s_addr = htonl(INADDR_LOOPBACK); /* a host on this machine */
         sendto(N.enum_s, q, 8, 0, (struct sockaddr *)&a, sizeof a);
     }
-    LeaveCriticalSection(&N.lock);
-    Sleep(150); /* give hosts on the LAN time to answer */
-    EnterCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
+    plat_sleep(150); /* give hosts on the LAN time to answer */
+    plat_mutex_lock(&N.lock);
     read_answers();
     for (int i = 0; i < MAX_SESSIONS && n < max; i++)
-        if (N.cache[i].seen && GetTickCount() - N.cache[i].seen <= SESSION_TIMEOUT)
+        if (N.cache[i].seen && plat_tick_count() - N.cache[i].seen <= SESSION_TIMEOUT)
             out[n++] = N.cache[i];
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     return n;
 }
 
 static void make_guid(uint8_t *g)
 {
-    LARGE_INTEGER t;
-    uint32_t x;
-    QueryPerformanceCounter(&t);
-    x = (uint32_t)t.LowPart ^ (GetCurrentProcessId() << 16) ^ GetTickCount();
+    uint32_t x = plat_perf_low() ^ (plat_process_id() << 16) ^ plat_tick_count();
     for (int i = 0; i < 16; i++) {
         x ^= x << 13;
         x ^= x >> 17;
@@ -1043,7 +1041,7 @@ static void make_guid(uint8_t *g)
 static int start_thread(void)
 {
     N.running = 1;
-    N.thread = CreateThread(NULL, 0, net_thread, NULL, 0, NULL);
+    N.thread = plat_thread_start(net_thread, NULL);
     return N.thread ? NET_OK : NET_ERR;
 }
 
@@ -1074,11 +1072,11 @@ int net_create_session(const char *name, const char *password, uint32_t flags,
     if (!N.ready)
         return NET_ERR;
     net_close();
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     N.listen_s = listen_on(port, &N.listen_port);
     if (N.listen_s == INVALID_SOCKET) {
         np_debug("NETPLAY: cannot listen on TCP port %d\n", port);
-        LeaveCriticalSection(&N.lock);
+        plat_mutex_unlock(&N.lock);
         return NET_ERR;
     }
     N.udp_s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -1102,7 +1100,7 @@ int net_create_session(const char *name, const char *password, uint32_t flags,
     N.next_proc = 2;
     N.in_session = 1;
     np_debug("NETPLAY: hosting \"%s\" on port %d\n", N.sname, port);
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     return start_thread();
 }
 
@@ -1131,14 +1129,14 @@ static int join_peer(uint32_t proc, uint32_t ip, uint16_t port)
         return NET_ERR;
     }
     np_free(b);
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     p = new_peer(s, ip);
     if (p) {
         p->proc = (int)proc;
         p->port = port;
         handle_frame(p, d, n);
     }
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     np_free(d);
     return p ? NET_OK : NET_ERR;
 }
@@ -1185,7 +1183,7 @@ int net_join_session(const NetSessionInfo *s, const char *password)
     r.n = n - 1;
     r.at = 0;
     r.bad = 0;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     N.my_proc = (int)get32(&r);
     get(&r, N.guid, 16);
     N.sflags = get32(&r);
@@ -1206,7 +1204,7 @@ int net_join_session(const NetSessionInfo *s, const char *password)
     for (uint32_t i = 0; i < nplayers && !r.bad; i++)
         get_player(&r, 1);
     if (r.bad) {
-        LeaveCriticalSection(&N.lock);
+        plat_mutex_unlock(&N.lock);
         goto fail;
     }
     host = new_peer(hs, s->ip);
@@ -1215,16 +1213,16 @@ int net_join_session(const NetSessionInfo *s, const char *password)
         host->proc = 1;
         host->port = s->port;
     }
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     for (uint32_t i = 0; i < np; i++)
         if (join_peer(list[i].proc, list[i].ip, list[i].port))
             np_debug("NETPLAY: cannot reach game %d\n", list[i].proc);
     np_free(d);
     np_free(b);
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     N.is_host = 0;
     N.in_session = 1;
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     np_debug("NETPLAY: joined \"%s\" as game %d\n", N.sname, N.my_proc);
     return start_thread();
 fail:
@@ -1242,19 +1240,19 @@ void net_close(void)
         return;
     if (N.thread) {
         Buf *b = np_alloc(sizeof *b);
-        EnterCriticalSection(&N.lock);
+        plat_mutex_lock(&N.lock);
         if (b) {
             frame_start(b, F_BYE);
             send_frame_all(b);
             np_free(b);
         }
         N.running = 0;
-        LeaveCriticalSection(&N.lock);
-        WaitForSingleObject(N.thread, 2000);
-        CloseHandle(N.thread);
+        plat_mutex_unlock(&N.lock);
+        plat_thread_wait(N.thread, 2000);
+        plat_thread_close(N.thread);
         N.thread = NULL;
     }
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     for (int i = 0; i < MAX_PEERS; i++)
         if (N.peers[i].used)
             remove_peer(&N.peers[i], 0);
@@ -1268,7 +1266,7 @@ void net_close(void)
     N.local_id = 0;
     N.local_event = NULL;
     N.in_session = N.is_host = 0;
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
 }
 
 int net_in_session(void)
@@ -1286,10 +1284,10 @@ int net_get_session(uint32_t *flags, uint32_t *max_players)
 {
     if (!net_in_session())
         return NET_ERR;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     *flags = N.sflags;
     *max_players = N.smax;
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     return NET_OK;
 }
 
@@ -1301,7 +1299,7 @@ int net_set_session(uint32_t flags, uint32_t max_players)
     b = np_alloc(sizeof *b);
     if (!b)
         return NET_ERR;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     N.sflags = flags;
     N.smax = max_players;
     frame_start(b, F_SESSION_DESC);
@@ -1309,12 +1307,12 @@ int net_set_session(uint32_t flags, uint32_t max_players)
     put32(b, max_players);
     send_frame_all(b);
     queue_sys_session(); /* DirectPlay tells the local player too */
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     np_free(b);
     return NET_OK;
 }
 
-int net_create_player(const char *short_name, const char *long_name, HANDLE event,
+int net_create_player(const char *short_name, const char *long_name, PlatEvent event,
                       const void *data, uint32_t size, uint32_t *id)
 {
     Buf *b;
@@ -1324,9 +1322,9 @@ int net_create_player(const char *short_name, const char *long_name, HANDLE even
     b = np_alloc(sizeof *b);
     if (!b)
         return NET_ERR;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     if (N.local_id || (uint32_t)count_players() >= N.smax) {
-        LeaveCriticalSection(&N.lock);
+        plat_mutex_unlock(&N.lock);
         np_free(b);
         return NET_ERR;
     }
@@ -1334,7 +1332,7 @@ int net_create_player(const char *short_name, const char *long_name, HANDLE even
     p = add_player(((uint32_t)N.my_proc << 16) | ++N.next_seq, N.my_proc, short_name, long_name,
                    data, size);
     if (!p) {
-        LeaveCriticalSection(&N.lock);
+        plat_mutex_unlock(&N.lock);
         np_free(b);
         return NET_ERR;
     }
@@ -1344,7 +1342,7 @@ int net_create_player(const char *short_name, const char *long_name, HANDLE even
     frame_start(b, F_PLAYER_CREATE);
     put_player(b, p);
     send_frame_all(b);
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     np_free(b);
     return NET_OK;
 }
@@ -1358,10 +1356,10 @@ int net_destroy_player(uint32_t id)
     b = np_alloc(sizeof *b);
     if (!b)
         return NET_ERR;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     p = find_player(id);
     if (!p || p->owner != N.my_proc) {
-        LeaveCriticalSection(&N.lock);
+        plat_mutex_unlock(&N.lock);
         np_free(b);
         return NET_ERR;
     }
@@ -1374,7 +1372,7 @@ int net_destroy_player(uint32_t id)
         N.local_event = NULL;
         flush_queue();
     }
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     np_free(b);
     return NET_OK;
 }
@@ -1386,7 +1384,7 @@ int net_get_player_name(uint32_t id, char *short_name, int short_size, char *lon
     int r = NET_ERR;
     if (!net_in_session())
         return r;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     p = find_player(id);
     if (p) {
         if (short_name)
@@ -1395,7 +1393,7 @@ int net_get_player_name(uint32_t id, char *short_name, int short_size, char *lon
             copy_name(long_name, (size_t)long_size, p->lname);
         r = NET_OK;
     }
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     return r;
 }
 
@@ -1405,7 +1403,7 @@ int net_get_player_data(uint32_t id, void *data, uint32_t *size)
     int r = NET_ERR;
     if (!net_in_session())
         return r;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     p = find_player(id);
     if (p) {
         uint32_t n = p->dsize < *size ? p->dsize : *size;
@@ -1413,7 +1411,7 @@ int net_get_player_data(uint32_t id, void *data, uint32_t *size)
         *size = p->dsize;
         r = NET_OK;
     }
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     return r;
 }
 
@@ -1426,10 +1424,10 @@ int net_set_player_data(uint32_t id, const void *data, uint32_t size)
     b = np_alloc(sizeof *b);
     if (!b)
         return NET_ERR;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     p = find_player(id);
     if (!p || p->owner != N.my_proc) {
-        LeaveCriticalSection(&N.lock);
+        plat_mutex_unlock(&N.lock);
         np_free(b);
         return NET_ERR;
     }
@@ -1441,7 +1439,7 @@ int net_set_player_data(uint32_t id, const void *data, uint32_t size)
     put(b, data, size);
     send_frame_all(b);
     queue_sys_player(SYS_DATA, p); /* DirectPlay tells the local player too */
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     np_free(b);
     return NET_OK;
 }
@@ -1452,7 +1450,7 @@ int net_get_player_ip(uint32_t id, uint32_t *ip)
     int r = NET_ERR;
     if (!net_in_session())
         return r;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     p = find_player(id);
     if (p) {
         if (p->owner == N.my_proc) {
@@ -1467,7 +1465,7 @@ int net_get_player_ip(uint32_t id, uint32_t *ip)
             }
         }
     }
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     return r;
 }
 
@@ -1476,11 +1474,11 @@ int net_enum_players(uint32_t *ids, int max, int remote_only)
     int n = 0;
     if (!net_in_session())
         return 0;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     for (int i = 0; i < NET_MAX_PLAYERS && n < max; i++)
         if (N.players[i].used && !(remote_only && N.players[i].owner == N.my_proc))
             ids[n++] = N.players[i].id;
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     return n;
 }
 
@@ -1494,7 +1492,7 @@ int net_send(uint32_t from, uint32_t to, const void *data, uint32_t size)
     b = np_alloc(sizeof *b);
     if (!b)
         return NET_ERR;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     frame_start(b, F_USER);
     put32(b, from);
     put32(b, to);
@@ -1515,7 +1513,7 @@ int net_send(uint32_t from, uint32_t to, const void *data, uint32_t size)
             }
         }
     }
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     np_free(b);
     return r;
 }
@@ -1616,7 +1614,7 @@ int net_receive(uint32_t *from, uint32_t *to, int flags, void *buf, uint32_t *si
     int r = NET_NOMESSAGES;
     if (!N.ready)
         return NET_ERR;
-    EnterCriticalSection(&N.lock);
+    plat_mutex_lock(&N.lock);
     for (m = N.qhead; m; prev = m, m = m->next) {
         if (!(flags & NET_RECEIVE_ALL)) {
             if ((flags & NET_RECEIVE_TOPLAYER) && m->to != *to)
@@ -1659,6 +1657,6 @@ int net_receive(uint32_t *from, uint32_t *to, int flags, void *buf, uint32_t *si
         r = NET_OK;
     }
 out:
-    LeaveCriticalSection(&N.lock);
+    plat_mutex_unlock(&N.lock);
     return r;
 }

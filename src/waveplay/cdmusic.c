@@ -12,6 +12,7 @@
 #include "rtlib32.h"
 #include "waveplay.h"
 #include <mmsystem.h>
+#include "platform.h"
 
 typedef struct Music {
     WavePlay *wp;
@@ -19,16 +20,17 @@ typedef struct Music {
     char disc[32];       /* "DOMINION1" / "DOMINION2" */
     int volume;          /* 0..10000 as the game sets it */
 
-    CRITICAL_SECTION lock;
+    PlatMutex lock;
     int lock_ready;
-    HANDLE thread, wake;
-    volatile LONG quit;
+    PlatThread thread;
+    PlatEvent wake;
+    volatile int32_t quit;
 
     /* current track (guarded by lock) */
     int track; /* 0 = none */
     int paused;
     int msg;   /* message to send when the track ends */
-    volatile LONG ended;
+    volatile int32_t ended;
     HANDLE file;
     uint32_t data_left;
     IDirectSoundBuffer *buf;
@@ -170,7 +172,7 @@ static void stream_pump(void)
     music.last_play = play;
     if (music.played >= music.written_real && music.data_left == 0) {
         IDirectSoundBuffer_Stop(music.buf);
-        InterlockedExchange(&music.ended, 1);
+        plat_atomic_xchg(&music.ended, 1);
         return;
     }
     uint32_t queued = (uint32_t)(music.written_total - music.played);
@@ -216,14 +218,14 @@ static int stream_open(int track)
     return 1;
 }
 
-static DWORD WINAPI stream_thread(LPVOID unused)
+static uint32_t PLAT_CALL stream_thread(void *unused)
 {
     (void)unused;
     while (!music.quit) {
-        WaitForSingleObject(music.wake, 50);
-        EnterCriticalSection(&music.lock);
+        plat_event_wait(music.wake, 50);
+        plat_mutex_lock(&music.lock);
         stream_pump();
-        LeaveCriticalSection(&music.lock);
+        plat_mutex_unlock(&music.lock);
     }
     return 0;
 }
@@ -246,13 +248,13 @@ void music_init(WavePlay *wp)
         wsprintfA(music.base, "%smusic\\", path);
         lstrcpyA(music.disc, "DOMINION1");
         music.volume = 9960; /* what the original reported for a full CD volume */
-        InitializeCriticalSection(&music.lock);
+        plat_mutex_init(&music.lock);
         music.lock_ready = 1;
     }
     if (!music.thread) {
-        music.wake = CreateEventA(NULL, FALSE, FALSE, NULL);
+        music.wake = plat_event_create(0);
         music.quit = 0;
-        music.thread = CreateThread(NULL, 0, stream_thread, NULL, 0, NULL);
+        music.thread = plat_thread_start(stream_thread, NULL);
     }
 }
 
@@ -261,16 +263,16 @@ void music_shutdown(void)
     if (!music.lock_ready)
         return;
     if (music.thread) {
-        InterlockedExchange(&music.quit, 1);
-        SetEvent(music.wake);
-        WaitForSingleObject(music.thread, 2000);
-        CloseHandle(music.thread);
-        CloseHandle(music.wake);
+        plat_atomic_xchg(&music.quit, 1);
+        plat_event_set(music.wake);
+        plat_thread_wait(music.thread, 2000);
+        plat_thread_close(music.thread);
+        plat_event_close(music.wake);
         music.thread = NULL;
     }
-    EnterCriticalSection(&music.lock);
+    plat_mutex_lock(&music.lock);
     stream_close();
-    LeaveCriticalSection(&music.lock);
+    plat_mutex_unlock(&music.lock);
     music.wp = NULL;
 }
 
@@ -279,12 +281,12 @@ void music_service(void)
 {
     if (!music.ended || !music.wp)
         return;
-    EnterCriticalSection(&music.lock);
+    plat_mutex_lock(&music.lock);
     int msg = music.track ? music.msg : 0;
     stream_close();
     music.ended = 0;
     music.msg = 0;
-    LeaveCriticalSection(&music.lock);
+    plat_mutex_unlock(&music.lock);
     wp_debug("WAVEPLAY: track ended, msg %d\n", msg);
     if (msg) { /* like the original: message id at +2, everything else 0 */
         uint8_t m[0x22] = {0};
@@ -330,16 +332,16 @@ void __cdecl DSPlayCDTrack(WavePlay *wp, int track, int msg)
     wp_debug("WAVEPLAY: play track %d of %s (msg %d)\n", track, music.disc, msg);
     if (track < 2 || track > tracks)
         return;
-    EnterCriticalSection(&music.lock);
+    plat_mutex_lock(&music.lock);
     if (music.track == track && !music.ended) {
-        LeaveCriticalSection(&music.lock);
+        plat_mutex_unlock(&music.lock);
         return;
     }
     stream_close();
     music.ended = 0;
     if (stream_open(track))
         music.msg = msg;
-    LeaveCriticalSection(&music.lock);
+    plat_mutex_unlock(&music.lock);
 }
 
 void __cdecl DSStopCDTrack(WavePlay *wp)
@@ -347,11 +349,11 @@ void __cdecl DSStopCDTrack(WavePlay *wp)
     (void)wp;
     if (!music.lock_ready)
         return;
-    EnterCriticalSection(&music.lock);
+    plat_mutex_lock(&music.lock);
     stream_close();
     music.ended = 0;
     music.msg = 0;
-    LeaveCriticalSection(&music.lock);
+    plat_mutex_unlock(&music.lock);
 }
 
 void __cdecl DSPauseCDTrack(WavePlay *wp, int pause)
@@ -359,7 +361,7 @@ void __cdecl DSPauseCDTrack(WavePlay *wp, int pause)
     (void)wp;
     if (!music.lock_ready)
         return;
-    EnterCriticalSection(&music.lock);
+    plat_mutex_lock(&music.lock);
     if (music.track && music.buf && music.paused != (pause != 0)) {
         music.paused = pause != 0;
         if (music.paused)
@@ -367,7 +369,7 @@ void __cdecl DSPauseCDTrack(WavePlay *wp, int pause)
         else
             IDirectSoundBuffer_Play(music.buf, 0, 0, DSBPLAY_LOOPING);
     }
-    LeaveCriticalSection(&music.lock);
+    plat_mutex_unlock(&music.lock);
 }
 
 /* Music volume, 0..10000 (the original set the CD drive's analog output; at 10000
@@ -377,10 +379,10 @@ int __cdecl DSSetCDVolume(WavePlay *wp, uint32_t volume)
     (void)wp;
     if (volume > 0xffff || !music.lock_ready)
         return 0;
-    EnterCriticalSection(&music.lock);
+    plat_mutex_lock(&music.lock);
     music.volume = (int)volume;
     apply_volume();
-    LeaveCriticalSection(&music.lock);
+    plat_mutex_unlock(&music.lock);
     return 1;
 }
 

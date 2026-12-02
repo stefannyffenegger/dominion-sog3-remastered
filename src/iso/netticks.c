@@ -10,8 +10,9 @@
 #include "mappath.h"
 #include "netleave.h"
 #include "imports.h"
+#include "platform.h"
 
-#define NET_LOCK ((LPCRITICAL_SECTION)ORIG_PTR(0x1017bc28))
+#define NET_LOCK ((PlatMutex *)ORIG_PTR(0x1017bc28))
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define net_clock ((uint32_t(__cdecl *)(void))(void *)&match_clock)
 
@@ -34,13 +35,13 @@
 static void lock(void)
 {
     if (THREADED)
-        EnterCriticalSection(NET_LOCK);
+        plat_mutex_lock(NET_LOCK);
 }
 
 static void unlock(void)
 {
     if (THREADED)
-        LeaveCriticalSection(NET_LOCK);
+        plat_mutex_unlock(NET_LOCK);
 }
 
 /* 0x10033be1: an empty turn to everyone, sent before the game starts. The original leaves
@@ -76,7 +77,7 @@ uint32_t __cdecl net_send_ticks(void)
         } else {
             I(uint8_t, 0xd910) = 0;
         }
-        I(uint32_t, 0xd873) = timeGetTime();
+        I(uint32_t, 0xd873) = plat_time_ms();
         unlock();
         return 0;
     }
@@ -173,12 +174,12 @@ uint32_t __cdecl net_send_ticks(void)
     }
     I(uint32_t, 0xd88b) = 0;
     TICKS = 0;
-    I(uint32_t, 0xd873) = timeGetTime();
+    I(uint32_t, 0xd873) = plat_time_ms();
     I(uint32_t, 0xd8c7) = now;
     I(uint32_t, 0xd8cc) = now;
     I(uint8_t, 0xd8cb) = (uint8_t)me;
     unlock();
-    m.sent_at = timeGetTime();
+    m.sent_at = plat_time_ms();
     for (int32_t p = 0; p < I(int32_t, 0x1b1f); p++) {
         if (!(NETFLAGS(p) >> 9 & 1) || me == p)
             continue;
@@ -279,7 +280,7 @@ int32_t __cdecl net_receive_ticks(uint8_t *iso, int32_t from, TickMsg *m)
         unlock();
         return (int32_t)r;
     }
-    uint32_t t = timeGetTime();
+    uint32_t t = plat_time_ms();
     int32_t p = from - 1;
     if (NETFLAGS(p) >> 3 & 1)
         return 0;
@@ -298,7 +299,7 @@ int32_t __cdecl net_receive_ticks(uint8_t *iso, int32_t from, TickMsg *m)
         }
         m->turn_len = (uint16_t)TURN_LEN;
         m->rate = (uint16_t)I(uint32_t, 0xd897);
-        m->sent_at = timeGetTime();
+        m->sent_at = plat_time_ms();
         unlock();
         return (int32_t)dp_send(NET_SESSION, (uint32_t)from, 1, MSG_TICKS, m, sizeof *m);
     }

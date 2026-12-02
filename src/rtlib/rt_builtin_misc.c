@@ -6,6 +6,7 @@
 #include "rt.h"
 #include "math87.h"
 #include "rt_builtin_misc.h"
+#include "platform.h"
 
 #define RU(off) R(U, off)
 #define RT_SP 0x3e4f
@@ -55,33 +56,33 @@ void __cdecl builtin_collide(void)
 /* 0x1000f346: (day of week, month, day, year); null pointers are skipped */
 void __cdecl builtin_date(void)
 {
-    SYSTEMTIME t;
-    GetLocalTime(&t);
+    PlatDateTime t;
+    plat_local_time(&t);
     int32_t *year = pop_ptr(), *day = pop_ptr(), *month = pop_ptr(), *dow = pop_ptr();
     if (year)
-        *year = t.wYear;
+        *year = t.year;
     if (day)
-        *day = t.wDay;
+        *day = t.day;
     if (month)
-        *month = t.wMonth;
+        *month = t.month;
     if (dow)
-        *dow = t.wDayOfWeek;
+        *dow = t.day_of_week;
 }
 
 /* 0x1000f43b: (hour, minute, second, hundredths); null pointers are skipped */
 void __cdecl builtin_time(void)
 {
     int32_t *hundredths = pop_ptr(), *sec = pop_ptr(), *min = pop_ptr(), *hour = pop_ptr();
-    SYSTEMTIME t;
-    GetLocalTime(&t);
+    PlatDateTime t;
+    plat_local_time(&t);
     if (hour)
-        *hour = t.wHour;
+        *hour = t.hour;
     if (min)
-        *min = t.wMinute;
+        *min = t.minute;
     if (sec)
-        *sec = t.wSecond;
+        *sec = t.second;
     if (hundredths)
-        *hundredths = t.wMilliseconds / 10;
+        *hundredths = t.ms / 10;
 }
 
 static int clamp(int v, int lo, int hi) { return v < lo ? lo : hi < v ? hi : v; }

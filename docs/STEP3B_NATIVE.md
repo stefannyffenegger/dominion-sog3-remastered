@@ -54,6 +54,16 @@ A thin interface (`src/platform/`) for everything the modules need from the syst
 8. **sockets:** Winsock becomes BSD sockets;
 9. **the rest:** message boxes, printing (dropped or stubbed), the shell.
 
+**How it is built:** `src/platform/platform.h` is the interface; `src/platform/win32/` the Windows implementation, a static library linked into every module. Each of its functions is the Windows call the modules made before.
+* Handles (threads, events) are pointers, 4 bytes in the 32-bit build, because some live in the original's data: ISO's network thread and its three events.
+* A lock (`PlatMutex`) is kept in place, in 24 bytes: the size of a Windows `CRITICAL_SECTION` and of an i386 `pthread_mutex_t`. The original's data holds five of them.
+* An event can cross modules: `NETPLAY.R32` makes the session's event and sets it, and the game logic waits on it.
+* The test-only shell (`hooks.c`, `crtcheck.c`) and the launcher stay plain Windows code.
+
+**Subsystem 1, time and threads (2026-12-02):** moved. `timeGetTime`, `GetTickCount`, `Sleep`, the multimedia timer (the engine's MIDI timer), threads, critical sections, events, thread-local values, atomics, the date and time. None of these is called directly any more, outside the platform layer.
+* The state log's virtual clock (`TESTING.md` section 3) no longer patches our module's import of `timeGetTime`: the layer has an override for it (`plat_time_override`). The original's import is still patched in the shell, for the reference runs.
+* ISO's wait for its network thread to end spins on the thread's exit code, as the original does.
+
 ### Stage 3: the SDL3 implementation and the native build
 A second implementation of the platform layer, on SDL3 and POSIX. Then:
 * a native 32-bit Linux build: one executable with every module linked in. It needs `SDL3-devel.i686` and `glibc-devel.i686`;

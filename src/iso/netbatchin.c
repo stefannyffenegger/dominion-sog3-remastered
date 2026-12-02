@@ -5,6 +5,7 @@
 #include "netbatchin.h"
 #include "combat.h"
 #include "unitorder.h"
+#include "platform.h"
 
 #define kill_unit ((void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t))(void *)&net_kill_unit)
 #define GONE_ID(i) G(int16_t, 0x1017bca8 + (i) * 2) /* units replaced lately (netunitin.c) */
@@ -48,7 +49,7 @@ uint32_t __cdecl net_receive_kills(uint8_t *iso, int32_t from, const uint8_t *m)
         for (int8_t k = 0; k < 10; k++) {
             if (id != GONE_ID(k))
                 continue;
-            DWORD now = timeGetTime();
+            DWORD now = plat_time_ms();
             uint32_t age = now < GONE_AT(k) ? now - GONE_AT(k) - 1 : now - GONE_AT(k);
             GONE_ID(k) = 0;
             GONE_AT(k) = 0;

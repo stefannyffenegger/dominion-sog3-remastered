@@ -9,6 +9,7 @@
 #include "rt.h"
 #include "math87.h"
 #include "rt_builtins.h"
+#include "platform.h"
 
 #define RU(off) R(U, off)
 #define RT_SP 0x3e4f
@@ -661,7 +662,7 @@ void __stdcall builtin_call(U fn, U argc)
         RU(0x3f3f) = popu();
         if (RU(0x3f3f)) {
             RU(0xb7c) = secs * 1000;
-            RU(0xb80) = RU(0xb7c) + timeGetTime();
+            RU(0xb80) = RU(0xb7c) + plat_time_ms();
         }
         break;
     }
@@ -1270,10 +1271,10 @@ void __stdcall builtin_call(U fn, U argc)
         break;
     }
     case 0x10c: /* seconds on the game clock */
-        ret((int32_t)((timeGetTime() - RU(0xb84)) / 1000));
+        ret((int32_t)((plat_time_ms() - RU(0xb84)) / 1000));
         break;
     case 0x10d:
-        RU(0xb84) = timeGetTime() - popu() * 1000;
+        RU(0xb84) = plat_time_ms() - popu() * 1000;
         if (RU(0x3f3f))
             RU(0xb80) = RU(0xb84) + RU(0xb7c);
         break;

@@ -18,6 +18,7 @@
 #include "walls.h"
 #include "debugtime.h"
 #include "unitselectable.h"
+#include "platform.h"
 
 #define APP I(void *, ISO_APP)
 #define ISO_SCROLL_X 0xcd82
@@ -224,7 +225,7 @@ static int right_click_popup(void)
             break;
         }
     int foreign = category && u && P(uint8_t, u, 0x14) != I(uint32_t, ISO_LOCAL_PLAYER);
-    int quick = timeGetTime() - I(uint32_t, RIGHT_DOWN_AT) < I(uint32_t, POPUP_DELAY);
+    int quick = plat_time_ms() - I(uint32_t, RIGHT_DOWN_AT) < I(uint32_t, POPUP_DELAY);
     int count = I(int32_t, ISO_SELECTED_N + player * 4);
     int op = I(int32_t, MOUSE_OP);
     if (!I(int, POPUP_ENABLED) || I(uint8_t, 0x17d) || foreign || (!category && (others || quick || count)) ||
@@ -327,7 +328,7 @@ LRESULT __stdcall iso_window_proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
     }
 modifiers:
     if (msg == WM_RBUTTONDOWN)
-        I(uint32_t, RIGHT_DOWN_AT) = timeGetTime();
+        I(uint32_t, RIGHT_DOWN_AT) = plat_time_ms();
     read_modifiers();
 dispatch:
     if (msg == WM_KEYDOWN || msg == WM_KEYUP) {
