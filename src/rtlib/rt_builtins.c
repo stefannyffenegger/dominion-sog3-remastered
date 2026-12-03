@@ -294,16 +294,12 @@ void __stdcall builtin_call(U fn, U argc)
         else
             plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 1, 0);
         break;
-    case 0x3b: {
-        U index = popu();
-        char *path = pop_str();
-        U id = popu();
-        if (path && obj_loaded(id, TYPE_DIB))
-            ret(dib_draw_icon((uint8_t *)(uintptr_t)obj_entry(id)[0], path, index));
-        else
-            ret(0);
+    case 0x3b: /* a file's icon drawn into a bitmap: dropped in step 3b (unused by Dominion) */
+        popu();
+        popu();
+        popu();
+        ret(0);
         break;
-    }
     case 0x3c:
         scene_show_fn(popu());
         break;
@@ -517,11 +513,12 @@ void __stdcall builtin_call(U fn, U argc)
         event_send(handler, b1, b2);
         break;
     }
-    case 0x97: {
-        U landscape = argc > 1 ? popu() : 0;
-        ret((int32_t)print_bitmap(popu(), landscape));
+    case 0x97: /* printing a bitmap: dropped in step 3b (unused by Dominion) */
+        if (argc > 1)
+            popu();
+        popu();
+        ret(0);
         break;
-    }
     case 0x98: {
         int32_t y = pop(), x = pop();
         U id = popu();
@@ -1289,8 +1286,7 @@ void __stdcall builtin_call(U fn, U argc)
         uint32_t *e = obj_entry(bm);
         if (!e)
             break;
-        if (t == 0x15 && !e[0] &&
-            (!obj_is(bm, 0x15) || !text_render((uint8_t *)(uintptr_t)obj_entry(bm)[2])))
+        if (t == 0x15 && !e[0]) /* (text objects: dropped in step 3b, never loaded) */
             break;
         e[1]++;
         SpriteAppendBitmaps(hsl(), (uint8_t *)(uintptr_t)se[1], e, 1);

@@ -7,7 +7,7 @@
 #include "pathlink.h"
 #include "unitfollow.h"
 #include "unitsettarget.h"
-#include "patroldraw.h"
+#include "patrollegs.h"
 #include "unitenter.h"
 
 #define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
@@ -100,4 +100,12 @@ void __cdecl unit_entry_point(uint32_t id, int16_t *from, int16_t *to, int16_t *
     P(int16_t, u, 0x119) = (int16_t)b;
     unit_set_target((uint16_t)id, 0);
     P(uint32_t, u, 0x10e) &= ~0x4000u;
+}
+
+/* 0x100d1dbc: the direction (`leg_direction`) from (x1, y1) to (x2, y2) given as ints. Not
+ * reached by a test. */
+uint8_t __cdecl leg_direction_i(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+    float a[2] = {(float)x1, (float)y1}, b[2] = {(float)x2, (float)y2};
+    return leg_direction(a, b);
 }

@@ -6,6 +6,5 @@
 
 int32_t __cdecl debug_mark(int32_t x, int32_t y, int32_t white);
 void __cdecl marks_clear(void);
-void __cdecl marks_draw(void);
 
 #endif

@@ -6,7 +6,6 @@
 #include "debugmarks.h"
 #include "pathtable.h"
 #include "patrolblock.h"
-#include "patroldraw.h"
 #include "soldiercheck.h"
 #include "patrolsoldier.h"
 #include "patrolveh.h"
@@ -14,8 +13,6 @@
 
 #define F(u) P(uint32_t, u, 0x10e)
 #define S(u) P(uint16_t, u, 0x1cd)
-#define fn_100d1afa ((void(__cdecl *)(void))(void *)&patrols_draw)
-#define fn_100d601d ((void(__cdecl *)(void))(void *)&marks_draw)
 #define fn_100ce8a6 ((void(__cdecl *)(void))(void *)&vehicles_patrol_update)
 #define fn_100cfb0d ((void(__cdecl *)(void))(void *)&soldiers_patrol_update)
 #define fn_100cdc9f ((void(__cdecl *)(void))(void *)&walls_check_patrols)
@@ -32,18 +29,16 @@ static int hovercraft(uint8_t *u)
     return P(int32_t, u, 0xc) >= 0x30 && P(int32_t, u, 0xc) <= 0x37;
 }
 
-/* 0x100cc1be: each tick the sector debug view and 0x100d1afa; every 3rd tick the patrols:
+/* 0x100cc1be: every 3rd tick the patrols (the debug views of the sectors, the patrol legs
+ * and the crosses, drawn here with GDI, were dropped in step 3b):
  * soldiers (+0x28 == 1) whose patrol is blocked (0x100ce277, unless +0x1cd bit 9) or who
  * need it (0x100d0e81) plan again (patrol_redo), likewise vehicles (+0x28 == 3, not
  * hovercraft) with 0x100cc55c; a vehicle whose patrol is fine checks the vehicles after it
  * in the list for crossing patrols (`patrols_cross`) */
 void __cdecl units_patrol_tick(void)
 {
-    path_sectors_draw();
-    fn_100d1afa();
     if (I(uint32_t, 0x17dd) % 3)
         return;
-    fn_100d601d();
     fn_100ce8a6();
     int32_t n = I(int32_t, 0x1b43);
     if (I(uint32_t, 0x17dd) % 3 == 0) {

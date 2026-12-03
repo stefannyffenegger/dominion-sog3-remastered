@@ -139,7 +139,6 @@
 #include "patrolsoldier.h"
 #include "soldierway.h"
 #include "soldiercheck.h"
-#include "patroldraw.h"
 #include "wallunits.h"
 #include "unitblocked.h"
 #include "unitrel.h"

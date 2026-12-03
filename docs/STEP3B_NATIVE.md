@@ -91,6 +91,13 @@ A thin interface (`src/platform/`) for everything the modules need from the syst
 * Left for later subsystems: painting and redrawing the window, its device context and the screen size (6); message boxes, and the run modes' dealings with other programs' windows (9).
 * Checked by `tests/platform/windowcheck.c`: posting, peeking by window and range, sending, chained procedures, and the clipboard (also text that another program put there, and text cut to the buffer).
 
+**Subsystem 6, display, part 1 (2026-12-03): the unused GDI paths dropped.** A traced game (the videos, the menus, Human mission 1) showed that with DirectDraw on, as by default, the drawing loop makes no GDI call at all. GDI only sets up (the palette, the screen size, the screen bitmap's memory) and paints the window. The paths that never ran were dropped rather than moved, because the SDL build cannot have them. Dominion uses none of them (`HIDDEN_AND_UNUSED.md`):
+* printing a bitmap and drawing a file's icon into a bitmap (two script built-ins, which now return 0), and device bitmaps made into sprite bitmaps (`RtDeviceBitmapToDibData`, now returns 0). The palette colours a script asks for stay (`rt_color.c`);
+* the engine's text objects (resource type 0x15, Windows fonts drawn into sprites, with editing): none is ever loaded. Their three script commands and `RtSetText` fail as they did without a text object; giving the edit focus to none still succeeds, because Dominion's menus do that (a first try that failed it stopped every menu click);
+* the game logic's debug views drawn on the window with GDI (the path sectors, the patrol legs, the crosses; the crosses themselves are still recorded), and the map editor's capture map (`IsoMap2Bitmap`, now does nothing);
+* switching the desktop's display mode (never called).
+Still to come in part 2: the windowed mode's drawing (and its drag box), the zoom, and the screen grab of the wallpaper (subsystem 9).
+
 ### Stage 3: the SDL3 implementation and the native build
 A second implementation of the platform layer, on SDL3 and POSIX. Then:
 * a native 32-bit Linux build: one executable with every module linked in. It needs `SDL3-devel.i686` and `glibc-devel.i686`;

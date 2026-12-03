@@ -42,8 +42,9 @@ U __cdecl RtCopy(uint8_t *rt, U id) { SET(rt); return obj_copy(id); }
 U __cdecl RtCursor(uint8_t *rt, uint8_t id) { SET(rt); cursor_set(id); return 0; }
 U __cdecl RtDeviceBitmapToDibData(uint8_t *rt, U bm, int8_t a, uint8_t b, uint8_t c)
 {
-    SET(rt);
-    return (U)(uintptr_t)dib_from_bitmap((HBITMAP)(uintptr_t)bm, (uint8_t)a, b, c);
+    /* dropped in step 3b (device bitmaps; unused by Dominion) */
+    (void)rt, (void)bm, (void)a, (void)b, (void)c;
+    return 0;
 }
 
 /* deletes a resource: run-time copies are removed, the others only released */
@@ -380,17 +381,11 @@ U __cdecl RtSetString(uint8_t *rt, U n, LPCSTR s)
     return (U)(uintptr_t)lstrcpynA(P(char *, scene, 0x108) + (n - 1) * 0x201, s, 0x200);
 }
 
-/* sets the text of text object id (type 0x15); s is used as a format */
+/* sets the text of a text object: dropped in step 3b (GDI text; Dominion has none) */
 U __cdecl RtSetText(uint8_t *rt, U id, LPCSTR s)
 {
-    (void)rt;
-    if (!obj_is(id, 0x15))
-        return 0;
-    uint8_t *t = (uint8_t *)(uintptr_t)obj_entry(id)[2];
-    if (!s)
-        return 0;
-    wsprintfA((LPSTR)(t + 0x52), s);
-    return text_render(t) & 0xff;
+    (void)rt, (void)id, (void)s;
+    return 0;
 }
 
 U __cdecl RtSetVar(uint8_t *rt, int n, U v) { SET(rt); return RU(RT_GLOBALS + n * 4) = v; }

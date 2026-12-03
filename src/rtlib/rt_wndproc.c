@@ -28,7 +28,6 @@
 #define RT_ON_ACTIVATE 0x3e5f
 #define RT_ON_RESUME 0x3e63
 #define RT_ON_EXIT 0x3e6f
-#define RT_FOCUS_TEXT 0x3e77
 #define RT_IDLE_EVENT 0x3f3f
 #define RT_DEFERRED 0x3f0f
 #define RT_SYS_PALETTE 0x32af
@@ -242,13 +241,12 @@ void __stdcall window_alt_key(PlatWindow hwnd, uintptr_t wp, intptr_t lp)
     plat_window_default(hwnd, PLAT_WM_SYSKEYDOWN, wp, lp);
 }
 
+/* (the original sent Delete to a text object being edited: text objects were dropped in
+ * step 3b) */
 static void key_pressed(uintptr_t wp)
 {
     input_seen();
-    if (!RU(RT_FOCUS_TEXT) || wp != PLAT_VK_DELETE)
-        key_down((U)wp);
-    else
-        edit_key(PLAT_VK_DELETE);
+    key_down((U)wp);
 }
 
 /* 0x10026b17: the engine window's procedure */
@@ -360,11 +358,9 @@ intptr_t PLAT_CALL window_proc(PlatWindow hwnd, uint32_t msg, uintptr_t wp, intp
         input_seen();
         key_up((U)wp);
         break;
-    case PLAT_WM_CHAR:
+    case PLAT_WM_CHAR: /* (typed into a text object being edited: dropped in step 3b) */
         input_seen();
-        handled = RU(RT_FOCUS_TEXT) != 0;
-        if (handled)
-            edit_char((U)wp);
+        handled = 0;
         break;
     case PLAT_WM_SYSKEYDOWN:
         input_seen();

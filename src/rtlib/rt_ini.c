@@ -411,75 +411,8 @@ void __stdcall reg_set_int(PlatKey root, LPCSTR path, LPCSTR key, LPCSTR name, u
     plat_reg_close(a);
 }
 
-/* ---- display mode ---- */
-
-/* 0x1001bd80, 0x1001bda7: ChangeDisplaySettings in a thread of its own (CDS_FULLSCREEN);
- * returns its result, -1 when the thread can't start */
-uint32_t PLAT_CALL display_change_thread(void *mode)
-{
-    return (uint32_t)ChangeDisplaySettingsA(mode, CDS_FULLSCREEN);
-}
-
-DWORD __cdecl display_change(void *mode)
-{
-    uint32_t code = 0;
-    PlatThread t = plat_thread_start(display_change_thread, mode);
-    if (!t)
-        return 0xffffffff;
-    plat_thread_wait(t, PLAT_FOREVER);
-    plat_thread_exit_code(t, &code);
-    plat_thread_close(t);
-    return code;
-}
-
-/* 0x1001c06a: Windows 4 (95/NT 4) or later */
-int __cdecl windows_has_display_modes(void)
-{
-    return (uint8_t)GetVersion() > 3;
-}
-
-/* 0x1001c0c9 */
-int __cdecl screen_is(int w, int h)
-{
-    return GetSystemMetrics(SM_CXSCREEN) == w && GetSystemMetrics(SM_CYSCREEN) == h;
-}
-
-/* 0x1001be13: switches the desktop to w x h at bpp bits (0: the current depth; all 0:
- * back to the registry's mode). The exact depth is tried first, then any deeper one.
- * Returns 0 on success, -1 on failure (0 too when Windows is too old). */
-uint32_t __stdcall display_mode_set(DWORD w, DWORD h, uint32_t bpp)
-{
-    if (!windows_has_display_modes())
-        return 0;
-    if (!w && !h && !bpp)
-        return display_change(NULL) ? 0xffffffff : 0;
-    if (!bpp)
-        bpp = GetDeviceCaps(R(HDC, RT_DC), BITSPIXEL);
-    for (int exact = 1;; exact = 0) {
-        DEVMODEA dm;
-        int done = 0;
-        for (DWORD i = 0; EnumDisplaySettingsA(NULL, i, &dm); i++) {
-            int skip = exact ? dm.dmBitsPerPel != bpp : dm.dmBitsPerPel < bpp;
-            if (skip || dm.dmPelsWidth != w || dm.dmPelsHeight != h)
-                continue;
-            DEVMODEA set;
-            memset(&set, 0, 0x9c);
-            set.dmSize = 0x9c;
-            set.dmBitsPerPel = dm.dmBitsPerPel;
-            set.dmPelsWidth = dm.dmPelsWidth;
-            set.dmPelsHeight = dm.dmPelsHeight;
-            set.dmFields = 0x3c0000;
-            if (!display_change(&set)) {
-                done = 1;
-                break;
-            }
-        }
-        if (done)
-            return screen_is(w, h) ? 0 : 0xffffffff;
-        if (!exact)
-            return 0xffffffff;
-    }
-}
+/* (0x1001bd80-0x1001c0c9, switching the desktop's display mode with ChangeDisplaySettings,
+ * were never called; dropped in step 3b) */
 
 /* RtCaptureFrame (0x1001c110): starts saving every frame, to files named after the
  * string resource */

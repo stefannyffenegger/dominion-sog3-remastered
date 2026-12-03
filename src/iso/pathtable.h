@@ -20,7 +20,6 @@ void __cdecl sector_link(int32_t a, int32_t b);
 void __cdecl sector_add_pair(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
 int32_t __cdecl sector_edge_find(int32_t cell, uint8_t *s);
 int32_t __cdecl sector_edge_nearest(int32_t cell, uint8_t *s);
-void __cdecl path_sectors_draw(void);
 
 void *__cdecl path_buffer_alloc(void);
 void __cdecl path_buffer_free(void);

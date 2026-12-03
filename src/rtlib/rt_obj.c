@@ -49,15 +49,11 @@
 #define AUDIO_PTR(v) ((uint8_t *)(uintptr_t)(v))
 #define AudioDestroyMidi(a, m) AudioDestroyMidi(AUDIO_PTR(a), AUDIO_PTR(m))
 #define AudioDestroyWave(a, s) AudioDestroyWave(AUDIO_PTR(a), AUDIO_PTR(s))
-/* movies (type 0xd) and text objects (0x15) are kept in the table as 32-bit values */
+/* movies (type 0xd) are kept in the table as 32-bit values */
 #define PTR(type, v) ((type *)(uintptr_t)(v))
 #define VAL(p) ((uint32_t)(uintptr_t)(p))
 #define type_d_create(p, size, id) VAL(movie_open(p, size, id))
 #define type_d_free(m) movie_free(PTR(Movie, m))
-#define type_15_create(p, id) VAL(text_create((const U *)(p), id))
-#define type_15_free(t) text_free(PTR(uint8_t, t))
-#define type_15_attach(t, s) text_attach(PTR(uint8_t, t), VAL(s))
-#define type_15_detach(t, s) text_detach(PTR(uint8_t, t), s)
 
 #define TYPE(id) ((uint32_t)ResGetType(RES, id))
 #define DATA(e) ((uint8_t *)(uintptr_t)(e)[0])
@@ -263,7 +259,8 @@ void __stdcall rel_wave(uint32_t id)
     e[0] = 0;
 }
 
-/* 0x10012945, 0x10012e22: types 0xd and 0x15 keep a helper object in the third field */
+/* 0x10012945, 0x10012e22: types 0xd and 0x15 keep a helper object in the third field
+ * (text objects, type 0x15, were dropped in step 3b: none is ever loaded) */
 void __stdcall rel_type_d(uint32_t id)
 {
     uint32_t *e = obj_entry(id);
@@ -280,7 +277,6 @@ void __stdcall rel_type_15(uint32_t id)
     if (e[0] && !e[1]) {
         winfree(DATA(e));
         e[0] = 0;
-        e[2] = type_15_free(e[2]);
     }
 }
 
@@ -355,14 +351,13 @@ int __stdcall sprite_forget(uint32_t id)
 /* 0x10012b31: releases what a sprite's record lists (bitmaps lose a use) */
 void __stdcall sprite_release_members(uint32_t sprite, uint32_t *e)
 {
+    (void)sprite; /* (text objects took it: dropped in step 3b) */
     uint8_t *d = DATA(e);
     P(uint8_t, e, 8) = 0;
     uint32_t n = P(uint32_t, d, 0xc);
     for (uint32_t i = 0; i < n; i++) {
         uint32_t id = P(uint32_t, d, 0x26 + i * 4);
         uint32_t t = TYPE(id);
-        if (t == 0x15)
-            type_15_detach(obj_entry(id)[2], sprite);
         if (t == 1 || t == 0xd || t == 0x15 || t == 0xf) {
             uint32_t *m = obj_entry(id);
             if (m[1])
@@ -680,16 +675,11 @@ int __stdcall load_type_d(uint32_t id)
     return e[2] != 0;
 }
 
+/* text objects: dropped in step 3b (GDI text; Dominion has none) */
 int __stdcall load_type_15(uint32_t id)
 {
-    uint32_t *e = obj_entry(id);
-    if (e[2])
-        return 1;
-    uint8_t *p = obj_load(id, NULL);
-    if (!p)
-        return 0;
-    e[2] = type_15_create(p, id);
-    return e[2] != 0;
+    (void)id;
+    return 0;
 }
 
 /* 0x10013bc5: the game's own types: its callback turns the data into an object */
@@ -798,8 +788,6 @@ int __stdcall sprite_members(uint8_t *s, const uint32_t *ids, uint32_t n)
                     break;
                 count = 0;
             }
-            if (t == 0x15 && !type_15_attach(m[2], s))
-                break;
         } else if (t == 0xd)
             m[1]++;
         else if (t == 0xc)
