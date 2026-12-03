@@ -228,7 +228,7 @@ void __stdcall mouse_to_view(POINT *pt)
         pt->x -= R(int, RT_VIEW_X);
         pt->y -= R(int, RT_VIEW_Y);
     } else
-        DPtoLP(R(HDC, RT_DC), pt, 1);
+        plat_window_to_logical(R(PlatWindow, RT_HWND), (PlatPoint *)pt);
     if (R(uint8_t, RT_ZOOMED)) {
         int half = R(int, RT_ZOOM) / 2;
         pt->x = R(int, RT_ZOOM_X) + (pt->x + half) / R(int, RT_ZOOM);

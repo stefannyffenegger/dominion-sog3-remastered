@@ -105,9 +105,9 @@ U __cdecl RtGetDirectDrawStats(uint8_t *rt, U a, U b, U c) { SET(rt); return (U)
 U __cdecl RtGetDisplayMode(uint8_t *rt, int *w, int *h, int *bpp, U *dd)
 {
     SET(rt);
-    *w = GetDeviceCaps(R(HDC, RT_DC), HORZRES);
-    *h = GetDeviceCaps(R(HDC, RT_DC), VERTRES);
-    *bpp = GetDeviceCaps(R(HDC, RT_DC), BITSPIXEL);
+    *w = plat_screen_caps(PLAT_CAPS_WIDTH);
+    *h = plat_screen_caps(PLAT_CAPS_HEIGHT);
+    *bpp = plat_screen_caps(PLAT_CAPS_DEPTH);
     *dd = RB(RT_DIRECTDRAW);
     return *dd;
 }
@@ -297,17 +297,17 @@ U __cdecl RtSetDisplayMode(uint8_t *rt, U w, U h, int depth, int full, int windo
         return 0;
     if (change) {
         R(uint8_t, RT_SWITCHING) = 0;
-        RU(RT_SCREEN_W) = GetDeviceCaps(R(HDC, RT_DC), HORZRES);
+        RU(RT_SCREEN_W) = plat_screen_caps(PLAT_CAPS_WIDTH);
         RU(RT_8D7B) = RU(RT_SCREEN_W);
-        RU(RT_SCREEN_H) = GetDeviceCaps(R(HDC, RT_DC), VERTRES);
+        RU(RT_SCREEN_H) = plat_screen_caps(PLAT_CAPS_HEIGHT);
         RU(RT_8D7F) = RU(RT_SCREEN_H);
         R(uint8_t, RT_PALETTE_DEVICE) = 1; /* original: (RASTERCAPS & RC_PALETTE) != 0 */
         screen_size_from_desktop(R(uint8_t *, RT_HSL));
         R(uint8_t, RT_DIRECTDRAW) = (uint8_t)dd;
         palette_get_b80_2(HSLU, 0); /* (it ignores its arguments) */
         scene_palette_load();
-        GetViewportOrgEx(R(HDC, RT_DC), (POINT *)(rt + RT_VIEW_ORG));
-        R(uint8_t, RT_SMALL_SCREEN) = GetSystemMetrics(SM_CXSCREEN) < 0x281;
+        plat_window_get_origin(R(PlatWindow, RT_HWND), (PlatPoint *)(rt + RT_VIEW_ORG));
+        R(uint8_t, RT_SMALL_SCREEN) = plat_screen_width() < 0x281;
         R(uint8_t, RT_95DE) = R(uint8_t, RT_PALETTE_DEVICE) == 0;
         RU(RT_8DA7) = RB(RT_95DE);
     }

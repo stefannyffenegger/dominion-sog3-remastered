@@ -21,7 +21,7 @@
 #define ISO_SCROLL_Y 0xcd86
 
 
-typedef void(__stdcall *paint_hook_fn)(uint32_t, HDC, RECT *, int);
+typedef void(__stdcall *paint_hook_fn)(uint32_t, void *, RECT *, int);
 
 /* RubberBand: sets the script's handler for a finished drag; 0 cancels the drag going on */
 void __stdcall RubberBand(uint8_t *iso, uint32_t handler)
@@ -53,17 +53,12 @@ void __stdcall rubber_hook_off(uint8_t *iso, int on)
         drag_end(1);
 }
 
-/* 0x10060191: the sprite paint hook: redraws the drag box where the engine painted over it
- * (not in pass 1), then calls the hook that was there before */
-void __stdcall rubber_paint_hook(uint8_t *iso, HDC dc, RECT *area, int pass)
+/* 0x10060191: the sprite paint hook: calls the hook that was there before. (It also redrew
+ * the GDI drag box where the engine had painted over it; the engine calls paint hooks only in
+ * the windowed mode, and both were dropped in step 3b.) */
+void __stdcall rubber_paint_hook(uint8_t *iso, void *dc, RECT *area, int pass)
 {
     g_iso = iso;
-    if (P(int, iso, DRAGGING) && pass != 1) {
-        RECT r = { P(LONG, iso, DRAG_BOX), P(LONG, iso, DRAG_BOX + 4), P(LONG, iso, DRAG_BOX + 8),
-                   P(LONG, iso, DRAG_BOX + 12) };
-        if (IntersectRect(&r, area, &r))
-            drag_box_draw(dc);
-    }
     if (I(paint_hook_fn, OLD_PAINT_HOOK))
         I(paint_hook_fn, OLD_PAINT_HOOK)(I(uint32_t, OLD_PAINT_DATA), dc, area, pass);
 }

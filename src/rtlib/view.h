@@ -24,7 +24,7 @@ void __stdcall SpriteGetClipBox(uint8_t *hsl, RECT *r);
 void __stdcall SpriteSetStretch(uint8_t *hsl, uint32_t on);
 uint32_t __stdcall SpriteGetStretch(uint8_t *hsl);
 int __stdcall SpriteSetZoom(uint8_t *hsl, int zoom, int w, int h);
-void __stdcall SpritePaint(uint8_t *hsl, uint8_t *s, HDC dc);
+void __stdcall SpritePaint(uint8_t *hsl, uint8_t *s, void *dc);
 void __stdcall SpritePaintRect(uint8_t *hsl, const RECT *r, int screen);
 void __stdcall SpriteRefreshRect(uint8_t *hsl, const RECT *r);
 void __stdcall comp_to_background(uint8_t *s, int keep);

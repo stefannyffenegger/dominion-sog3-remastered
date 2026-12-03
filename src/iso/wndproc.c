@@ -35,13 +35,11 @@
 #define MOUSE_OP 0xd77d         /* the cursor's operation */
 #define MOUSE_UNIT 0xd781       /* short: the unit under the mouse */
 #define MAP_RECT 0xd787         /* the map's part of the screen (RECT) */
-#define DIRECTDRAW 0xd79f       /* the box is drawn by the engine (DirectDraw), not with GDI */
+#define DIRECTDRAW 0xd79f       /* the box is drawn by the engine (DirectDraw); always since step 3b,
+                                 * which dropped the windowed mode's GDI box */
 #define HANDLE_MOUSE 0xd7a3     /* the map takes mouse input */
 #define RIGHT_DOWN 0xd7a7
 #define DRAGGING 0xd7ab
-#define DRAG_DC 0xd7b3
-#define DRAG_PEN 0xd7b7
-#define DRAG_BRUSH 0xd7bb
 #define DRAG_LAST 0xd7c7        /* the last point (x, y) */
 #define OLD_PROC 0xd7cf         /* the engine's window handler */
 #define DRAG_ORIGIN 0xd7df
@@ -85,18 +83,6 @@ static int in_map_rect(void)
            I(int32_t, MAP_RECT + 4) <= y && y < I(int32_t, MAP_RECT + 12);
 }
 
-/* 0x1005fab2: draws (or, XORed again, erases) the drag box with GDI */
-void __stdcall drag_box_draw(HDC dc)
-{
-    int rop = SetROP2(dc, I(int, DIRECTDRAW) == 0 ? R2_XORPEN : 0x10);
-    HGDIOBJ pen = SelectObject(dc, I(HGDIOBJ, DRAG_PEN));
-    HGDIOBJ brush = SelectObject(dc, I(HGDIOBJ, DRAG_BRUSH));
-    Rectangle(dc, I(int, DRAG_BOX), I(int, DRAG_BOX + 4), I(int, DRAG_BOX + 8), I(int, DRAG_BOX + 12));
-    SetROP2(dc, rop);
-    SelectObject(dc, pen);
-    SelectObject(dc, brush);
-}
-
 /* 0x1005f8c3: the left button goes down: starts a drag box there (inside the map's part of
  * the screen), hiding the cursor sprite. 1 if taken */
 int __stdcall drag_start(intptr_t pos)
@@ -119,11 +105,6 @@ int __stdcall drag_start(intptr_t pos)
     I(int32_t, DRAG_BOX + 12) = pt.y;
     I(int32_t, DRAG_BOX) = pt.x;
     I(int32_t, DRAG_BOX + 4) = pt.y;
-    if (!I(int, DIRECTDRAW)) {
-        I(HPEN, DRAG_PEN) = CreatePen(PS_SOLID, 2, 0xffffff);
-        I(HGDIOBJ, DRAG_BRUSH) = GetStockObject(NULL_BRUSH);
-        drag_box_draw(I(HDC, DRAG_DC));
-    }
     return 1;
 }
 
@@ -133,12 +114,8 @@ int __stdcall drag_end(int cancel)
 {
     if (!I(int, DRAGGING))
         return 0;
-    if (!I(int, DIRECTDRAW))
-        drag_box_draw(I(HDC, DRAG_DC));
-    else
+    if (I(int, DIRECTDRAW))
         RtDirectDrawRect(APP, 0, 0, 0, 0);
-    if (I(HGDIOBJ, DRAG_PEN))
-        DeleteObject(I(HGDIOBJ, DRAG_PEN));
     I(int, DRAGGING) = 0;
     if (I(void *, CUR_SPRITE) && !I(int, DIRECTDRAW))
         IsoSetMouseCursorState(g_iso, I(uint32_t, MOUSE_OP), 1);
@@ -175,8 +152,6 @@ int __stdcall drag_move(intptr_t pos)
 {
     POINT pt = { (int16_t)pos, (int16_t)((uint32_t)pos >> 16) };
     RtMapPoint(APP, &pt);
-    if (!I(int, DIRECTDRAW))
-        drag_box_draw(I(HDC, DRAG_DC));
     if (I(int32_t, MAP_RECT) < I(int32_t, MAP_RECT + 8)) {
         if (pt.x < I(int32_t, MAP_RECT))
             pt.x = I(int32_t, MAP_RECT);
@@ -201,9 +176,8 @@ int __stdcall drag_move(intptr_t pos)
     }
     I(int32_t, DRAG_LAST) = pt.x;
     I(int32_t, DRAG_LAST + 4) = pt.y;
-    if (!I(int, DIRECTDRAW))
-        drag_box_draw(I(HDC, DRAG_DC));
-    else if (I(int32_t, DRAG_BOX + 8) != I(int32_t, DRAG_BOX) || I(int32_t, DRAG_BOX + 12) != I(int32_t, DRAG_BOX + 4))
+    if (I(int, DIRECTDRAW) &&
+        (I(int32_t, DRAG_BOX + 8) != I(int32_t, DRAG_BOX) || I(int32_t, DRAG_BOX + 12) != I(int32_t, DRAG_BOX + 4)))
         RtDirectDrawRect(APP, I(int, DRAG_BOX), I(int, DRAG_BOX + 4), I(int, DRAG_BOX + 8), I(int, DRAG_BOX + 12));
     return 1;
 }

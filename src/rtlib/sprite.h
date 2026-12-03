@@ -52,7 +52,7 @@ uint32_t __stdcall SpriteGetUserData(uint8_t *s);
 uint32_t __stdcall SpriteIsScrollable(uint8_t *s);
 uint32_t __stdcall SpriteIsVisible(uint8_t *s);
 int __stdcall SpriteIsValid(uint8_t *s);
-HDC __stdcall SpriteGetDC(uint8_t *hsl);
+void *__stdcall SpriteGetDC(uint8_t *hsl);
 uint32_t __stdcall SpriteGetNumSprites(uint8_t *hsl);
 uint32_t __stdcall SpriteGetNumMsgSprites(uint8_t *hsl);
 uint32_t __stdcall SpriteGetSprite(uint8_t *hsl, uint32_t unused);

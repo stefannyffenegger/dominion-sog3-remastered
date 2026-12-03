@@ -39,7 +39,7 @@ void __stdcall cmd_zoom(const uint8_t *c)
                               (R(int32_t, RT_ZOOM) == 1 && !R(int32_t, RT_ZOOM_X) && !R(int32_t, RT_ZOOM_Y)));
     if (SpriteSetZoom(HSL, R(int32_t, RT_ZOOM), R(int32_t, RT_ZOOM_X), R(int32_t, RT_ZOOM_Y))) {
         if (R(uint8_t, RT_BKG_SCROLLS))
-            paint_black(R(HDC, RT_DC));
+            paint_black(R(PlatWindow, RT_HWND));
         SpritePaint(HSL, NULL, 0);
     }
 }

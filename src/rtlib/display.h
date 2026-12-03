@@ -4,18 +4,14 @@
 
 #include <stdint.h>
 #include <windows.h>
+#include "platform.h"
 
-struct IDirectDraw2;
-struct IDirectDrawSurface;
-struct _DDSURFACEDESC;
 
 void __cdecl dd_video_memory(uint32_t *total, uint32_t *free);
-HRESULT __stdcall dd_enum_mode(struct _DDSURFACEDESC *m, void *unused);
-HRESULT __stdcall dd_enum_attached(struct IDirectDrawSurface *s, struct _DDSURFACEDESC *desc,
-                                   struct IDirectDrawSurface **out);
+void PLAT_CALL dd_enum_mode(void *unused, uint32_t w, uint32_t h, uint32_t depth);
 int __cdecl dd_create(void);
 int __cdecl dd_destroy(void);
-struct IDirectDraw2 *__stdcall SpriteGetDDraw(uint8_t *hsl);
+PlatDisplay __stdcall SpriteGetDDraw(uint8_t *hsl);
 int __cdecl dd_set_mode(uint32_t w, uint32_t h);
 int __cdecl SpritePaintDirectDrawSurfacesBlack(uint8_t *hsl, uint32_t w, uint32_t h);
 int __cdecl SpritePaintDirectDrawSurfacesBlack1(uint8_t *hsl, uint32_t w, uint32_t h);
@@ -28,9 +24,9 @@ int __stdcall SpriteCreateDirectDrawSurfaces(uint8_t *hsl);
 int __stdcall SpriteReleaseDirectDrawSurfaces(uint8_t *hsl);
 int __stdcall SpriteCreateDirectDrawObject(uint8_t *hsl);
 int __stdcall SpriteDestroyDirectDrawObject(uint8_t *hsl);
-int __cdecl surface_restore(struct IDirectDrawSurface *s);
+int __cdecl surface_restore(PlatSurface s);
 int __cdecl surfaces_restore_all(uint8_t *hsl);
-void __cdecl ClearVideoMem(struct IDirectDraw2 *dd);
+void __cdecl ClearVideoMem(PlatDisplay dd);
 void __stdcall SpriteCreateDirectDrawPalette(uint8_t *hsl);
 void __stdcall SpriteReleaseDirectDrawPalette(uint8_t *hsl);
 void __cdecl palette_attach(void);
@@ -45,7 +41,7 @@ void __cdecl back_unlock_rect(int32_t *rect);
 void __cdecl back_scroll(int dx, int dy, int32_t *rect);
 void __cdecl surf8c_scroll(int dx, int dy, int32_t *rect);
 void __cdecl back_fill(int32_t *pos, int w, int h);
-void __cdecl border_draw(int32_t *rect, struct _DDSURFACEDESC *desc);
+void __cdecl border_draw(int32_t *rect, PlatLock *desc);
 void __cdecl border_paint(int32_t *rect);
 int __stdcall display_set_border(uint8_t *hsl, int w, int h, int vw, int vh);
 uint32_t __stdcall display_get_b5c(uint8_t *hsl);
@@ -85,18 +81,16 @@ int __stdcall SpriteGetRgbPalette(uint8_t *hsl, void *out, uint32_t first, uint3
 int __stdcall SpriteFadePalette(uint8_t *hsl, uint32_t step, uint32_t steps, uint32_t unused1, uint32_t unused2);
 UINT __stdcall SpriteRealizePalette(uint8_t *hsl);
 UINT __stdcall SpriteRealizePalette2(uint8_t *hsl, int background);
-HPALETTE __stdcall SpriteSelectPalette(uint8_t *hsl, HDC dc);
+void *__stdcall SpriteSelectPalette(uint8_t *hsl, void *dc);
 int __stdcall SpriteSetPalette(uint8_t *hsl, const void *colors);
 uint32_t __stdcall palette_get_b80(uint8_t *hsl);
 uint32_t __stdcall palette_get_b80_2(uint32_t unused1, uint32_t unused2);
 int __cdecl palette_false(void);
 int __cdecl palette_true(void);
-UINT __cdecl palette_realize(HDC dc, HPALETTE pal, int background);
+UINT __cdecl palette_realize(PlatWindow w, PlatWinPalette pal, int background);
 void __stdcall palette_changed(uint8_t *hsl);
 void __stdcall palette_set_painting(uint8_t *hsl, int painting, int apply);
 
-uint32_t __stdcall mode_list_add(const uint8_t *desc, uint32_t unused);
-uint32_t __cdecl dd_state_free(void);
 uint32_t __stdcall desktop_mode_from_registry(uint32_t *w, uint32_t *h, uint32_t *bpp);
 void __cdecl set_background(void *bg);
 void __stdcall dib_copy_out_asm(uint8_t *dst, int32_t pitch, uint32_t src, uint32_t w, uint32_t h, int dx, int dy,

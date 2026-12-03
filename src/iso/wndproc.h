@@ -6,7 +6,6 @@
 #include <stdint.h>
 #include <windows.h>
 
-void __stdcall drag_box_draw(HDC dc);
 int __stdcall drag_start(intptr_t pos);
 int __stdcall drag_end(int cancel);
 int __stdcall drag_move(intptr_t pos);

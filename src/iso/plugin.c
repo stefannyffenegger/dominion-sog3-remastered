@@ -70,7 +70,7 @@ int __stdcall plugin_setup(void *app, uint8_t *info)
     P(uint32_t, info, 0x10) = (uint32_t)FN(0x10060166); /* rubber_hook_off */
     I(void *, ISO_APP) = app;
     I(HWND, WINDOW) = RtGetWindow(app);
-    I(HDC, DRAG_DC) = RtGetDC(app);
+    I(void *, DRAG_DC) = RtGetDC(app); /* (was the window's DC for the GDI drag box; unused since step 3b) */
     I(void *, ISO_HSL) = RtGetHSL(app);
     I(uint32_t, OLD_PAINT_HOOK) = SpriteSetPaintHook(I(void *, ISO_HSL), (uint32_t)FN(0x10060191),
                                                      (uint32_t)g_iso, (uint32_t)(g_iso + OLD_PAINT_DATA));

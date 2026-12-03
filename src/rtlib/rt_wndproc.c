@@ -48,7 +48,7 @@
 
 /* 0x100268f0: fills the window with the background color (palette entry RT_BKG_INDEX,
  * black for 0) */
-void __stdcall paint_black(HDC dc)
+void __stdcall paint_black(PlatWindow w)
 {
     if (RB(RT_NO_PAINT))
         return;
@@ -57,21 +57,17 @@ void __stdcall paint_black(HDC dc)
     OffsetRect(&r, -R(int, 0x36c7), -R(int, 0x36cb));
     U i = RU(RT_BKG_INDEX);
     if (!i) {
-        FillRect(dc, &r, GetStockObject(BLACK_BRUSH));
+        plat_window_fill(w, (PlatRect *)&r, 0);
         return;
     }
-    COLORREF c;
+    uint32_t c;
     if (!RB(RT_PALETTE_DEVICE)) {
         const uint8_t *p = g_rt + RT_SYS_PALETTE + i * 4;
-        c = RGB(p[0], p[1], p[2]);
+        c = (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16;
     } else {
         c = R(uint16_t, RT_BKG_INDEX) | 0x1000000u;
     }
-    HBRUSH b = CreateSolidBrush(c);
-    if (b) {
-        FillRect(dc, &r, b);
-        DeleteObject(b);
-    }
+    plat_window_fill(w, (PlatRect *)&r, c);
 }
 
 /* 0x100265d0: the window became active or inactive. Unless AltTab is set, an inactive
@@ -153,7 +149,7 @@ static void input_seen(void)
 /* 0x10027604: after a fatal stop (messages 0x590, 0x464) a last message box */
 void __cdecl window_stopped(void)
 {
-    paint_black(R(HDC, RT_DC));
+    paint_black(R(PlatWindow, RT_HWND));
     if (RU(RT_STOPPED) == 0x590 || RU(RT_STOPPED) == 0x464)
         rt_message_box(NULL, RU(RT_STOPPED) == 0x590 ? 0x6e : 100, 0);
 }
@@ -194,7 +190,6 @@ void __cdecl window_close(void)
     for (int i = 0; i < 7; i++)
         if (RU(cursors[i]))
             plat_cursor_destroy(R(PlatCursor, cursors[i]));
-    ReleaseDC(R(HWND, RT_HWND), R(HDC, RT_DC)); /* (display: subsystem 6) */
     plat_window_destroy(R(PlatWindow, RT_HWND));
     RU(RT_HWND) = 0;
     plat_msg_quit(0);
@@ -216,14 +211,14 @@ void __cdecl deferred_run(void)
 /* 0x10027713: PLAT_WM_PAINT */
 void __cdecl window_paint(void)
 {
-    PAINTSTRUCT ps;
-    HDC dc = BeginPaint(R(HWND, RT_HWND), &ps);
+    /* (the original painted between BeginPaint and EndPaint, giving SpritePaint the paint's
+     * DC; in DirectDraw mode it draws without one) */
     if (RB(RT_WINDOW_BOX) && !RB(RT_DIRECTDRAW))
-        paint_black(dc);
+        paint_black(R(PlatWindow, RT_HWND));
     if (!RB(RT_PALETTE_REALIZED) && !RB(RT_DIRECTDRAW))
         SpriteRealizePalette(HSL);
-    SpritePaint(HSL, NULL, dc);
-    EndPaint(R(HWND, RT_HWND), &ps);
+    SpritePaint(HSL, NULL, R(void *, RT_DC));
+    plat_window_painted(R(PlatWindow, RT_HWND));
 }
 
 /* 0x10027812: Alt+Tab and Alt+F4. Unless AltTab is set, Alt+Tab stops the game first. */
@@ -284,7 +279,7 @@ intptr_t PLAT_CALL window_proc(PlatWindow hwnd, uint32_t msg, uintptr_t wp, intp
         /* fall through */
     case PLAT_WM_QUERYNEWPALETTE:
         if (SpriteRealizePalette(HSL))
-            InvalidateRect((HWND)hwnd, NULL, TRUE); /* (display: subsystem 6) */
+            plat_window_invalidate(hwnd);
         break;
     case PLAT_WM_MOUSEMOVE:
         input_seen();

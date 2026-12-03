@@ -24,7 +24,6 @@
 #include <string.h>
 #define COBJMACROS
 #include <windows.h>
-#include <ddraw.h>
 #include <dsound.h>
 #include <mmsystem.h>
 
@@ -53,7 +52,6 @@ typedef struct AudioStream {
 typedef struct Smacker {
     void *app;
     HWND hwnd;
-    HDC hdc;
     void *hsl;
 
     /* SmackerSetupView */
@@ -64,9 +62,9 @@ typedef struct Smacker {
     int method;
 
     /* SmackerCreateDirectDrawObjects */
-    IDirectDraw2 *dd;
-    IDirectDrawSurface *primary;
-    IDirectDrawPalette *ddpal;
+    PlatDisplay dd;
+    PlatSurface primary;
+    PlatPalette ddpal;
     int own_dd;    /* we created dd (the engine had none) */
     int mode_set;  /* we changed the display mode */
     uint32_t bpp;
@@ -77,7 +75,7 @@ typedef struct Smacker {
     int playing;
     int active;
     int msg, msg_param, loop;
-    POINT saved_org;
+    PlatPoint saved_org;
     DWORD start_ms;
     DWORD paused_at;
     uint32_t shown; /* frames shown since start */
@@ -294,9 +292,9 @@ static int mask_bits(DWORD mask)
     return n;
 }
 
-static void read_format(Smacker *sm, const DDPIXELFORMAT *pf)
+static void read_format(Smacker *sm, const PlatLock *pf)
 {
-    DWORD m[3] = {pf->dwRBitMask, pf->dwGBitMask, pf->dwBBitMask};
+    uint32_t m[3] = {pf->rmask, pf->gmask, pf->bmask};
     for (int i = 0; i < 3; i++) {
         sm->shift[i] = mask_shift(m[i]);
         sm->keep[i] = mask_bits(m[i]);
@@ -321,7 +319,7 @@ static void put_pixel(uint8_t *p, uint32_t bpp, uint32_t v)
     }
 }
 
-static void update_palette(Smacker *sm, const DDPIXELFORMAT *pf)
+static void update_palette(Smacker *sm, const PlatLock *pf)
 {
     const uint8_t *pal = sm->movie->smk->palette;
     read_format(sm, pf);
@@ -332,14 +330,14 @@ static void update_palette(Smacker *sm, const DDPIXELFORMAT *pf)
         sm->native[i] = sm->bpp == 8 ? (uint32_t)i : pack_rgb(sm, pal[i * 3], pal[i * 3 + 1], pal[i * 3 + 2]);
     }
     if (sm->bpp == 8 && sm->ddpal) { /* like the original: leave the 20 Windows colors alone */
-        PALETTEENTRY e[236];
+        PlatColor e[236];
         for (int i = 0; i < 236; i++) {
-            e[i].peRed = pal[(i + 10) * 3];
-            e[i].peGreen = pal[(i + 10) * 3 + 1];
-            e[i].peBlue = pal[(i + 10) * 3 + 2];
-            e[i].peFlags = 0;
+            e[i].r = pal[(i + 10) * 3];
+            e[i].g = pal[(i + 10) * 3 + 1];
+            e[i].b = pal[(i + 10) * 3 + 2];
+            e[i].flags = 0;
         }
-        IDirectDrawPalette_SetEntries(sm->ddpal, 0, 10, 236, e);
+        plat_palette_set(sm->ddpal, 10, 236, e);
     }
 }
 
@@ -362,30 +360,30 @@ static uint32_t avg_native(const Smacker *sm, const uint8_t *idx, int n)
 }
 
 /* Draw the current frame centered on the locked surface. */
-static void draw_frame(Smacker *sm, DDSURFACEDESC *d)
+static void draw_frame(Smacker *sm, PlatLock *d)
 {
     const Smk *v = sm->movie->smk;
     int method = effective_method(sm);
     uint32_t scale = method == METHOD_1X ? 1 : 2;
     uint32_t bpp = sm->bpp, bytes = (bpp + 7) / 8;
     uint32_t out_w = v->width * scale, out_h = v->height * scale;
-    if (out_w > d->dwWidth || out_h > d->dwHeight) { /* screen too small: draw 1:1 */
+    if (out_w > d->w || out_h > d->h) { /* screen too small: draw 1:1 */
         method = METHOD_1X;
         scale = 1;
         out_w = v->width;
         out_h = v->height;
     }
-    uint32_t x0 = out_w < d->dwWidth ? (d->dwWidth - out_w) / 2 : 0;
-    uint32_t y0 = out_h < d->dwHeight ? (d->dwHeight - out_h) / 2 : 0;
-    uint32_t w = out_w < d->dwWidth ? v->width : d->dwWidth / scale;
-    uint32_t h = out_h < d->dwHeight ? v->height : d->dwHeight / scale;
-    uint8_t *base = (uint8_t *)d->lpSurface + y0 * d->lPitch + x0 * bytes;
+    uint32_t x0 = out_w < d->w ? (d->w - out_w) / 2 : 0;
+    uint32_t y0 = out_h < d->h ? (d->h - out_h) / 2 : 0;
+    uint32_t w = out_w < d->w ? v->width : d->w / scale;
+    uint32_t h = out_h < d->h ? v->height : d->h / scale;
+    uint8_t *base = d->bits + y0 * d->pitch + x0 * bytes;
 
     for (uint32_t y = 0; y < h; y++) {
         const uint8_t *src = v->image + y * v->width;
         const uint8_t *below = y + 1 < v->height ? src + v->width : src;
-        uint8_t *row0 = base + y * scale * d->lPitch;
-        uint8_t *row1 = row0 + d->lPitch;
+        uint8_t *row0 = base + y * scale * d->pitch;
+        uint8_t *row1 = row0 + d->pitch;
         for (uint32_t x = 0; x < w; x++) {
             uint32_t c = sm->native[src[x]];
             if (method == METHOD_1X) {
@@ -413,48 +411,37 @@ static void draw_frame(Smacker *sm, DDSURFACEDESC *d)
     }
 }
 
-static int lock_primary(Smacker *sm, DDSURFACEDESC *d)
+static int lock_primary(Smacker *sm, PlatLock *d)
 {
     if (!sm->primary)
         return 0;
     for (int tries = 0; tries < 2; tries++) {
-        memset(d, 0, sizeof *d);
-        d->dwSize = sizeof *d;
-        HRESULT hr = IDirectDrawSurface_Lock(sm->primary, NULL, d, DDLOCK_WAIT, NULL);
-        if (hr == DD_OK)
+        PlatDdResult r = plat_surface_lock(sm->primary, d);
+        if (r == PLAT_DD_OK)
             return 1;
-        if (hr != DDERR_SURFACELOST || IDirectDrawSurface_Restore(sm->primary) != DD_OK)
+        if (r != PLAT_DD_LOST || plat_surface_restore(sm->primary) != PLAT_DD_OK)
             return 0;
     }
     return 0;
 }
 
+/* (without a primary surface the original painted the window black with GDI; the game
+ * always plays videos on one) */
 static void clear_screen(Smacker *sm)
 {
-    if (sm->primary) {
-        DDBLTFX fx = {0};
-        fx.dwSize = sizeof fx;
-        fx.dwFillColor = 0;
-        IDirectDrawSurface_Blt(sm->primary, NULL, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &fx);
-        return;
-    }
-    RECT rc;
-    if (sm->hwnd && plat_window_client_rect((PlatWindow)(sm->hwnd), (PlatRect *)&rc)) {
-        HDC dc = GetDC(sm->hwnd);
-        PatBlt(dc, rc.left, rc.top, rc.right, rc.bottom, BLACKNESS);
-        ReleaseDC(sm->hwnd, dc);
-    }
+    if (sm->primary)
+        plat_surface_fill(sm->primary, NULL, 0);
 }
 
 static void present(Smacker *sm, int palette_changed)
 {
-    DDSURFACEDESC d;
+    PlatLock d;
     if (!lock_primary(sm, &d))
         return;
     if (palette_changed)
-        update_palette(sm, &d.ddpfPixelFormat);
+        update_palette(sm, &d);
     draw_frame(sm, &d);
-    IDirectDrawSurface_Unlock(sm->primary, d.lpSurface);
+    plat_surface_unlock(sm->primary);
 }
 
 /* ---- playback ---- */
@@ -473,9 +460,9 @@ static void finish(Smacker *sm)
     movie_close(sm->movie);
     sm->movie = NULL;
     sm->playing = 0;
-    SetViewportOrgEx(sm->hdc, sm->saved_org.x, sm->saved_org.y, NULL);
+    plat_window_set_origin((PlatWindow)sm->hwnd, sm->saved_org.x, sm->saved_org.y);
     if (SpriteRealizePalette2(sm->hsl, 1))
-        InvalidateRect(sm->hwnd, NULL, TRUE);
+        plat_window_invalidate((PlatWindow)sm->hwnd);
     if (sm->msg) {
         hook_remove(sm);
         /* engine message record: id at +2, a flag at +9, parameter at +10 */
@@ -559,7 +546,6 @@ Smacker *__cdecl RtLibInit(void *app)
         return NULL;
     sm->app = app;
     sm->hwnd = RtGetWindow(app);
-    sm->hdc = RtGetDC(app);
     sm->hsl = RtGetHSL(app);
     sm->bpp = 8;
     sm->method = METHOD_2X_SMOOTH;
@@ -586,53 +572,39 @@ int __cdecl SmackerSetupView(Smacker *sm, int use_ddraw, int use_sound, IDirectS
 }
 
 /* Take over the screen: w x h at bpp bits, exclusive. Returns the primary surface. */
-IDirectDrawSurface *__cdecl SmackerCreateDirectDrawObjects(Smacker *sm, int own_window, uint32_t w,
-                                                           uint32_t h, uint32_t bpp)
+PlatSurface __cdecl SmackerCreateDirectDrawObjects(Smacker *sm, int own_window, uint32_t w, uint32_t h,
+                                                   uint32_t bpp)
 {
     (void)own_window; /* the game passes 0; we always use the game window */
-    static const GUID iid_dd2 = {0xb3a6f3e0, 0x2b43, 0x11cf, {0xa2, 0xde, 0x00, 0xaa, 0x00, 0xb9, 0x33, 0x56}};
     sm->bpp = bpp;
     sm->dd = SpriteGetDDraw(sm->hsl);
     if (sm->dd) {
         SpriteReleaseDirectDrawPalette(sm->hsl);
         SpriteReleaseDirectDrawSurfaces(sm->hsl);
     } else {
-        IDirectDraw *dd1;
-        if (DirectDrawCreate(NULL, &dd1, NULL) != DD_OK)
+        if ((sm->dd = plat_display_open()) == NULL)
             return NULL;
-        HRESULT hr = IDirectDraw_QueryInterface(dd1, &iid_dd2, (void **)&sm->dd);
-        IDirectDraw_Release(dd1);
-        if (hr != DD_OK) {
-            sm->dd = NULL;
-            return NULL;
-        }
         sm->own_dd = 1;
     }
-    IDirectDraw2_SetCooperativeLevel(sm->dd, sm->hwnd, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN);
+    plat_display_cooperate(sm->dd, (PlatWindow)sm->hwnd, PLAT_DD_EXCLUSIVE | PLAT_DD_FULLSCREEN);
     RtGetDisplayMode(sm->app, &sm->prev_w, &sm->prev_h, &sm->prev_bpp, &sm->prev_refresh);
-    if (IDirectDraw2_SetDisplayMode(sm->dd, w, h, bpp, 0, 0) != DD_OK) {
+    if (plat_display_set_mode(sm->dd, w, h, bpp) != PLAT_DD_OK) {
         debug("Smacker: cannot set %ux%ux%u\n", w, h, bpp);
         return NULL;
     }
     sm->mode_set = 1;
 
-    DDSURFACEDESC d = {0};
-    d.dwSize = sizeof d;
-    d.dwFlags = DDSD_CAPS;
-    d.ddsCaps.dwCaps = DDSCAPS_PRIMARYSURFACE;
-    if (IDirectDraw2_CreateSurface(sm->dd, &d, &sm->primary, NULL) != DD_OK) {
+    if (plat_surface_primary(sm->dd, 0, &sm->primary, NULL) != PLAT_DD_OK) {
         sm->primary = NULL;
         return NULL;
     }
     if (bpp == 8) {
-        PALETTEENTRY e[256];
-        HDC dc = GetDC(sm->hwnd);
-        GetSystemPaletteEntries(dc, 0, 256, e);
-        ReleaseDC(sm->hwnd, dc);
+        PlatColor e[256];
+        plat_system_palette(0, 256, e);
         for (int i = 0; i < 256; i++)
-            e[i].peFlags = (i >= 10 && i < 246) ? PC_NOCOLLAPSE : 0;
-        if (IDirectDraw2_CreatePalette(sm->dd, DDPCAPS_8BIT, e, &sm->ddpal, NULL) == DD_OK)
-            IDirectDrawSurface_SetPalette(sm->primary, sm->ddpal);
+            e[i].flags = (i >= 10 && i < 246) ? PLAT_COLOR_NOCOLLAPSE : 0;
+        if (plat_palette_create(sm->dd, 0, e, &sm->ddpal) == PLAT_DD_OK)
+            plat_surface_set_palette(sm->primary, sm->ddpal);
         else
             sm->ddpal = NULL;
     }
@@ -642,20 +614,20 @@ IDirectDrawSurface *__cdecl SmackerCreateDirectDrawObjects(Smacker *sm, int own_
 void __cdecl SmackerDestroyDirectDrawObjects(Smacker *sm)
 {
     if (sm->primary) {
-        IDirectDrawSurface_Release(sm->primary);
+        plat_surface_release(sm->primary);
         sm->primary = NULL;
     }
     if (sm->ddpal) {
-        IDirectDrawPalette_Release(sm->ddpal);
+        plat_palette_release(sm->ddpal);
         sm->ddpal = NULL;
     }
     if (sm->own_dd && sm->dd) {
-        IDirectDraw2_SetCooperativeLevel(sm->dd, sm->hwnd, DDSCL_NORMAL);
+        plat_display_cooperate(sm->dd, (PlatWindow)sm->hwnd, PLAT_DD_NORMAL);
         if (sm->mode_set)
-            IDirectDraw2_RestoreDisplayMode(sm->dd);
-        IDirectDraw2_Release(sm->dd);
+            plat_display_restore_mode(sm->dd);
+        plat_display_close(sm->dd);
     } else if (sm->dd && sm->mode_set) {
-        IDirectDraw2_SetDisplayMode(sm->dd, sm->prev_w, sm->prev_h, sm->prev_bpp, 0, 0);
+        plat_display_set_mode(sm->dd, sm->prev_w, sm->prev_h, sm->prev_bpp);
     }
     sm->dd = NULL;
     sm->own_dd = sm->mode_set = 0;
@@ -693,7 +665,8 @@ int __cdecl SmackerPlayOpenedAnimation(Smacker *sm, Movie *m, int unused1, int u
     sm->msg_param = msg_param;
     sm->loop = loop;
     sm->movie = m;
-    SetViewportOrgEx(sm->hdc, 0, 0, &sm->saved_org);
+    plat_window_get_origin((PlatWindow)sm->hwnd, &sm->saved_org);
+    plat_window_set_origin((PlatWindow)sm->hwnd, 0, 0);
     smk_rewind(m->smk);
     audio_start(sm, &m->smk->track[0]);
     clear_screen(sm);
@@ -750,22 +723,14 @@ void __cdecl SmackerChangeBlitType(Smacker *sm)
 }
 
 /* Clear w x h of video memory by creating and filling a surface of that size. */
-void __cdecl ClearVideoMem(IDirectDraw2 *dd, int w, int h)
+void __cdecl ClearVideoMem(PlatDisplay dd, int w, int h)
 {
     if (!dd)
         return;
-    IDirectDraw2_FlipToGDISurface(dd);
-    DDSURFACEDESC d = {0};
-    d.dwSize = sizeof d;
-    d.dwFlags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT;
-    d.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_VIDEOMEMORY;
-    d.dwWidth = w;
-    d.dwHeight = h;
-    IDirectDrawSurface *s;
-    if (IDirectDraw2_CreateSurface(dd, &d, &s, NULL) != DD_OK)
+    plat_display_show_desktop(dd);
+    PlatSurface s;
+    if (plat_surface_create(dd, (uint32_t)w, (uint32_t)h, PLAT_SURF_OFFSCREEN | PLAT_SURF_VIDEO, &s) != PLAT_DD_OK)
         return;
-    DDBLTFX fx = {0};
-    fx.dwSize = sizeof fx;
-    IDirectDrawSurface_Blt(s, NULL, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &fx);
-    IDirectDrawSurface_Release(s);
+    plat_surface_fill(s, NULL, 0);
+    plat_surface_release(s);
 }

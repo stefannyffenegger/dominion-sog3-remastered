@@ -270,8 +270,8 @@ U __cdecl RtSceneRestart(uint8_t *rt)
     SpriteResetLibrary(R(uint8_t *, RT_HSL));
     RB(RT_WINDOW_BOX) = 1;
     RU(RT_BKG_INDEX) = 0;
-    InvalidateRect(R(HWND, RT_HWND), NULL, TRUE); /* (display: subsystem 6) */
-    UpdateWindow(R(HWND, RT_HWND));
+    plat_window_invalidate(R(PlatWindow, RT_HWND));
+    plat_window_update(R(PlatWindow, RT_HWND));
     return (U)scene_enter((char *)(uintptr_t)(g_rt + RT_START_SCENE), (U)(1));
 }
 

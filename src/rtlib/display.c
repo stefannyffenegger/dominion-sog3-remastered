@@ -4,8 +4,9 @@
  *
  * The sprite engine's state ("HSL", over 4 KB) is shared with code not rewritten yet, so
  * its fields are reached at the original's offsets (H()). The DirectDraw objects live in a
- * 0xb4-byte block it points to (DisplayDD). */
-#define COBJMACROS
+ * 0xb4-byte block it points to (DisplayDD); since step 3b they are the platform layer's
+ * (PlatDisplay, PlatSurface, PlatPalette), and the window's GDI palette is a
+ * PlatWinPalette. */
 #include "orig.h"
 #include "blit.h"
 #define intersect_rect(o, a, b) rect_intersect((int32_t *)(o), (const int32_t *)(a), (const int32_t *)(b))
@@ -15,7 +16,6 @@
 #include "view.h"
 #include "utils.h"
 #include "res.h"
-#include <ddraw.h>
 #include "platform.h"
 
 #define g_hsl G(uint8_t *, 0x10089e24)
@@ -76,17 +76,22 @@
 
 typedef struct DisplayDD {
     RECT bg_rect;                    /* 0x00 */
-    DDBLTFX fx;                      /* 0x10 (0x64 bytes) */
-    IDirectDraw2 *dd2;               /* 0x74 */
-    IDirectDraw *dd;                 /* 0x78 */
-    IDirectDrawSurface *front;       /* 0x7c flip chain */
-    IDirectDrawSurface *third;       /* 0x80 triple buffering */
-    IDirectDrawSurface *back;        /* 0x84 */
-    IDirectDrawSurface *background;  /* 0x88 */
-    IDirectDrawSurface *surf8c;      /* 0x8c */
-    IDirectDrawSurface *iface;       /* 0x90 interface overlay */
-    IDirectDrawSurface *surf94[3];   /* 0x94 */
-    IDirectDrawPalette *palette;     /* 0xa0 */
+    struct {                         /* 0x10: was a DDBLTFX (0x64 bytes) */
+        uint32_t size;
+        uint8_t unused[0x4c];
+        uint32_t color;              /* the fill color */
+        uint8_t unused2[0x10];
+    } fx;
+    PlatDisplay dd2;                 /* 0x74 */
+    PlatDisplay dd;                  /* 0x78 the original's IDirectDraw: the same object */
+    PlatSurface front;               /* 0x7c flip chain */
+    PlatSurface third;               /* 0x80 triple buffering */
+    PlatSurface back;                /* 0x84 */
+    PlatSurface background;          /* 0x88 */
+    PlatSurface surf8c;              /* 0x8c */
+    PlatSurface iface;               /* 0x90 interface overlay */
+    PlatSurface surf94[3];           /* 0x94 */
+    PlatPalette palette;             /* 0xa0 */
     int32_t iface_w, iface_h;        /* 0xa4 */
     uint32_t triple;                 /* 0xac */
     uint32_t b0;                     /* 0xb0 */
@@ -98,73 +103,57 @@ _Static_assert(sizeof(DisplayDD) == 0xb4, "DisplayDD");
 /* globals of the original */
 #define g_use_ddraw1 G(uint32_t, 0x1007a95c)  /* Dominion.ini UseDDraw1; -1 = not read yet */
 #define g_dd_borrowed G(uint32_t, 0x1007a960) /* SpriteGetDDraw handed the object out */
-#define g_attach_count G(uint32_t, 0x1007a964)
 #define g_blit_surface G(uint32_t, 0x1007a96c)
 #define g_flips G(uint32_t, 0x1007a970)
 #define g_border_color G(uint8_t, 0x1007a988)
 #define g_allow_triple G(uint32_t, 0x1007b29c)
 #define g_no_blt_wait G(uint32_t, 0x1007b2a0)
 #define g_flip_late G(uint32_t, 0x1007b2a4)
-#define g_iface_desc G(DDSURFACEDESC, 0x10088820)
+#define g_iface_desc G(PlatLock, 0x10088820) /* (a DDSURFACEDESC in the original) */
 #define g_modes ((uint32_t *)ORIG_PTR(0x10088890)) /* w, h, bpp per mode */
 #define g_n_modes G(uint32_t, 0x1008f850)
 
 /* original functions not rewritten yet */
-#define g_static_low ((PALETTEENTRY *)ORIG_PTR(0x1007b148))  /* Windows' static colors 0-9 */
-#define g_static_high ((PALETTEENTRY *)ORIG_PTR(0x1007b170)) /* 246-255 */
+#define g_static_low ((PlatColor *)ORIG_PTR(0x1007b148))  /* Windows' static colors 0-9 */
+#define g_static_high ((PlatColor *)ORIG_PTR(0x1007b170)) /* 246-255 */
 
 
 /* Restores a lost surface (the window lost the screen) */
-static int restored(IDirectDrawSurface *s)
+static int restored(PlatSurface s)
 {
-    return IDirectDrawSurface_Restore(s) == DD_OK;
+    return plat_surface_restore(s) == PLAT_DD_OK;
 }
 
 static void fill_fx(DisplayDD *d, uint32_t color)
 {
-    d->fx.dwFillColor = color;
-    d->fx.dwSize = sizeof d->fx;
+    d->fx.color = color;
+    d->fx.size = sizeof d->fx;
 }
 
 /* ---- video memory, display modes ---- */
 
 void __cdecl dd_video_memory(uint32_t *total, uint32_t *free)
 {
-    DDCAPS hw, hel;
-    memset(&hw, 0, sizeof hw);
-    hw.dwSize = 0x16c;
-    memset(&hel, 0, sizeof hel);
-    hel.dwSize = 0x16c;
-    IDirectDraw2_GetCaps(DD()->dd2, &hw, &hel);
-    *total = hw.dwVidMemTotal;
+    *total = plat_display_video_memory(DD()->dd2);
     *free = *total; /* original: reports the total as free */
 }
 
-HRESULT __stdcall dd_enum_mode(DDSURFACEDESC *m, void *unused)
+void PLAT_CALL dd_enum_mode(void *unused, uint32_t w, uint32_t h, uint32_t depth)
 {
     (void)unused;
-    if (m->dwWidth == 640 && m->dwHeight == 480 && m->ddpfPixelFormat.dwRGBBitCount == 8)
+    if (w == 640 && h == 480 && depth == 8)
         H(uint32_t, HSL_HAS_640) = 1;
-    if (m->dwWidth == 800 && m->dwHeight == 600 && m->ddpfPixelFormat.dwRGBBitCount == 8)
+    if (w == 800 && h == 600 && depth == 8)
         H(uint32_t, HSL_HAS_800) = 1;
-    if (m->dwWidth == 1024 && m->dwHeight == 768 && m->ddpfPixelFormat.dwRGBBitCount == 8)
+    if (w == 1024 && h == 768 && depth == 8)
         H(uint32_t, HSL_HAS_1024) = 1;
-    if (m->dwWidth == 1280 && m->dwHeight == 1024 && m->ddpfPixelFormat.dwRGBBitCount == 8)
+    if (w == 1280 && h == 1024 && depth == 8)
         H(uint32_t, HSL_HAS_1280) = 1;
     /* original: no bound on the table */
-    g_modes[g_n_modes * 3] = m->dwWidth;
-    g_modes[g_n_modes * 3 + 1] = m->dwHeight;
-    g_modes[g_n_modes * 3 + 2] = m->ddpfPixelFormat.dwRGBBitCount;
+    g_modes[g_n_modes * 3] = w;
+    g_modes[g_n_modes * 3 + 1] = h;
+    g_modes[g_n_modes * 3 + 2] = depth;
     g_n_modes++;
-    return DDENUMRET_OK;
-}
-
-HRESULT __stdcall dd_enum_attached(IDirectDrawSurface *s, DDSURFACEDESC *desc, IDirectDrawSurface **out)
-{
-    (void)desc;
-    if (g_attach_count++ == 0)
-        *out = s;
-    return DDENUMRET_OK;
 }
 
 /* ---- the DirectDraw object ---- */
@@ -172,8 +161,7 @@ HRESULT __stdcall dd_enum_attached(IDirectDrawSurface *s, DDSURFACEDESC *desc, I
 int __cdecl dd_create(void)
 {
     DisplayDD *d;
-    IDirectDraw *dd = NULL;
-    HRESULT r;
+    PlatDdResult r;
     if (DD())
         return 1;
     H(uint32_t, HSL_REDRAW_ALL) = 1;
@@ -181,23 +169,23 @@ int __cdecl dd_create(void)
     DD() = d;
     if (!d)
         return 0;
-    if (DirectDrawCreate(NULL, &dd, NULL) == DD_OK &&
-        IDirectDraw_QueryInterface(dd, &IID_IDirectDraw2, (void **)&d->dd2) == DD_OK) {
-        d->dd = dd;
+    /* (the original kept DirectDraw's first interface too, for UseDDraw1; both are the
+     * same object, and the platform layer has one) */
+    if ((d->dd2 = plat_display_open()) != NULL) {
+        d->dd = d->dd2;
         if (g_use_ddraw1 == 0xffffffff)
             g_use_ddraw1 = plat_ini_int("Dominion", "UseDDraw1", 0, "Dominion.ini");
         g_use_ddraw1 = g_use_ddraw1 != 0;
         if (!g_use_ddraw1)
-            r = IDirectDraw2_SetCooperativeLevel(d->dd2, H(HWND, HSL_WND),
-                                                 DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN | DDSCL_ALLOWREBOOT);
+            r = plat_display_cooperate(d->dd2, H(PlatWindow, HSL_WND),
+                                       PLAT_DD_EXCLUSIVE | PLAT_DD_FULLSCREEN | PLAT_DD_ALLOWREBOOT);
         else
-            r = IDirectDraw_SetCooperativeLevel(d->dd, H(HWND, HSL_WND),
-                                                DDSCL_NORMAL | DDSCL_ALLOWREBOOT | DDSCL_FULLSCREEN); /* original: 0x0b */
-        if (r == DD_OK)
+            r = plat_display_cooperate(d->dd, H(PlatWindow, HSL_WND),
+                                       PLAT_DD_NORMAL | PLAT_DD_ALLOWREBOOT | PLAT_DD_FULLSCREEN); /* original: 0x0b */
+        if (r == PLAT_DD_OK)
             return 1;
+        plat_display_close(d->dd2);
     }
-    if (dd)
-        IDirectDraw_Release(dd);
     winfree(DD());
     DD() = NULL;
     return 0;
@@ -209,13 +197,13 @@ int __cdecl dd_destroy(void)
     if (!d)
         return 0;
     if (d->dd2)
-        IDirectDraw2_Release(d->dd2);
+        plat_display_close(d->dd2);
     winfree(d);
     DD() = NULL;
     return 1;
 }
 
-IDirectDraw2 *__stdcall SpriteGetDDraw(uint8_t *hsl)
+PlatDisplay __stdcall SpriteGetDDraw(uint8_t *hsl)
 {
     g_hsl = hsl;
     g_dd_borrowed = 1;
@@ -228,19 +216,19 @@ int __cdecl dd_set_mode(uint32_t w, uint32_t h)
 {
     DisplayDD *d = DD();
     char msg[1024];
-    HRESULT r;
+    PlatDdResult r;
     int unknown_mode;
     if (!d)
         return 0;
     H(uint32_t, 0xb44) = 0;
     wsprintfA(msg, "setres: %d x %d\r\n", w, h);
     OutputDebugStringA(msg);
-    r = IDirectDraw2_SetCooperativeLevel(d->dd2, H(HWND, HSL_WND),
-                                         DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN | DDSCL_ALLOWREBOOT);
-    if (r != DD_OK && r != DDERR_EXCLUSIVEMODEALREADYSET)
+    r = plat_display_cooperate(d->dd2, H(PlatWindow, HSL_WND),
+                               PLAT_DD_EXCLUSIVE | PLAT_DD_FULLSCREEN | PLAT_DD_ALLOWREBOOT);
+    if (r != PLAT_DD_OK && r != PLAT_DD_EXCLUSIVE_SET)
         return 0;
     g_n_modes = 0;
-    if (IDirectDraw2_EnumDisplayModes(d->dd2, 0, NULL, NULL, (LPDDENUMMODESCALLBACK)dd_enum_mode) != DD_OK)
+    if (plat_display_modes(d->dd2, dd_enum_mode, NULL) != PLAT_DD_OK)
         return 0;
     switch (w) {
     case 640: unknown_mode = !H(uint32_t, HSL_HAS_640); break;
@@ -259,25 +247,17 @@ int __cdecl dd_set_mode(uint32_t w, uint32_t h)
     /* first the size the engine had, then the new one if it differs */
     wsprintfA(msg, "setres: -> %d x %d x 8\r\n", H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT));
     OutputDebugStringA(msg);
-    if (!g_use_ddraw1) {
-        if (IDirectDraw2_SetDisplayMode(d->dd2, H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT), 8, 0, 0) != DD_OK)
-            return 0;
-    } else if (IDirectDraw_SetDisplayMode(d->dd, H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT), 8) != DD_OK) {
-        return 0;
-    }
+    if (plat_display_set_mode(d->dd2, H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT), 8) != PLAT_DD_OK)
+        return 0; /* (the same with UseDDraw1) */
     if (H(uint32_t, HSL_WIDTH) != w || H(uint32_t, HSL_HEIGHT) != h) {
         wsprintfA(msg, "setres: -> %d x %d x 8\r\n", w, h);
         OutputDebugStringA(msg);
-        if (!g_use_ddraw1) {
-            if (IDirectDraw2_SetDisplayMode(d->dd2, w, h, 8, 0, 0) != DD_OK)
-                return 0;
-        } else if (IDirectDraw_SetDisplayMode(d->dd, w, h, 8) != DD_OK) {
+        if (plat_display_set_mode(d->dd2, w, h, 8) != PLAT_DD_OK)
             return 0;
-        }
     }
     if (g_use_ddraw1)
-        IDirectDraw_SetCooperativeLevel(d->dd, H(HWND, HSL_WND), /* original: 0x4b */
-                                        DDSCL_ALLOWMODEX | DDSCL_NORMAL | DDSCL_ALLOWREBOOT | DDSCL_FULLSCREEN);
+        plat_display_cooperate(d->dd, H(PlatWindow, HSL_WND), /* original: 0x4b */
+                               PLAT_DD_ALLOWMODEX | PLAT_DD_NORMAL | PLAT_DD_ALLOWREBOOT | PLAT_DD_FULLSCREEN);
     return 1;
 }
 
@@ -286,7 +266,7 @@ int __cdecl SpritePaintDirectDrawSurfacesBlack(uint8_t *hsl, uint32_t w, uint32_
 {
     DisplayDD *d;
     RECT r;
-    HRESULT e;
+    PlatDdResult e;
     g_hsl = hsl;
     if (!w)
         w = H(uint32_t, HSL_WIDTH);
@@ -299,28 +279,28 @@ int __cdecl SpritePaintDirectDrawSurfacesBlack(uint8_t *hsl, uint32_t w, uint32_
     SetRect(&r, 0, 0, (int)w, (int)h);
     if (!d->front)
         return 0;
-    while ((e = IDirectDrawSurface_Blt(d->front, &r, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &d->fx)) != DD_OK)
-        if (e != DDERR_SURFACEBUSY)
+    while ((e = plat_surface_fill(d->front, (PlatRect *)&r, d->fx.color)) != PLAT_DD_OK)
+        if (e != PLAT_DD_BUSY)
             return 0;
     if (d->triple && d->third) {
-        while ((e = IDirectDrawSurface_Blt(d->third, &r, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &d->fx)) != DD_OK) {
-            if (e == DDERR_SURFACELOST) {
+        while ((e = plat_surface_fill(d->third, (PlatRect *)&r, d->fx.color)) != PLAT_DD_OK) {
+            if (e == PLAT_DD_LOST) {
                 if (!restored(d->front))
                     return 0;
-            } else if (e != DDERR_SURFACEBUSY) {
+            } else if (e != PLAT_DD_BUSY) {
                 return 0;
             }
         }
     }
     if (d->back) {
         for (;;) {
-            e = IDirectDrawSurface_Blt(d->back, &r, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &d->fx);
-            if (e == DD_OK)
+            e = plat_surface_fill(d->back, (PlatRect *)&r, d->fx.color);
+            if (e == PLAT_DD_OK)
                 break;
-            if (e == DDERR_SURFACELOST) {
+            if (e == PLAT_DD_LOST) {
                 if (!restored(d->front))
                     return 0;
-            } else if (e != DDERR_SURFACEBUSY) {
+            } else if (e != PLAT_DD_BUSY) {
                 return 0;
             }
         }
@@ -334,7 +314,7 @@ int __cdecl SpritePaintDirectDrawSurfacesBlack1(uint8_t *hsl, uint32_t w, uint32
 {
     DisplayDD *d;
     RECT r;
-    HRESULT e;
+    PlatDdResult e;
     g_hsl = hsl;
     if (!w)
         w = H(uint32_t, HSL_WIDTH);
@@ -346,8 +326,8 @@ int __cdecl SpritePaintDirectDrawSurfacesBlack1(uint8_t *hsl, uint32_t w, uint32
     fill_fx(d, 0);
     SetRect(&r, 0, 0, (int)w, (int)h);
     if (d->front) {
-        while ((e = IDirectDrawSurface_Blt(d->front, &r, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &d->fx)) != DD_OK)
-            if (e != DDERR_SURFACEBUSY)
+        while ((e = plat_surface_fill(d->front, (PlatRect *)&r, d->fx.color)) != PLAT_DD_OK)
+            if (e != PLAT_DD_BUSY)
                 return 0;
     }
     g_flips = 0;
@@ -359,22 +339,11 @@ static int paint_three_black(uint32_t w, uint32_t h)
     DisplayDD *d = DD();
     for (int i = 0; i < 3; i++) {
         if (i)
-            IDirectDrawSurface_Flip(d->front, NULL, DDFLIP_WAIT);
+            plat_surface_flip(d->front, 1);
         if (!SpritePaintDirectDrawSurfacesBlack(g_hsl, w, h))
             return 0;
     }
     return 1;
-}
-
-static void flip_chain_desc(DDSURFACEDESC *desc, int w, int h, uint32_t triple)
-{
-    memset(desc, 0, sizeof *desc);
-    desc->dwSize = sizeof *desc;
-    desc->dwWidth = (DWORD)w;
-    desc->dwHeight = (DWORD)h;
-    desc->dwFlags = DDSD_CAPS | DDSD_BACKBUFFERCOUNT;
-    desc->ddsCaps.dwCaps = DDSCAPS_PRIMARYSURFACE | DDSCAPS_FLIP | DDSCAPS_COMPLEX;
-    desc->dwBackBufferCount = triple ? 2 : 1;
 }
 
 /* The flip chain: front + back (+ a third buffer when there is video memory for it) */
@@ -383,9 +352,8 @@ int __cdecl dd_create_surfaces(int w, int h)
     DisplayDD *d;
     char msg[80];
     uint32_t total, free;
-    DDSURFACEDESC desc;
-    DDSCAPS caps;
-    HRESULT r;
+    int32_t pitch = 0;
+    PlatDdResult r;
     wsprintfA(msg, "cdds: %d x %d\r\n", w, h);
     OutputDebugStringA(msg);
     d = DD();
@@ -411,41 +379,32 @@ int __cdecl dd_create_surfaces(int w, int h)
         d->b0 = 0;
         OutputDebugStringA("triple buffer\r\n");
     }
-    flip_chain_desc(&desc, w, h, d->triple);
-    r = IDirectDraw2_CreateSurface(d->dd2, &desc, &d->front, NULL);
-    wsprintfA(msg, "CREATE FLIP CHAIN: %d x %d, pitch %d,  %d bufs\r\n", desc.dwWidth, desc.dwHeight,
-              desc.lPitch, desc.dwBackBufferCount + 1);
+    r = plat_surface_primary(d->dd2, d->triple ? 2 : 1, &d->front, &pitch);
+    wsprintfA(msg, "CREATE FLIP CHAIN: %d x %d, pitch %d,  %d bufs\r\n", w, h, pitch, d->triple ? 3 : 2);
     OutputDebugStringA(msg);
-    if (r == DDERR_NOEXCLUSIVEMODE) {
-        if (IDirectDraw2_SetCooperativeLevel(d->dd2, H(HWND, HSL_WND),
-                                             DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN | DDSCL_ALLOWREBOOT) != DD_OK)
+    if (r == PLAT_DD_NO_EXCLUSIVE) {
+        if (plat_display_cooperate(d->dd2, H(PlatWindow, HSL_WND),
+                                   PLAT_DD_EXCLUSIVE | PLAT_DD_FULLSCREEN | PLAT_DD_ALLOWREBOOT) != PLAT_DD_OK)
             return 0;
-        flip_chain_desc(&desc, w, h, d->triple);
-        r = IDirectDraw2_CreateSurface(d->dd2, &desc, &d->front, NULL);
+        r = plat_surface_primary(d->dd2, d->triple ? 2 : 1, &d->front, &pitch);
         if (!d->front)
             return 0;
     }
-    if (r != DD_OK) {
+    if (r != PLAT_DD_OK) {
         OutputDebugStringA("*** couldn't create FlipSurface: CreateSurface() failed ***\n");
         dd_video_memory(&total, &free);
         wsprintfA(msg, "total=%d free=%d\r\n", total, free);
         OutputDebugStringA(msg);
         return 0;
     }
-    H(int32_t, HSL_PITCH) = desc.lPitch;
-    memset(&caps, 0, sizeof caps);
-    caps.dwCaps = DDSCAPS_BACKBUFFER;
-    if (IDirectDrawSurface_GetAttachedSurface(d->front, &caps, &d->back) != DD_OK) {
+    H(int32_t, HSL_PITCH) = pitch;
+    if ((d->back = plat_surface_back(d->front)) == NULL) {
         OutputDebugStringA("*** GetAttachedSurface() failed ***\n");
         return 0;
     }
-    if (d->triple) {
-        g_attach_count = 0;
-        if (IDirectDrawSurface_EnumAttachedSurfaces(d->front, &d->third,
-                                                    (LPDDENUMSURFACESCALLBACK)dd_enum_attached) != DD_OK) {
-            OutputDebugStringA("*** EnumAttachedSurfaces() failed ***\n");
-            return 0;
-        }
+    if (d->triple && (d->third = plat_surface_attached(d->front)) == NULL) {
+        OutputDebugStringA("*** EnumAttachedSurfaces() failed ***\n");
+        return 0;
     }
     d->b0 = 0;
     H(uint32_t, HSL_B5C) = d->b0;
@@ -468,17 +427,17 @@ int __cdecl dd_release_surfaces(void)
         paint_three_black(H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT));
     if (d->background) {
         RECT r;
-        HRESULT e;
+        PlatDdResult e;
         fill_fx(d, 0);
         SetRect(&r, 0, 0, H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT));
-        while ((e = IDirectDrawSurface_Blt(d->background, &r, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &d->fx)) != DD_OK)
-            if (e != DDERR_SURFACEBUSY)
+        while ((e = plat_surface_fill(d->background, (PlatRect *)&r, d->fx.color)) != PLAT_DD_OK)
+            if (e != PLAT_DD_BUSY)
                 return 0;
-        IDirectDrawSurface_Release(d->background);
+        plat_surface_release(d->background);
         d->background = NULL;
     }
     if (d->front) {
-        IDirectDrawSurface_Release(d->front);
+        plat_surface_release(d->front);
         d->front = NULL;
         d->back = NULL;
         d->third = NULL;
@@ -501,7 +460,7 @@ int __cdecl display_set_size(uint32_t w, uint32_t h, uint32_t depth)
     H(uint8_t *, HSL_SCREEN_DIB) = dib;
     HS(uint32_t, dib, 0xc) = h;
     HS(uint32_t, dib, 0x10) |= 0x40;
-    SetViewportOrgEx(H(HDC, HSL_DC), (int)(w >> 1), (int)(h >> 1), NULL);
+    plat_window_set_origin(H(PlatWindow, HSL_WND), (int)(w >> 1), (int)(h >> 1));
     H(int32_t, HSL_SCREEN_RECT + 4) = 0;
     H(int32_t, HSL_SCREEN_RECT) = 0;
     H(uint32_t, HSL_WIDTH) = w;
@@ -584,9 +543,9 @@ int __stdcall SpriteDestroyDirectDrawObject(uint8_t *hsl)
     return 1;
 }
 
-int __cdecl surface_restore(IDirectDrawSurface *s)
+int __cdecl surface_restore(PlatSurface s)
 {
-    if (s && IDirectDrawSurface_IsLost(s) != DD_OK && IDirectDrawSurface_Restore(s) < 0)
+    if (s && plat_surface_lost(s) != PLAT_DD_OK && plat_surface_restore(s) < 0)
         return 0;
     return 1;
 }
@@ -609,51 +568,34 @@ int __cdecl surfaces_restore_all(uint8_t *hsl)
 }
 
 /* Clears the video memory by allocating it all as one surface */
-void __cdecl ClearVideoMem(IDirectDraw2 *dd)
+void __cdecl ClearVideoMem(PlatDisplay dd)
 {
-    IDirectDrawSurface *s = NULL;
-    DDSURFACEDESC desc;
-    DDSCAPS caps;
-    DWORD total, free;
+    PlatSurface s = NULL;
+    PlatLock l;
+    uint32_t total, free;
     if (!dd)
         return; /* original: a debug assertion */
-    IDirectDraw2_FlipToGDISurface(dd);
-    caps.dwCaps = DDSCAPS_VIDEOMEMORY;
-    if (IDirectDraw2_GetAvailableVidMem(dd, &caps, &total, &free) != DD_OK)
+    plat_display_show_desktop(dd);
+    if (plat_display_free_video_memory(dd, &total, &free) != PLAT_DD_OK)
         total = free = 0;
-    memset(&desc, 0, sizeof desc);
-    desc.dwSize = sizeof desc;
-    desc.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH;
-    desc.dwWidth = 0x400;
-    desc.dwHeight = 10;
-    desc.ddsCaps.dwCaps = DDSCAPS_VIDEOMEMORY;
-    if (IDirectDraw2_CreateSurface(dd, &desc, &s, NULL) != DD_OK)
+    if (plat_surface_create(dd, 0x400, 10, PLAT_SURF_VIDEO, &s) != PLAT_DD_OK)
         return;
-    memset(&desc, 0, sizeof desc);
-    desc.dwSize = sizeof desc;
-    if (IDirectDrawSurface_Lock(s, NULL, &desc, DDLOCK_WAIT, NULL) == DD_OK)
+    if (plat_surface_lock(s, &l) == PLAT_DD_OK)
         return; /* original: a 0x400-wide test surface that locks is left as it is */
     {
-        DWORD pitch = (DWORD)desc.lPitch;
+        uint32_t pitch = (uint32_t)l.pitch, h;
         RECT r;
-        DDBLTFX fx;
-        HRESULT e;
-        IDirectDrawSurface_Unlock(s, NULL);
-        IDirectDrawSurface_Release(s);
-        desc.dwSize = sizeof desc;
-        desc.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH;
-        desc.dwWidth = pitch;
-        desc.dwHeight = free / pitch;
-        desc.ddsCaps.dwCaps = DDSCAPS_VIDEOMEMORY;
-        if (IDirectDraw2_CreateSurface(dd, &desc, &s, NULL) != DD_OK)
+        PlatDdResult e;
+        plat_surface_unlock(s);
+        plat_surface_release(s);
+        h = free / pitch;
+        if (plat_surface_create(dd, pitch, h, PLAT_SURF_VIDEO, &s) != PLAT_DD_OK)
             return;
-        SetRect(&r, 0, 0, (int)desc.dwWidth, (int)desc.dwHeight);
-        memset(&fx, 0, sizeof fx);
-        fx.dwSize = 100;
-        while ((e = IDirectDrawSurface_Blt(s, &r, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &fx)) != DD_OK)
-            if (e != DDERR_SURFACEBUSY)
+        SetRect(&r, 0, 0, (int)pitch, (int)h);
+        while ((e = plat_surface_fill(s, (PlatRect *)&r, 0)) != PLAT_DD_OK)
+            if (e != PLAT_DD_BUSY)
                 return;
-        IDirectDrawSurface_Release(s);
+        plat_surface_release(s);
     }
 }
 
@@ -674,15 +616,15 @@ void __cdecl palette_attach(void)
     DisplayDD *d = DD();
     if (!d || !d->front || !d->palette)
         return;
-    if (IDirectDrawSurface_SetPalette(d->front, d->palette) == DDERR_SURFACELOST && restored(d->front))
-        IDirectDrawSurface_SetPalette(d->front, d->palette);
+    if (plat_surface_set_palette(d->front, d->palette) == PLAT_DD_LOST && restored(d->front))
+        plat_surface_set_palette(d->front, d->palette);
 }
 
 void __cdecl palette_release(void)
 {
     DisplayDD *d = DD();
     if (d && d->palette) {
-        IDirectDrawPalette_Release(d->palette);
+        plat_palette_release(d->palette);
         d->palette = NULL;
     }
 }
@@ -691,18 +633,17 @@ void __cdecl palette_release(void)
 void __cdecl palette_apply(void)
 {
     DisplayDD *d = DD();
-    HRESULT e;
+    PlatDdResult e;
     if (!d || !d->front)
         return;
-    e = IDirectDrawSurface_IsLost(d->front);
-    if (e == DDERR_SURFACELOST && !restored(d->front))
+    e = plat_surface_lost(d->front);
+    if (e == PLAT_DD_LOST && !restored(d->front))
         return;
     if (!d->palette) {
-        if (IDirectDraw2_CreatePalette(d->dd2, DDPCAPS_8BIT | DDPCAPS_ALLOW256,
-                                       (PALETTEENTRY *)(g_hsl + HSL_PALETTE), &d->palette, NULL) != DD_OK)
+        if (plat_palette_create(d->dd2, 1, (PlatColor *)(g_hsl + HSL_PALETTE), &d->palette) != PLAT_DD_OK)
             return;
     } else {
-        IDirectDrawPalette_SetEntries(d->palette, 0, 0, 256, (PALETTEENTRY *)(g_hsl + HSL_PALETTE));
+        plat_palette_set(d->palette, 0, 256, (PlatColor *)(g_hsl + HSL_PALETTE));
     }
     if (!H(uint32_t, HSL_PAINTING))
         palette_changed(g_hsl);
@@ -721,16 +662,14 @@ void __cdecl display_lost_focus(uint8_t *hsl)
         if (!d)
             return;
         if (d->palette) {
-            IDirectDrawPalette_SetEntries(d->palette, 0, 0, 10, (PALETTEENTRY *)(hsl + HSL_SYSPAL_LOW));
-            IDirectDrawPalette_SetEntries(d->palette, 0, 0xf6, 10, (PALETTEENTRY *)(g_hsl + HSL_SYSPAL_HIGH));
+            plat_palette_set(d->palette, 0, 10, (PlatColor *)(hsl + HSL_SYSPAL_LOW));
+            plat_palette_set(d->palette, 0xf6, 10, (PlatColor *)(g_hsl + HSL_SYSPAL_HIGH));
         }
         if (d->dd2)
-            IDirectDraw2_FlipToGDISurface(d->dd2);
+            plat_display_show_desktop(d->dd2);
     }
-    if (H(HWND, HSL_WND) && plat_window_exists(H(PlatWindow, HSL_WND))) {
-        DrawMenuBar(H(HWND, HSL_WND));
-        RedrawWindow(H(HWND, HSL_WND), NULL, NULL, RDW_FRAME);
-    }
+    if (H(PlatWindow, HSL_WND) && plat_window_exists(H(PlatWindow, HSL_WND)))
+        plat_window_redraw_frame(H(PlatWindow, HSL_WND));
 }
 
 void __cdecl display_got_focus(uint8_t *hsl)
@@ -744,12 +683,10 @@ void __cdecl display_got_focus(uint8_t *hsl)
         if (!d)
             return;
         if (d->palette)
-            IDirectDrawPalette_SetEntries(d->palette, 0, 0, 256, (PALETTEENTRY *)(hsl + HSL_PALETTE));
+            plat_palette_set(d->palette, 0, 256, (PlatColor *)(hsl + HSL_PALETTE));
     }
-    if (H(HWND, HSL_WND) && plat_window_exists(H(PlatWindow, HSL_WND))) {
-        DrawMenuBar(H(HWND, HSL_WND));
-        RedrawWindow(H(HWND, HSL_WND), NULL, NULL, RDW_FRAME);
-    }
+    if (H(PlatWindow, HSL_WND) && plat_window_exists(H(PlatWindow, HSL_WND)))
+        plat_window_redraw_frame(H(PlatWindow, HSL_WND));
 }
 
 /* Out: video memory and the number of buffers (2 or 3); 0 when not full screen */
@@ -766,14 +703,12 @@ int __stdcall display_get_memory(uint8_t *hsl, uint32_t *total, uint32_t *free, 
 
 /* ---- the back buffer as the screen bitmap ---- */
 
-static void lock_back(DDSURFACEDESC *desc)
+static void lock_back(PlatLock *desc)
 {
     DisplayDD *d = DD();
-    memset(desc, 0, sizeof *desc);
-    desc->dwSize = sizeof *desc;
     for (;;) {
-        HRESULT e = IDirectDrawSurface_Lock(d->back, NULL, desc, DDLOCK_WAIT, NULL);
-        if (e == DD_OK || e != DDERR_SURFACELOST || !restored(d->front))
+        PlatDdResult e = plat_surface_lock(d->back, desc);
+        if (e == PLAT_DD_OK || e != PLAT_DD_LOST || !restored(d->front))
             break;
     }
 }
@@ -782,19 +717,19 @@ static void unlock_back(void)
 {
     DisplayDD *d = DD();
     for (;;) {
-        HRESULT e = IDirectDrawSurface_Unlock(d->back, NULL);
-        if (e == DD_OK || e != DDERR_SURFACELOST || !restored(d->front))
+        PlatDdResult e = plat_surface_unlock(d->back);
+        if (e == PLAT_DD_OK || e != PLAT_DD_LOST || !restored(d->front))
             break;
     }
 }
 
-static void screen_dib_points_at(DDSURFACEDESC *desc)
+static void screen_dib_points_at(PlatLock *desc)
 {
     uint8_t *dib = H(uint8_t *, HSL_SCREEN_DIB);
-    H(int32_t, HSL_PITCH) = desc->lPitch;
+    H(int32_t, HSL_PITCH) = desc->pitch;
     HS(int32_t, dib, 8) = H(int32_t, HSL_PITCH);
-    HS(int32_t, dib, 4) = desc->lPitch;
-    HS(void *, dib, 0x20) = desc->lpSurface;
+    HS(int32_t, dib, 4) = desc->pitch;
+    HS(void *, dib, 0x20) = desc->bits;
 }
 
 static void screen_dib_unlocked(void)
@@ -807,7 +742,7 @@ static void screen_dib_unlocked(void)
 
 void __cdecl back_lock(void)
 {
-    DDSURFACEDESC desc;
+    PlatLock desc;
     if (!DD())
         return;
     lock_back(&desc);
@@ -831,27 +766,26 @@ void __cdecl back_unlock_rect(int32_t *rect)
         return;
     unlock_back();
     if (!H(uint32_t, HSL_FLIP)) {
-        HRESULT e;
+        PlatDdResult e;
         rect[0] += H(int32_t, HSL_ORIGIN_X);
         rect[1] += H(int32_t, HSL_ORIGIN_Y);
         rect[2] += H(int32_t, HSL_ORIGIN_X);
         rect[3] += H(int32_t, HSL_ORIGIN_Y);
         do {
-            e = IDirectDrawSurface_BltFast(d->front, (DWORD)rect[0], (DWORD)rect[1], d->back, (RECT *)rect,
-                                           DDBLTFAST_WAIT);
-        } while (e == DDERR_SURFACELOST && restored(d->front));
+            e = plat_surface_copy(d->front, (uint32_t)rect[0], (uint32_t)rect[1], d->back, (PlatRect *)rect, 1);
+        } while (e == PLAT_DD_LOST && restored(d->front));
     }
     screen_dib_unlocked();
 }
 
 /* Moves rect (screen coordinates) of a surface by (dx, dy) within itself */
-static void scroll_surface(IDirectDrawSurface *s, IDirectDrawSurface *restore, int dx, int dy, const int32_t *rect)
+static void scroll_surface(PlatSurface s, PlatSurface restore, int dx, int dy, const int32_t *rect)
 {
     int x0 = (int)(H(uint32_t, HSL_WIDTH) >> 1) + rect[0] - 1;
     int y0 = (int)(H(uint32_t, HSL_HEIGHT) >> 1) + rect[1];
     int w, h, sx, sy;
     RECT src;
-    HRESULT e;
+    PlatDdResult e;
     if (dy > 0)
         y0--;
     w = rect[2] - rect[0] + (dx < 0 ? dx : -dx);
@@ -860,12 +794,12 @@ static void scroll_surface(IDirectDrawSurface *s, IDirectDrawSurface *restore, i
     sy = dy < 0 ? y0 - dy : y0;
     SetRect(&src, sx, sy, sx + w, sy + h);
     for (;;) {
-        e = IDirectDrawSurface_BltFast(s, (DWORD)(dx + sx), (DWORD)(sy + dy), s, &src, DDBLTFAST_WAIT);
-        if (e == DD_OK)
+        e = plat_surface_copy(s, (uint32_t)(dx + sx), (uint32_t)(sy + dy), s, (PlatRect *)&src, 1);
+        if (e == PLAT_DD_OK)
             return;
-        if (e == DDERR_SURFACELOST && !restored(restore))
+        if (e == PLAT_DD_LOST && !restored(restore))
             return;
-        if (e != DDERR_WASSTILLDRAWING)
+        if (e != PLAT_DD_DRAWING)
             return;
     }
 }
@@ -885,7 +819,7 @@ void __cdecl surf8c_scroll(int dx, int dy, int32_t *rect)
 void __cdecl back_fill(int32_t *pos, int w, int h)
 {
     DisplayDD *d = DD();
-    DDSURFACEDESC desc;
+    PlatLock desc;
     int x, y, sx, sy;
     if (!d)
         return;
@@ -896,7 +830,7 @@ void __cdecl back_fill(int32_t *pos, int w, int h)
     if (!H(void *, HSL_BACKGROUND)) {
         if (H(int32_t, HSL_FILL) != -1) {
             RECT r;
-            HRESULT e;
+            PlatDdResult e;
             if (!H(uint32_t, HSL_RESIZED)) {
                 sy = sx = 0; /* original: fills at 0,0 until the first resize */
             } else {
@@ -906,16 +840,16 @@ void __cdecl back_fill(int32_t *pos, int w, int h)
             SetRect(&r, sx, sy, w + sx, h + sy);
             do {
                 fill_fx(d, H(int32_t, HSL_FILL) == -1 ? 0 : H(uint32_t, HSL_FILL));
-                e = IDirectDrawSurface_Blt(d->back, &r, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &d->fx);
-            } while (e != DD_OK && (e != DDERR_SURFACELOST || restored(d->front)));
+                e = plat_surface_fill(d->back, (PlatRect *)&r, d->fx.color);
+            } while (e != PLAT_DD_OK && (e != PLAT_DD_LOST || restored(d->front)));
         }
     } else if (d->background) {
         RECT src;
-        HRESULT e;
+        PlatDdResult e;
         SetRect(&src, x, y, x + w, y + h);
-        while ((e = IDirectDrawSurface_BltFast(d->back, (DWORD)sx, (DWORD)sy, d->background, &src, 0)) != DD_OK) {
-            if (e == DDERR_SURFACELOST &&
-                (IDirectDrawSurface_Restore(d->background) < 0 || IDirectDrawSurface_Restore(d->front) < 0))
+        while ((e = plat_surface_copy(d->back, (uint32_t)sx, (uint32_t)sy, d->background, (PlatRect *)&src, 0)) !=
+               PLAT_DD_OK) {
+            if (e == PLAT_DD_LOST && (plat_surface_restore(d->background) < 0 || plat_surface_restore(d->front) < 0))
                 break;
         }
     }
@@ -926,11 +860,11 @@ void __cdecl back_fill(int32_t *pos, int w, int h)
 /* ---- view border ---- */
 
 /* A one-pixel frame around rect in the border color */
-void __cdecl border_draw(int32_t *rect, DDSURFACEDESC *desc)
+void __cdecl border_draw(int32_t *rect, PlatLock *desc)
 {
     int x0 = H(int32_t, HSL_ORIGIN_X) + rect[0], x1 = H(int32_t, HSL_ORIGIN_X) + rect[2];
     int y0 = H(int32_t, HSL_ORIGIN_Y) + rect[1], y1 = H(int32_t, HSL_ORIGIN_Y) + rect[3];
-    int pitch = desc->lPitch, y;
+    int pitch = desc->pitch, y;
     uint16_t n;
     uint8_t *p;
     if (x0 < 0)
@@ -941,7 +875,7 @@ void __cdecl border_draw(int32_t *rect, DDSURFACEDESC *desc)
         y0 = 0;
     if (y1 > H(int32_t, HSL_HEIGHT) - 1)
         y1 = H(int32_t, HSL_HEIGHT) - 1;
-    p = (uint8_t *)desc->lpSurface + y0 * pitch + x0;
+    p = desc->bits + y0 * pitch + x0;
     n = (uint16_t)(x1 - x0 + 1);
     memset(p, g_border_color, n);
     p += n + pitch - 1;
@@ -956,18 +890,16 @@ void __cdecl border_draw(int32_t *rect, DDSURFACEDESC *desc)
 void __cdecl border_paint(int32_t *rect)
 {
     DisplayDD *d = DD();
-    DDSURFACEDESC desc;
-    memset(&desc, 0, sizeof desc); /* original: only dwSize was set */
-    desc.dwSize = sizeof desc;
+    PlatLock desc;
     for (;;) {
-        HRESULT e = IDirectDrawSurface_Lock(d->back, NULL, &desc, DDLOCK_WAIT, NULL);
-        if (e == DD_OK || e != DDERR_SURFACELOST || !restored(d->front))
+        PlatDdResult e = plat_surface_lock(d->back, &desc);
+        if (e == PLAT_DD_OK || e != PLAT_DD_LOST || !restored(d->front))
             break;
     }
     border_draw(rect, &desc);
     for (;;) {
-        HRESULT e = IDirectDrawSurface_Unlock(d->back, NULL);
-        if (e == DD_OK || e != DDERR_SURFACELOST || !restored(d->front))
+        PlatDdResult e = plat_surface_unlock(d->back);
+        if (e == PLAT_DD_OK || e != PLAT_DD_LOST || !restored(d->front))
             return;
     }
 }
@@ -999,30 +931,25 @@ uint32_t __stdcall display_get_b5c(uint8_t *hsl)
 int __cdecl iface_surface_create(int32_t *rect)
 {
     DisplayDD *d = DD();
-    DDSURFACEDESC desc;
     RECT r;
-    HRESULT e;
+    PlatDdResult e;
     if (!d || !H(void *, HSL_INTERFACE))
         return 0;
     if (d->iface)
         return 1;
-    memset(&desc, 0, sizeof desc);
-    desc.dwSize = sizeof desc;
-    desc.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH;
-    desc.dwWidth = H(uint32_t, HSL_WIDTH);
-    desc.dwHeight = (DWORD)(rect[3] - rect[1] + 1);
-    desc.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_VIDEOMEMORY;
-    if (IDirectDraw2_CreateSurface(d->dd2, &desc, &d->iface, NULL) != DD_OK || !d->iface) {
-        desc.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
-        if (IDirectDraw2_CreateSurface(d->dd2, &desc, &d->iface, NULL) != DD_OK || !d->iface)
+    uint32_t w = H(uint32_t, HSL_WIDTH), h = (uint32_t)(rect[3] - rect[1] + 1);
+    if (plat_surface_create(d->dd2, w, h, PLAT_SURF_OFFSCREEN | PLAT_SURF_VIDEO, &d->iface) != PLAT_DD_OK ||
+        !d->iface) {
+        if (plat_surface_create(d->dd2, w, h, PLAT_SURF_OFFSCREEN | PLAT_SURF_SYSTEM, &d->iface) != PLAT_DD_OK ||
+            !d->iface)
             return 0;
     }
-    d->iface_h = (int32_t)desc.dwHeight;
-    d->iface_w = (int32_t)desc.dwWidth;
+    d->iface_h = (int32_t)h;
+    d->iface_w = (int32_t)w;
     fill_fx(d, 0);
     SetRect(&r, 0, 0, d->iface_w - 1, d->iface_h - 1);
-    while ((e = IDirectDrawSurface_Blt(d->iface, &r, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &d->fx)) != DD_OK)
-        if (e != DDERR_SURFACEBUSY)
+    while ((e = plat_surface_fill(d->iface, (PlatRect *)&r, d->fx.color)) != PLAT_DD_OK)
+        if (e != PLAT_DD_BUSY)
             return 0;
     return 1;
 }
@@ -1032,7 +959,7 @@ void __cdecl iface_surface_release(void)
     DisplayDD *d = DD();
     if (!d)
         return;
-    while (d->iface && IDirectDrawSurface_Release(d->iface))
+    while (d->iface && plat_surface_release(d->iface))
         ;
     d->iface = NULL;
 }
@@ -1137,30 +1064,29 @@ void __cdecl sprites_clear_dirty_flag(void)
 void __cdecl iface_lock(void)
 {
     DisplayDD *d = DD();
-    HRESULT e;
+    PlatDdResult e;
     if (!d)
         return;
     if (!d->iface)
         iface_create_and_mark();
     memset(&g_iface_desc, 0, sizeof g_iface_desc);
-    g_iface_desc.dwSize = sizeof g_iface_desc;
-    while ((e = IDirectDrawSurface_Lock(d->iface, NULL, &g_iface_desc, DDLOCK_WAIT, NULL)) != DD_OK) {
-        if (e == DDERR_SURFACELOST) {
+    while ((e = plat_surface_lock(d->iface, &g_iface_desc)) != PLAT_DD_OK) {
+        if (e == PLAT_DD_LOST) {
             if (!restored(d->iface))
                 break;
             dirty_add_interface_sprites();
         }
     }
-    if (g_iface_desc.lpSurface) {
+    if (g_iface_desc.bits) {
         uint8_t *dib;
         if (!H(void *, HSL_IFACE_DIB))
             H(uint8_t *, HSL_IFACE_DIB) = SpriteDibCreate(H(uint32_t, HSL_WIDTH), 0, 0, 8);
         dib = H(uint8_t *, HSL_IFACE_DIB);
-        H(int32_t, HSL_PITCH) = g_iface_desc.lPitch;
+        H(int32_t, HSL_PITCH) = g_iface_desc.pitch;
         HS(int32_t, dib, 8) = H(int32_t, HSL_PITCH);
-        HS(int32_t, dib, 4) = g_iface_desc.lPitch;
+        HS(int32_t, dib, 4) = g_iface_desc.pitch;
         HS(int32_t, dib, 0xc) = d->iface_h;
-        HS(void *, dib, 0x20) = g_iface_desc.lpSurface;
+        HS(void *, dib, 0x20) = g_iface_desc.bits;
         HS(uint32_t, dib, 0x10) |= 0x40;
     }
 }
@@ -1171,8 +1097,8 @@ void __cdecl iface_unlock(void)
     if (!d)
         return;
     for (;;) {
-        HRESULT e = IDirectDrawSurface_Unlock(d->iface, NULL);
-        if (e == DD_OK || e != DDERR_SURFACELOST || !restored(d->iface))
+        PlatDdResult e = plat_surface_unlock(d->iface);
+        if (e == PLAT_DD_OK || e != PLAT_DD_LOST || !restored(d->iface))
             break;
         dirty_add_interface_sprites();
     }
@@ -1188,19 +1114,19 @@ void __cdecl iface_blit(void)
         return;
     SetRect(&src, 0, 0, d->iface_w, d->iface_h);
     for (;;) {
-        HRESULT e = IDirectDrawSurface_BltFast(d->back, 0,
-                                               (DWORD)(H(int32_t, HSL_ORIGIN_Y) + H(int32_t, HSL_VIEW_BOTTOM) + 1),
-                                               d->iface, &src, d->triple ? 0 : DDBLTFAST_WAIT);
-        if (e == DD_OK && !g_no_blt_wait && !d->triple) {
-            while (IDirectDrawSurface_GetBltStatus(d->back, DDGBS_ISBLTDONE) != DD_OK)
+        PlatDdResult e = plat_surface_copy(d->back, 0,
+                                           (uint32_t)(H(int32_t, HSL_ORIGIN_Y) + H(int32_t, HSL_VIEW_BOTTOM) + 1),
+                                           d->iface, (PlatRect *)&src, !d->triple);
+        if (e == PLAT_DD_OK && !g_no_blt_wait && !d->triple) {
+            while (plat_surface_copied(d->back) != PLAT_DD_OK)
                 ;
             return;
         }
-        if (e != DDERR_SURFACELOST)
+        if (e != PLAT_DD_LOST)
             return;
-        if (IDirectDrawSurface_IsLost(d->back) == DDERR_SURFACELOST && !restored(d->back))
+        if (plat_surface_lost(d->back) == PLAT_DD_LOST && !restored(d->back))
             return;
-        if (IDirectDrawSurface_IsLost(d->iface) == DDERR_SURFACELOST) {
+        if (plat_surface_lost(d->iface) == PLAT_DD_LOST) {
             if (!restored(d->iface))
                 return;
             dirty_add_interface_sprites();
@@ -1242,7 +1168,7 @@ void __cdecl blit_sprite_rect(uint8_t *s)
     RECT r;
     SetRect(&r, HS(int32_t, s, 0x44) + H(int32_t, HSL_ORIGIN_X), HS(int32_t, s, 0x48) + H(int32_t, HSL_ORIGIN_Y),
             HS(int32_t, s, 0x4c) + H(int32_t, HSL_ORIGIN_X), HS(int32_t, s, 0x50) + H(int32_t, HSL_ORIGIN_Y));
-    IDirectDrawSurface_BltFast(d->surf94[g_blit_surface], 0, 0, d->back, &r, 0);
+    plat_surface_copy(d->surf94[g_blit_surface], 0, 0, d->back, (PlatRect *)&r, 0);
 }
 
 /* Draws the view's sprites, then the interface sprites into the interface surface */
@@ -1266,7 +1192,7 @@ int __stdcall SpriteFlipPages(uint8_t *hsl)
     DisplayDD *d;
     DWORD start = 0;
     int took;
-    HRESULT e;
+    PlatDdResult e;
     g_hsl = hsl;
     if (!H(uint32_t, HSL_PAINTING) || H(uint32_t, HSL_INACTIVE))
         return 0;
@@ -1278,8 +1204,8 @@ int __stdcall SpriteFlipPages(uint8_t *hsl)
         SetRect(&r, 0, 0, H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT));
         if (H(uint32_t, HSL_BORDER))
             border_paint((int32_t *)(g_hsl + HSL_BORDER_RECT));
-        while ((e = IDirectDrawSurface_BltFast(d->front, 0, 0, d->back, &r, DDBLTFAST_WAIT)) != DD_OK) {
-            if ((e == DDERR_SURFACELOST && !restored(d->front)) || e != DDERR_WASSTILLDRAWING)
+        while ((e = plat_surface_copy(d->front, 0, 0, d->back, (PlatRect *)&r, 1)) != PLAT_DD_OK) {
+            if ((e == PLAT_DD_LOST && !restored(d->front)) || e != PLAT_DD_DRAWING)
                 break;
         }
         took = 0;
@@ -1288,17 +1214,17 @@ int __stdcall SpriteFlipPages(uint8_t *hsl)
         if (H(uint32_t, HSL_IFACE_ON) && !H(uint32_t, HSL_B5C) && !d->iface)
             iface_create_and_mark();
         if (!g_flip_late) {
-            e = IDirectDrawSurface_Flip(d->front, NULL, 0);
-            if (e == DDERR_SURFACELOST) {
+            e = plat_surface_flip(d->front, 0);
+            if (e == PLAT_DD_LOST) {
                 if (!restored(d->front))
                     return 0;
-                e = DD_OK;
-            } else if (e == DDERR_NOEXCLUSIVEMODE) {
-                IDirectDraw2_SetCooperativeLevel(d->dd2, H(HWND, HSL_WND),
-                                                 DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN | DDSCL_ALLOWREBOOT);
+                e = PLAT_DD_OK;
+            } else if (e == PLAT_DD_NO_EXCLUSIVE) {
+                plat_display_cooperate(d->dd2, H(PlatWindow, HSL_WND),
+                                       PLAT_DD_EXCLUSIVE | PLAT_DD_FULLSCREEN | PLAT_DD_ALLOWREBOOT);
                 return 0;
             }
-            if (e != DD_OK)
+            if (e != PLAT_DD_OK)
                 return 0;
             g_flips++;
         }
@@ -1314,10 +1240,10 @@ int __stdcall SpriteFlipPages(uint8_t *hsl)
         if (H(uint32_t, HSL_BORDER))
             border_paint((int32_t *)(g_hsl + HSL_BORDER_RECT));
         if (g_flip_late) {
-            e = IDirectDrawSurface_Flip(d->front, NULL, DDFLIP_WAIT);
-            if (e == DDERR_SURFACELOST && !restored(d->front))
+            e = plat_surface_flip(d->front, 1);
+            if (e == PLAT_DD_LOST && !restored(d->front))
                 return 0;
-            if (e != DD_OK && e != DDERR_SURFACELOST)
+            if (e != PLAT_DD_OK && e != PLAT_DD_LOST)
                 return 0;
             g_flips++;
         }
@@ -1334,11 +1260,11 @@ void __stdcall display_flip_now(uint8_t *hsl)
     d = DD();
     if (!d || !d->front)
         return;
-    while (IDirectDrawSurface_GetFlipStatus(d->front, DDGFS_CANFLIP) == DDERR_WASSTILLDRAWING)
+    while (plat_surface_can_flip(d->front) == PLAT_DD_DRAWING)
         ;
     SpriteFlipPages(hsl);
     if (d->triple) {
-        while (IDirectDrawSurface_GetFlipStatus(d->front, DDGFS_CANFLIP) == DDERR_WASSTILLDRAWING)
+        while (plat_surface_can_flip(d->front) == PLAT_DD_DRAWING)
             ;
         SpriteFlipPages(hsl);
     }
@@ -1350,7 +1276,7 @@ int __cdecl surfaces_restore(void)
     DisplayDD *d = DD();
     if (!d)
         return 0;
-    if (IDirectDrawSurface_IsLost(d->front) == DDERR_SURFACELOST && !restored(d->front)) {
+    if (plat_surface_lost(d->front) == PLAT_DD_LOST && !restored(d->front)) {
         dd_release_surfaces();
         dd_create_surfaces(H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT));
     }
@@ -1381,7 +1307,7 @@ int __stdcall display_activate(uint8_t *hsl, int active)
         if (H(void *, HSL_BACKGROUND) != H(void *, HSL_INTERFACE))
             set_background(H(void *, HSL_BACKGROUND));
         SpriteRealizePalette2(g_hsl, 0);
-        IDirectDrawPalette_SetEntries(d->palette, 0, 0, 256, (PALETTEENTRY *)(g_hsl + HSL_PALETTE));
+        plat_palette_set(d->palette, 0, 256, (PlatColor *)(g_hsl + HSL_PALETTE));
     }
     H(uint32_t, HSL_INACTIVE) = !active;
     return 1;
@@ -1398,40 +1324,31 @@ void __cdecl set_background(void *bg)
     H(uint32_t, HSL_BG_X) = H(uint32_t, HSL_BG_Y) = 0;
     if (bg == (void *)-1) {
         H(int32_t, HSL_FILL) = -1;
-        d->fx.dwFillColor = 0;
-        d->fx.dwSize = sizeof d->fx;
+        d->fx.color = 0;
+        d->fx.size = sizeof d->fx;
         return;
     }
     if (!((uintptr_t)bg >> 16)) {
         H(uint32_t, HSL_FILL) = (uintptr_t)bg & 0xff;
-        d->fx.dwFillColor = H(uint32_t, HSL_FILL);
-        d->fx.dwSize = sizeof d->fx;
+        d->fx.color = H(uint32_t, HSL_FILL);
+        d->fx.size = sizeof d->fx;
         return;
     }
-    DDSURFACEDESC desc;
-    memset(&desc, 0, sizeof desc);
-    desc.dwSize = sizeof desc;
-    if (!d->background) {
-        desc.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH;
-        desc.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_VIDEOMEMORY;
-        desc.dwWidth = H(uint32_t, HSL_WIDTH);
-        desc.dwHeight = H(uint32_t, HSL_HEIGHT);
-        if (IDirectDraw2_CreateSurface(d->dd2, &desc, &d->background, NULL) != DD_OK)
-            return;
-    }
+    PlatLock desc;
+    if (!d->background && plat_surface_create(d->dd2, H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT),
+                                              PLAT_SURF_OFFSCREEN | PLAT_SURF_VIDEO, &d->background) != PLAT_DD_OK)
+        return;
     if (!d->background)
         return;
-    HRESULT r;
+    PlatDdResult r;
     for (;;) {
-        memset(&desc, 0, sizeof desc);
-        desc.dwSize = sizeof desc;
-        r = IDirectDrawSurface_Lock(d->background, NULL, &desc, DDLOCK_WAIT, NULL);
-        if (r != DDERR_SURFACELOST)
+        r = plat_surface_lock(d->background, &desc);
+        if (r != PLAT_DD_LOST)
             break;
-        if (IDirectDrawSurface_Restore(d->background) != DD_OK)
+        if (plat_surface_restore(d->background) != PLAT_DD_OK)
             return;
     }
-    if (r != DD_OK) /* the original went on and wrote through a null pointer */
+    if (r != PLAT_DD_OK) /* the original went on and wrote through a null pointer */
         return;
     const ResDib *b = bg;
     H(const void *, HSL_BACKGROUND) = bg;
@@ -1441,18 +1358,18 @@ void __cdecl set_background(void *bg)
     if (b->flags & DIB_RLE) {
         ResDib screen;
         memset(&screen, 0, sizeof screen);
-        screen.width = desc.lPitch;
-        screen.pitch = (uint32_t)desc.lPitch;
-        screen.bits = desc.lpSurface;
+        screen.width = desc.pitch;
+        screen.pitch = (uint32_t)desc.pitch;
+        screen.bits = desc.bits;
         screen.flags = 0x40; /* rows top-down */
         dib_merge((uint32_t)(uintptr_t)&screen, (uint32_t)(uintptr_t)b, (int)b->pitch, (int)b->height, 0, 0,
                   0, 0, 0, 0);
     } else {
-        dib_copy_out_asm(desc.lpSurface, desc.lPitch, (uint32_t)(uintptr_t)b, b->pitch, b->height, 0, 0, 0, 0);
+        dib_copy_out_asm(desc.bits, desc.pitch, (uint32_t)(uintptr_t)b, b->pitch, b->height, 0, 0, 0, 0);
     }
     for (;;) {
-        r = IDirectDrawSurface_Unlock(d->background, NULL);
-        if (r != DDERR_SURFACELOST || IDirectDrawSurface_Restore(d->background) != DD_OK)
+        r = plat_surface_unlock(d->background);
+        if (r != PLAT_DD_LOST || plat_surface_restore(d->background) != PLAT_DD_OK)
             break;
     }
 }
@@ -1471,12 +1388,11 @@ static void dib_colors_are_indices(void)
 /* Deletes the GDI palette */
 void __cdecl palette_delete(void)
 {
-    if (!H(HPALETTE, HSL_HPALETTE))
+    if (!H(PlatWinPalette, HSL_HPALETTE))
         return;
-    SelectPalette(H(HDC, HSL_DC), GetStockObject(DEFAULT_PALETTE), FALSE);
-    RealizePalette(H(HDC, HSL_DC));
-    DeleteObject(H(HPALETTE, HSL_HPALETTE));
-    H(HPALETTE, HSL_HPALETTE) = NULL;
+    plat_window_realize(H(PlatWindow, HSL_WND), NULL, 0);
+    plat_win_palette_delete(H(PlatWinPalette, HSL_HPALETTE));
+    H(PlatWinPalette, HSL_HPALETTE) = NULL;
 }
 
 /* GDI palette with Windows' 20 static colors at both ends */
@@ -1490,8 +1406,8 @@ int __cdecl palette_create(void)
         PAL_FLAG(i) = 0;
     dib_colors_are_indices();
     palette_delete();
-    H(HPALETTE, HSL_HPALETTE) = CreatePalette((LOGPALETTE *)(g_hsl + HSL_LOGPALETTE));
-    if (!H(HPALETTE, HSL_HPALETTE))
+    H(PlatWinPalette, HSL_HPALETTE) = plat_win_palette_create(g_hsl + HSL_LOGPALETTE);
+    if (!H(PlatWinPalette, HSL_HPALETTE))
         return 0;
     SpriteRealizePalette(g_hsl);
     if (H(uint32_t, HSL_DIRECTDRAW))
@@ -1506,8 +1422,8 @@ int __cdecl palette_create_reserved(void)
         PAL_FLAG(i) = (i < 10 || i > 0xf5) ? 0 : PC_RESERVED;
     dib_colors_are_indices();
     palette_delete();
-    H(HPALETTE, HSL_HPALETTE) = CreatePalette((LOGPALETTE *)(g_hsl + HSL_LOGPALETTE));
-    if (!H(HPALETTE, HSL_HPALETTE))
+    H(PlatWinPalette, HSL_HPALETTE) = plat_win_palette_create(g_hsl + HSL_LOGPALETTE);
+    if (!H(PlatWinPalette, HSL_HPALETTE))
         return 0;
     if (H(uint32_t, HSL_DIRECTDRAW))
         palette_apply();
@@ -1528,12 +1444,12 @@ int __stdcall SpriteChangePalette(uint8_t *hsl, uint32_t first, uint32_t n, cons
     }
     if (!H(uint32_t, HSL_PALETTE_DEVICE)) {
         palette_to_dib(first, first + n, animate);
-    } else if (!H(HPALETTE, HSL_HPALETTE) || !animate) {
+    } else if (!H(PlatWinPalette, HSL_HPALETTE) || !animate) {
         DisplayDD *d = DD();
         if (d && d->palette)
-            IDirectDrawPalette_SetEntries(d->palette, 0, 0, 256, (PALETTEENTRY *)(g_hsl + HSL_PALETTE));
+            plat_palette_set(d->palette, 0, 256, (PlatColor *)(g_hsl + HSL_PALETTE));
     } else {
-        AnimatePalette(H(HPALETTE, HSL_HPALETTE), first, n, (PALETTEENTRY *)(g_hsl + HSL_PALETTE + first * 4));
+        plat_win_palette_animate(H(PlatWinPalette, HSL_HPALETTE), first, n, (PlatColor *)(g_hsl + HSL_PALETTE + first * 4));
     }
     return 1;
 }
@@ -1562,28 +1478,28 @@ int __stdcall SpriteGetRgbPalette(uint8_t *hsl, void *out, uint32_t first, uint3
 {
     g_hsl = hsl;
     memcpy(out, hsl + HSL_DIB_COLORS + first * 4, n * 4);
-    return H(HPALETTE, HSL_HPALETTE) == NULL;
+    return H(PlatWinPalette, HSL_HPALETTE) == NULL;
 }
 
 /* Shows the palette faded to step/steps (assembly helper of the original) */
 int __stdcall SpriteFadePalette(uint8_t *hsl, uint32_t step, uint32_t steps, uint32_t unused1, uint32_t unused2)
 {
-    PALETTEENTRY faded[256];
+    PlatColor faded[256];
     (void)unused1, (void)unused2;
     g_hsl = hsl;
     if (!steps)
         steps = 1;
-    if (steps < step || steps > 0xff || !H(HPALETTE, HSL_HPALETTE))
+    if (steps < step || steps > 0xff || !H(PlatWinPalette, HSL_HPALETTE))
         return 0;
     uint32_t first = H(uint32_t, HSL_DIRECTDRAW) == 0; /* GDI: leave the static colors alone */
     uint32_t n = first ? 0xfe : 0x100;
 palette_fade((uint8_t *)faded, hsl + HSL_PALETTE + first * 4, step, steps, n);
     if (!H(uint32_t, HSL_DIRECTDRAW)) {
-        AnimatePalette(H(HPALETTE, HSL_HPALETTE), first, n, faded);
+        plat_win_palette_animate(H(PlatWinPalette, HSL_HPALETTE), first, n, faded);
     } else {
         DisplayDD *d = DD();
         if (d && d->palette)
-            IDirectDrawPalette_SetEntries(d->palette, 0, first, n, faded);
+            plat_palette_set(d->palette, first, n, faded);
     }
     return 1;
 }
@@ -1591,25 +1507,26 @@ palette_fade((uint8_t *)faded, hsl + HSL_PALETTE + first * 4, step, steps, n);
 UINT __stdcall SpriteRealizePalette(uint8_t *hsl)
 {
     g_hsl = hsl;
-    if (!hsl || !H(HPALETTE, HSL_HPALETTE))
+    if (!hsl || !H(PlatWinPalette, HSL_HPALETTE))
         return 0;
-    return palette_realize(H(HDC, HSL_DC), H(HPALETTE, HSL_HPALETTE), 0);
+    return palette_realize(H(PlatWindow, HSL_WND), H(PlatWinPalette, HSL_HPALETTE), 0);
 }
 
 UINT __stdcall SpriteRealizePalette2(uint8_t *hsl, int background)
 {
     g_hsl = hsl;
-    if (!hsl || !H(HPALETTE, HSL_HPALETTE))
+    if (!hsl || !H(PlatWinPalette, HSL_HPALETTE))
         return 0;
-    return palette_realize(H(HDC, HSL_DC), H(HPALETTE, HSL_HPALETTE), background);
+    return palette_realize(H(PlatWindow, HSL_WND), H(PlatWinPalette, HSL_HPALETTE), background);
 }
 
-HPALETTE __stdcall SpriteSelectPalette(uint8_t *hsl, HDC dc)
+/* selected the GDI palette into any device context; its only user, drawing icons, was
+ * dropped in step 3b */
+void *__stdcall SpriteSelectPalette(uint8_t *hsl, void *dc)
 {
+    (void)dc;
     g_hsl = hsl;
-    if (!H(HPALETTE, HSL_HPALETTE))
-        return NULL;
-    return SelectPalette(dc, H(HPALETTE, HSL_HPALETTE), FALSE);
+    return NULL;
 }
 
 int __stdcall SpriteSetPalette(uint8_t *hsl, const void *colors)
@@ -1624,9 +1541,9 @@ int __stdcall SpriteSetPalette(uint8_t *hsl, const void *colors)
     H(uint32_t, HSL_LOGPALETTE) = 0x1000300; /* version 0x300, 256 entries */
     if (H(uint32_t, HSL_PALETTE_DEVICE))
         palette_create();
-    if (!H(HPALETTE, HSL_HPALETTE))
+    if (!H(PlatWinPalette, HSL_HPALETTE))
         palette_to_dib(0, 0x100, 1);
-    return H(HPALETTE, HSL_HPALETTE) != NULL;
+    return H(PlatWinPalette, HSL_HPALETTE) != NULL;
 }
 
 uint32_t __stdcall palette_get_b80(uint8_t *hsl)
@@ -1644,14 +1561,12 @@ uint32_t __stdcall palette_get_b80_2(uint32_t unused1, uint32_t unused2)
 int __cdecl palette_false(void) { return 0; }
 int __cdecl palette_true(void) { return 1; }
 
-UINT __cdecl palette_realize(HDC dc, HPALETTE pal, int background)
+UINT __cdecl palette_realize(PlatWindow w, PlatWinPalette pal, int background)
 {
     /* (a debug assertion on dc left out; the 0xb80 mode only adds calls that do nothing) */
     if (H(uint32_t, HSL_B80) && !background && !palette_true())
         return (UINT)-1;
-    if (!SelectPalette(dc, pal, background))
-        return (UINT)-1;
-    return RealizePalette(dc);
+    return plat_window_realize(w, pal, background);
 }
 
 /* Loads all-black colors into the DirectDraw palette, keeping the flags */
@@ -1666,7 +1581,7 @@ void __stdcall palette_changed(uint8_t *hsl)
         black[i * 4] = black[i * 4 + 1] = black[i * 4 + 2] = 0;
         black[i * 4 + 3] = PAL_FLAG(i);
     }
-    IDirectDrawPalette_SetEntries(d->palette, 0, 0, 256, (PALETTEENTRY *)black);
+    plat_palette_set(d->palette, 0, 256, (PlatColor *)black);
 }
 
 void __stdcall palette_set_painting(uint8_t *hsl, int painting, int apply)
@@ -1675,41 +1590,13 @@ void __stdcall palette_set_painting(uint8_t *hsl, int painting, int apply)
     H(uint32_t, HSL_PAINTING) = painting;
     DisplayDD *d = DD();
     if (painting && apply && d && d->palette)
-        IDirectDrawPalette_SetEntries(d->palette, 0, 0, 256, (PALETTEENTRY *)(g_hsl + HSL_PALETTE));
+        plat_palette_set(d->palette, 0, 256, (PlatColor *)(g_hsl + HSL_PALETTE));
 }
 
 /* ---- unreferenced leftovers (0x100620d0-0x10062320) ---- */
 
-/* 0x100620d0: a display-mode enumeration callback: adds the mode to the list unless it
- * equals the last one (for the first mode it compares with the entry before the list) */
-uint32_t __stdcall mode_list_add(const uint8_t *desc, uint32_t unused)
-{
-    (void)unused;
-    uint32_t n = g_n_modes;
-    uint32_t w = *(const uint32_t *)(desc + 0xc), h = *(const uint32_t *)(desc + 8), bpp = *(const uint32_t *)(desc + 0x54);
-    uint32_t *last = g_modes + (int32_t)(n * 3 - 3);
-    if (last[0] != w || last[1] != h || last[2] != bpp) {
-        g_modes[n * 3] = w;
-        g_modes[n * 3 + 1] = h;
-        g_modes[n * 3 + 2] = bpp;
-        g_n_modes = n + 1;
-    }
-    return 1;
-}
-
-/* 0x1006218d: releases the interface at +0x74 of the DirectDraw state and frees the state */
-uint32_t __cdecl dd_state_free(void)
-{
-    uint8_t *d = H(uint8_t *, 0x10);
-    if (d) {
-        IUnknown *u = *(IUnknown **)(d + 0x74);
-        if (u)
-            IUnknown_Release(u);
-        winfree(d);
-        H(uint32_t, 0x10) = 0;
-    }
-    return 0;
-}
+/* (0x100620d0, a display-mode callback, and 0x1006218d, freeing the DirectDraw state, were
+ * never called; dropped in step 3b) */
 
 static int parse_uint(const char **p, uint32_t *out)
 {

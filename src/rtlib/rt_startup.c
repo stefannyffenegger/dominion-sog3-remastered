@@ -77,15 +77,13 @@ U __stdcall window_create(U arg)
 {
     if (!(uint16_t)(U)window_class_register((U)(arg)))
         return 0;
-    PlatWindow w = plat_window_create((const char *)(g_rt + RT_APP_NAME), GetSystemMetrics(SM_CXSCREEN),
-                                      GetSystemMetrics(SM_CYSCREEN));
+    PlatWindow w = plat_window_create((const char *)(g_rt + RT_APP_NAME), plat_screen_width(), plat_screen_height());
     R(PlatWindow, RT_HWND) = w;
     if (!w)
         return 0;
-    R(HDC, RT_DC) = GetDC((HWND)w); /* (display: subsystem 6) */
-    if (!R(HDC, RT_DC))
-        return 0;
-    SetStretchBltMode(R(HDC, RT_DC), COLORONCOLOR);
+    /* the original kept the window's DC here (and set its stretch mode); since step 3b
+     * nothing draws on it, and the field holds the window */
+    R(PlatWindow, RT_DC) = w;
     for (int i = 0; i < 7; i++)
         R(PlatCursor, CURSOR_FIELDS[i]) = plat_image_cursor(g_orig, 0x3e9 + (uint32_t)i);
     for (int i = 0; i < 7; i++)
@@ -101,7 +99,7 @@ U __cdecl libraries_init(void)
     if (!RU(RT_AUDIO))
         return 0;
     RU(RT_DEPTH) = 8;
-    RU(RT_HSL) = (U)(uintptr_t)SpriteInitLibrary((HWND)(uintptr_t)(RU(RT_HWND)), (HDC)(uintptr_t)(RU(RT_DC)), (int)(RU(RT_DEPTH)));
+    RU(RT_HSL) = (U)(uintptr_t)SpriteInitLibrary(R(PlatWindow, RT_HWND), R(void *, RT_DC), (int)(RU(RT_DEPTH)));
     if (!RU(RT_HSL))
         return 0;
     RU(RT_HRL) = (U)(uintptr_t)ResInitLibrary((HMODULE)(uintptr_t)(g_module));
@@ -133,15 +131,16 @@ uint8_t *__cdecl RtInit(U unused, U arg)
     }
     LPCSTR app = (LPCSTR)(g_rt + RT_APP_NAME);
     R(uint8_t, RT_ALLOW_DD) = (uint8_t)plat_ini_int("DirectDraw", "AllowDirectDraw", 1, "DOMINION.INI");
-    GetViewportOrgEx(R(HDC, RT_DC), (POINT *)(g_rt + 0x36c7));
+    R(uint8_t, RT_ALLOW_DD) = 1; /* the windowed (GDI) mode was dropped in step 3b */
+    plat_window_get_origin(R(PlatWindow, RT_HWND), (PlatPoint *)(g_rt + 0x36c7));
     R(uint8_t, RT_95CB) = (uint8_t)(U)AudioGetWaveDeviceInfo((uint8_t *)(uintptr_t)(RU(RT_AUDIO)), (uint32_t *)(uintptr_t)(0));
     R(uint8_t, RT_95FE) = 1;
     R(uint8_t, RT_BKG_SCROLLS) = R(uint8_t, RT_95FE);
     R(uint8_t, RT_PALETTE_DEVICE) = 1; /* original: (RASTERCAPS & RC_PALETTE) != 0 */
     R(uint8_t, RT_95DE) = R(uint8_t, RT_PALETTE_DEVICE) == 0;
-    RU(RT_SCREEN_W) = GetDeviceCaps(R(HDC, RT_DC), HORZRES);
-    RU(RT_SCREEN_H) = GetDeviceCaps(R(HDC, RT_DC), VERTRES);
-    R(uint8_t, RT_95CC) = GetSystemMetrics(SM_CXSCREEN) < 0x281;
+    RU(RT_SCREEN_W) = plat_screen_caps(PLAT_CAPS_WIDTH);
+    RU(RT_SCREEN_H) = plat_screen_caps(PLAT_CAPS_HEIGHT);
+    R(uint8_t, RT_95CC) = plat_screen_width() < 0x281;
     R(uint8_t, RT_ALT_TAB) = (uint8_t)plat_ini_int(app, "AltTab", 0, "DOMINION.INI");
     R(uint8_t, RT_SCRIPT_DEBUG) = (uint8_t)plat_ini_int(app, "Debug", 0, "DOMINION.INI");
     R(uint8_t, RT_SCRIPT_DEBUG) = 1;
@@ -183,7 +182,6 @@ U __cdecl RtFree(uint8_t *rt)
         for (int i = 0; i < 7; i++)
             if (RU(CURSOR_FIELDS[i]))
                 plat_cursor_destroy(R(PlatCursor, CURSOR_FIELDS[i]));
-        ReleaseDC(R(HWND, RT_HWND), R(HDC, RT_DC));
         plat_window_destroy(R(PlatWindow, RT_HWND));
         RU(RT_HWND) = 0;
     }
@@ -196,12 +194,12 @@ U __cdecl RtFree(uint8_t *rt)
 /* 0x1001e3e0: at least 256 colors (a message box otherwise) */
 U __cdecl colors_check(void)
 {
-    int bits = GetDeviceCaps(R(HDC, RT_DC), BITSPIXEL);
+    int bits = plat_screen_caps(PLAT_CAPS_DEPTH);
     U n = 1;
     for (; bits && n < 0x200; n <<= 1)
         bits--;
     if (n < 0x101)
-        n *= GetDeviceCaps(R(HDC, RT_DC), PLANES);
+        n *= plat_screen_caps(PLAT_CAPS_PLANES);
     if (n <= 0xff)
         rt_message_box(NULL, 0x65, 0);
     return n > 0xff;

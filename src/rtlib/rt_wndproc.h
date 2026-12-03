@@ -7,7 +7,7 @@
 #include <windows.h>
 
 typedef uint32_t U;
-void __stdcall paint_black(HDC dc);
+void __stdcall paint_black(PlatWindow w);
 void __stdcall window_activate(PlatWindow hwnd, U active_arg, U unused);
 U __stdcall window_class_register(U skip);
 void __cdecl idle_rearm(void);

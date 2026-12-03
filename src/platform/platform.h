@@ -398,4 +398,118 @@ void plat_joy_calibrate(int id, uint32_t values[6]); /* SYSTEM.INI's joycalN, fo
 void plat_clipboard_set_text(PlatWindow w, const char *text);
 uint32_t plat_clipboard_get_text(PlatWindow w, char *buf, uint32_t n); /* the length; 0 if none */
 
+/* ---- display (subsystem 6) ----
+ * DirectDraw's model, which the engine and Smacker are written for: a display that takes
+ * the screen exclusively in a mode, a flip chain of surfaces (front, back, maybe a third),
+ * offscreen surfaces, locking a surface for its pixels, colour fills and copies between
+ * surfaces, and palettes attached to the front surface. Results are DirectDraw's codes.
+ * On Windows each call is the DirectDraw call it replaces; the SDL implementation keeps
+ * the surfaces in memory and shows the front one. */
+typedef struct PlatDisplay *PlatDisplay; /* NULL: none */
+typedef struct PlatSurface *PlatSurface;
+typedef struct PlatPalette *PlatPalette;
+typedef int32_t PlatDdResult;
+#define PLAT_DD_OK 0
+#define PLAT_DD_LOST ((PlatDdResult)0x887601c2)          /* the surface lost its memory */
+#define PLAT_DD_BUSY ((PlatDdResult)0x887601ae)
+#define PLAT_DD_DRAWING ((PlatDdResult)0x8876021c)       /* still flipping or copying */
+#define PLAT_DD_NO_EXCLUSIVE ((PlatDdResult)0x887600e1)
+#define PLAT_DD_EXCLUSIVE_SET ((PlatDdResult)0x88760245)
+/* cooperation with the desktop (DirectDraw's DDSCL_*) */
+#define PLAT_DD_FULLSCREEN 0x1
+#define PLAT_DD_ALLOWREBOOT 0x2
+#define PLAT_DD_NORMAL 0x8
+#define PLAT_DD_EXCLUSIVE 0x10
+#define PLAT_DD_ALLOWMODEX 0x40
+/* where an offscreen surface lives (DDSCAPS_*) */
+#define PLAT_SURF_OFFSCREEN 0x40
+#define PLAT_SURF_SYSTEM 0x800
+#define PLAT_SURF_VIDEO 0x4000
+typedef struct {
+    uint8_t r, g, b, flags; /* laid out like PALETTEENTRY */
+} PlatColor;
+#define PLAT_COLOR_RESERVED 0x1   /* may be animated (PC_RESERVED) */
+#define PLAT_COLOR_NOCOLLAPSE 0x4 /* (PC_NOCOLLAPSE) */
+typedef struct {
+    uint8_t *bits;
+    int32_t pitch;              /* bytes per row */
+    uint32_t w, h;
+    uint32_t depth;             /* bits per pixel */
+    uint32_t rmask, gmask, bmask; /* the colour masks when depth > 8 */
+} PlatLock;
+typedef void(PLAT_CALL *PlatModeFn)(void *ctx, uint32_t w, uint32_t h, uint32_t depth);
+
+PlatDisplay plat_display_open(void);
+void plat_display_close(PlatDisplay d);
+PlatDdResult plat_display_cooperate(PlatDisplay d, PlatWindow w, uint32_t flags);
+PlatDdResult plat_display_modes(PlatDisplay d, PlatModeFn fn, void *ctx); /* each mode the screen has */
+PlatDdResult plat_display_set_mode(PlatDisplay d, uint32_t w, uint32_t h, uint32_t depth);
+PlatDdResult plat_display_restore_mode(PlatDisplay d);
+uint32_t plat_display_video_memory(PlatDisplay d); /* the total, from the capabilities */
+PlatDdResult plat_display_free_video_memory(PlatDisplay d, uint32_t *total, uint32_t *free);
+void plat_display_show_desktop(PlatDisplay d); /* the desktop's surface to the front */
+
+/* the screen's surface; with `back` buffers (1 or 2) a flip chain. pitch may be NULL */
+PlatDdResult plat_surface_primary(PlatDisplay d, uint32_t back, PlatSurface *out, int32_t *pitch);
+PlatSurface plat_surface_back(PlatSurface front);     /* the back buffer; NULL on failure */
+PlatSurface plat_surface_attached(PlatSurface front); /* the first surface attached to it */
+PlatDdResult plat_surface_create(PlatDisplay d, uint32_t w, uint32_t h, uint32_t where, PlatSurface *out);
+uint32_t plat_surface_release(PlatSurface s); /* the references left */
+PlatDdResult plat_surface_lock(PlatSurface s, PlatLock *l); /* waits while it is busy */
+PlatDdResult plat_surface_unlock(PlatSurface s);
+PlatDdResult plat_surface_fill(PlatSurface s, const PlatRect *r, uint32_t color); /* r NULL: all */
+PlatDdResult plat_surface_copy(PlatSurface dst, uint32_t x, uint32_t y, PlatSurface src, const PlatRect *r,
+                               int wait);
+PlatDdResult plat_surface_flip(PlatSurface front, int wait);
+PlatDdResult plat_surface_can_flip(PlatSurface s);
+PlatDdResult plat_surface_copied(PlatSurface s); /* PLAT_DD_OK once its copies are done */
+PlatDdResult plat_surface_lost(PlatSurface s);
+PlatDdResult plat_surface_restore(PlatSurface s);
+PlatDdResult plat_surface_set_palette(PlatSurface s, PlatPalette p);
+
+PlatDdResult plat_palette_create(PlatDisplay d, int all256, const PlatColor *colors, PlatPalette *out);
+PlatDdResult plat_palette_set(PlatPalette p, uint32_t first, uint32_t n, const PlatColor *colors);
+void plat_palette_release(PlatPalette p);
+
+/* the desktop's screen: its size, what it can show (GetDeviceCaps' indices), and the system
+ * palette (the 20 colours Windows keeps, and the rest as realized) */
+#define PLAT_CAPS_WIDTH 8
+#define PLAT_CAPS_HEIGHT 10
+#define PLAT_CAPS_DEPTH 12
+#define PLAT_CAPS_PLANES 14
+#define PLAT_CAPS_PALETTE_SIZE 104
+#define PLAT_CAPS_COLORS 24 /* reserved colours of a palette screen; -1 above 8 bits */
+int32_t plat_screen_width(void);
+int32_t plat_screen_height(void);
+int32_t plat_screen_caps(int what);
+void plat_system_palette(uint32_t first, uint32_t n, PlatColor *out);
+void plat_system_palette_static(int keep); /* SetSystemPaletteUse */
+void plat_default_palette(uint32_t first, uint32_t n, PlatColor *out);
+
+/* the window's drawing origin (mouse positions are turned into the engine's coordinates
+ * with it), and redrawing */
+void plat_window_set_origin(PlatWindow w, int32_t x, int32_t y);
+void plat_window_get_origin(PlatWindow w, PlatPoint *p);
+void plat_window_to_logical(PlatWindow w, PlatPoint *p); /* a client point less the origin */
+void plat_window_invalidate(PlatWindow w);               /* all of it, background erased */
+void plat_window_validate(PlatWindow w);
+void plat_window_update(PlatWindow w);  /* a pending paint now */
+void plat_window_painted(PlatWindow w); /* answers a paint message */
+void plat_window_redraw_frame(PlatWindow w);
+/* fills r (in the window's coordinates, after the origin) with a COLORREF: 0x00bbggrr, or
+ * 0x0100iiii for palette entry i */
+void plat_window_fill(PlatWindow w, const PlatRect *r, uint32_t color);
+void plat_window_scroll(PlatWindow w, int32_t dx, int32_t dy, const PlatRect *r); /* within r */
+
+/* the window's own palette (a GDI palette, realized on it): the engine keeps one in every
+ * mode, and its fading and colour changes depend on it. The SDL implementation shows the
+ * DirectDraw-style palette instead and only keeps these as objects */
+typedef struct PlatWinPalette *PlatWinPalette;
+PlatWinPalette plat_win_palette_create(const void *log); /* a LOGPALETTE: 0x300, count, colours */
+void plat_win_palette_delete(PlatWinPalette p);
+void plat_win_palette_animate(PlatWinPalette p, uint32_t first, uint32_t n, const PlatColor *colors);
+/* selects p (NULL: the default palette) into the window and realizes it: the colours that
+ * changed in the system palette, or (uint32_t)-1 if it could not be selected */
+uint32_t plat_window_realize(PlatWindow w, PlatWinPalette p, int background);
+
 #endif

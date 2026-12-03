@@ -98,6 +98,14 @@ A thin interface (`src/platform/`) for everything the modules need from the syst
 * switching the desktop's display mode (never called).
 Still to come in part 2: the windowed mode's drawing (and its drag box), the zoom, and the screen grab of the wallpaper (subsystem 9).
 
+**Subsystem 6, display, part 2 (2026-12-03): moved.** The display goes through the platform layer in DirectDraw's terms, which the engine and Smacker are written in: a display taking the screen in a mode (cooperation, modes, video memory), the flip chain and offscreen surfaces, locking (pointer, pitch and, for Smacker's 16-bit videos, the colour masks), colour fills and copies, flips, lost surfaces, and palettes. Results are DirectDraw's codes. On Windows each call is the DirectDraw call it replaces; the SDL implementation will keep the surfaces in memory and show the front one.
+* What stays of GDI is small and also goes through the layer: the desktop's size and depth, the system palette (the 20 colours Windows keeps; the engine copies them into its palette), the window's drawing origin (mouse positions are turned into the engine's coordinates with it), invalidating, painting and filling the window, scrolling it (the screen shake), and the window's own GDI palette. The engine keeps that palette in every mode, and fading and colour changes depend on it, so it is kept as an object; the SDL implementation shows the DirectDraw-style palette instead.
+* The **windowed mode** (`AllowDirectDraw=0` in `DOMINION.INI`, or `DirectDraw=0` in the game's `Dominion.ini`) was dropped: it was GDI throughout (copying the screen bitmap to the window, scrolling and clipping on the window's DC, the game logic's paint hooks and drag box), and on today's true-colour desktops its colours were wrong anyway. Both settings now give the full-screen mode. The SDL build will have a window mode of its own, scaling the whole frame.
+* The engine no longer keeps a device context: its DC fields hold the window (`RtGetDC` returns it). The screen bitmap's pixels before the first display mode, a GDI DIB section in the original, are plain memory.
+* `UseDDraw1` (DirectDraw's first interface for old drivers) uses the same object: the platform layer has one.
+* Never called and dropped: a display-mode callback and a function freeing the DirectDraw state, both left over in the original.
+* Left for subsystem 9: the wallpaper run mode's GDI (its rubber band and screen grab), which now takes the window's own DC itself.
+
 ### Stage 3: the SDL3 implementation and the native build
 A second implementation of the platform layer, on SDL3 and POSIX. Then:
 * a native 32-bit Linux build: one executable with every module linked in. It needs `SDL3-devel.i686` and `glibc-devel.i686`;

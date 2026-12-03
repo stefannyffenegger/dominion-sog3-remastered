@@ -76,7 +76,7 @@ U __stdcall scene_var_set(U n, U v)
 void __cdecl scene_palette_load(void)
 {
     uint8_t *pal = g_rt + RT_SYS_PALETTE;
-    GetSystemPaletteEntries(R(HDC, RT_DC), 0, 0x100, (PALETTEENTRY *)pal);
+    plat_system_palette(0, 0x100, (PlatColor *)pal);
     RU(RT_PALETTE_COLORS) = ResLoadPalette(RES, pal + 10 * 4);
     U first = 0xf6 - RU(RT_PAL_RESERVED);
     SpriteGetPalette(HSL, pal + first * 4, first, RU(RT_PAL_RESERVED));
@@ -152,7 +152,7 @@ void __stdcall scene_change(char *path)
     RU(RT_RES) = 0;
     plugins_unload();
     RB(RT_SCENE_CHANGED) = 1;
-    paint_black(R(HDC, RT_DC));
+    paint_black(R(PlatWindow, RT_HWND));
     if (scene_load(name, 1, 0, 0)) {
         if (RU(RT_TOPMOST))
             SpriteBreakLoops(R(uint8_t *, RT_TOPMOST), 1);
@@ -411,14 +411,14 @@ U __stdcall scene_enter_cb(char *path, U check_memory, U cb, U arg)
     if (!RB(RT_PALETTE_DEVICE))
         SpriteSetBkgTransparent(HSL, 1);
     RU(0xb68) = plat_time_ms();
-    paint_black(R(HDC, RT_DC));
+    paint_black(R(PlatWindow, RT_HWND));
     if (!scene_load(name, 0, cb, arg))
         return 0;
     plugins_notify_20(1, (U)(uintptr_t)name);
     SpriteSetTopMost(HSL, R(uint8_t *, RT_TOPMOST));
     if (!plat_window_visible(R(PlatWindow, RT_HWND)) && !RB(RT_COMPONENT)) {
         plat_window_show(R(PlatWindow, RT_HWND), PLAT_SHOW);
-        UpdateWindow(R(HWND, RT_HWND));
+        plat_window_update(R(PlatWindow, RT_HWND));
     }
     if (RB(RT_SHOWN)) {
         scene_show(RB(RT_NO_FADE) ? 1 : 100);
@@ -490,7 +490,7 @@ void __cdecl scene_exit(void)
         handler_record_run((const uint8_t *)(uintptr_t)(rec));
     }
     if (!RB(RT_DIRECTDRAW))
-        paint_black(R(HDC, RT_DC));
+        paint_black(R(PlatWindow, RT_HWND));
     else
         SpritePaintDirectDrawSurfacesBlack(HSL, RU(0x3de3), RU(0x3e0f));
     plugins_notify_20(3, 0);

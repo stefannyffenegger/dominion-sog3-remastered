@@ -4,11 +4,12 @@
 
 #include <stdint.h>
 #include <windows.h>
+#include "platform.h"
 
 void __stdcall SpriteExitLibrary(uint8_t *hsl);
 uint32_t __stdcall hsl_free(uint8_t *hsl);
 uint8_t *__cdecl hsl_alloc(void);
-uint8_t *__stdcall SpriteInitLibrary(HWND hwnd, HDC dc, int depth);
+uint8_t *__stdcall SpriteInitLibrary(PlatWindow hwnd, void *dc, int depth);
 void __stdcall SpriteResetLibrary(uint8_t *hsl);
 void __stdcall set_screen_mode(uint8_t *hsl, uint32_t mode, uint32_t top_down, uint32_t v9f0, int a, int b, int c);
 void __stdcall screen_size_from_desktop(uint8_t *hsl);

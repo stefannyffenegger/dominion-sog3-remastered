@@ -89,7 +89,6 @@
 #define REDRAW_ALL 0x80000000u
 
 typedef void(__stdcall *DrawProc)(uint8_t *, uint8_t *, uint32_t, RECT *);
-typedef void(__stdcall *PaintHook)(uint32_t, HDC, RECT *, uint32_t);
 
 /* blitters, still original: dst, src, w, h, dst x, y, src x, y, flip, ... */
 
@@ -370,11 +369,6 @@ void __stdcall draw_parts(const RECT *r, uint8_t *s, int panel)
     }
 }
 
-static void paint_hook(uint32_t stage)
-{
-    if (H(PaintHook, HSL_PAINT_HOOK) && !H(uint32_t, HSL_DIRECTDRAW))
-        H(PaintHook, HSL_PAINT_HOOK)(H(uint32_t, HSL_PAINT_HOOK_ARG), H(HDC, HSL_DC), &g_draw_rect, stage);
-}
 
 /* Redraws rectangle r: background (when level is REDRAW_ALL), sprites, then the window.
  * Returns 0 when the screen bitmap could not grow. */
@@ -388,14 +382,12 @@ int __stdcall draw_view_sprites(const void *r, uint32_t level)
     uint32_t w = g_draw_rect.right - g_draw_rect.left, h = g_draw_rect.bottom - g_draw_rect.top;
     if (!H(uint32_t, HSL_DIRECTDRAW) && !H(uint32_t, HSL_RESIZED) && !screen_dib_fit(w, h))
         return 0;
-    paint_hook(0);
     if (level == REDRAW_ALL)
         draw_background(w, h);
     if (H(uint32_t, HSL_DIRECTDRAW) && H(uint32_t, HSL_IFACE_ON) && level)
         tiles_draw(&H(RECT, HSL_VIEW2), H(uint32_t, HSL_SCREEN_DIB), 0);
     const RECT *area = (H(uint32_t, HSL_IFACE_ON) && H(uint32_t, HSL_DIRECTDRAW)) ? &H(RECT, HSL_VIEW2) : &g_draw_rect;
     uint8_t *rest = draw_sprites(area, 0, 1, NULL);
-    paint_hook(1);
     if (!H(uint32_t, HSL_B5C) && !level)
         return 1;
     if (H(uint32_t, HSL_IFACE_ON) && intersect_rect(&t, &g_draw_rect, &H(RECT, HSL_VIEW2)) &&
@@ -417,7 +409,6 @@ int __stdcall draw_view_sprites(const void *r, uint32_t level)
             winfree(shot);
     }
     screen_blit(H(uint8_t *, HSL_SCREEN_DIB));
-    paint_hook(2);
     return 1;
 }
 
@@ -460,33 +451,16 @@ void __stdcall draw_background(uint32_t w, uint32_t h)
     }
 }
 
-/* Copies the screen bitmap's g_draw_rect to the window, or ends the DirectDraw frame */
+/* Ends the DirectDraw frame. (In the windowed mode, dropped in step 3b, it copied the
+ * screen bitmap's g_draw_rect to the window, stretched when zoomed.) */
 void __stdcall screen_blit(uint8_t *bm)
 {
+    (void)bm;
     if (H(uint32_t, HSL_DIRECTDRAW)) {
         if (!H(uint32_t, HSL_IFACE_ON))
             back_unlock();
         else
             back_unlock_rect((int32_t *)&g_draw_rect);
-        return;
-    }
-    BITMAPINFO *bmi = (BITMAPINFO *)(g_hsl + HSL_BMI);
-    int bw = S(int32_t, bm, 4), bh = S(int32_t, bm, 0xc);
-    bmi->bmiHeader.biWidth = S(int32_t, bm, 8);
-    bmi->bmiHeader.biHeight = H(uint32_t, HSL_TOP_DOWN) ? -bh : bh;
-    RECT *g = &g_draw_rect;
-    if (H(uint32_t, HSL_ZOOMED) || H(uint32_t, HSL_STRETCH)) {
-        int z = H(int32_t, HSL_ZOOM);
-        StretchDIBits(H(HDC, HSL_DC), z * g->left - H(int32_t, HSL_ZOOM_W), z * g->top - H(int32_t, HSL_ZOOM_H), bw * z,
-                      z * bh, 0, 0, bw, bh, S(void *, bm, 0x20), bmi, H(uint32_t, HSL_DIB_INDICES), SRCCOPY);
-    } else if (!H(uint32_t, HSL_RESIZED)) {
-        SetDIBitsToDevice(H(HDC, HSL_DC), g->left, g->top, bw, bh, 0, 0, 0, bh, S(void *, bm, 0x20), bmi,
-                          H(uint32_t, HSL_DIB_INDICES));
-    } else {
-        int gh = g->bottom - g->top;
-        SetDIBitsToDevice(H(HDC, HSL_DC), g->left, g->top, g->right - g->left, gh, g->left - H(int32_t, HSL_VIEW),
-                          (bh - gh) - (g->top - H(int32_t, HSL_VIEW + 4)), 0, bh, S(void *, bm, 0x20), bmi,
-                          H(uint32_t, HSL_DIB_INDICES));
     }
 }
 

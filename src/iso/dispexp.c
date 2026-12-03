@@ -76,12 +76,16 @@ int32_t __stdcall IsoSetDisplayModeC(uint8_t *iso, int32_t w, int32_t h, uint32_
     (void)unused;
     g_iso = iso;
     view_size(w, h, ox, oy);
+    int32_t change = set || flags;
+    if (!flags)
+        flags = 1; /* a windowed mode (Dominion.ini DirectDraw=0) is full screen: the windowed mode
+                    * was dropped in step 3b */
     I(int32_t, 0xd79f) = flags;
     I(uint32_t, 0x128) = I(uint32_t, 0xd79f);
     I(int32_t, 0xd70e) = w;
     I(int32_t, 0xd722) = h;
     iso_debug_print();
-    if (!set && !flags)
+    if (!change)
         return 1;
     return RtSetDisplayMode(I(void *, ISO_APP), (uint32_t)w, (uint32_t)h, bpp, (uint32_t)flags, 0, 0, I(int32_t, 0xd79f));
 }

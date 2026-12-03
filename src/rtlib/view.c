@@ -140,34 +140,18 @@ void __stdcall SpriteSetScrollPos(uint8_t *hsl, int x, int y)
     SpritePaintRect(hsl, &H(RECT, HSL_VIEW2), 0);
 }
 
-/* Scrolls by dx, dy; with blit, moves the window contents and repaints only the edges */
+/* Scrolls by dx, dy. (In the windowed mode, dropped in step 3b, it then moved the window's
+ * contents with GDI, by blit, and repainted the uncovered edges; DirectDraw redraws each
+ * frame.) */
 void __stdcall SpriteScroll(uint8_t *hsl, int dx, int dy, int blit)
 {
-    RECT r, uncovered;
+    RECT r;
+    (void)blit;
     g_hsl = hsl;
     int32_t d[2] = {dx, dy};
     if (!sprite_scroll_box((int32_t *)&r, d))
         return;
     scroll_by(d);
-    /* (the original moves the sprites after ScrollDC; nothing in between uses them) */
-    if (H(uint32_t, HSL_DIRECTDRAW))
-        return;
-    if (blit) {
-        r.bottom++;
-        ScrollDC(H(HDC, HSL_DC), d[0], d[1], &r, &r, NULL, &uncovered);
-    }
-    if (H(uint32_t, HSL_TILES))
-        tiles_scroll(H(uint8_t *, HSL_TILES), d[0], d[1], (int32_t *)&r);
-    if (!blit) {
-        SpritePaintRect(hsl, &H(RECT, HSL_VIEW2), 0);
-    } else if (!H(uint32_t, HSL_TILES)) {
-        SpritePaintRect(hsl, &uncovered, 0);
-    } else {
-        if (d[0])
-            scroll_paint_x(r.left, r.top, r.right, r.bottom, d[0]);
-        if (d[1])
-            scroll_paint_y(r.left, r.top, r.right, r.bottom, d[1]);
-    }
 }
 
 /* Repaints the column uncovered by scrolling dx */
@@ -376,15 +360,16 @@ int __stdcall SpriteSetZoom(uint8_t *hsl, int zoom, int w, int h)
 
 /* ---- painting ---- */
 
-/* Redraws s, or everything (the background too), optionally into another DC */
-void __stdcall SpritePaint(uint8_t *hsl, uint8_t *s, HDC dc)
+/* Redraws s, or everything (the background too); dc was a device context to draw into in
+ * the windowed mode (dropped in step 3b) */
+void __stdcall SpritePaint(uint8_t *hsl, uint8_t *s, void *dc)
 {
     g_hsl = hsl;
-    HDC old = H(HDC, HSL_DC);
+    void *old = H(void *, HSL_DC);
     if (dc)
-        H(HDC, HSL_DC) = dc;
+        H(void *, HSL_DC) = dc;
     if (H(uint32_t, HSL_DIRECTDRAW))
-        H(HDC, HSL_DC) = NULL;
+        H(void *, HSL_DC) = NULL;
     if (s) {
         sprite_reposition(s);
     } else if (!draw_view_sprites(&H(RECT, HSL_SCREEN_RECT), REDRAW_ALL)) {
@@ -397,7 +382,7 @@ void __stdcall SpritePaint(uint8_t *hsl, uint8_t *s, HDC dc)
             FOR_SPRITES(p) { sprite_reposition(p); }
         }
     }
-    H(HDC, HSL_DC) = old;
+    H(void *, HSL_DC) = old;
 }
 
 /* screen: r is in window coordinates */
@@ -656,67 +641,44 @@ int __stdcall screen_dib_create(int w, int h)
     return 1;
 }
 
-/* A GDI DIB section for the screen bitmap's pixels */
+/* The screen bitmap's pixels before the first display mode (later they are the locked back
+ * buffer). The original made them a GDI DIB section, which the windowed mode drew to the
+ * window from; since step 3b they are plain zeroed memory, 8 bits per pixel as the screen
+ * bitmap always is, kept at HSL_DIB_DC. */
 int __cdecl dib_section_create(void)
 {
-    uint8_t buf[0x428];
-    BITMAPINFO *bi = (BITMAPINFO *)buf;
+    int32_t w = 640, h = 480;
     dib_section_delete();
-    memcpy(buf, &H(uint8_t, HSL_BITMAPINFO), 0x28);
-    if (!H(uint8_t *, HSL_SCREEN_DIB)) {
-        bi->bmiHeader.biWidth = 640;
-        bi->bmiHeader.biHeight = 480;
-    } else {
-        bi->bmiHeader.biWidth = S(int32_t, H(uint8_t *, HSL_SCREEN_DIB), 8);
-        bi->bmiHeader.biHeight = S(int32_t, H(uint8_t *, HSL_SCREEN_DIB), 0xc);
+    if (H(uint8_t *, HSL_SCREEN_DIB)) {
+        w = S(int32_t, H(uint8_t *, HSL_SCREEN_DIB), 8);
+        h = S(int32_t, H(uint8_t *, HSL_SCREEN_DIB), 0xc);
     }
-    for (int i = 0; i < 0x100; i++) {
-        bi->bmiColors[i].rgbRed = H(uint8_t, HSL_PALETTE + i * 4);
-        bi->bmiColors[i].rgbGreen = H(uint8_t, HSL_PALETTE + i * 4 + 1);
-        bi->bmiColors[i].rgbBlue = H(uint8_t, HSL_PALETTE + i * 4 + 2);
-        bi->bmiColors[i].rgbReserved = 0;
-    }
-    H(HDC, HSL_DIB_DC) = CreateCompatibleDC(NULL);
-    if (!H(HDC, HSL_DIB_DC))
+    uint32_t pitch = ((uint32_t)w + 3) & ~3u, rows = (uint32_t)(h < 0 ? -h : h);
+    void *bits = winmalloc(pitch * rows, 1);
+    if (!bits)
         return 0;
+    H(void *, HSL_DIB_DC) = bits;
     /* (the screen bitmap must exist here: the original writes its pixel pointer) */
-    H(HBITMAP, HSL_DIB_BITMAP) = CreateDIBSection(H(HDC, HSL_DIB_DC), bi, DIB_RGB_COLORS,
-                                                  (void **)(H(uint8_t *, HSL_SCREEN_DIB) + 0x20), NULL, 0);
-    if (!H(HBITMAP, HSL_DIB_BITMAP))
-        return dib_section_delete();
-    H(HGDIOBJ, HSL_DIB_BITMAP) = SelectObject(H(HDC, HSL_DIB_DC), H(HGDIOBJ, HSL_DIB_BITMAP));
-    SetStretchBltMode(H(HDC, HSL_DIB_DC), HALFTONE);
+    S(void *, H(uint8_t *, HSL_SCREEN_DIB), 0x20) = bits;
     return 1;
 }
 
-/* original: deletes the bitmap that was selected before (the section itself stays), and
- * the DC with DeleteObject */
+/* (the original deleted the DC and the bitmap selected into it before, and left the section
+ * itself) */
 int __cdecl dib_section_delete(void)
 {
-    if (H(HGDIOBJ, HSL_DIB_BITMAP)) {
-        SelectObject(H(HDC, HSL_DIB_DC), H(HGDIOBJ, HSL_DIB_BITMAP));
-        DeleteObject(H(HGDIOBJ, HSL_DIB_BITMAP));
-        H(HGDIOBJ, HSL_DIB_BITMAP) = NULL;
+    if (H(void *, HSL_DIB_DC)) {
+        winfree(H(void *, HSL_DIB_DC));
+        H(void *, HSL_DIB_DC) = NULL;
     }
-    if (H(HDC, HSL_DIB_DC)) {
-        DeleteObject(H(HDC, HSL_DIB_DC));
-        H(HDC, HSL_DIB_DC) = NULL;
-    }
+    H(void *, HSL_DIB_BITMAP) = NULL;
     return 0;
 }
 
+/* gave the DIB section the palette's colours: 0 without one, else the 256 colours set */
 UINT __cdecl dib_section_colors(void)
 {
-    RGBQUAD q[256];
-    if (!H(HDC, HSL_DIB_DC))
-        return 0;
-    for (int i = 0; i < 0x100; i++) {
-        q[i].rgbRed = H(uint8_t, HSL_PALETTE + i * 4);
-        q[i].rgbGreen = H(uint8_t, HSL_PALETTE + i * 4 + 1);
-        q[i].rgbBlue = H(uint8_t, HSL_PALETTE + i * 4 + 2);
-        q[i].rgbReserved = 0;
-    }
-    return SetDIBColorTable(H(HDC, HSL_DIB_DC), 0, 0x100, q);
+    return H(void *, HSL_DIB_DC) ? 0x100 : 0;
 }
 
 uint32_t __stdcall view_false4(uint32_t a, uint32_t b, uint32_t c, uint32_t d)

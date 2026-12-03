@@ -128,12 +128,12 @@
 void __stdcall SpriteExitLibrary(uint8_t *hsl)
 {
     g_hsl = hsl;
-    if (H(HDC, HSL_DC)) {
-        GetDeviceCaps(H(HDC, HSL_DC), NUMCOLORS);
-        if (H(HDC, HSL_DC))
+    if (H(void *, HSL_DC)) {
+        plat_screen_caps(PLAT_CAPS_COLORS);
+        if (H(void *, HSL_DC))
             palette_false();
-        SetSystemPaletteUse(H(HDC, HSL_DC), SYSPAL_NOSTATIC);
-        SetSystemPaletteUse(H(HDC, HSL_DC), SYSPAL_STATIC);
+        plat_system_palette_static(0);
+        plat_system_palette_static(1);
     }
     if (H(uint32_t, HSL_DIB_SECTION))
         dib_section_delete();
@@ -143,8 +143,8 @@ void __stdcall SpriteExitLibrary(uint8_t *hsl)
         H(void *, HSL_IFACE_DIB) = winfree(H(void *, HSL_IFACE_DIB));
     palette_delete();
     palette_release();
-    if (H(HDC, HSL_DC))
-        SetViewportOrgEx(H(HDC, HSL_DC), 0, 0, NULL);
+    if (H(void *, HSL_DC))
+        plat_window_set_origin(H(PlatWindow, HSL_HWND), 0, 0);
     hsl_free(hsl);
 }
 
@@ -168,8 +168,9 @@ uint8_t *__cdecl hsl_alloc(void)
     return g_static_hsl;
 }
 
-/* Creates the engine state for window hwnd drawing on dc with depth bits per pixel */
-uint8_t *__stdcall SpriteInitLibrary(HWND hwnd, HDC dc, int depth)
+/* Creates the engine state for window hwnd with depth bits per pixel; dc was the window's
+ * DC, and since step 3b only has to be set (it is the window too) */
+uint8_t *__stdcall SpriteInitLibrary(PlatWindow hwnd, void *dc, int depth)
 {
     char buf[128];
     if (!dc)
@@ -178,31 +179,28 @@ uint8_t *__stdcall SpriteInitLibrary(HWND hwnd, HDC dc, int depth)
     if (!hsl)
         return NULL;
     g_hsl = hsl;
-    int n = GetDeviceCaps(dc, NUMCOLORS);
+    int n = plat_screen_caps(PLAT_CAPS_COLORS);
     if (n == -1) {
         /* original: both halves get the first 10 colors of the default palette */
-        HGDIOBJ pal = GetStockObject(DEFAULT_PALETTE);
-        GetPaletteEntries(pal, 0, 10, (PALETTEENTRY *)(g_hsl + HSL_SYSPAL_LOW));
-        GetPaletteEntries(pal, 0, 10, (PALETTEENTRY *)(g_hsl + HSL_SYSPAL_HIGH));
+        plat_default_palette(0, 10, (PlatColor *)(g_hsl + HSL_SYSPAL_LOW));
+        plat_default_palette(0, 10, (PlatColor *)(g_hsl + HSL_SYSPAL_HIGH));
     } else if (n <= 0x100) {
-        SetSystemPaletteUse(dc, SYSPAL_NOSTATIC);
-        GetLastError();
-        SetSystemPaletteUse(dc, SYSPAL_STATIC);
+        plat_system_palette_static(0);
+        plat_system_palette_static(1);
         wsprintfA(buf, "SpriteInitLibrary()  iSysColors = %d\n", n);
         OutputDebugStringA(buf);
-        GetSystemPaletteEntries(dc, 0, 0x100, (PALETTEENTRY *)(g_hsl + HSL_SYSPAL_LOW));
+        plat_system_palette(0, 0x100, (PlatColor *)(g_hsl + HSL_SYSPAL_LOW));
     }
-    H(HPALETTE, HSL_HPALETTE) = NULL;
+    H(PlatWinPalette, HSL_HPALETTE) = NULL;
     H(uint32_t, HSL_DIB_SECTION) = 1;
     H(uint32_t, HSL_RESIZED) = 1;
     H(uint32_t, HSL_TOP_DOWN) = 1;
-    H(HWND, HSL_HWND) = hwnd;
-    H(HDC, HSL_DC) = dc;
+    H(PlatWindow, HSL_HWND) = hwnd;
+    H(void *, HSL_DC) = dc;
     H(int32_t, HSL_DEPTH) = depth;
     /* Phase 1a palette fix built in: always a palette device. The original took
      * GetDeviceCaps(RASTERCAPS) & RC_PALETTE; on true-color desktops that leaves the 8-bit
      * screen without a palette (black). */
-    GetDeviceCaps(H(HDC, HSL_DC), RASTERCAPS);
     H(uint32_t, HSL_PALETTE_DEVICE) = RC_PALETTE;
     if (depth == 16 && H(uint32_t, HSL_PALETTE_DEVICE))
         return NULL; /* (the state stays allocated: original) */
@@ -211,12 +209,12 @@ uint8_t *__stdcall SpriteInitLibrary(HWND hwnd, HDC dc, int depth)
     H(uint16_t, HSL_BITMAPINFO + 0xe) = (uint16_t)depth;
     H(uint32_t, HSL_BITMAPINFO + 0x10) = 0;
     H(uint32_t, HSL_ZOOM) = 1;
-    int w = GetSystemMetrics(SM_CXSCREEN), h = GetSystemMetrics(SM_CYSCREEN);
+    int w = plat_screen_width(), h = plat_screen_height();
     H(int32_t, HSL_WIDTH) = w;
     H(int32_t, HSL_HEIGHT) = h;
     H(int32_t, HSL_DESKTOP_W) = w;
     H(int32_t, HSL_DESKTOP_H) = h;
-    H(int32_t, HSL_BITS) = GetDeviceCaps(dc, BITSPIXEL);
+    H(int32_t, HSL_BITS) = plat_screen_caps(PLAT_CAPS_DEPTH);
     H(int32_t, HSL_DESKTOP_BITS) = H(int32_t, HSL_BITS);
     RECT *v = &H(RECT, HSL_VIEW);
     v->left = -((w - 1) / 2);
@@ -225,7 +223,7 @@ uint8_t *__stdcall SpriteInitLibrary(HWND hwnd, HDC dc, int depth)
     v->bottom = v->top + h;
     H(RECT, HSL_VIEW2) = *v;
     H(RECT, HSL_SCROLL_LIMITS) = *v;
-    SetViewportOrgEx(H(HDC, HSL_DC), (uint32_t)w >> 1, (uint32_t)h >> 1, NULL);
+    plat_window_set_origin(hwnd, (int32_t)((uint32_t)w >> 1), (int32_t)((uint32_t)h >> 1));
     if (!screen_dib_create(w, h))
         return (uint8_t *)(uintptr_t)hsl_free(hsl);
     SpriteSetBackground(hsl, NULL, NULL);
@@ -293,15 +291,15 @@ void __stdcall set_screen_mode(uint8_t *hsl, uint32_t mode, uint32_t top_down, u
 void __stdcall screen_size_from_desktop(uint8_t *hsl)
 {
     g_hsl = hsl;
-    H(int32_t, HSL_WIDTH) = GetSystemMetrics(SM_CXSCREEN);
-    H(int32_t, HSL_HEIGHT) = GetSystemMetrics(SM_CYSCREEN);
+    H(int32_t, HSL_WIDTH) = plat_screen_width();
+    H(int32_t, HSL_HEIGHT) = plat_screen_height();
     RECT *v = &H(RECT, HSL_VIEW);
     v->left = -((H(int32_t, HSL_WIDTH) - 1) / 2);
     v->top = -((H(int32_t, HSL_HEIGHT) - 1) / 2);
     v->right = v->left + H(int32_t, HSL_WIDTH);
     v->bottom = v->top + H(int32_t, HSL_HEIGHT);
-    SetViewportOrgEx(H(HDC, HSL_DC), H(uint32_t, HSL_WIDTH) >> 1, H(uint32_t, HSL_HEIGHT) >> 1, NULL);
-    GetDeviceCaps(H(HDC, HSL_DC), RASTERCAPS);
+    plat_window_set_origin(H(PlatWindow, HSL_HWND), (int32_t)(H(uint32_t, HSL_WIDTH) >> 1),
+                           (int32_t)(H(uint32_t, HSL_HEIGHT) >> 1));
     H(uint32_t, HSL_PALETTE_DEVICE) = 1; /* Phase 1a palette fix built in (see SpriteInitLibrary) */
     SpriteSetBackground(hsl, (uint8_t *)-1, NULL);
 }
@@ -636,21 +634,15 @@ int __stdcall sprite_redraw_both(uint8_t *s)
     return draw_view_sprites(&r, REDRAW_ALL);
 }
 
-/* Redraws where s was drawn without s; clip: not over its new bounds (GDI) */
+/* Redraws where s was drawn without s; clip kept the redraw off its new bounds in the
+ * windowed mode, dropped in step 3b */
 void __stdcall sprite_erase(uint8_t *s, int clip)
 {
-    int saved = 0;
-    if (clip && !H(uint32_t, 0x954)) {
-        saved = SaveDC(H(HDC, HSL_DC));
-        ExcludeClipRect(H(HDC, HSL_DC), S(int32_t, s, SP_RECT), S(int32_t, s, SP_RECT + 4), S(int32_t, s, SP_RECT + 8),
-                        S(int32_t, s, SP_RECT + 12));
-    }
+    (void)clip;
     uint32_t visible = S(uint32_t, s, SP_VISIBLE);
     S(uint32_t, s, SP_VISIBLE) = 0;
     draw_view_sprites(s + SP_OLD_RECT, REDRAW_ALL);
     S(uint32_t, s, SP_VISIBLE) = visible;
-    if (saved)
-        RestoreDC(H(HDC, HSL_DC), saved);
 }
 
 /* Moves s to x, y (or by x, y when relative); redraw: update the screen now */

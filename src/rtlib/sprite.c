@@ -764,10 +764,10 @@ uint32_t __stdcall SpriteIsScrollable(uint8_t *s) { return S(uint32_t, s, SP_SCR
 uint32_t __stdcall SpriteIsVisible(uint8_t *s) { return S(uint32_t, s, SP_VISIBLE); }
 int __stdcall SpriteIsValid(uint8_t *s) { return sprite_check(s) >= 0; }
 
-HDC __stdcall SpriteGetDC(uint8_t *hsl)
+void *__stdcall SpriteGetDC(uint8_t *hsl)
 {
     g_hsl = hsl;
-    return H(HDC, HSL_DC);
+    return H(void *, HSL_DC);
 }
 
 uint32_t __stdcall SpriteGetNumSprites(uint8_t *hsl)
@@ -1286,10 +1286,10 @@ void __stdcall SpriteScreenShake(uint8_t *hsl, int dx, int dy)
     r.left = view[0], r.top = view[1], r.right = view[2], r.bottom = view[3];
     if (mx < 0 || my < 0)
         InflateRect(&r, mx / 2, my / 2);
-    ScrollDC(H(HDC, HSL_DC), dx, dy, &r, &r, NULL, NULL);
-    ScrollDC(H(HDC, HSL_DC), dx * -2, dy * -2, &r, &r, NULL, NULL);
-    ScrollDC(H(HDC, HSL_DC), dx, dy, &r, &r, NULL, NULL);
-    ValidateRect(H(HWND, HSL_HWND), NULL);
+    plat_window_scroll(H(PlatWindow, HSL_HWND), dx, dy, (PlatRect *)&r);
+    plat_window_scroll(H(PlatWindow, HSL_HWND), dx * -2, dy * -2, (PlatRect *)&r);
+    plat_window_scroll(H(PlatWindow, HSL_HWND), dx, dy, (PlatRect *)&r);
+    plat_window_validate(H(PlatWindow, HSL_HWND));
     if (dx < 0)
         dx = -dx;
     if (dy < 0)

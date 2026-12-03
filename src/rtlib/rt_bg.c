@@ -65,11 +65,11 @@ uint8_t *__stdcall bg_bitmap(uint32_t id)
 /* 0x10001498: repaints the window; with a composed sprite, without drawing over it */
 void __stdcall bg_repaint(RECT *r)
 {
-    HWND wnd = R(HWND, RT_HWND);
+    PlatWindow wnd = R(PlatWindow, RT_HWND);
     if (!R(uint32_t, RT_COMPOSE_SPRITE) || !R(uint8_t, RT_COMPOSE)) {
         if (R(uint8_t, RT_PALETTE_DEVICE) || !R(uint8_t, RT_COMPOSE)) {
-            InvalidateRect(wnd, NULL, 1);
-            plat_msg_send((PlatWindow)wnd, PLAT_WM_PAINT, 0, 0);
+            plat_window_invalidate(wnd);
+            plat_msg_send(wnd, PLAT_WM_PAINT, 0, 0);
         }
         return;
     }
@@ -77,14 +77,14 @@ void __stdcall bg_repaint(RECT *r)
     SpriteGetInfo(R(uint8_t *, RT_COMPOSE_SPRITE), info);
     RECT *box = (RECT *)&info[15];
     if (!info[10] || !IntersectRect(box, box, r)) {
-        InvalidateRect(wnd, NULL, 1);
-        plat_msg_send((PlatWindow)wnd, PLAT_WM_PAINT, 0, 0);
+        plat_window_invalidate(wnd);
+        plat_msg_send(wnd, PLAT_WM_PAINT, 0, 0);
         return;
     }
-    ExcludeClipRect(R(HDC, RT_DC), box->left, box->top, box->right, box->bottom);
-    InvalidateRect(wnd, NULL, 1);
-    plat_msg_send((PlatWindow)wnd, PLAT_WM_PAINT, 0, 0);
-    SelectClipRgn(R(HDC, RT_DC), NULL);
+    /* (the original kept the paint off the box with a clip region on the window's DC, which
+     * only GDI painting in the windowed mode heeded) */
+    plat_window_invalidate(wnd);
+    plat_msg_send(wnd, PLAT_WM_PAINT, 0, 0);
     SpritePaint(HSL, R(uint8_t *, RT_COMPOSE_SPRITE), 0);
 }
 
@@ -443,7 +443,7 @@ HBITMAP __stdcall screen_grab_bitmap(int32_t *r)
 /* 0x10002488: a GDI palette with the engine's colors */
 HPALETTE __cdecl palette_copy(void)
 {
-    int n = R(uint8_t, RT_PALETTE_DEVICE) ? GetDeviceCaps(R(HDC, RT_DC), SIZEPALETTE) : 0x100;
+    int n = R(uint8_t, RT_PALETTE_DEVICE) ? plat_screen_caps(PLAT_CAPS_PALETTE_SIZE) : 0x100;
     LOGPALETTE *lp = winmalloc(n * 4 + 8, 1);
     if (!lp)
         return NULL;
@@ -477,7 +477,10 @@ BITMAPINFO *__stdcall bitmap_to_dib(HBITMAP bm, uint32_t unused)
         return NULL;
     bi->bmiHeader = h;
     uint8_t *bits = (uint8_t *)bi + bmi_colors_size((const uint8_t *)bi) + (uint16_t)bi->bmiHeader.biSize;
-    if (!GetDIBits(R(HDC, RT_DC), bm, 0, h.biHeight & 0xffff, bits, bi, DIB_RGB_COLORS))
+    HDC dc = GetDC(R(HWND, RT_HWND)); /* (the window's own DC; subsystem 9) */
+    int got = GetDIBits(dc, bm, 0, h.biHeight & 0xffff, bits, bi, DIB_RGB_COLORS);
+    ReleaseDC(R(HWND, RT_HWND), dc);
+    if (!got)
         return winfree(bi);
     return bi;
 }

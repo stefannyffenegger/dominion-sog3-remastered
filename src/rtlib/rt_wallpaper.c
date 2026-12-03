@@ -52,12 +52,17 @@ void __stdcall capture_name(char *out, char *name, U unused, U n)
     MakeFullPath(out, dir, file);
 }
 
+/* the window's own DC (its class has CS_OWNDC, so it is always the same one and keeps what
+ * is selected into it); the engine no longer keeps it, and the wallpaper moves in
+ * subsystem 9 */
+#define WALL_DC GetDC(R(HWND, RT_HWND))
+
 /* 0x10027a91: draws the band (XOR) */
 void __stdcall band_draw(const RECT *r)
 {
     RECT b = *r;
     OffsetRect(&b, -R(int, 0x36c7), -R(int, 0x36cb));
-    Rectangle(R(HDC, RT_DC), b.left, b.top, b.right, b.bottom);
+    Rectangle(WALL_DC, b.left, b.top, b.right, b.bottom);
 }
 
 /* 0x1002799a: starts a rubber band at (x, y); the game stops meanwhile */
@@ -65,11 +70,11 @@ void __stdcall band_start(int x, int y)
 {
     RB(RT_TRACKING_RECT) = 1;
     RB(RT_RUNNING) = 0;
-    g_band_rop = SetROP2(R(HDC, RT_DC), R2_XORPEN);
+    g_band_rop = SetROP2(WALL_DC, R2_XORPEN);
     g_band_pen = CreatePen(PS_SOLID, 0, 0xffff);
     if (g_band_pen)
-        g_band_old_pen = SelectObject(R(HDC, RT_DC), g_band_pen);
-    g_band_old_brush = SelectObject(R(HDC, RT_DC), GetStockObject(NULL_BRUSH));
+        g_band_old_pen = SelectObject(WALL_DC, g_band_pen);
+    g_band_old_brush = SelectObject(WALL_DC, GetStockObject(NULL_BRUSH));
     g_band_anchor_x = g_band_last_x = g_band->right = g_band->left = x;
     g_band_anchor_y = g_band_last_y = g_band->bottom = g_band->top = y;
     band_draw(g_band);
@@ -161,11 +166,11 @@ static void client_screen_rect(RECT *r)
 void __stdcall band_end(U cancel)
 {
     band_draw(g_band);
-    SetROP2(R(HDC, RT_DC), g_band_rop);
+    SetROP2(WALL_DC, g_band_rop);
     if (g_band_old_pen)
-        SelectObject(R(HDC, RT_DC), g_band_old_pen);
+        SelectObject(WALL_DC, g_band_old_pen);
     if (g_band_old_brush)
-        SelectObject(R(HDC, RT_DC), g_band_old_brush);
+        SelectObject(WALL_DC, g_band_old_brush);
     if (g_band_pen)
         DeleteObject(g_band_pen);
     RB(RT_TRACKING_RECT) = 0;
