@@ -33,7 +33,7 @@ typedef struct Music {
     volatile int32_t ended;
     PlatFile file;
     uint32_t data_left;
-    IDirectSoundBuffer *buf;
+    PlatSound buf;
     uint32_t buf_size, write_pos, last_play, block;
     uint64_t written_real, written_total, played;
 } Music;
@@ -56,13 +56,13 @@ static void apply_volume(void)
     if (!music.buf)
         return;
     int v = music.volume < 0 ? 0 : music.volume > 10000 ? 10000 : music.volume;
-    IDirectSoundBuffer_SetVolume(music.buf, db_table[v / 100]);
+    plat_sound_set_volume(music.buf, db_table[v / 100]);
 }
 
 /* ---- WAV files ---- */
 
 typedef struct WavInfo {
-    WAVEFORMATEX fmt;
+    PlatWaveFormat fmt;
     uint32_t data_size;
 } WavInfo;
 
@@ -97,9 +97,9 @@ static PlatFile track_open(int track, WavInfo *wi)
             have_fmt = 1;
             plat_file_seek(f, (size - 16 + 1) & ~1u, PLAT_SEEK_CUR);
         } else if (!memcmp(ck, "data", 4)) {
-            if (!have_fmt || wi->fmt.wFormatTag != WAVE_FORMAT_PCM || !wi->fmt.nBlockAlign)
+            if (!have_fmt || wi->fmt.tag != WAVE_FORMAT_PCM || !wi->fmt.align)
                 goto fail;
-            wi->data_size = size - size % wi->fmt.nBlockAlign;
+            wi->data_size = size - size % wi->fmt.align;
             return f;
         } else {
             plat_file_seek(f, (size + 1) & ~1u, PLAT_SEEK_CUR);
@@ -117,7 +117,7 @@ static uint32_t track_length_ms(int track)
     if (!f)
         return 0;
     plat_file_close(f);
-    return (uint32_t)((uint64_t)wi.data_size * 1000 / wi.fmt.nAvgBytesPerSec);
+    return (uint32_t)((uint64_t)wi.data_size * 1000 / wi.fmt.bytes_per_sec);
 }
 
 /* ---- streaming (lock held) ---- */
@@ -125,8 +125,8 @@ static uint32_t track_length_ms(int track)
 static void stream_close(void)
 {
     if (music.buf) {
-        IDirectSoundBuffer_Stop(music.buf);
-        IDirectSoundBuffer_Release(music.buf);
+        plat_sound_stop(music.buf);
+        plat_sound_release(music.buf);
         music.buf = NULL;
     }
     if (music.file) {
@@ -141,8 +141,8 @@ static void stream_close(void)
 static void stream_write(uint32_t n)
 {
     void *p[2];
-    DWORD len[2];
-    if (IDirectSoundBuffer_Lock(music.buf, music.write_pos, n, &p[0], &len[0], &p[1], &len[1], 0) != DS_OK)
+    uint32_t len[2];
+    if (!plat_sound_lock(music.buf, music.write_pos, n, &p[0], &len[0], &p[1], &len[1]))
         return;
     for (int i = 0; i < 2; i++) {
         if (!p[i])
@@ -156,7 +156,7 @@ static void stream_write(uint32_t n)
         if (got < len[i])
             memset((uint8_t *)p[i] + got, 0, len[i] - got);
     }
-    IDirectSoundBuffer_Unlock(music.buf, p[0], len[0], p[1], len[1]);
+    plat_sound_unlock(music.buf, p[0], len[0], p[1], len[1]);
     music.write_pos = (music.write_pos + n) % music.buf_size;
     music.written_total += n;
 }
@@ -165,13 +165,13 @@ static void stream_pump(void)
 {
     if (!music.buf || music.paused || music.ended)
         return;
-    DWORD play, write;
-    if (IDirectSoundBuffer_GetCurrentPosition(music.buf, &play, &write) != DS_OK)
+    uint32_t play;
+    if (!plat_sound_position(music.buf, &play))
         return;
     music.played += (play + music.buf_size - music.last_play) % music.buf_size;
     music.last_play = play;
     if (music.played >= music.written_real && music.data_left == 0) {
-        IDirectSoundBuffer_Stop(music.buf);
+        plat_sound_stop(music.buf);
         plat_atomic_xchg(&music.ended, 1);
         return;
     }
@@ -192,15 +192,10 @@ static int stream_open(int track)
         plat_file_close(f);
         return 0;
     }
-    DSBUFFERDESC desc = {0};
-    desc.dwSize = sizeof desc;
-    desc.dwFlags = DSBCAPS_GETCURRENTPOSITION2 | DSBCAPS_GLOBALFOCUS | DSBCAPS_CTRLVOLUME;
-    music.block = wi.fmt.nBlockAlign;
-    music.buf_size = wi.fmt.nAvgBytesPerSec; /* 1 second */
+    music.block = wi.fmt.align;
+    music.buf_size = wi.fmt.bytes_per_sec; /* 1 second */
     music.buf_size -= music.buf_size % music.block;
-    desc.dwBufferBytes = music.buf_size;
-    desc.lpwfxFormat = &wi.fmt;
-    if (IDirectSound_CreateSoundBuffer(music.wp->ds, &desc, &music.buf, NULL) != DS_OK) {
+    if (!plat_sound_create(music.wp->ds, &wi.fmt, music.buf_size, PLAT_SOUND_GLOBAL | PLAT_SOUND_VOLUME, &music.buf)) {
         music.buf = NULL;
         plat_file_close(f);
         return 0;
@@ -214,7 +209,7 @@ static int stream_open(int track)
     music.track = track;
     apply_volume();
     stream_write(music.buf_size);
-    IDirectSoundBuffer_Play(music.buf, 0, 0, DSBPLAY_LOOPING);
+    plat_sound_play(music.buf, 1);
     return 1;
 }
 
@@ -362,9 +357,9 @@ void __cdecl DSPauseCDTrack(WavePlay *wp, int pause)
     if (music.track && music.buf && music.paused != (pause != 0)) {
         music.paused = pause != 0;
         if (music.paused)
-            IDirectSoundBuffer_Stop(music.buf);
+            plat_sound_stop(music.buf);
         else
-            IDirectSoundBuffer_Play(music.buf, 0, 0, DSBPLAY_LOOPING);
+            plat_sound_play(music.buf, 1);
     }
     plat_mutex_unlock(&music.lock);
 }

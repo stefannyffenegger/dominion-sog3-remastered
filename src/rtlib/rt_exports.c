@@ -159,11 +159,11 @@ U __cdecl RtGetVars(uint8_t *rt, int first, int n, void *out)
 }
 
 U __cdecl RtGetVariableString(uint8_t *rt, U id) { SET(rt); return (U)(uintptr_t)string_var(id); }
-/* (the one export that doesn't set the state block) */
+/* the engine's wave device: never open (its sound system was dropped in step 3b) */
 U __cdecl RtGetWaveDeviceFormat(uint8_t *rt, U out)
 {
-    (void)rt;
-    return wave_device_format(R(uint8_t *, RT_AUDIO), (uint32_t *)(uintptr_t)out);
+    (void)rt, (void)out;
+    return 0;
 }
 U __cdecl RtGetWindow(uint8_t *rt) { SET(rt); return RU(RT_HWND); }
 U __cdecl RtGetWindowBox(uint8_t *rt) { SET(rt); return RB(RT_BKG_SCROLLS); }

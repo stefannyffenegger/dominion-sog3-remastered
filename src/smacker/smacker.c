@@ -1,8 +1,8 @@
 /* Smacker.r32 replacement: plays the cutscenes.
  *
  * The original wrapped RAD's SMACKW32.DLL. This one uses our own decoder (smk.c),
- * draws into a DirectDraw primary surface and streams the sound through the game's
- * DirectSound object.
+ * draws into a DirectDraw-style primary surface and streams the sound through the game's
+ * audio device (WAVEPLAY's), both through the platform layer.
  *
  * How the game uses it (menu script, DOMINION.bin):
  *   SmackerCreateDirectDrawObjects(ctx, 0, 640, 480, 16)  switch to a 640x480x16 screen
@@ -22,10 +22,7 @@
  * windowed (non-DirectDraw) mode, which the game never uses. */
 #include <stdint.h>
 #include <string.h>
-#define COBJMACROS
 #include <windows.h>
-#include <dsound.h>
-#include <mmsystem.h>
 
 #include "rtlib32.h"
 #include "smk.h"
@@ -40,7 +37,7 @@ typedef struct Movie {
 } Movie;
 
 typedef struct AudioStream {
-    IDirectSoundBuffer *buf;
+    PlatSound buf;
     uint32_t size;        /* bytes */
     uint32_t write_pos;   /* next byte we write */
     uint32_t last_play;   /* play cursor at the previous update */
@@ -58,7 +55,7 @@ typedef struct Smacker {
     int setup_done;
     int use_ddraw;
     int use_sound;
-    IDirectSound *dsound;
+    PlatAudio dsound;
     int method;
 
     /* SmackerCreateDirectDrawObjects */
@@ -169,13 +166,13 @@ fail:
     return NULL;
 }
 
-/* ---- sound: a looping DirectSound buffer we keep filled ---- */
+/* ---- sound: a looping buffer we keep filled ---- */
 
 static void audio_stop(AudioStream *a)
 {
     if (a->buf) {
-        IDirectSoundBuffer_Stop(a->buf);
-        IDirectSoundBuffer_Release(a->buf);
+        plat_sound_stop(a->buf);
+        plat_sound_release(a->buf);
     }
     memset(a, 0, sizeof *a);
 }
@@ -186,30 +183,25 @@ static int audio_start(Smacker *sm, const SmkTrack *t)
     memset(a, 0, sizeof *a);
     if (!sm->use_sound || !sm->dsound || !t->present)
         return 0;
-    WAVEFORMATEX wf = {0};
-    wf.wFormatTag = WAVE_FORMAT_PCM;
-    wf.nChannels = (WORD)t->channels;
-    wf.nSamplesPerSec = t->rate;
-    wf.wBitsPerSample = (WORD)t->bits;
-    wf.nBlockAlign = (WORD)(t->channels * t->bits / 8);
-    wf.nAvgBytesPerSec = t->rate * wf.nBlockAlign;
-    a->size = wf.nAvgBytesPerSec * 2; /* 2 seconds */
-    a->size -= a->size % wf.nBlockAlign;
+    PlatWaveFormat wf = {0};
+    wf.tag = 1; /* PCM */
+    wf.channels = (uint16_t)t->channels;
+    wf.rate = t->rate;
+    wf.bits = (uint16_t)t->bits;
+    wf.align = (uint16_t)(t->channels * t->bits / 8);
+    wf.bytes_per_sec = t->rate * wf.align;
+    a->size = wf.bytes_per_sec * 2; /* 2 seconds */
+    a->size -= a->size % wf.align;
 
-    DSBUFFERDESC desc = {0};
-    desc.dwSize = sizeof desc;
-    desc.dwFlags = DSBCAPS_GETCURRENTPOSITION2 | DSBCAPS_GLOBALFOCUS;
-    desc.dwBufferBytes = a->size;
-    desc.lpwfxFormat = &wf;
-    if (IDirectSound_CreateSoundBuffer(sm->dsound, &desc, &a->buf, NULL) != DS_OK) {
+    if (!plat_sound_create(sm->dsound, &wf, a->size, PLAT_SOUND_GLOBAL, &a->buf)) {
         a->buf = NULL;
         return 0;
     }
     void *p1, *p2;
-    DWORD n1, n2;
-    if (IDirectSoundBuffer_Lock(a->buf, 0, a->size, &p1, &n1, &p2, &n2, 0) == DS_OK) {
+    uint32_t n1, n2;
+    if (plat_sound_lock(a->buf, 0, a->size, &p1, &n1, &p2, &n2)) {
         memset(p1, t->bits == 8 ? 0x80 : 0, n1);
-        IDirectSoundBuffer_Unlock(a->buf, p1, n1, p2, n2);
+        plat_sound_unlock(a->buf, p1, n1, p2, n2);
     }
     return 1;
 }
@@ -217,8 +209,8 @@ static int audio_start(Smacker *sm, const SmkTrack *t)
 static void audio_fill(AudioStream *a, uint32_t pos, const uint8_t *src, uint32_t n, int silence)
 {
     void *p1, *p2;
-    DWORD n1, n2;
-    if (IDirectSoundBuffer_Lock(a->buf, pos, n, &p1, &n1, &p2, &n2, 0) != DS_OK)
+    uint32_t n1, n2;
+    if (!plat_sound_lock(a->buf, pos, n, &p1, &n1, &p2, &n2))
         return;
     if (silence) {
         memset(p1, src[0], n1);
@@ -229,17 +221,17 @@ static void audio_fill(AudioStream *a, uint32_t pos, const uint8_t *src, uint32_
         if (p2)
             memcpy(p2, src + n1, n2);
     }
-    IDirectSoundBuffer_Unlock(a->buf, p1, n1, p2, n2);
+    plat_sound_unlock(a->buf, p1, n1, p2, n2);
 }
 
-/* Track how far DirectSound has played; blank what it played so an underrun is
+/* Track how far the buffer has played; blank what it played so an underrun is
  * silent instead of repeating old sound. */
 static void audio_update(AudioStream *a, uint8_t silence_byte)
 {
     if (!a->buf || !a->started)
         return;
-    DWORD play, write;
-    if (IDirectSoundBuffer_GetCurrentPosition(a->buf, &play, &write) != DS_OK)
+    uint32_t play;
+    if (!plat_sound_position(a->buf, &play))
         return;
     uint32_t delta = (play + a->size - a->last_play) % a->size;
     if (delta) {
@@ -266,8 +258,8 @@ static void audio_push(AudioStream *a, const uint8_t *pcm, uint32_t n)
     a->write_pos = (a->write_pos + n) % a->size;
     a->written += n;
     if (!a->started) {
-        IDirectSoundBuffer_SetCurrentPosition(a->buf, 0);
-        IDirectSoundBuffer_Play(a->buf, 0, 0, DSBPLAY_LOOPING);
+        plat_sound_set_position(a->buf, 0);
+        plat_sound_play(a->buf, 1);
         a->started = 1;
     }
 }
@@ -505,7 +497,7 @@ void __stdcall SmackerUpdateHook(Smacker *sm)
         if (!sm->paused_at) {
             sm->paused_at = now ? now : 1;
             if (sm->audio.buf)
-                IDirectSoundBuffer_Stop(sm->audio.buf);
+                plat_sound_stop(sm->audio.buf);
         }
         return;
     }
@@ -513,7 +505,7 @@ void __stdcall SmackerUpdateHook(Smacker *sm)
         sm->start_ms += now - sm->paused_at;
         sm->paused_at = 0;
         if (sm->audio.buf && sm->audio.started)
-            IDirectSoundBuffer_Play(sm->audio.buf, 0, 0, DSBPLAY_LOOPING);
+            plat_sound_play(sm->audio.buf, 1);
     }
     const Smk *v = sm->movie->smk;
     uint8_t silence = v->track[0].bits == 8 ? 0x80 : 0;
@@ -558,7 +550,7 @@ void __cdecl RtLibFree(Smacker *sm)
 }
 
 /* Returns the playback method in use, like the original. */
-int __cdecl SmackerSetupView(Smacker *sm, int use_ddraw, int use_sound, IDirectSound *dsound,
+int __cdecl SmackerSetupView(Smacker *sm, int use_ddraw, int use_sound, PlatAudio dsound,
                              int unused1, int unused2, int unused3, int flags)
 {
     (void)unused1, (void)unused2, (void)unused3, (void)flags;

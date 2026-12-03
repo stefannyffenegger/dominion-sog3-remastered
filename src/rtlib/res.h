@@ -130,13 +130,6 @@ typedef struct ResDib {
 } ResDib;
 #define DIB_RLE 0x80
 
-/* A reader the audio code can pull a MIDI or wave resource from */
-typedef struct ResStream {
-    PlatMmio file;
-    uint32_t pos;
-    uint32_t start;
-} ResStream;
-
 /* Exports (all stdcall but ResEnumResTypes) */
 ResFile *__stdcall ResOpenFile(LPSTR path, uint32_t flags);
 ResFile *__stdcall ResCreateFile(LPSTR path);
@@ -217,11 +210,6 @@ uint32_t __stdcall res_get_offset(ResFile *rf, uint32_t id);
 int __stdcall res_is_dynamic(ResFile *rf, uint32_t id);
 int __stdcall res_write_header(ResFile *rf);
 int __stdcall res_write(PlatMmio f, const void *buf, int n);
-void __stdcall res_stream_free(HLOCAL s);
-int __stdcall res_stream_read(ResStream *s, void *buf, int n);
-uint32_t __stdcall res_stream_rewind(ResStream *s);
-ResStream *__stdcall res_stream_open(ResFile *rf, uint32_t id, void *head, int n);
-ResStream *__stdcall res_stream_close(HLOCAL s);
 void __cdecl res_delete_cached_files(void);
 void __stdcall res_mark_cached(LPCSTR path, int cached);
 void __stdcall res_uncache(ResFile *rf, int file);

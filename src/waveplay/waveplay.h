@@ -3,9 +3,7 @@
 #define DOMINION_WAVEPLAY_H
 
 #include <stdint.h>
-#define COBJMACROS
 #include <windows.h>
-#include <dsound.h>
 #include "platform.h"
 
 #define MAX_CHANNELS 20
@@ -17,14 +15,14 @@ typedef struct Wave {
     uint32_t key;      /* archive index, CRC32 of a loose file name, or resource id */
     int from_resource; /* loaded with DSLoadWave from the engine's resource file */
     int16_t priority;
-    WAVEFORMATEX fmt;
+    PlatWaveFormat fmt;
     uint8_t *data;
     uint32_t size;
     int queue_pos;     /* position in the unload queue, -1 = not queued */
 } Wave;
 
 typedef struct Channel {
-    IDirectSoundBuffer *buf; /* NULL = free */
+    PlatSound buf;     /* NULL = free */
     uint32_t key;
     int wave;          /* slot in Waves */
     int loop;
@@ -33,7 +31,7 @@ typedef struct Channel {
     int volume;        /* 0..10000 as given by the game */
     int pan;
     int paused;        /* stopped by DSPauseAudio */
-    DWORD pause_pos;
+    uint32_t pause_pos;
 } Channel;
 
 typedef struct UnloadEntry {
@@ -49,12 +47,12 @@ typedef struct ServicePair {
 typedef struct WavePlay {
     void *app;
     void *hres;        /* engine resource file (DOMINION.000) */
-    IDirectSound *ds;
-    IDirectSoundBuffer *primary;
-    LONG saved_primary_volume, saved_primary_pan;
+    PlatAudio ds;
+    PlatSound primary;
+    int32_t saved_primary_volume, saved_primary_pan;
     int master_volume; /* 0..10000, on the primary buffer */
     int master_pan;
-    WAVEFORMATEX primary_fmt;
+    PlatWaveFormat primary_fmt;
     int n_channels;    /* Dominion.ini SoundBuffers, 8..20 */
     Channel ch[MAX_CHANNELS];
     Wave *waves;

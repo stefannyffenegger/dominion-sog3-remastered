@@ -106,6 +106,10 @@ Still to come in part 2: the windowed mode's drawing (and its drag box), the zoo
 * Never called and dropped: a display-mode callback and a function freeing the DirectDraw state, both left over in the original.
 * Left for subsystem 9: the wallpaper run mode's GDI (its rubber band and screen grab), which now takes the window's own DC itself.
 
+**Subsystem 7, sound (2026-12-03).** Part 1: the engine's own sound system was dropped. A trace of a mission showed only device probing: no wave, MIDI or CD device is ever opened, and no sound is made (`HIDDEN_AND_UNUSED.md`). About 3,700 lines went: the `waveOut` mixer, the MIDI sequencer and its file reader, CD audio over MCI, the resampler, and the reader of MIDI and wave resources for it. Its exports stay as stubs (`audio.c`) that report what the original did without a device: no sound made, nothing playing, volume 0. What is left does work: the per-frame service hook `WAVEPLAY.R32` uses, and the random seed the library set at its start (the scripts' random numbers depend on it). The tests comparing the MIDI preparation and the resampler with the original's went with them.
+
+Part 2: moved. All of Dominion's sound goes through the platform layer in DirectSound's terms, which `WAVEPLAY.R32` (the effects and the music from ripped CD tracks) and Smacker (the videos' sound) are written in: a device, the primary buffer (the master volume and pan), and sound buffers of PCM that play once or looping, are filled by locking a part (a ring that may wrap), report their play position, and have volume, pan and frequency. On Windows each call is the DirectSound call it replaces; the SDL implementation will mix the buffers itself. `DSGetObject`, which the menu script passes on to Smacker, returns the layer's device.
+
 ### Stage 3: the SDL3 implementation and the native build
 A second implementation of the platform layer, on SDL3 and POSIX. Then:
 * a native 32-bit Linux build: one executable with every module linked in. It needs `SDL3-devel.i686` and `glibc-devel.i686`;

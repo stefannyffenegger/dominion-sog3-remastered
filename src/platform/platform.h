@@ -512,4 +512,46 @@ void plat_win_palette_animate(PlatWinPalette p, uint32_t first, uint32_t n, cons
  * changed in the system palette, or (uint32_t)-1 if it could not be selected */
 uint32_t plat_window_realize(PlatWindow w, PlatWinPalette p, int background);
 
+/* ---- sound (subsystem 7) ----
+ * DirectSound's model, which WAVEPLAY (effects and music) and Smacker are written for: a
+ * device with sound buffers of PCM that play once or looping, are filled by locking a part
+ * of them (a ring: the part may wrap to the start, the second pointer), and report the
+ * position they play at. The primary buffer is the mix: its volume and pan act on all.
+ * Volumes are in 1/100 dB (-10000..0), pan is -10000 (left)..10000 (right). On Windows
+ * each call is the DirectSound call it replaces; the SDL implementation mixes the buffers
+ * itself. Calls that can fail return 1 on success. */
+typedef struct PlatAudio *PlatAudio; /* NULL: none */
+typedef struct PlatSound *PlatSound;
+typedef struct PlatWaveFormat { /* laid out like a wave file's PCM "fmt " chunk */
+    uint16_t tag; /* 1 = PCM */
+    uint16_t channels;
+    uint32_t rate;
+    uint32_t bytes_per_sec;
+    uint16_t align; /* bytes per sample frame */
+    uint16_t bits;
+} PlatWaveFormat;
+/* what a buffer can change (it also always reports its position precisely) */
+#define PLAT_SOUND_VOLUME 0x1
+#define PLAT_SOUND_PAN 0x2
+#define PLAT_SOUND_FREQ 0x4
+#define PLAT_SOUND_GLOBAL 0x8 /* keeps playing while another window has the focus */
+int plat_audio_open(PlatWindow w, PlatAudio *out);
+void plat_audio_close(PlatAudio a);
+int plat_audio_primary(PlatAudio a, PlatSound *out); /* volume and pan only */
+int plat_sound_create(PlatAudio a, const PlatWaveFormat *f, uint32_t bytes, uint32_t flags, PlatSound *out);
+void plat_sound_release(PlatSound s);
+int plat_sound_lock(PlatSound s, uint32_t pos, uint32_t n, void **p1, uint32_t *n1, void **p2, uint32_t *n2);
+void plat_sound_unlock(PlatSound s, void *p1, uint32_t n1, void *p2, uint32_t n2);
+int plat_sound_play(PlatSound s, int loop);
+void plat_sound_stop(PlatSound s);
+int plat_sound_playing(PlatSound s); /* 1 playing, 0 not, -1 unknown */
+int plat_sound_position(PlatSound s, uint32_t *play);
+void plat_sound_set_position(PlatSound s, uint32_t pos);
+int plat_sound_set_volume(PlatSound s, int32_t v);
+int plat_sound_volume(PlatSound s, int32_t *v);
+int plat_sound_set_pan(PlatSound s, int32_t pan);
+int plat_sound_pan(PlatSound s, int32_t *pan);
+int plat_sound_set_frequency(PlatSound s, uint32_t hz);
+int plat_sound_frequency(PlatSound s, uint32_t *hz);
+
 #endif

@@ -6,13 +6,7 @@
 #include "utils.h"
 #include "compress.h"
 #include "blit.h"
-#include "audio.h"
 #include "platform.h"
-
-/* ---- original engine functions we call (not rewritten yet) ---- */
-/* audio sounds are kept as 32-bit values */
-#define AUDIO_PTR(v) ((uint8_t *)(uintptr_t)(v))
-#define AudioCreateMidi(a, src, info) AudioCreateMidi(AUDIO_PTR(a), (const struct Source *)(src), (const uint32_t *)(info))
 
 /* globals of the original */
 #define g_res_module G(HMODULE, 0x1008f900)
@@ -983,87 +977,21 @@ void __stdcall ResWriteScriptBuf(ResFile *rf, const void *data, uint32_t size,
     ResWriteKeyResource(rf, KEY_SCRIPTS, data, size);
 }
 
-/* ---- streams for the audio code ---- */
-
-void __stdcall res_stream_free(HLOCAL s)
-{
-    LocalFree(s);
-}
-
-int __stdcall res_stream_read(ResStream *s, void *buf, int n)
-{
-    if (plat_mmio_seek(s->file, (LONG)s->pos, SEEK_SET) != (LONG)s->pos || plat_mmio_read(s->file, buf, n) != n)
-        return 0;
-    s->pos += (uint32_t)n;
-    return n;
-}
-
-uint32_t __stdcall res_stream_rewind(ResStream *s)
-{
-    s->pos = s->start;
-    return s->pos;
-}
-
-ResStream *__stdcall res_stream_close(HLOCAL s)
-{
-    if (s)
-        LocalFree(s);
-    return NULL;
-}
-
-/* Opens resource id for streaming; its first n bytes go to head. */
-ResStream *__stdcall res_stream_open(ResFile *rf, uint32_t id, void *head, int n)
-{
-    ResStream *s = LocalAlloc(LPTR, sizeof *s);
-    ResEntry *e;
-    if (!s)
-        return NULL;
-    e = res_entry(rf, id);
-    s->file = rf->data[e->file];
-    if (!s->file || plat_mmio_seek(s->file, (LONG)e->offset, SEEK_SET) != (LONG)e->offset ||
-        plat_mmio_read(s->file, head, n) != n)
-        return res_stream_close(s);
-    s->pos = e->offset + (uint32_t)n;
-    s->start = s->pos;
-    return s;
-}
-
-/* What the audio code gets: three functions and the stream */
-typedef struct ResStreamFuncs {
-    int(__stdcall *read)(ResStream *, void *, int);
-    uint32_t(__stdcall *rewind)(ResStream *);
-    void(__stdcall *free)(HLOCAL);
-    uint32_t unused[2];
-    ResStream *stream;
-} ResStreamFuncs;
+/* ---- sound resources ----
+ * The engine's sound system was dropped in step 3b (Dominion never used it): MIDI and
+ * wave resources are not opened. */
 
 void *__stdcall ResCreateMidiEvent(ResFile *rf, uint32_t a, uint32_t id)
 {
-    uint8_t head[8];
-    ResStreamFuncs f;
-    f.stream = res_stream_open(rf, id, head, sizeof head);
-    if (!f.stream)
-        return NULL;
-    f.read = res_stream_read;
-    f.rewind = res_stream_rewind;
-    f.free = res_stream_free;
-    f.unused[0] = f.unused[1] = 0;
-    return AudioCreateMidi(a, &f, head);
+    (void)rf, (void)a, (void)id;
+    return NULL;
 }
 
 uint32_t __stdcall ResCreateWaveEvent(ResFile *rf, uint32_t a, uint32_t id,
                                       uint32_t(__stdcall *create)(uint32_t, void *, void *))
 {
-    uint8_t head[0x20];
-    ResStreamFuncs f;
-    f.stream = res_stream_open(rf, id, head, sizeof head);
-    if (!f.stream)
-        return 0;
-    f.read = res_stream_read;
-    f.rewind = res_stream_rewind;
-    f.free = res_stream_free;
-    f.unused[0] = f.unused[1] = 0;
-    return create(a, &f, head);
+    (void)rf, (void)a, (void)id, (void)create;
+    return 0;
 }
 
 /* ---- library ---- */

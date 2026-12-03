@@ -239,9 +239,9 @@ static int parse_wav(Wave *w, const uint8_t *f, uint32_t size)
             memcpy(&w->fmt, body, 16);
             have_fmt = 1;
         } else if (!memcmp(f + at, "data", 4)) {
-            if (!have_fmt || !w->fmt.nBlockAlign)
+            if (!have_fmt || !w->fmt.align)
                 return 0;
-            w->size = len - len % w->fmt.nBlockAlign;
+            w->size = len - len % w->fmt.align;
             w->data = wp_alloc(w->size);
             if (!w->data)
                 return 0;
@@ -295,12 +295,12 @@ int __cdecl DSStopWaveIdx(WavePlay *wp, int idx);
 static void apply_volume(Channel *c)
 {
     int v = c->volume - 10000;
-    IDirectSoundBuffer_SetVolume(c->buf, v < -10000 ? -10000 : v > 0 ? 0 : v);
+    plat_sound_set_volume(c->buf, v < -10000 ? -10000 : v > 0 ? 0 : v);
 }
 
 static void apply_pan(Channel *c)
 {
-    IDirectSoundBuffer_SetPan(c->buf, c->pan < -10000 ? -10000 : c->pan > 10000 ? 10000 : c->pan);
+    plat_sound_set_pan(c->buf, c->pan < -10000 ? -10000 : c->pan > 10000 ? 10000 : c->pan);
 }
 
 /* Run the channel's stop message, if any. */
@@ -319,8 +319,8 @@ static void stop_message(WavePlay *wp, int idx)
 static void release_channel(WavePlay *wp, int idx)
 {
     Channel *c = &wp->ch[idx];
-    IDirectSoundBuffer_Stop(c->buf);
-    IDirectSoundBuffer_Release(c->buf);
+    plat_sound_stop(c->buf);
+    plat_sound_release(c->buf);
     memset(c, 0, sizeof *c);
     wp->playing--;
 }
@@ -366,28 +366,24 @@ static int play(WavePlay *wp, int slot, int volume, int pan, int loop, int msg, 
     int16_t prio = priority ? (int16_t)priority : w->priority;
     int idx = channel_of(wp, w->key);
     if (idx >= 0 && restart) {
-        IDirectSoundBuffer_Stop(wp->ch[idx].buf);
-        IDirectSoundBuffer_SetCurrentPosition(wp->ch[idx].buf, 0);
+        plat_sound_stop(wp->ch[idx].buf);
+        plat_sound_set_position(wp->ch[idx].buf, 0);
         wp->playing--;
     } else {
         idx = alloc_channel(wp, prio);
         if (idx < 0)
             return -1;
         w = &wp->waves[slot]; /* a stop message may have loaded more waves */
-        DSBUFFERDESC desc = {0};
-        desc.dwSize = sizeof desc;
-        desc.dwFlags = DSBCAPS_GETCURRENTPOSITION2 | DSBCAPS_CTRLFREQUENCY | DSBCAPS_CTRLPAN |
-                       DSBCAPS_CTRLVOLUME;
-        desc.dwBufferBytes = w->size ? w->size : w->fmt.nBlockAlign;
-        desc.lpwfxFormat = &w->fmt;
-        IDirectSoundBuffer *buf;
-        if (!w->used || IDirectSound_CreateSoundBuffer(wp->ds, &desc, &buf, NULL) != DS_OK)
+        uint32_t bytes = w->size ? w->size : w->fmt.align;
+        PlatSound buf;
+        if (!w->used ||
+            !plat_sound_create(wp->ds, &w->fmt, bytes, PLAT_SOUND_FREQ | PLAT_SOUND_PAN | PLAT_SOUND_VOLUME, &buf))
             return -1;
         void *p1, *p2;
-        DWORD n1, n2;
-        if (IDirectSoundBuffer_Lock(buf, 0, desc.dwBufferBytes, &p1, &n1, &p2, &n2, 0) == DS_OK) {
+        uint32_t n1, n2;
+        if (plat_sound_lock(buf, 0, bytes, &p1, &n1, &p2, &n2)) {
             memcpy(p1, w->data, n1 < w->size ? n1 : w->size);
-            IDirectSoundBuffer_Unlock(buf, p1, n1, p2, n2);
+            plat_sound_unlock(buf, p1, n1, p2, n2);
         }
         wp->ch[idx].buf = buf;
     }
@@ -405,7 +401,7 @@ static int play(WavePlay *wp, int slot, int volume, int pan, int loop, int msg, 
         c->paused = 1;
         c->pause_pos = 0;
     } else {
-        IDirectSoundBuffer_Play(c->buf, 0, 0, c->loop ? DSBPLAY_LOOPING : 0);
+        plat_sound_play(c->buf, c->loop);
         c->paused = 0;
     }
     wp->playing++;
@@ -424,11 +420,7 @@ int __cdecl DSInitWavePlay(WavePlay *wp)
     int n = (int)plat_ini_int("Dominion", "SoundBuffers", 8, "dominion.ini");
     wp->n_channels = n < 8 ? 8 : n > MAX_CHANNELS ? MAX_CHANNELS : n;
     memset(wp->ch, 0, sizeof wp->ch);
-    if (DirectSoundCreate(NULL, &wp->ds, NULL) != DS_OK ||
-        IDirectSound_SetCooperativeLevel(wp->ds, RtGetWindow(wp->app), DSSCL_PRIORITY) != DS_OK) {
-        if (wp->ds)
-            IDirectSound_Release(wp->ds);
-        wp->ds = NULL;
+    if (!plat_audio_open((PlatWindow)RtGetWindow(wp->app), &wp->ds)) {
         MessageBoxA(NULL,
                     "ERROR initializing DirectSound. Do you have another application that has "
                     "access to your sound hardware? Please close all other applications and verify "
@@ -439,19 +431,14 @@ int __cdecl DSInitWavePlay(WavePlay *wp)
     /* The master volume and pan act on the primary buffer, like the original: this
      * covers everything played through this DirectSound object (effects, cutscene
      * sound and our music). The volume it had before is restored at the end. */
-    DSBUFFERDESC pd = {0};
-    pd.dwSize = sizeof pd;
-    pd.dwFlags = DSBCAPS_PRIMARYBUFFER | DSBCAPS_CTRLVOLUME | DSBCAPS_CTRLPAN;
-    if (IDirectSound_CreateSoundBuffer(wp->ds, &pd, &wp->primary, NULL) == DS_OK) {
-        IDirectSoundBuffer_GetVolume(wp->primary, &wp->saved_primary_volume);
-        IDirectSoundBuffer_GetPan(wp->primary, &wp->saved_primary_pan);
-    } else {
-        wp->primary = NULL;
+    if (plat_audio_primary(wp->ds, &wp->primary)) {
+        plat_sound_volume(wp->primary, &wp->saved_primary_volume);
+        plat_sound_pan(wp->primary, &wp->saved_primary_pan);
     }
-    wp->primary_fmt.wFormatTag = WAVE_FORMAT_PCM;
-    wp->primary_fmt.nChannels = 2;
-    wp->primary_fmt.nSamplesPerSec = 22050;
-    wp->primary_fmt.wBitsPerSample = 8;
+    wp->primary_fmt.tag = 1; /* PCM */
+    wp->primary_fmt.channels = 2;
+    wp->primary_fmt.rate = 22050;
+    wp->primary_fmt.bits = 8;
     wp->n_queue = 0;
     music_init(wp);
     return 1;
@@ -464,8 +451,8 @@ int __cdecl DSDeInitWavePlay(WavePlay *wp)
     music_shutdown();
     for (int i = 0; i < MAX_CHANNELS; i++)
         if (wp->ch[i].buf) {
-            IDirectSoundBuffer_Stop(wp->ch[i].buf);
-            IDirectSoundBuffer_Release(wp->ch[i].buf);
+            plat_sound_stop(wp->ch[i].buf);
+            plat_sound_release(wp->ch[i].buf);
         }
     memset(wp->ch, 0, sizeof wp->ch);
     for (int i = 0; i < wp->n_waves; i++)
@@ -476,12 +463,12 @@ int __cdecl DSDeInitWavePlay(WavePlay *wp)
     wp->n_queue = 0;
     wp->playing = 0;
     if (wp->primary) {
-        IDirectSoundBuffer_SetVolume(wp->primary, wp->saved_primary_volume);
-        IDirectSoundBuffer_SetPan(wp->primary, wp->saved_primary_pan);
-        IDirectSoundBuffer_Release(wp->primary);
+        plat_sound_set_volume(wp->primary, wp->saved_primary_volume);
+        plat_sound_set_pan(wp->primary, wp->saved_primary_pan);
+        plat_sound_release(wp->primary);
         wp->primary = NULL;
     }
-    IDirectSound_Release(wp->ds);
+    plat_audio_close(wp->ds);
     wp->ds = NULL;
     return 1;
 }
@@ -504,9 +491,7 @@ void __stdcall DSAudioService(WavePlay *wp)
         for (int c = 0; c < wp->n_channels; c++) {
             if (!wp->ch[c].buf || wp->ch[c].key != wp->waves[slot].key)
                 continue;
-            DWORD status = 0;
-            IDirectSoundBuffer_GetStatus(wp->ch[c].buf, &status);
-            if ((status & DSBSTATUS_PLAYING) || wp->ch[c].loop) {
+            if (plat_sound_playing(wp->ch[c].buf) == 1 || wp->ch[c].loop) {
                 e->since += 10000; /* still in use: try again later */
                 keep = 1;
                 break;
@@ -528,8 +513,7 @@ void __stdcall DSAudioService(WavePlay *wp)
         Channel *ch = &wp->ch[c];
         if (!ch->buf || ch->paused || ch->loop)
             continue;
-        DWORD status = 0;
-        if (IDirectSoundBuffer_GetStatus(ch->buf, &status) == DS_OK && !(status & DSBSTATUS_PLAYING))
+        if (plat_sound_playing(ch->buf) == 0)
             DSStopWaveIdx(wp, c);
     }
 }
@@ -582,7 +566,7 @@ void __cdecl rdfDeInitWavePlay(WavePlay *wp)
     DSDeInitWavePlay(wp);
 }
 
-IDirectSound *__cdecl DSGetObject(WavePlay *wp)
+PlatAudio __cdecl DSGetObject(WavePlay *wp)
 {
     return wp->ds;
 }
@@ -704,10 +688,9 @@ int __cdecl DSLoadWave(WavePlay *wp, uint32_t id, int unused)
     memset(w, 0, sizeof *w);
     w->priority = (int16_t)rd16(hdr + 8);
     memcpy(&w->fmt, hdr + 0x10, 14);
-    w->fmt.wBitsPerSample = rd16(hdr + 0x1e);
-    w->fmt.cbSize = 0;
+    w->fmt.bits = rd16(hdr + 0x1e);
     if (hdr[6]) { /* IMA ADPCM: decode with the engine's decoder */
-        uint32_t out = size << (w->fmt.wBitsPerSample == 16 ? 2 : 1);
+        uint32_t out = size << (w->fmt.bits == 16 ? 2 : 1);
         uint8_t state[12] = {0};
         w->data = wp_alloc(out);
         if (!w->data) {
@@ -716,18 +699,18 @@ int __cdecl DSLoadWave(WavePlay *wp, uint32_t id, int unused)
             w->queue_pos = -1;
             return -1;
         }
-        ima2pcm(state, w->data, raw, size, w->fmt.nChannels == 2);
+        ima2pcm(state, w->data, raw, size, w->fmt.channels == 2);
         wp_free(raw);
         w->size = out;
-        w->fmt.wFormatTag = WAVE_FORMAT_PCM;
-        w->fmt.nBlockAlign = (WORD)(w->fmt.nChannels * w->fmt.wBitsPerSample / 8);
-        w->fmt.nAvgBytesPerSec = w->fmt.nSamplesPerSec * w->fmt.nBlockAlign;
+        w->fmt.tag = WAVE_FORMAT_PCM;
+        w->fmt.align = (uint16_t)(w->fmt.channels * w->fmt.bits / 8);
+        w->fmt.bytes_per_sec = w->fmt.rate * w->fmt.align;
     } else {
         w->data = raw;
         w->size = size;
     }
-    if (w->fmt.nBlockAlign)
-        w->size -= w->size % w->fmt.nBlockAlign;
+    if (w->fmt.align)
+        w->size -= w->size % w->fmt.align;
     w->used = 1;
     w->key = id;
     w->from_resource = 1;
@@ -874,14 +857,13 @@ void __cdecl DSPauseAudio(WavePlay *wp, int pause, int cd)
         if (!c->buf)
             continue;
         if (pause && !c->paused) {
-            DWORD write;
-            IDirectSoundBuffer_GetCurrentPosition(c->buf, &c->pause_pos, &write);
+            plat_sound_position(c->buf, &c->pause_pos);
             c->paused = 1;
-            IDirectSoundBuffer_Stop(c->buf);
+            plat_sound_stop(c->buf);
         } else if (!pause && c->paused) {
-            IDirectSoundBuffer_SetCurrentPosition(c->buf, c->pause_pos);
+            plat_sound_set_position(c->buf, c->pause_pos);
             c->paused = 0;
-            IDirectSoundBuffer_Play(c->buf, 0, 0, c->loop ? DSBPLAY_LOOPING : 0);
+            plat_sound_play(c->buf, c->loop);
         }
     }
     if (cd)
@@ -989,7 +971,7 @@ int __cdecl DSSetVolume(WavePlay *wp, uint32_t key, int volume)
         if (!wp->primary)
             return 0;
         wp->master_volume = volume;
-        return IDirectSoundBuffer_SetVolume(wp->primary, volume - 10000) == DS_OK;
+        return plat_sound_set_volume(wp->primary, volume - 10000);
     }
     return DSSetVolumeIdx(wp, channel_of(wp, key), volume);
 }
@@ -1024,7 +1006,7 @@ int __cdecl DSSetPan(WavePlay *wp, uint32_t key, int pan)
         if (!wp->primary)
             return 0;
         wp->master_pan = pan;
-        return IDirectSoundBuffer_SetPan(wp->primary, pan) == DS_OK;
+        return plat_sound_set_pan(wp->primary, pan);
     }
     return DSSetPanIdx(wp, channel_of(wp, key), pan);
 }
@@ -1046,7 +1028,7 @@ int __cdecl DSGetPan(WavePlay *wp, uint32_t key)
 int __cdecl DSSetFrequencyIdx(WavePlay *wp, int idx, uint32_t hz)
 {
     Channel *c = channel(wp, idx);
-    return c && IDirectSoundBuffer_SetFrequency(c->buf, hz) == DS_OK;
+    return c && plat_sound_set_frequency(c->buf, hz);
 }
 
 int __cdecl DSSetFrequency(WavePlay *wp, uint32_t key, uint32_t hz)
@@ -1057,8 +1039,8 @@ int __cdecl DSSetFrequency(WavePlay *wp, uint32_t key, uint32_t hz)
 uint32_t __cdecl DSGetFrequencyIdx(WavePlay *wp, int idx)
 {
     Channel *c = channel(wp, idx);
-    DWORD hz = 0;
-    if (!c || IDirectSoundBuffer_GetFrequency(c->buf, &hz) != DS_OK)
+    uint32_t hz = 0;
+    if (!c || !plat_sound_frequency(c->buf, &hz))
         return 0;
     return hz;
 }
@@ -1076,9 +1058,9 @@ int __cdecl DSGetFormat(WavePlay *wp, uint32_t key, uint32_t *channels, uint32_t
         Wave *w = &wp->waves[i];
         if (!w->used || w->key != key)
             continue;
-        *channels = w->fmt.nChannels;
-        *rate = w->fmt.nSamplesPerSec;
-        *bits = w->fmt.wBitsPerSample;
+        *channels = w->fmt.channels;
+        *rate = w->fmt.rate;
+        *bits = w->fmt.bits;
         return 1;
     }
     return 0;
@@ -1088,17 +1070,17 @@ int __cdecl DSGetFormat(WavePlay *wp, uint32_t key, uint32_t *channels, uint32_t
  * remember it; applying it under Wine would lower the quality of everything. */
 int __cdecl DSSetFormatPrimary(WavePlay *wp, int channels, int rate, int bits)
 {
-    wp->primary_fmt.nChannels = (WORD)channels;
-    wp->primary_fmt.nSamplesPerSec = (DWORD)rate;
-    wp->primary_fmt.wBitsPerSample = (WORD)bits;
+    wp->primary_fmt.channels = (uint16_t)channels;
+    wp->primary_fmt.rate = (uint32_t)rate;
+    wp->primary_fmt.bits = (uint16_t)bits;
     return 1;
 }
 
 int __cdecl DSGetFormatPrimary(WavePlay *wp, uint32_t *channels, uint32_t *rate, uint32_t *bits)
 {
-    *channels = wp->primary_fmt.nChannels;
-    *rate = wp->primary_fmt.nSamplesPerSec;
-    *bits = wp->primary_fmt.wBitsPerSample;
+    *channels = wp->primary_fmt.channels;
+    *rate = wp->primary_fmt.rate;
+    *bits = wp->primary_fmt.bits;
     return 1;
 }
 

@@ -1,318 +1,158 @@
-/* The engine's audio library: setup, settings, focus/mute/pause and the service call.
- * Rewritten from the original (0x1003ea50-0x10044600, the parts the game runs).
+/* The engine's audio library, after step 3b.
  *
- * The rest of the library is in audio_*.c: a software wave mixer on waveOut, a MIDI
- * sequencer and CD audio over MCI. Traced (first-call logging) through the menus and a
- * mission, Dominion never opens a wave, MIDI or CD device here: all its sound and music
- * goes through WAVEPLAY.R32, which hooks into AudioService. */
+ * The original (0x1003ea50-0x10046250) has a complete sound system: a software wave mixer
+ * on waveOut, a MIDI sequencer and CD audio over MCI. Traced through the menus and the
+ * missions, Dominion never opens any of its devices: all its sound and music go through
+ * WAVEPLAY.R32, which only hooks into AudioService. Step 3b dropped the sound system
+ * (docs/HIDDEN_AND_UNUSED.md). What is left: the context, the service hook, and the
+ * random seed the library set at its start. The other exports do nothing and report
+ * what the original did without a device: no sound made, nothing playing, volume 0. */
 #include "orig.h"
 #include "crt.h"
 #include "audio.h"
-#include "audio_int.h"
 #include "platform.h"
 
-/* ---- settings in dominion.ini [audio] ---- */
-
-UINT __stdcall audio_ini_int(LPCSTR key, INT def)
-{
-    return plat_ini_int("audio", key, def, "dominion.ini");
-}
-
-void __stdcall audio_ini_write(LPCSTR key, LPCSTR value)
-{
-    plat_ini_write("audio", key, value, "dominion.ini");
-}
-
-void __stdcall audio_ini_write_int(LPCSTR key, uint32_t value)
-{
-    char s[16];
-    wsprintfA(s, "%i", value);
-    audio_ini_write(key, s);
-}
-
-void __cdecl audio_save_cd_volume(void)
-{
-    audio_ini_write_int("CdVolume", g_cd_volume);
-}
-
-void __cdecl audio_save_midi_volume(void)
-{
-    audio_ini_write_int("MidiVolume", g_midi_volume);
-}
-
-void __cdecl audio_save_wave_volume(void)
-{
-    audio_ini_write_int("WaveVolume", g_wave_volume);
-}
-
-void __cdecl audio_read_settings(void)
-{
-    g_cd_volume = (uint16_t)audio_ini_int("CdVolume", 0x7fff);
-    g_midi_volume = (uint16_t)audio_ini_int("MidiVolume", 0x7fff);
-    g_wave_volume = (uint16_t)audio_ini_int("WaveVolume", 0x7fff);
-    g_wave_format_mask = (uint16_t)audio_ini_int("WaveFormatMask", 0xff);
-    g_profile_cd = audio_ini_int("ProfileCD", 1);
-    g_no_wave_volume = audio_ini_int("DisableWaveVolume", 0);
-    g_remap_drums = audio_ini_int("RemapMidiDrums", 0);
-    g_max_wave_buffers = audio_ini_int("MaxWaveBuffers", 8);
-    if (g_max_wave_buffers > 8)
-        g_max_wave_buffers = 8;
-    else if (g_max_wave_buffers < 4)
-        g_max_wave_buffers = 4;
-}
-
-/* ---- devices ---- */
-
-/* The CD player's line on the mixer ("aux" device); its volume is restored at exit. */
-void __cdecl audio_find_cd_aux(void)
-{
-    UINT n = auxGetNumDevs();
-    for (UINT i = 0; i < n; i++) {
-        AUXCAPSA caps;
-        auxGetDevCapsA(i, &caps, sizeof caps);
-        if (caps.wTechnology == AUXCAPS_CDAUDIO) {
-            g_cd_aux_found = 1;
-            g_cd_aux = i;
-            auxGetVolume(i, &g_cd_aux_volume);
-            break;
-        }
-    }
-    g_cd_profile = g_profile_cd;
-}
-
-void __cdecl audio_check_midi(void)
-{
-    if (midiOutGetDevCapsA(0, g_midi_caps, 0x34) != MMSYSERR_NOERROR)
-        g_no_midi = 1;
-}
-
-void __cdecl audio_check_wave(void)
-{
-    if (waveOutGetDevCapsA(0, g_wave_caps, 0x34) != MMSYSERR_NOERROR)
-        g_no_wave = 1;
-    else if (g_wave_caps->dwSupport & WAVECAPS_SYNC)
-        g_wave_sync = 1;
-}
-
-void __cdecl audio_restore_cd(void)
-{
-    if (g_cd_open && GetCurrentProcess() == g_cd_owner)
-        cd_close();
-    if (g_cd_aux_found)
-        auxSetVolume(g_cd_aux, g_cd_aux_volume);
-}
-
-/* ---- library ---- */
-
-void __cdecl audio_library_start(void)
-{
-    g_audio_ready = 1;
-    audio_read_settings();
-    crt_srand(plat_time_ms()); /* the engine's own C runtime: the same random sequence */
-    audio_find_cd_aux();
-    audio_check_midi();
-    audio_check_wave();
-}
-
-/* The first context uses a static block, later ones are allocated */
-uint8_t *__cdecl audio_ctx_new(void)
-{
-    uint8_t *a = g_static_used ? LocalAlloc(LMEM_FIXED, A_SIZE) : g_static_ctx;
-    g_static_used = 1;
-    memset(a, 0, A_SIZE); /* original: no check for a failed allocation */
-    return a;
-}
-
-uint32_t __stdcall audio_ctx_free(uint8_t *a)
-{
-    if (a) {
-        if (a == g_static_ctx)
-            g_static_used = 0;
-        else
-            LocalFree(a);
-    }
-    return 0;
-}
-
-/* version must be 0x0400 */
-void *__stdcall AudioInitLibrary(HWND wnd, uint32_t version)
-{
-    uint8_t *a;
-    if (!g_audio_ready)
-        audio_library_start();
-    if ((version & 0xffff) != 0x0400)
-        return NULL;
-    a = audio_ctx_new();
-    if (!a)
-        return NULL;
-    g_audio = a;
-    F(HWND, a, A_WND) = wnd;
-    return a;
-}
-
-void __stdcall AudioExitLibrary(uint8_t *a)
-{
-    g_audio = a;
-    audio_restore_cd();
-    midi_sounds_free();
-    wave_sounds_free();
-    audio_ctx_free(a);
-}
-
-void __stdcall AudioResetLibrary(uint8_t *a)
-{
-    g_audio = a;
-    F(int32_t, a, A_PRIORITY) = 0;
-}
-
-typedef void(__stdcall *ServiceFn)(void *);
 struct ServiceProc {
     void(__stdcall *proc)(void *);
     void *arg;
 };
-typedef struct ServiceProc ServiceProc;
+
+static struct ServiceProc g_service;
+static int g_started;
+
+/* version must be 0x0400 */
+void *__stdcall AudioInitLibrary(void *wnd, uint32_t version)
+{
+    (void)wnd;
+    if (!g_started) {
+        g_started = 1;
+        crt_srand(plat_time_ms()); /* the engine's own C runtime: the same random sequence */
+    }
+    if ((version & 0xffff) != 0x0400)
+        return NULL;
+    g_service.proc = NULL;
+    g_service.arg = NULL;
+    return &g_service;
+}
+
+void __stdcall AudioExitLibrary(uint8_t *a)
+{
+    (void)a;
+}
+
+void __stdcall AudioResetLibrary(uint8_t *a)
+{
+    (void)a;
+}
 
 /* Hooks proc(arg) into AudioService, which the engine calls every main-loop pass */
-void __stdcall AudioSetServiceProc(uint8_t *a, const ServiceProc *set, ServiceProc *old)
+void __stdcall AudioSetServiceProc(uint8_t *a, const struct ServiceProc *set, struct ServiceProc *old)
 {
-    g_audio = a;
-    if (old) {
-        old->proc = F(void *, a, A_SERVICE);
-        old->arg = F(void *, a, A_SERVICE_ARG);
-    }
-    if (set) {
-        F(void *, a, A_SERVICE) = (void *)set->proc;
-        F(void *, a, A_SERVICE_ARG) = set->arg;
-    }
+    struct ServiceProc *s = (struct ServiceProc *)a;
+    if (old)
+        *old = *s;
+    if (set)
+        *s = *set;
 }
 
 void __stdcall AudioService(uint8_t *a)
 {
-    DWORD now;
-    g_audio = a;
-    if (F(void *, a, A_SERVICE))
-        F(ServiceFn, a, A_SERVICE)(F(void *, a, A_SERVICE_ARG));
-    if (!F(HWAVEOUT, a, A_WAVEOUT) ||
-        (F(int16_t, a, A_WAVE_COUNT) == 0 && F(int16_t, a, A_BUFFERS_QUEUED) == 0)) {
-        plat_time_ms(); /* original: result unused */
-        return;
-    }
-    /* the wave mixer is running (never in Dominion, see the top) */
-    if (F(uint32_t, a, A_FADE))
-        wave_fade_step();
-    F(int32_t, a, A_PRIORITY) = 0;
-    if (wave_mix())
-        return;
-    now = plat_time_ms();
-    for (uint8_t **p = (uint8_t **)(a + A_WAVES); p < F(uint8_t **, a, A_WAVES_END); p++) {
-        uint8_t *s = *p;
-        if (!s[0x82])
-            continue;
-        if (now < F(uint32_t, s, 0x3c) && F(int32_t, a, A_PRIORITY) < F(int16_t, s, 0x80))
-            F(int32_t, a, A_PRIORITY) = F(int16_t, s, 0x80);
-        if (s[0x84] && F(uint32_t, s, 0x3c) < now)
-            wave_sound_timeout(s);
-        if (!g_cd_open) {
-            if (!s[0x86] && !s[0x88] && F(uint32_t, s, 0x04) <= F(uint32_t, s, 0x10))
-                wave_sound_refill(s);
-            if (s[0x8a] && !s[0x85] && F(uint32_t, s, 0x38) <= now) {
-                wave_sound_rewind(s);
-                wave_sound_started(s);
-            }
-        }
-    }
+    struct ServiceProc *s = (struct ServiceProc *)a;
+    if (s->proc)
+        s->proc(s->arg);
 }
 
-/* Out: the device's formats and the format flag in use; returns 0 = no wave device, 1, 2 = sync */
+/* 1 = a wave device (the engine keeps it but never reads it) */
 uint32_t __stdcall AudioGetWaveDeviceInfo(uint8_t *a, uint32_t *info)
 {
-    g_audio = a;
-    if (info) {
-        info[0] = g_wave_caps->dwFormats;
-        info[1] = F(HWAVEOUT, a, A_WAVEOUT) ? F(uint16_t, a, A_FORMAT_FLAG) : 0;
-    }
-    if (g_no_wave)
-        return 0;
-    return g_wave_sync ? 2 : 1;
+    (void)a;
+    if (info)
+        info[0] = info[1] = 0;
+    return 1;
 }
 
-/* ---- focus, mute, pause ---- */
+void __stdcall AudioActivate(uint8_t *a, int active) { (void)a, (void)active; }
+void __stdcall AudioMute(uint8_t *a, int16_t on) { (void)a, (void)on; }
+void __stdcall AudioPause(uint8_t *a, int pause) { (void)a, (void)pause; }
+void __stdcall AudioPauseMidi(uint8_t *a, int pause) { (void)a, (void)pause; }
 
-void __stdcall audio_set_waves_active(uint8_t on)
+void __stdcall AudioTimerProc(uint32_t id, uint32_t msg, uintptr_t user, uintptr_t r1, uintptr_t r2)
 {
-    for (uint8_t **p = (uint8_t **)(g_audio + A_WAVES); p < F(uint8_t **, g_audio, A_WAVES_END); p++)
-        (*p)[0x82] = on;
+    (void)id, (void)msg, (void)user, (void)r1, (void)r2;
 }
 
-void __stdcall audio_waves_restart(int reset)
+/* ---- sounds ---- */
+
+uint8_t *__stdcall AudioCreateMidi(uint8_t *a, const struct Source *src, const uint32_t *info)
 {
-    if (reset)
-        wave_reset();
-    audio_set_waves_active(1);
+    (void)a, (void)src, (void)info;
+    return NULL;
 }
 
-int __stdcall AudioStopCD(uint8_t *a)
+uint32_t __stdcall AudioDestroyMidi(uint8_t *a, uint8_t *m) { (void)a, (void)m; return 0; }
+
+uint8_t *__stdcall AudioCreateWave(uint8_t *a, const struct Source *src, const uint8_t *info)
 {
-    g_audio = a;
-    return g_cd_open ? cd_device_stop() : 0;
+    (void)a, (void)src, (void)info;
+    return NULL;
 }
 
-/* The game window lost (0) or got (1) the focus: devices are closed and reopened */
-void __stdcall AudioActivate(uint8_t *a, int active)
+uint32_t __stdcall AudioDestroyWave(uint8_t *a, uint8_t *s) { (void)a, (void)s; return 0; }
+
+uint8_t *__stdcall AudioCreateWaveFileSound(uint8_t *a, char *path, uint8_t flags)
 {
-    g_audio = a;
-    audio_set_waves_active((uint8_t)active);
-    if (!active) {
-        AudioStopCD(a);
-        midi_close();
-        wave_close();
-    } else if (!F(uint32_t, g_audio, A_PAUSED)) {
-        if (F(int16_t, g_audio, A_WAVES_ACTIVE))
-            wave_open((const WAVEFORMATEX *)(g_audio + A_FORMAT));
-        if (F(void *, g_audio, A_MIDI_CURRENT)) {
-            midi_open();
-            F(uint16_t, F(uint8_t *, g_audio, A_MIDI_CURRENT), 4) = 0;
-            midi_play_events(F(void *, g_audio, A_MIDI_CURRENT));
-        }
-    }
+    (void)a, (void)path, (void)flags;
+    return NULL;
 }
 
-/* on: 1 = mute, 0 = sound, negative = toggle */
-void __stdcall AudioMute(uint8_t *a, int16_t on)
+uint32_t *__stdcall AudioPrepareMidiData(const uint8_t *data, uint32_t size, uint32_t *out)
 {
-    uint32_t was;
-    g_audio = a;
-    was = F(uint32_t, a, A_MUTED);
-    if (on < 0)
-        F(uint32_t, a, A_MUTED) = !was;
-    else
-        F(uint32_t, a, A_MUTED) = on >= 1;
-    if (F(uint32_t, g_audio, A_MUTED) != was) {
-        cd_apply_mute();
-        wave_apply_mute();
-        midi_apply_mute();
-    }
+    (void)data, (void)size, (void)out;
+    return NULL;
 }
 
-void __stdcall AudioPause(uint8_t *a, int pause)
+uint32_t __stdcall AudioResampleWave(const void *out_fmt, const void *in_fmt, uint32_t len, uint8_t *dst,
+                                     const uint8_t *src)
 {
-    uint32_t p = pause != 0;
-    g_audio = a;
-    if (F(uint32_t, a, A_PAUSED) == p)
-        return;
-    F(uint32_t, a, A_PAUSED) = p;
-    wave_pause((int)p);
-    if (F(void *, g_audio, A_MIDI_CURRENT))
-        midi_pause((int)p);
+    (void)out_fmt, (void)in_fmt, (void)len, (void)dst, (void)src;
+    return 0;
 }
 
-void __stdcall AudioPauseMidi(uint8_t *a, int pause)
+void __stdcall AudioBreakMidiLoops(uint8_t *a, uint8_t *id) { (void)a, (void)id; }
+int __stdcall AudioPlayMidi(uint8_t *a, uint8_t *id, const uint8_t *params) { (void)a, (void)id, (void)params; return 0; }
+void __stdcall AudioSetMidi(uint8_t *a, uint8_t *id, const uint8_t *set) { (void)a, (void)id, (void)set; }
+void __stdcall AudioStopMidi(uint8_t *a, uint8_t *id) { (void)a, (void)id; }
+void __stdcall AudioBreakWaveLoops(uint8_t *a, uint8_t *id) { (void)a, (void)id; }
+void __stdcall AudioClearNotifications(uint8_t *a) { (void)a; }
+int __stdcall AudioGetWaveSoundInfo(uint8_t *a, uint8_t *id, uint32_t *out) { (void)a, (void)id, (void)out; return 0; }
+uint32_t __stdcall AudioGetWaveSoundTime(uint8_t *a, uint8_t *id) { (void)a, (void)id; return 0; }
+int __stdcall AudioPlayWave(uint8_t *a, uint8_t *id, const uint8_t *params) { (void)a, (void)id, (void)params; return 0; }
+void __stdcall AudioSetWaveSoundPriority(uint8_t *a, uint8_t *id, int16_t priority) { (void)a, (void)id, (void)priority; }
+int __stdcall AudioSetWaveSoundVolume(uint8_t *a, uint8_t *id, uint8_t volume) { (void)a, (void)id, (void)volume; return 0; }
+void __stdcall AudioStopWave(uint8_t *a, uint8_t *id, const uint32_t *params) { (void)a, (void)id, (void)params; }
+
+/* ---- devices ---- */
+
+void __stdcall AudioCloseWave(uint8_t *a) { (void)a; }
+void __stdcall AudioOpenWave(uint8_t *a, const void *format) { (void)a, (void)format; }
+void __stdcall AudioSetWaveFormats(uint8_t *a, uint16_t formats) { (void)a, (void)formats; }
+uint32_t __stdcall AudioGetWaveVolume(uint8_t *a) { (void)a; return 0; }
+void __stdcall AudioSetWaveVolume(uint8_t *a, uint32_t v) { (void)a, (void)v; }
+void *__stdcall AudioOpenMidiDevice(uint8_t *a, uint32_t *remap_drums) { (void)a, (void)remap_drums; return NULL; }
+uint32_t __stdcall AudioGetMidiVolume(uint8_t *a) { (void)a; return 0; }
+void __stdcall AudioSetMidiVolume(uint8_t *a, uint32_t v) { (void)a, (void)v; }
+uint32_t __stdcall AudioGetCDPosition(uint8_t *a) { (void)a; return 0; }
+uint32_t __stdcall AudioGetCDTracks(uint8_t *a) { (void)a; return 0; }
+uint32_t __stdcall AudioGetCDVolume(uint8_t *a) { (void)a; return 0; }
+
+uint32_t __stdcall AudioGetCDTrackLengths(uint8_t *a, uint8_t from, uint8_t to, uint32_t *out)
 {
-    uint32_t p = pause != 0;
-    g_audio = a;
-    if (F(uint32_t, a, A_MIDI_PAUSED) == p)
-        return;
-    F(uint32_t, a, A_MIDI_PAUSED) = p;
-    if (F(void *, g_audio, A_MIDI_CURRENT))
-        midi_pause((int)p);
+    (void)a, (void)from, (void)to, (void)out;
+    return 0;
 }
+
+int __stdcall AudioIsCDPlaying(uint8_t *a) { (void)a; return 0; }
+int __stdcall AudioPlayCD(uint8_t *a, uint32_t from, uint32_t to) { (void)a, (void)from, (void)to; return 0; }
+int __stdcall AudioPlayCDTrack(uint8_t *a, uint8_t track) { (void)a, (void)track; return 0; }
+int __stdcall AudioSetCDVolume(uint8_t *a, uint32_t v) { (void)a, (void)v; return 0; }
+int __stdcall AudioStopCD(uint8_t *a) { (void)a; return 0; }
