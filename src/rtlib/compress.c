@@ -6,6 +6,7 @@
 #include "codec.h"
 #include "compress.h"
 #include "utils.h"
+#include "platform.h"
 
 #define g_pack_method G(int32_t, 0x10079d40) /* 0: RLE, 1: LZW 11-bit, 2: best of all */
 
@@ -209,13 +210,13 @@ int __stdcall wave_unpacker_free(WaveUnpacker *u)
 {
     if (u->buf)
         winfree(u->buf);
-    LocalFree(u);
+    plat_heap_free(u);
     return 0;
 }
 
 WaveUnpacker *__stdcall wave_unpacker_new(int16_t channels, uint32_t buf_size)
 {
-    WaveUnpacker *u = LocalAlloc(LPTR, sizeof *u);
+    WaveUnpacker *u = plat_heap_alloc(sizeof *u, 1);
     if (!u)
         return NULL;
     u->stereo = channels == 2;
@@ -296,13 +297,13 @@ int __stdcall wave_packer_free(WavePacker *p)
 {
     if (p->buf)
         winfree(p->buf);
-    LocalFree(p);
+    plat_heap_free(p);
     return 0;
 }
 
 WavePacker *__stdcall wave_packer_new(int16_t channels)
 {
-    WavePacker *p = LocalAlloc(LPTR, sizeof *p);
+    WavePacker *p = plat_heap_alloc(sizeof *p, 1);
     if (!p)
         return NULL;
     p->stereo = channels == 2;

@@ -5,6 +5,7 @@
 #include "rt.h"
 #include "rt_wndproc.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -54,7 +55,7 @@ void __stdcall paint_black(PlatWindow w)
         return;
     RECT r;
     plat_window_client_rect(R(PlatWindow, RT_HWND), (PlatRect *)&r);
-    OffsetRect(&r, -R(int, 0x36c7), -R(int, 0x36cb));
+    rc_offset(&r, -R(int, 0x36c7), -R(int, 0x36cb));
     U i = RU(RT_BKG_INDEX);
     if (!i) {
         plat_window_fill(w, (PlatRect *)&r, 0);

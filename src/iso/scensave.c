@@ -102,7 +102,7 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
             }
         }
         if (left) {
-            OutputDebugStringA((const char *)ORIG_PTR(0x101314c8));
+            plat_debug_print((const char *)ORIG_PTR(0x101314c8));
             return fail(f, -0x96);
         }
     }

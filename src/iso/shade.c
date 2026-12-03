@@ -3,6 +3,7 @@
 #include "iso_core.h"
 #include "shade.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define SHADOW_LEVELS ((const uint8_t *)ORIG_PTR(0x1014eb78)) /* 14 levels of 256 */
 #define HILITE_LEVELS ((const uint8_t *)ORIG_PTR(0x1014f978))
@@ -33,12 +34,12 @@ void __cdecl ini_write_default(void)
     char path[0x100];
     uint32_t written;
     plat_windows_dir(path, 0xff);
-    lstrcatA(path, (const char *)ORIG_PTR(0x10150d54));
+    str_cat(path, (const char *)ORIG_PTR(0x10150d54));
     PlatFile f = plat_file_open(path, PLAT_READ, PLAT_OPEN_EXISTING);
     if (f == NULL) {
         const char *text = (const char *)ORIG_PTR(0x10150778);
         f = plat_file_open(path, PLAT_WRITE, PLAT_CREATE_ALWAYS);
-        plat_file_write(f, text, (uint32_t)lstrlenA(text), &written);
+        plat_file_write(f, text, (uint32_t)str_len(text), &written);
     }
     plat_file_close(f);
 }

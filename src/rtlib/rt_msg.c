@@ -4,6 +4,7 @@
 #include "rt.h"
 #include "rt_msg.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -146,8 +147,8 @@ static LPCSTR msg_title(void)
 static void append_script(char *out, char *tmp, const char *fmt)
 {
     CopyHugeStr(tmp, R(char *, RT_SCRIPT_TEXT) + R(U *, RT_SCRIPT_OFFSETS)[RU(RT_SCRIPT_INDEX)]);
-    lstrcpyA((LPSTR)(g_rt + RT_ERR_FILE), string_get(RU(RT_SCRIPT_NAME)));
-    wsprintfA(out + lstrlenA(out), fmt, tmp, g_rt + RT_ERR_FILE);
+    str_copy((LPSTR)(g_rt + RT_ERR_FILE), string_get(RU(RT_SCRIPT_NAME)));
+    str_printf(out + str_len(out), fmt, tmp, g_rt + RT_ERR_FILE);
 }
 
 /* shows the message, then stops: screen mode back, messages dropped, window closed */
@@ -155,9 +156,9 @@ static void show_and_quit(const char *text)
 {
     RtShowGDISurface(g_rt);
     if (!RB(RT_COMPONENT))
-        MessageBoxA(R(HWND, RT_HWND), text, msg_title(), 0);
+        plat_message_box(R(PlatWindow, RT_HWND), text, msg_title(), 0);
     else
-        MessageBoxA((HWND)plat_window_foreground(), text, msg_title(), MB_SETFOREGROUND);
+        plat_message_box(plat_window_foreground(), text, msg_title(), PLAT_MB_SETFOREGROUND);
     RtRestoreFromGDISurface(g_rt);
     RtSetScreenRes(g_rt, 0, 0, 0);
     flush_engine_messages();
@@ -173,10 +174,10 @@ void __stdcall rt_fatal(U code, U unused)
     RB(RT_RUNNING) = 0;
     if (!RB(RT_SCRIPT_DEBUG) || !RU(RT_SCRIPT_TEXT) || !RU(RT_SCRIPT_NAME)) {
         plat_image_string((const uint8_t *)g_module, 0x77, fmt, 300);
-        wsprintfA(text, fmt, code, RU(RT_SCRIPT_INDEX));
+        str_printf(text, fmt, code, RU(RT_SCRIPT_INDEX));
     } else {
         plat_image_string((const uint8_t *)g_module, 0x78, fmt, 300);
-        wsprintfA(text, fmt, code, RU(RT_SCRIPT_INDEX));
+        str_printf(text, fmt, code, RU(RT_SCRIPT_INDEX));
         append_script(text, fmt, (const char *)ORIG_PTR(0x10075610));
     }
     show_and_quit(text);
@@ -191,7 +192,7 @@ U __stdcall rt_script_error(UINT id, U arg)
     RB(RT_RUNNING) = 0;
     plat_image_string((const uint8_t *)g_module, id, arg ? fmt : text, 300);
     if (arg)
-        wsprintfA(text, fmt, arg);
+        str_printf(text, fmt, arg);
     if (RU(RT_SCRIPT_TEXT) && RU(RT_SCRIPT_NAME))
         append_script(text, fmt, (const char *)ORIG_PTR(0x1007562c));
     show_and_quit(text);
@@ -204,9 +205,9 @@ void __stdcall rt_message_box(HWND owner, UINT id, U arg)
     char fmt[300], text[300];
     plat_image_string((const uint8_t *)g_module, id, arg ? fmt : text, 300);
     if (arg)
-        wsprintfA(text, fmt, arg);
+        str_printf(text, fmt, arg);
     RtShowGDISurface(g_rt);
-    MessageBoxA(owner, text, msg_title(), 0);
+    plat_message_box((PlatWindow)owner, text, msg_title(), 0);
     RtRestoreFromGDISurface(g_rt);
 }
 

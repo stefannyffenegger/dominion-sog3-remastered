@@ -249,7 +249,7 @@ int32_t __cdecl move_buffer_alloc(void)
         return 0;
     G(void *, 0x1014946c) = winmalloc(4000, 0);
     if (!G(void *, 0x1014946c)) {
-        OutputDebugStringA((const char *)ORIG_PTR(0x1014948c));
+        plat_debug_print((const char *)ORIG_PTR(0x1014948c));
         return 0;
     }
     memset(G(void *, 0x1014946c), 0, 4000);

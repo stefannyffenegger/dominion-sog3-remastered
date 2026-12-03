@@ -7,6 +7,7 @@
 #include "rt_launch.h"
 #include <shellapi.h>
 #include "platform.h"
+#include "strfmt.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -161,7 +162,7 @@ U __stdcall program_launch(LPCSTR cmdline, LPCSTR dir, U handler)
     if (!watch_start(handler))
         return 1;
     char buf[0x204];
-    lstrcpyA(buf, cmdline);
+    str_copy(buf, cmdline);
     char *file = buf, *args;
     while (*file == ' ')
         file++;

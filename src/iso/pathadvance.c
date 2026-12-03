@@ -8,6 +8,8 @@
 #include "unitorder.h"
 #include "netpath.h"
 #include "threatmap.h"
+#include "strfmt.h"
+#include "platform.h"
 
 #define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 #define NEXT(k) P(int16_t, NODE(k), 0xe)
@@ -108,9 +110,8 @@ int32_t __cdecl path_last(uint32_t id)
 void __cdecl path_extend(uint32_t id, int32_t list)
 {
     if (I(uint8_t, 0xeea) & 4) {
-        wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1015b660), id & 0xffff, list,
-                  (int32_t)P(int8_t, NODE(list), 8), (int32_t)NEXT(list));
-        OutputDebugStringA((const char *)(g_iso + 0xdea));
+        str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1015b660), id & 0xffff, list, (int32_t)P(int8_t, NODE(list), 8), (int32_t)NEXT(list));
+        plat_debug_print((const char *)(g_iso + 0xdea));
     }
     P(int8_t, NODE(list), 8)++;
     int32_t k = list, last = path_last(id);

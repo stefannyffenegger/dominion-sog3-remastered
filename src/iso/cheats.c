@@ -18,6 +18,7 @@
 #include "aifoot.h"
 #include "crt.h"
 #include "imports.h"
+#include "strfmt.h"
 
 #define S(a) ((const char *)ORIG_PTR(a))
 #define g_strcmpi crt_strcmpi
@@ -69,38 +70,38 @@ int32_t __stdcall IsoCheckCheatCodesC(uint8_t *iso, uint32_t var, uint32_t playe
         switch (code) {
         case 0:
             cheat_all_buildings(0, (uint8_t)player);
-            wsprintfA(msg, S(0x1013d838));
+            str_printf(msg, S(0x1013d838));
             break;
         case 1:
             IsoRecalcBuildInfoC(iso, player);
-            wsprintfA(msg, S(0x1013d854));
+            str_printf(msg, S(0x1013d854));
             break;
         case 2:
             G(uint32_t, 0x10118030) ^= 1;
-            wsprintfA(msg, S(0x1013d874));
+            str_printf(msg, S(0x1013d874));
             break;
         case 3:
             G(uint32_t, 0x10153bd0) ^= 1;
-            wsprintfA(msg, S(0x1013d888));
+            str_printf(msg, S(0x1013d888));
             break;
         case 4:
             for (uint8_t p = 0; p < 8; p++) {
                 I(uint8_t, p * ISO_PLAYER_SIZE + 0x1baa) = 0xd;
                 IsoUpdateIntfOptionsC(iso, p);
             }
-            wsprintfA(msg, S(0x1013d8a0));
+            str_printf(msg, S(0x1013d8a0));
             break;
         case 5:
             IsoSetMenMatC(iso, (int32_t)player, 9999, 99999);
             redraw_if_mine(player);
-            wsprintfA(msg, S(0x1013d8b8));
+            str_printf(msg, S(0x1013d8b8));
             break;
         case 6:
             G(uint32_t, 0x1013d6ec) ^= 1;
             set_fog(player, !G(uint32_t, 0x1013d6ec));
             I(int32_t, 300) = G(uint32_t, 0x1013d6ec) != 0;
             radar_show(I(int32_t, 300));
-            wsprintfA(msg, S(G(uint32_t, 0x1013d6ec) ? 0x1013d8cc : 0x1013d8e4));
+            str_printf(msg, S(G(uint32_t, 0x1013d6ec) ? 0x1013d8cc : 0x1013d8e4));
             break;
         case 7:
             if (!I(int32_t, 0xd837)) {
@@ -118,7 +119,7 @@ int32_t __stdcall IsoCheckCheatCodesC(uint8_t *iso, uint32_t var, uint32_t playe
                 if (id && (u = I(uint8_t **, ISO_UNITS)[id]) && P(uint8_t, u, 0x14) == player)
                     P(uint8_t, u, 0x148) = 0x20;
             }
-            wsprintfA(msg, S(0x1013d920));
+            str_printf(msg, S(0x1013d920));
             break;
         case 9:
             if (!I(int32_t, 0x175))
@@ -137,16 +138,16 @@ int32_t __stdcall IsoCheckCheatCodesC(uint8_t *iso, uint32_t var, uint32_t playe
         case 10:
             G(uint32_t, 0x1013d6f0) ^= 1;
             power_mark_all(1);
-            wsprintfA(msg, S(0x1013d930));
+            str_printf(msg, S(0x1013d930));
             break;
         case 0xb:
             I(uint32_t, 300) ^= 1;
             radar_show(I(int32_t, 300));
-            wsprintfA(msg, S(0x1013d94c));
+            str_printf(msg, S(0x1013d94c));
             break;
         case 0xc:
             I(uint32_t, 0x110) ^= 1;
-            wsprintfA(msg, S(0x1013d960));
+            str_printf(msg, S(0x1013d960));
             break;
         case 0xd: {
             int32_t args[3] = {0, 0, 0};
@@ -165,11 +166,11 @@ int32_t __stdcall IsoCheckCheatCodesC(uint8_t *iso, uint32_t var, uint32_t playe
         case 0x13:
             IsoSetMenMatC(iso, (int32_t)player, 0, 0);
             redraw_if_mine(player);
-            wsprintfA(msg, S(0x1013d980));
+            str_printf(msg, S(0x1013d980));
             break;
         case 0x15:
             G(uint32_t, 0x1013d6f4) ^= 1;
-            wsprintfA(msg, S(0x1013d998));
+            str_printf(msg, S(0x1013d998));
             break;
         case 0x16:
         case 0x17:
@@ -182,7 +183,7 @@ int32_t __stdcall IsoCheckCheatCodesC(uint8_t *iso, uint32_t var, uint32_t playe
             MAT(player) += 5000;
             IsoSetMenMatC(iso, (int32_t)player, MEN(player), MAT(player));
             redraw_if_mine(player);
-            wsprintfA(msg, S(0x1013d9b0));
+            str_printf(msg, S(0x1013d9b0));
             break;
         case 0x1b:
             game_over(1, 0);

@@ -8,6 +8,7 @@
 #include "rt.h"
 #include "rt_exports.h"
 #include "platform.h"
+#include "strfmt.h"
 
 typedef uint32_t U;
 #define SET(rt) (g_rt = (uint8_t *)(rt))
@@ -89,7 +90,7 @@ U __cdecl RtGetCurrentScript(uint8_t *rt, LPSTR name, char *text)
         *text = 0;
     if (RU(RT_SCRIPT_TEXT) && RU(RT_SCRIPT_NAME)) {
         if (name)
-            r = (U)(uintptr_t)lstrcpyA(name, string_get(RU(RT_SCRIPT_NAME)));
+            r = (U)(uintptr_t)str_copy(name, string_get(RU(RT_SCRIPT_NAME)));
         if (text) {
             CopyHugeStr(text, (const char *)(uintptr_t)(R(uint32_t *, RT_SCRIPT_OFFSETS)[RU(RT_SCRIPT_INDEX)] + RU(RT_SCRIPT_TEXT)));
             r = 0; /* the original returned what its copy left in EAX */
@@ -129,8 +130,8 @@ U __cdecl RtGetModulePath(uint8_t *rt, LPSTR out, int size)
         return 0;
     plat_module_path(G(HMODULE, 0x1007cef0), file, sizeof file);
     GetPathAndFile(file, dir, name);
-    lstrcpynA(out, dir, size);
-    return (U)lstrlenA(out);
+    str_copyn(out, dir, size);
+    return (U)str_len(out);
 }
 
 U __cdecl RtGetNumSprites(uint8_t *rt) { SET(rt); return SpriteGetNumSprites(HSL); }
@@ -315,7 +316,8 @@ U __cdecl RtSetDisplayMode(uint8_t *rt, U w, U h, int depth, int full, int windo
     R(uint8_t, RT_95EC) = (uint8_t)flags;
     if (!R(uint8_t, RT_DIRECTDRAW))
         plat_window_show(R(PlatWindow, RT_HWND), PLAT_SHOW_MAXIMIZED);
-    RedrawWindow(R(HWND, RT_HWND), NULL, NULL, RDW_NOERASE);
+    /* (the original then called RedrawWindow with only RDW_NOERASE: neither invalidating
+     * nor painting, it does nothing) */
     return 1;
 }
 
@@ -378,7 +380,7 @@ U __cdecl RtSetString(uint8_t *rt, U n, LPCSTR s)
     uint8_t *scene = R(uint8_t *, RT_SCENES) + RU(0x3dcf) * 0x10c;
     if (!n || n > P(U, scene, 0x104))
         return 0;
-    return (U)(uintptr_t)lstrcpynA(P(char *, scene, 0x108) + (n - 1) * 0x201, s, 0x200);
+    return (U)(uintptr_t)str_copyn(P(char *, scene, 0x108) + (n - 1) * 0x201, s, 0x200);
 }
 
 /* sets the text of a text object: dropped in step 3b (GDI text; Dominion has none) */
@@ -432,10 +434,9 @@ U __cdecl RtGetPalette(uint8_t *rt, U *size)
 /* 0x1001d7d0: the free physical memory, in 64 KB steps */
 U __cdecl rt_measure_memory(void)
 {
-    MEMORYSTATUS ms;
-    ms.dwLength = 0x20;
-    GlobalMemoryStatus(&ms);
-    RU(RT_MEM_FREE) = ((ms.dwTotalPhys >> 16) * (100 - ms.dwMemoryLoad)) / 100 << 16;
+    uint32_t total, load;
+    plat_memory_status(&total, &load);
+    RU(RT_MEM_FREE) = ((total >> 16) * (100 - load)) / 100 << 16;
     return 1;
 }
 

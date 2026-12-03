@@ -4,6 +4,7 @@
 #include "iso_core.h"
 #include "buildresults.h"
 #include "crt.h"
+#include "strfmt.h"
 
 #define g_strcpy crt_strcpy
 #define g_strcat crt_strcat
@@ -60,20 +61,20 @@ int __cdecl IsoGetUnitStringAndBuildResults(void *iso, int32_t type, uint32_t va
             if (!leads)
                 continue;
             char s[0x80];
-            wsprintfA(s, (const char *)ORIG_PTR(0x1013f040));
+            str_printf(s, (const char *)ORIG_PTR(0x1013f040));
             const char *name = UNIT_NAME(I(uint8_t, player * ISO_PLAYER_SIZE + 0x1b9f), t);
             if (!written) {
                 if (!alternative && pass == 0) {
-                    wsprintfA(s, (const char *)ORIG_PTR(0x1013f04c), name); /* "%s" */
+                    str_printf(s, (const char *)ORIG_PTR(0x1013f04c), name); /* "%s" */
                     written = 1;
                 } else if (alternative && pass == 1) {
-                    wsprintfA(s, (const char *)ORIG_PTR(0x1013f044), name); /* "(%s)" */
+                    str_printf(s, (const char *)ORIG_PTR(0x1013f044), name); /* "(%s)" */
                     written = 1;
                 }
             } else if (!alternative && pass == 0) {
-                wsprintfA(s, (const char *)ORIG_PTR(0x1013f058), name); /* "-%s" */
+                str_printf(s, (const char *)ORIG_PTR(0x1013f058), name); /* "-%s" */
             } else if (alternative && pass == 1) {
-                wsprintfA(s, (const char *)ORIG_PTR(0x1013f050), name); /* "-(%s)" */
+                str_printf(s, (const char *)ORIG_PTR(0x1013f050), name); /* "-(%s)" */
             }
             g_strcat(out, s);
         }

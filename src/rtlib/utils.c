@@ -9,6 +9,7 @@
 #include <stdarg.h>
 #include <mmsystem.h>
 #include "platform.h"
+#include "strfmt.h"
 
 /* globals of the original */
 #define g_mem_used G(uint32_t, 0x10087420)       /* bytes allocated with winmalloc */
@@ -107,37 +108,35 @@ uint32_t __stdcall BinarySearch(const char *key, const char *base, const int32_t
     return ~mid;
 }
 
+/* The engine's allocator. The original took moveable global memory and kept it locked,
+ * which is a heap block like any other; ours is the platform's heap. */
 LPVOID __stdcall winmalloc(SIZE_T size, int zero)
 {
-    HGLOBAL h;
+    void *p;
     if (!size)
         return NULL;
-    h = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE | (zero ? GMEM_ZEROINIT : 0), size);
-    if (!h)
-        return NULL;
-    g_mem_used += GlobalSize(h);
-    return GlobalLock(h);
+    p = plat_heap_alloc((uint32_t)size, zero);
+    if (p)
+        g_mem_used += plat_heap_size(p);
+    return p;
 }
 
 LPVOID __stdcall winfree(LPCVOID p)
 {
-    HGLOBAL h;
-    if (p && (h = GlobalHandle(p)) != NULL) {
-        GlobalUnlock(h);
-        g_mem_used -= GlobalSize(h);
-        GlobalFree(h);
+    if (p) {
+        g_mem_used -= plat_heap_size(p);
+        plat_heap_free((void *)p);
     }
     return NULL;
 }
 
 LPVOID __stdcall winptrcpy(LPCVOID p)
 {
-    HGLOBAL h;
     SIZE_T n;
     LPVOID copy;
-    if (!p || (h = GlobalHandle(p)) == NULL)
+    if (!p)
         return NULL;
-    n = GlobalSize(h);
+    n = plat_heap_size(p);
     copy = winmalloc(n, 0);
     if (copy)
         memcpy(copy, p, n);
@@ -146,23 +145,21 @@ LPVOID __stdcall winptrcpy(LPCVOID p)
 
 LPVOID __stdcall winrealloc(LPCVOID p, SIZE_T size, int zero)
 {
-    HGLOBAL h;
     SIZE_T old;
+    void *q;
     if (!p)
         return winmalloc(size, zero);
-    h = GlobalHandle(p);
-    GlobalUnlock(h);
-    old = GlobalSize(h);
-    h = GlobalReAlloc(h, size, GMEM_MOVEABLE | (zero ? GMEM_ZEROINIT : 0));
-    if (!h)
+    old = plat_heap_size(p);
+    q = plat_heap_realloc((void *)p, (uint32_t)size, zero);
+    if (!q)
         return NULL;
-    g_mem_used += GlobalSize(h) - old;
-    return GlobalLock(h);
+    g_mem_used += plat_heap_size(q) - old;
+    return q;
 }
 
 LPVOID __stdcall CopyString(LPCSTR s)
 {
-    int n = lstrlenA(s) + 1;
+    int n = str_len(s) + 1;
     LPVOID p = winmalloc((SIZE_T)n, 0);
     if (p)
         memcpy(p, s, (size_t)n);
@@ -285,7 +282,7 @@ void __cdecl DebugStr(LPCSTR fmt, ...)
     va_list ap;
     int n;
     va_start(ap, fmt);
-    n = wvsprintfA(buf, fmt, ap);
+    n = str_vprintf(buf, fmt, ap);
     va_end(ap);
     if (n > (int)sizeof buf - 3)
         n = (int)sizeof buf - 3; /* original: no limit */
@@ -329,16 +326,16 @@ void __stdcall GetPathAndFile(LPCSTR path, char *dir, LPSTR file)
 {
     char *p;
     file[0] = 0;
-    lstrcpyA(dir, path);
+    str_copy(dir, path);
     p = find_last(dir, '\\');
     if (!p)
         p = find_first(dir, ':');
     if (!p) {
         dir[0] = 0;
-        lstrcpyA(file, path);
+        str_copy(file, path);
         return;
     }
-    lstrcpyA(file, p + 1);
+    str_copy(file, p + 1);
     if (*p == '\\')
         *p = 0;
     else
@@ -355,15 +352,15 @@ void __stdcall MakeFullPath(char *out, char *dir, char *file)
             out[1] = dir[1];
             out[2] = 0;
         }
-        lstrcatA(out, file);
+        str_cat(out, file);
     } else if (!find_first(file, ':')) {
         if (dir != out)
-            lstrcpyA(out, dir);
-        if (find_first(out, '\\') && out[lstrlenA(out) - 1] != '\\')
-            lstrcatA(out, "\\");
-        lstrcatA(out, file);
+            str_copy(out, dir);
+        if (find_first(out, '\\') && out[str_len(out) - 1] != '\\')
+            str_cat(out, "\\");
+        str_cat(out, file);
     } else {
-        lstrcpyA(out, file);
+        str_copy(out, file);
     }
     plat_mmio_open(out, PLAT_MMIO_PARSE);
 }
@@ -381,8 +378,8 @@ void __stdcall MakeModulePath(HMODULE module, LPSTR out, char *name)
 {
     char path[260];
     plat_module_path(module, path, 0x100);
-    lstrcpyA(SkipPath(path), SkipPath(name));
-    lstrcpyA(out, path);
+    str_copy(SkipPath(path), SkipPath(name));
+    str_copy(out, path);
 }
 
 /* ---- library ---- */
@@ -395,12 +392,10 @@ uint8_t __cdecl GetProcessorType(void)
 /* 3 = 386, 4 = 486, 5 = Pentium (unless dominion.ini [utils] Pentium=0), 0 = other */
 uint32_t __cdecl utils_detect_processor(void)
 {
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    switch (si.dwProcessorType) {
-    case PROCESSOR_INTEL_386: return 3;
-    case PROCESSOR_INTEL_486: return 4;
-    case PROCESSOR_INTEL_PENTIUM: return g_pentium ? 5 : 4;
+    switch (plat_cpu_type()) {
+    case 386: return 3;
+    case 486: return 4;
+    case 586: return g_pentium ? 5 : 4;
     default: return 0;
     }
 }

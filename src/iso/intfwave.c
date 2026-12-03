@@ -5,6 +5,7 @@
 #include "sound.h"
 #include "intfwave.h"
 #include "crt.h"
+#include "strfmt.h"
 
 #define orig_memset memset
 
@@ -20,7 +21,7 @@ void __cdecl player_announce(uint32_t player, uint32_t wave, int32_t queued)
     char name[0x80];
     if (I(int32_t, 0x17f5) == 1 || wave >= 100)
         return;
-    wsprintfA(name, (const char *)ORIG_PTR(0x1013eaac), wave);
+    str_printf(name, (const char *)ORIG_PTR(0x1013eaac), wave);
     if (I(uint32_t, 0x1b65) != player)
         return;
     if (!queued) {
@@ -72,7 +73,7 @@ void __cdecl IsoAddIntfWaveToQueue(uint8_t *iso, uint32_t player, uint32_t wave,
         if (wave != 0xffffffffu)
             player_announce(player, wave, 1);
     } else if ((int32_t)wave >= 0 && (int32_t)wave < 100) {
-        wsprintfA(name, (const char *)ORIG_PTR(0x1013ea8c), wave);
+        str_printf(name, (const char *)ORIG_PTR(0x1013ea8c), wave);
         sound_at(name, VIEW_X, VIEW_Y, 0, 0, 0, 0);
     }
 }
@@ -114,7 +115,7 @@ void __cdecl IsoIntfWaveQueueDone(uint8_t *iso, int32_t wave)
     orig_memset(ORIG_PTR(0x1017c530), -1, 8);
     int32_t next = Q_WAVE(0);
     if (next != -1 && next >= 0 && next < 100) {
-        wsprintfA(name, (const char *)ORIG_PTR(0x1013ea9c), next);
+        str_printf(name, (const char *)ORIG_PTR(0x1013ea9c), next);
         Q_PLAYING(0) = next;
         sound_at(name, VIEW_X, VIEW_Y, 1, 1, I(int32_t, 0x184a), 0);
     }

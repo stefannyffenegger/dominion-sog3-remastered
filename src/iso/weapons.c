@@ -12,6 +12,8 @@
 #include "orders2.h"
 #include "unitrange.h"
 #include "crt.h"
+#include "strfmt.h"
+#include "platform.h"
 
 #define ISO_EFFECTS 0xd6db
 #define ISO_FX_SPRITES 0xd6e9   /* 0xe-byte records: an id (+0), the sprite (+6), flags (+10) */
@@ -319,8 +321,8 @@ uint32_t __stdcall IsoInitWeaponTable(uint8_t *iso, uint32_t res, uint32_t count
     if (!res || !I(void *, 0x1822))
         return 0;
     free_fx_sprites();
-    wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x101405e8), count * 0xe);
-    OutputDebugStringA((const char *)(g_iso + 0xdea));
+    str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x101405e8), count * 0xe);
+    plat_debug_print((const char *)(g_iso + 0xdea));
     I(uint8_t *, ISO_FX_SPRITES) = winmalloc(count * 0xe, 1);
     I(uint16_t, ISO_FX_SPRITES_N) = (uint16_t)count;
     if (I(uint8_t *, ISO_FX_SPRITES)) {

@@ -7,6 +7,7 @@
 #include <windows.h>
 #include "blit.h"
 #include <string.h>
+#include "platform.h"
 
 #define F(type, p, off) (*(type *)((uint8_t *)(p) + (off)))
 
@@ -641,7 +642,7 @@ static void plain_raw(const PlainCtx *c, void *dst, void *src, uint32_t w, uint3
         row_start += row_step;
         /* The stray address depends on where memory happens to be: the original's layout
          * keeps it readable, ours may not. Unreadable, the row is taken from its true place. */
-        if (c->cmap && h > 1 && IsBadReadPtr(fx ? s - w : s, w))
+        if (c->cmap && h > 1 && !plat_mem_readable(fx ? s - w : s, w))
             s = row_start;
     }
 }

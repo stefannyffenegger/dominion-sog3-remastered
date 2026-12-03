@@ -88,7 +88,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 
 BmpFont *__cdecl RtLibInit(void *app)
 {
-    BmpFont *bf = LocalAlloc(LPTR, sizeof *bf);
+    BmpFont *bf = plat_heap_alloc(sizeof *bf, 1);
     if (!bf)
         return NULL;
     bf->app = app;
@@ -99,7 +99,7 @@ BmpFont *__cdecl RtLibInit(void *app)
 void __cdecl RtLibFree(BmpFont *bf)
 {
     if (bf)
-        LocalFree(bf);
+        plat_heap_free(bf);
 }
 
 int __cdecl WEP(void)

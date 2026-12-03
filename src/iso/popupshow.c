@@ -6,6 +6,7 @@
 #include "popupitem.h"
 #include "crt.h"
 #include "imports.h"
+#include "strfmt.h"
 
 #define STR(a) ((const char *)ORIG_PTR(a))
 #define dib_merge ((void(__stdcall *)(uint8_t *, uint8_t *, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t))imp_SpriteDibMerge)
@@ -97,9 +98,9 @@ void __stdcall IsoShowPopupMenuC(uint8_t *iso, uint64_t mask, uint64_t enabled, 
         if (u && i >= 0x20) {
             const char *name = (const char *)g_iso + 0x1b6d + (i - 0x20) * 0x1461;
             if (P(int32_t, u, 0x10) == 0x5c)
-                wsprintfA(buf, STR(0x101591fc), 0x3e8, name);
+                str_printf(buf, STR(0x101591fc), 0x3e8, name);
             else
-                wsprintfA(buf, STR(0x10159208), 0x32, name);
+                str_printf(buf, STR(0x10159208), 0x32, name);
             buf[0x15] = 0;
             g_strcpy(NAMES(i - 0x20), buf);
             popup_item_draw(i, dib, y, HAS(enabled, i), 0, 0, buf);
@@ -110,10 +111,10 @@ void __stdcall IsoShowPopupMenuC(uint8_t *iso, uint64_t mask, uint64_t enabled, 
                 uint8_t *t = P(uint8_t *, I(uint8_t *, 0x18ec), 0);
                 a = P(int32_t, t, k * 4 + 0x28);
                 b = P(int32_t, t, k * 4 + 0x2c);
-                wsprintfA(buf, STR(0x10159214), a, b);
+                str_printf(buf, STR(0x10159214), a, b);
             } else {
                 sell_worth(id & 0xffff, &a, &b);
-                wsprintfA(buf, STR(0x10159224), a, b);
+                str_printf(buf, STR(0x10159224), a, b);
             }
             g_strcpy(NAMES(i - 8), buf);
             popup_item_draw(i, dib, y, HAS(enabled, i), 0, 0, buf);
@@ -150,7 +151,7 @@ void __stdcall IsoShowPopupMenuC(uint8_t *iso, uint64_t mask, uint64_t enabled, 
         src = DIB(0xdad8);
         merge_at(dib, src, y);
         int16_t max = (int16_t)unit_max_health(u, 0), now = P(int16_t, u, 0xd6);
-        wsprintfA(hp, STR(0x10159230), (int32_t)now, (int32_t)max);
+        str_printf(hp, STR(0x10159230), (int32_t)now, (int32_t)max);
         const void *colour = ORIG_PTR(now < max >> 1 ? 0x101418d8 : now < max ? 0x10142cd8 : 0x101428d8);
         blast_text(I(uint32_t, 0x1812), dib, I(uint32_t, 0xdaec), colour, -1, y + 2, hp, 1);
         y += P(int32_t, src, 0xc);

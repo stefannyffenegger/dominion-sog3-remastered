@@ -8,6 +8,7 @@
 #include "rt.h"
 #include "rt_wallpaper.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -43,12 +44,12 @@ void __stdcall capture_name(char *out, char *name, U unused, U n)
     if (!name) {
         plat_image_string((const uint8_t *)g_module, 0xc9, def, 0x100);
         def[4] = 0;
-        wsprintfA(file, "%s%04i", def, n);
+        str_printf(file, "%s%04i", def, n);
     } else {
         name[4] = 0;
-        wsprintfA(file, "%s%04i", name, n);
+        str_printf(file, "%s%04i", name, n);
     }
-    lstrcatA(file, ".bmp");
+    str_cat(file, ".bmp");
     MakeFullPath(out, dir, file);
 }
 
@@ -61,7 +62,7 @@ void __stdcall capture_name(char *out, char *name, U unused, U n)
 void __stdcall band_draw(const RECT *r)
 {
     RECT b = *r;
-    OffsetRect(&b, -R(int, 0x36c7), -R(int, 0x36cb));
+    rc_offset(&b, -R(int, 0x36c7), -R(int, 0x36cb));
     Rectangle(WALL_DC, b.left, b.top, b.right, b.bottom);
 }
 
@@ -85,11 +86,11 @@ void __stdcall band_move(int x, int y)
 {
     band_draw(g_band);
     if (!RB(RT_BAND_MOVES)) {
-        SetRect(g_band, g_band_anchor_x, g_band_anchor_y, x, y);
+        rc_set(g_band, g_band_anchor_x, g_band_anchor_y, x, y);
     } else {
         g_band_anchor_x += x - g_band_last_x;
         g_band_anchor_y += y - g_band_last_y;
-        OffsetRect(g_band, x - g_band_last_x, y - g_band_last_y);
+        rc_offset(g_band, x - g_band_last_x, y - g_band_last_y);
     }
     g_band_last_x = x;
     g_band_last_y = y;
@@ -107,14 +108,14 @@ void __stdcall wallpaper_name(char *out, U unused)
     name[4] = 0;
     for (uint16_t n = 0;;) {
         if (n > 99) {
-            lstrcpyA(file, name);
-            lstrcatA(file, ".bmp");
+            str_copy(file, name);
+            str_cat(file, ".bmp");
             MakeFullPath(out, dir, file);
             return;
         }
         n++;
-        wsprintfA(file, "%s%04i", name, n);
-        lstrcatA(file, ".bmp");
+        str_printf(file, "%s%04i", name, n);
+        str_cat(file, ".bmp");
         MakeFullPath(out, dir, file);
         if (!plat_mmio_open(out, PLAT_MMIO_EXIST))
             return;
@@ -131,7 +132,7 @@ void __stdcall wallpaper_set(char *path, U tiled)
     HKEY key;
     if (!RegOpenKeyA(HKEY_CURRENT_USER, "Control Panel\\Desktop", &key)) {
         RegSetValueExA(key, "TileWallPaper", 0, REG_SZ, (const BYTE *)tile, 1);
-        RegSetValueExA(key, "Wallpaper", 0, REG_SZ, (const BYTE *)file, (DWORD)lstrlenA(file));
+        RegSetValueExA(key, "Wallpaper", 0, REG_SZ, (const BYTE *)file, (DWORD)str_len(file));
         RegCloseKey(key);
     }
     SendMessageA(HWND_BROADCAST, PLAT_WM_WININICHANGE, 0, (LPARAM)ORIG_PTR(0x10075698));
@@ -207,7 +208,7 @@ BOOL __stdcall wallpaper_close_other(HWND hwnd, LPARAM unused)
     (void)unused;
     char title[0x80], cls[0x80];
     if (R(HWND, RT_HWND) != hwnd && GetWindowTextA(hwnd, title, 0x80) && GetClassNameA(hwnd, cls, 0x80) &&
-        !lstrcmpA(cls, "VIEW_CLASS") && !lstrcmpA(title, (LPCSTR)ORIG_PTR(0x10075678)))
+        !plat_text_compare(cls, "VIEW_CLASS", 0) && !plat_text_compare(title, (LPCSTR)ORIG_PTR(0x10075678), 0))
         SendMessageA(hwnd, PLAT_WM_CLOSE, 0, 0);
     return TRUE;
 }

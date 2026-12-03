@@ -23,6 +23,7 @@
 #include "structcmd.h"
 #include "lineofsight.h"
 #include "crt.h"
+#include "strfmt.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define unit_can_reach ((int(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_can_attack)
@@ -129,7 +130,7 @@ int __cdecl box_select(void)
         if (P(uint8_t, u, U_SEL_STATE) == 1)
             P(uint8_t, u, U_SEL_STATE) = 2;
         SpriteGetBounds(I(void *, ISO_HSL), P(void *, u, 4), (RECT *)(u + 0xc6));
-        if (IntersectRect(&r, (RECT *)(g_iso + 0xbf2c), (RECT *)(u + 0xc6)) && P(uint8_t, u, U_PLAYER) == (uint32_t)LOCAL &&
+        if (rc_intersect(&r, (RECT *)(g_iso + 0xbf2c), (RECT *)(u + 0xc6)) && P(uint8_t, u, U_PLAYER) == (uint32_t)LOCAL &&
             P(int32_t, u, U_ID_TYPE) < 0x50 && P(int32_t, u, U_CLASS) != 0x40 &&
             (P(uint8_t, u, 0x147) != 'E' || P(int32_t, P(uint8_t *, u, 0x32), 0x74) == 1)) {
             select_into(LOCAL, id, u);

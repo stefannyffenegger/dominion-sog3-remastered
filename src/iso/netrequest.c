@@ -10,6 +10,7 @@
 #include "view.h"
 #include "imports.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define receive_build_request ((uint32_t(__cdecl *)(uint8_t *, int32_t, BuildRequestMsg *))(void *)&net_receive_build_request)
@@ -27,7 +28,7 @@ uint32_t __stdcall IsoSendWXPInfoChange(uint8_t *iso, uint32_t to, int32_t index
     g_iso = iso;
     if (!I(uint8_t *, 0x18f0) || !I(int32_t, 0x148) || !((uintptr_t)I(uint8_t *, 0x18f0) + (uint32_t)index * 0x104))
         return 0;
-    return dp_send(I(uint32_t, 0x1816), to, 1, MSG_WXP_INFO, WXP(index), (size_t)lstrlenA(WXP(index)) + 1);
+    return dp_send(I(uint32_t, 0x1816), to, 1, MSG_WXP_INFO, WXP(index), (size_t)str_len(WXP(index)) + 1);
 }
 
 /* 0x10042d4f: build a unit: a player other than the host asks the host, otherwise it is
@@ -50,8 +51,8 @@ uint32_t __stdcall IsoRequestAddUnit(uint8_t *iso, uint32_t player, uint8_t kind
     m.level = level;
     m.flags = flags;
     I(uint32_t, 0xd908) = asked;
-    wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10139b14), player, x, y, a7);
-    OutputDebugStringA((const char *)(g_iso + 0xdea));
+    str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10139b14), player, x, y, a7);
+    plat_debug_print((const char *)(g_iso + 0xdea));
     if (!I(int32_t, 0x148) && I(int32_t, 0x175))
         return dp_send(I(uint32_t, 0x1816), 0, 1, MSG_BUILD_REQUEST, &m, sizeof m);
     return receive_build_request(iso, (int32_t)player + 1, &m);

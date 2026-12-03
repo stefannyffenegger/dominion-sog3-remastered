@@ -18,6 +18,7 @@
 #include "queue.h"
 #include "utils.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define g_hsl G(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
@@ -245,7 +246,7 @@ void __cdecl view_reset(void)
     }
     H(int32_t, HSL_ORIGIN_X) = (sr->right - 1) / 2;
     H(int32_t, HSL_ORIGIN_Y) = (sr->bottom - 1) / 2;
-    OffsetRect(sr, -H(int32_t, HSL_ORIGIN_X), -H(int32_t, HSL_ORIGIN_Y));
+    rc_offset(sr, -H(int32_t, HSL_ORIGIN_X), -H(int32_t, HSL_ORIGIN_Y));
     H(RECT, HSL_SCROLL_LIMITS) = *sr;
     if (H(RECT, HSL_CLIP_BOX).left < H(RECT, HSL_CLIP_BOX).right)
         intersect_rect(sr, sr, &H(RECT, HSL_CLIP_BOX));
@@ -391,7 +392,7 @@ void __stdcall SpritePaintRect(uint8_t *hsl, const RECT *r, int screen)
     g_hsl = hsl;
     RECT rc = *r;
     if (screen)
-        OffsetRect(&rc, -H(int32_t, HSL_ORIGIN_X), -H(int32_t, HSL_ORIGIN_Y));
+        rc_offset(&rc, -H(int32_t, HSL_ORIGIN_X), -H(int32_t, HSL_ORIGIN_Y));
     draw_view_sprites(&rc, REDRAW_ALL);
 }
 
@@ -483,7 +484,7 @@ void __stdcall SpriteCompToSprite(uint8_t *hsl, uint32_t a, uint32_t b)
 {
     (void)a, (void)b;
     g_hsl = hsl;
-    OutputDebugStringA("*** SpriteCompToSprite UNIMPLEMENTED ***\r\n"); /* original */
+    plat_debug_print("*** SpriteCompToSprite UNIMPLEMENTED ***\r\n"); /* original */
 }
 
 /* A copy of the screen bitmap, bottom-up */
@@ -719,7 +720,7 @@ void __stdcall wipe_apply(const int32_t *r)
     else
         SpriteCopyRect(bg, g_wipe.src, (int32_t *)r);
     RECT rc = {r[0], r[1], r[2], r[3]};
-    OffsetRect(&rc, H(int32_t, HSL_SCROLL_X), H(int32_t, HSL_SCROLL_Y));
+    rc_offset(&rc, H(int32_t, HSL_SCROLL_X), H(int32_t, HSL_SCROLL_Y));
     SpritePaintRect(g_hsl, &rc, 1);
 }
 

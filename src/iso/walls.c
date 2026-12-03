@@ -14,6 +14,8 @@
 #include "walls.h"
 #include "posttick.h"
 #include "wallunits.h"
+#include "strfmt.h"
+#include "platform.h"
 
 #define STEP ((const int8_t *)ORIG_PTR(0x1013b468))
 #define SEGS I(uint8_t *, 0xe123)
@@ -719,8 +721,8 @@ static void load_sprites(uint8_t *base, int32_t n, uint32_t res, uint32_t err, i
         RtLoad(I(void *, ISO_APP), P(uint32_t, r, 0));
         P(void *, r, 4) = RtGetResource(I(void *, ISO_APP), P(uint32_t, r, 0))[1];
         if (!P(uint32_t, r, 0) || !P(void *, r, 4)) {
-            wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(err), (int)k);
-            OutputDebugStringA((const char *)(g_iso + 0xdea));
+            str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(err), (int)k);
+            plat_debug_print((const char *)(g_iso + 0xdea));
             I(int32_t, 0xa06) = 1;
         }
         if (idle)
@@ -741,8 +743,8 @@ void __stdcall IsoInitEnergyWalls(uint8_t *iso, uint32_t wall, uint32_t arrow, u
     SEG_N = 100;
     I(uint32_t, 0xd6c7) = wall;
     int32_t size = I(int32_t, 0xe11b) * 0xe;
-    wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10147404), size);
-    OutputDebugStringA((const char *)(g_iso + 0xdea));
+    str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10147404), size);
+    plat_debug_print((const char *)(g_iso + 0xdea));
     PIECES = winmalloc((SIZE_T)size, 1);
     if (!PIECES)
         return;

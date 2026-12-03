@@ -7,6 +7,7 @@
 #include "rt.h"
 #include "rt_startup.h"
 #include "platform.h"
+#include "strfmt.h"
 
 typedef uint32_t U;
 #define RU(off) R(U, off)
@@ -41,7 +42,7 @@ static const U CURSOR_FIELDS[7] = {0xc9c, 0xcb0, 0xcac, 0xcb4, 0xca8, 0xca4, 0xc
 /* 0x1001de3b: a cleared state block; the first one is static */
 uint8_t *__cdecl rt_alloc(void)
 {
-    uint8_t *rt = g_static_used ? LocalAlloc(0, RT_SIZE) : g_static_rt;
+    uint8_t *rt = g_static_used ? plat_heap_alloc(RT_SIZE, 0) : g_static_rt;
     g_static_used = 1;
     memset(rt, 0, RT_SIZE);
     return rt;
@@ -54,7 +55,7 @@ U __stdcall rt_block_free(uint8_t *rt)
         if (rt == g_static_rt)
             g_static_used = 0;
         else
-            LocalFree(rt);
+            plat_heap_free(rt);
     }
     return 0;
 }
@@ -66,7 +67,7 @@ void __stdcall joystick_calibrate(int n)
     uint32_t v[6];
     char line[200], fmt[100];
     plat_ini_string("joystick.drv", n ? "joycal1" : "joycal0", "", line, sizeof line, "system.ini");
-    lstrcpyA(fmt, "%x %x %x %x %x %x");
+    str_copy(fmt, "%x %x %x %x %x %x");
     memset(v, 0, sizeof v); /* the original sent what was on the stack for numbers it couldn't read */
     crt_scan_hex(line, v, 6);
     plat_joy_calibrate(n, v);
@@ -249,7 +250,7 @@ U __cdecl RtStartup(HMODULE module, U arg, LPCSTR cmdline)
     plat_module_path(module, path, sizeof path);
     char *dot = crt_strrchr(path, '.');
     if (dot)
-        lstrcpyA(dot, (LPCSTR)ORIG_PTR(0x10075560));
+        str_copy(dot, (LPCSTR)ORIG_PTR(0x10075560));
     cmdline_parse((LPCSTR)(uintptr_t)(cmdline), (char *)(uintptr_t)(path));
     if (!colors_check() || !rt_measure_memory() || !input_hook() || !(U)scene_enter((char *)(uintptr_t)(path), (U)(0)))
         plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);

@@ -1,6 +1,8 @@
 /* The game logic, 0x100c6d20-0x100c701f: the CD check stub and the path finder's buffers. */
 #include "iso_core.h"
 #include "pathinit.h"
+#include "strfmt.h"
+#include "platform.h"
 
 #define MSG ((char *)(g_iso + 0xdea))
 
@@ -12,14 +14,14 @@ int32_t __cdecl cd_check(void)
 
 static void say(uint32_t text)
 {
-    lstrcpyA(MSG, (const char *)ORIG_PTR(text));
-    OutputDebugStringA(MSG);
+    str_copy(MSG, (const char *)ORIG_PTR(text));
+    plat_debug_print(MSG);
 }
 
 static void said(uint32_t fmt, int32_t size)
 {
-    wsprintfA(MSG, (const char *)ORIG_PTR(fmt), size);
-    OutputDebugStringA(MSG);
+    str_printf(MSG, (const char *)ORIG_PTR(fmt), size);
+    plat_debug_print(MSG);
 }
 
 /* 0x100c6d50: allocates the path finder's buffers for a map of `w` x `h` cells: the grid

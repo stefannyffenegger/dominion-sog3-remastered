@@ -5,6 +5,7 @@
 #include "vecscore.h"
 #include "unitcreate.h"
 #include "engineexp.h"
+#include "strfmt.h"
 
 
 
@@ -30,7 +31,7 @@ int32_t __stdcall IsoFindUnitC(uint8_t *iso, LONG x, LONG y)
         uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
         SpriteGetBounds(I(void *, 0x181e), P(void *, u, 4), (RECT *)(u + 0xc6));
         POINT pt = {x, y};
-        if (PtInRect((RECT *)(I(uint8_t **, ISO_UNITS)[id] + 0xc6), pt))
+        if (rc_contains((RECT *)(I(uint8_t **, ISO_UNITS)[id] + 0xc6), pt.x, pt.y))
             return id;
     }
     return -1;

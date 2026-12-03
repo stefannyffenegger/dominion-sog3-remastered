@@ -18,6 +18,7 @@
 #include "aitask1.h"
 #include "aitasks.h"
 #include "crt.h"
+#include "strfmt.h"
 
 #define g_ai_players G(uint8_t *, 0x1018b604) /* 0x143 bytes a player */
 
@@ -404,7 +405,7 @@ void *__cdecl ai_temp_file(int n, int mode)
     char name[20];
     if (n < 0 || n > 8)
         return NULL;
-    wsprintfA(name, (const char *)ORIG_PTR(0x101347cc), n);
+    str_printf(name, (const char *)ORIG_PTR(0x101347cc), n);
     if (!mode)
         return g_fopen(name, (const char *)ORIG_PTR(0x101347dc));
     if (mode == 5 || mode == 10)

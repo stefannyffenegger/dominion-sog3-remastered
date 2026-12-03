@@ -13,6 +13,7 @@
 #include "vehcargo.h"
 #include "crt.h"
 #include "imports.h"
+#include "strfmt.h"
 
 #define IsoNetWindow ((void(__stdcall *)(uint8_t *, int, int, int))(void *)&IsoNetWindowC)
 #define run_msg ((int(__cdecl *)(uint32_t, void *))imp_RtRunMsg) /* RtRunMsg */
@@ -113,7 +114,7 @@ int __cdecl IsoSetAlliance(void *iso, uint32_t a, uint32_t b, int32_t allied, in
         ALLIES(b) &= (uint8_t)~(1u << (a & 0x1f));
     }
     if (allied)
-        wsprintfA((char *)g_iso + 0xdea, (const char *)ORIG_PTR(0x1013ea6c), a, b);
+        str_printf((char *)g_iso + 0xdea, (const char *)ORIG_PTR(0x1013ea6c), a, b);
     iso_debug_log(); /* the original passes (6, iso+0xdea) */
     refresh_allies();
     return 1;
@@ -173,7 +174,7 @@ void __cdecl set_fog(uint32_t player, uint32_t mode)
  * marked for redrawing. Not reached by a test. */
 void __cdecl ally_fog_uncover(uint32_t player)
 {
-    wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1014eb54), player);
+    str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1014eb54), player);
     if (!I(int32_t, 0xd9d2))
         return;
     for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {

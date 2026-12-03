@@ -11,6 +11,8 @@
 #include "tiles.h"
 #include "draw.h"
 #include "view.h"
+#include "strfmt.h"
+#include "platform.h"
 
 #define g_hsl G(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
@@ -120,8 +122,8 @@ void __cdecl tile_tables_mirror(int pitch)
 void __cdecl tile_tables_make(int pitch)
 {
     char msg[256];
-    wsprintfA(msg, "make_tile_blitter_tables() : pitch = %d  HorzRes = %d\n", pitch, H(int, HSL_WIDTH));
-    OutputDebugStringA(msg);
+    str_printf(msg, "make_tile_blitter_tables() : pitch = %d  HorzRes = %d\n", pitch, H(int, HSL_WIDTH));
+    plat_debug_print(msg);
     tile_tables_build(&g_tables, pitch);
     H(uint32_t, HSL_TABLES_BUILT) = 1;
 }
@@ -317,7 +319,7 @@ uint8_t *__stdcall tiles_create(uint8_t *map)
     RECT box = {0, 0, S(int, bm, 4), S(int, bm, 0xc)};
     S(int, map, MAP_ORG_X) = (box.right - 1) / 2;
     S(int, map, MAP_ORG_Y) = (box.bottom - 1) / 2;
-    OffsetRect(&box, -S(int, map, MAP_ORG_X), -S(int, map, MAP_ORG_Y));
+    rc_offset(&box, -S(int, map, MAP_ORG_X), -S(int, map, MAP_ORG_Y));
     rect_intersect((int32_t *)(map + MAP_CLIP), r, (const int32_t *)&box);
     return bm;
 }

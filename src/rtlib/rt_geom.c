@@ -7,6 +7,7 @@
 #include "math87.h"
 #include "rt_geom.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define RT_PAUSED 0x95f1
 #define RT_MOUSE_DIR 0x188a  /* the last steering direction (word) */
@@ -197,8 +198,8 @@ void __stdcall mouse_controller_reset(U unused, U reset)
     RECT *dead = (RECT *)(g_rt + RT_DEAD_ZONE), *area = (RECT *)(g_rt + RT_MOUSE_AREA);
     memset(dead, 0, sizeof *dead);
     memset(area, 0, sizeof *area);
-    InflateRect(dead, 40, 40);
-    InflateRect(area, 60, 60);
+    rc_inflate(dead, 40, 40);
+    rc_inflate(area, 60, 60);
     R(uint16_t, RT_MOUSE_DIR) = 0;
     R(int, RT_MOUSE_X) = 0;
     R(int, RT_MOUSE_Y) = 0;

@@ -7,6 +7,7 @@
 #include "crt.h"
 #include "imports.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define orig_strcpy crt_strcpy
 #define orig_memset memset
@@ -83,9 +84,9 @@ uint32_t __cdecl IsoMemUsed(uint8_t *iso, uint32_t label, int32_t log)
     uint32_t n = MemMgrSize();
     if (log) {
         if (!label)
-            wsprintfA(TEXT_BUF, (const char *)ORIG_PTR(0x1013dac8), (const char *)ORIG_PTR(0x1013dabc), n);
+            str_printf(TEXT_BUF, (const char *)ORIG_PTR(0x1013dac8), (const char *)ORIG_PTR(0x1013dabc), n);
         else
-            wsprintfA(TEXT_BUF, (const char *)ORIG_PTR(0x1013daa0), RtGetString(I(void *, 0x180e), label), n);
+            str_printf(TEXT_BUF, (const char *)ORIG_PTR(0x1013daa0), RtGetString(I(void *, 0x180e), label), n);
         iso_debug_log(7, TEXT_BUF);
     }
     return n;

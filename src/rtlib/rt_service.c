@@ -6,6 +6,7 @@
 #include "rt.h"
 #include "rt_service.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define SET(rt) (g_rt = (uint8_t *)(rt))
 #define RU(off) R(U, off)
@@ -110,12 +111,12 @@ void __stdcall cmdline_parse(LPCSTR cmdline, char *path)
 {
     char buf[128];
     U quoted = 0;
-    lstrcpynA(buf, cmdline, sizeof buf);
-    for (int i = 0; i < lstrlenA(buf); i++) {
+    str_copyn(buf, cmdline, sizeof buf);
+    for (int i = 0; i < str_len(buf); i++) {
         if (buf[i] == '"')
             quoted = !quoted;
         else if (!quoted)
-            buf[i] = (char)(uintptr_t)CharLowerA((LPSTR)(uintptr_t)(uint16_t)(int16_t)buf[i]);
+            buf[i] = (char)plat_char_lower((uint8_t)buf[i]);
     }
     if (quoted)
         return;

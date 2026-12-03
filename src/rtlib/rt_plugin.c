@@ -15,6 +15,7 @@
 #include "rt.h"
 #include "rt_plugin.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define RT_EXTERN_TABLE 0x324f  /* 8 bytes per extern function: 0 if its name starts with '_', address */
 #define RT_PLUGINS 0x325b
@@ -157,7 +158,7 @@ uint32_t __stdcall plugin_add(HMODULE dll, LPCSTR name)
     PLUGIN(R(uint32_t, RT_N_PLUGINS)) = (uint8_t *)p;
     memset(p, 0, 300);
     p[0] = (uint32_t)(uintptr_t)dll;
-    lstrcpyA((LPSTR)(p + 0xb), name);
+    str_copy((LPSTR)(p + 0xb), name);
     p[2] = 0x24;
     p[3] = 0x200;
     void *init = plat_module_symbol((PlatModule)dll, "RtLibInit");
@@ -200,7 +201,7 @@ int __cdecl plugins_bind_functions(void)
             break;
         }
         table[i * 2] = name[0] != '_';
-        pos += lstrlenA(name) + 1;
+        pos += str_len(name) + 1;
     }
     winfree(names);
     return size <= pos;
@@ -218,14 +219,14 @@ uint32_t __cdecl plugins_load(void)
     char file[256], path[256], msg[288];
     while (pos < size) {
         const char *name = names + pos;
-        wsprintfA(file, "%s.r32", name);
+        str_printf(file, "%s.r32", name);
         /* (ours, for tests) the reference runs, DOMINION_ISO_ORIGINAL set, run the original
          * game logic inside the test-only shell, ISO_shell.r32, when it is there */
         char keep[8];
-        if (!lstrcmpiA(name, "ISO") && plat_getenv("DOMINION_ISO_ORIGINAL", keep, sizeof keep)) {
+        if (!plat_text_compare(name, "ISO", 1) && plat_getenv("DOMINION_ISO_ORIGINAL", keep, sizeof keep)) {
             MakeFullPath(path, (char *)(g_rt + RT_GAME_DIR), "ISO_shell.r32");
             if (FileExist(path))
-                lstrcpyA(file, "ISO_shell.r32");
+                str_copy(file, "ISO_shell.r32");
         }
         MakeFullPath(path, (char *)(g_rt + RT_GAME_DIR), file);
         if (!FileExist(path)) {
@@ -235,12 +236,10 @@ uint32_t __cdecl plugins_load(void)
                 return 0; /* (the name list is not freed) */
             }
         }
-        lstrcpyA(file, path);
-        UINT mode = SetErrorMode(SEM_NOOPENFILEERRORBOX);
-        HMODULE dll = (HMODULE)plat_module_load(file);
-        wsprintfA(msg, "Loading: %04x - %s", dll, file);
+        str_copy(file, path);
+        HMODULE dll = (HMODULE)plat_module_load(file); /* no error box from the system */
+        str_printf(msg, "Loading: %04x - %s", dll, file);
         DebugStr(msg);
-        SetErrorMode(mode);
         if ((uintptr_t)dll <= 0x20) {
             if (R(uint8_t, RT_SCRIPT_DEBUG))
                 rt_script_error(0x7a, (U)(uintptr_t)file);
@@ -251,14 +250,14 @@ uint32_t __cdecl plugins_load(void)
         ok = plugin_add(dll, name);
         if (!ok) {
             plat_module_free((PlatModule)dll);
-            MessageBoxA(R(HWND, RT_HWND), "Error initializing Dominion.\nPlease see the troubleshooting guide.",
+            plat_message_box(R(PlatWindow, RT_HWND), "Error initializing Dominion.\nPlease see the troubleshooting guide.",
                         "Dominion: Storm Over Gift3", MB_ICONINFORMATION);
             RtSetScreenRes(g_rt, 0, 0, 0);
             fn_10025ff9();
             plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
             break;
         }
-        pos += lstrlenA(name) + 1;
+        pos += str_len(name) + 1;
     }
     if (ok) {
         ok = plugins_bind_functions();

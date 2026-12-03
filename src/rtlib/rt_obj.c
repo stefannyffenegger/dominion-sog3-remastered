@@ -13,6 +13,8 @@
 #include "crt.h"
 #include "rt.h"
 #include "rt_obj.h"
+#include "strfmt.h"
+#include "platform.h"
 
 #define HSL R(uint8_t *, RT_HSL)
 #define RES R(ResFile *, RT_RES)
@@ -74,7 +76,7 @@ static void assert_failed(int line)
 static int wrong_type(uint32_t id, uint32_t type)
 {
     char msg[128];
-    wsprintfA(msg, "Id: %d Type: %d", id, type);
+    str_printf(msg, "Id: %d Type: %d", id, type);
     if (R(uint8_t, RT_SCRIPT_DEBUG))
         return rt_script_error(0x6c, VAL(msg));
     rt_fatal(0x3e9, 0);
@@ -86,10 +88,10 @@ uint32_t __cdecl RtGetLibraryState(uint8_t *rt, LPCSTR name)
 {
     char key[256];
     g_rt = rt;
-    lstrcpynA(key, name, 9);
+    str_copyn(key, name, 9);
     for (int i = 0; i < R(int, RT_N_PLUGINS); i++) {
         uint8_t *p = R(uint8_t **, RT_OBJECTS)[i];
-        if (!lstrcmpiA((LPCSTR)(p + 0x2c), key))
+        if (!plat_text_compare((LPCSTR)(p + 0x2c), key, 1))
             return P(uint32_t, p, 4);
     }
     return 0;
@@ -938,8 +940,8 @@ int __stdcall bitmap_merge_objects(uint32_t dst, uint32_t src, int x, int y, int
     RECT db, sb, area;
     SpriteDibGetBox((uint8_t *)(uintptr_t)d, (int32_t *)&db);
     SpriteDibGetBox((uint8_t *)(uintptr_t)s, (int32_t *)&sb);
-    OffsetRect(&sb, x, y);
-    if (!IntersectRect(&area, &db, &sb))
+    rc_offset(&sb, x, y);
+    if (!rc_intersect(&area, &db, &sb))
         return 0;
     if (!mask)
         SpriteDibMerge(d, s, area.right - area.left, area.bottom - area.top, area.left - db.left, area.top - db.top,

@@ -9,6 +9,9 @@
 #include "../src/rtlib/blit.h"
 #include "../src/rtlib/tileblit.h"
 
+/* the one platform function blit.c needs (src/platform/win32/plat_thread.c) */
+int plat_mem_readable(const void *p, uint32_t size) { return !IsBadReadPtr(p, size); }
+
 static uint8_t *base;
 static uint32_t seed = 12345;
 static uint32_t rnd(uint32_t n) { seed = seed * 1103515245 + 12345; return (seed >> 8) % n; }

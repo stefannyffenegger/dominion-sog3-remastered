@@ -23,6 +23,7 @@
 #include "combat.h"
 #include "vecscore.h"
 #include "selhandlers.h"
+#include "strfmt.h"
 
 #define UNIT(id) I(uint8_t **, ISO_UNITS)[(id) & 0xffff]
 #define ME I(int32_t, 0x1b65)
@@ -135,7 +136,7 @@ void __cdecl mode_patrol_click(uint32_t id, int32_t x, int32_t y, uint32_t a, ui
             char text[256];
             selection_patrol(POINTS, DELAYS, n, first ? 3000 : 2000);
             IsoActivateSelectionMode(g_iso, 0, 0, 0);
-            wsprintfA(text, (const char *)ORIG_PTR(first ? 0x10146be4 : 0x10146c04), n);
+            str_printf(text, (const char *)ORIG_PTR(first ? 0x10146be4 : 0x10146c04), n);
             status_text(text, 2000);
         } else if (n < 6) {
             POINTS[n * 2] = cx;

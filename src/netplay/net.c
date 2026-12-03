@@ -6,6 +6,7 @@
 #include "net.h"
 #include <stdarg.h>
 #include "platform.h"
+#include "strfmt.h"
 
 #define NET_VERSION 1
 #define MAX_PEERS 32
@@ -89,20 +90,20 @@ void np_debug(const char *fmt, ...)
     char buf[300];
     va_list ap;
     va_start(ap, fmt);
-    wvsprintfA(buf, fmt, ap);
+    str_vprintf(buf, fmt, ap);
     va_end(ap);
-    OutputDebugStringA(buf);
+    plat_debug_print(buf);
 }
 
 void *np_alloc(size_t n)
 {
-    return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n ? n : 1);
+    return plat_heap_alloc(n ? n : 1, 1);
 }
 
 void np_free(void *p)
 {
     if (p)
-        HeapFree(GetProcessHeap(), 0, p);
+        plat_heap_free(p);
 }
 
 size_t np_strlen(const char *s)
@@ -149,7 +150,7 @@ static void copy_name(char *dst, size_t size, const char *src)
 void net_ip_string(uint32_t ip, char *out)
 {
     const uint8_t *b = (const uint8_t *)&ip;
-    wsprintfA(out, "%d.%d.%d.%d", b[0], b[1], b[2], b[3]);
+    str_printf(out, "%d.%d.%d.%d", b[0], b[1], b[2], b[3]);
 }
 
 /* ---- frame building and reading ---- */

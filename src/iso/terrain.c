@@ -12,6 +12,7 @@
 #include "dlist.h"
 #include "crt.h"
 #include "platform.h"
+#include "strfmt.h"
 
 /* the list library (0x100c9cf0-0x100ca30a), not rewritten yet */
 #define list_new ((void *(__cdecl *)(void))(void *)&dlist_new)
@@ -763,26 +764,26 @@ int32_t __cdecl ta_write(PlatMmio f)
     char line[256];
     DebugStr((const char *)ORIG_PTR(0x1013a404), I(uint16_t, 0xc2fd));
     ta_run(g_iso);
-    wsprintfA(line, (const char *)ORIG_PTR(0x1013a424));
+    str_printf(line, (const char *)ORIG_PTR(0x1013a424));
     put_line(f, line);
     for (int32_t *a = dlist_first(ta_aoas); a; a = dlist_next(ta_aoas, a)) {
-        wsprintfA(line, (const char *)ORIG_PTR(0x1013a474), a[4], a[5], a[6], a[7], a[8]);
+        str_printf(line, (const char *)ORIG_PTR(0x1013a474), a[4], a[5], a[6], a[7], a[8]);
         put_line(f, line);
         void *l = (void *)(uintptr_t)a[0];
         for (int32_t *e = dlist_first(l); e; e = dlist_next(l, e)) {
-            wsprintfA(line, (const char *)ORIG_PTR(0x1013a490), e[0]);
+            str_printf(line, (const char *)ORIG_PTR(0x1013a490), e[0]);
             put_line(f, line);
         }
-        wsprintfA(line, (const char *)ORIG_PTR(0x1013a498));
+        str_printf(line, (const char *)ORIG_PTR(0x1013a498));
         put_line(f, line);
     }
-    wsprintfA(line, (const char *)ORIG_PTR(0x1013a49c));
+    str_printf(line, (const char *)ORIG_PTR(0x1013a49c));
     put_line(f, line);
     for (int32_t *k = dlist_first(ta_kts); k; k = dlist_next(ta_kts, k)) {
-        wsprintfA(line, (const char *)ORIG_PTR(0x1013a4c8), k[1], k[0], k[2]);
+        str_printf(line, (const char *)ORIG_PTR(0x1013a4c8), k[1], k[0], k[2]);
         put_line(f, line);
     }
-    wsprintfA(line, (const char *)ORIG_PTR(0x1013a4e4));
+    str_printf(line, (const char *)ORIG_PTR(0x1013a4e4));
     put_line(f, line);
     return 1;
 }

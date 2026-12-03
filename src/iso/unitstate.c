@@ -35,6 +35,7 @@
 #include "unitkeep.h"
 #include "unitheal.h"
 #include "imports.h"
+#include "strfmt.h"
 
 #define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
 #define NET I(int32_t, 0x175)
@@ -87,7 +88,7 @@ static void state_board(uint32_t id, uint8_t *u, uint8_t *target)
             RECT r = {P(int16_t, c, 0x52) - 0x20, P(int16_t, c, 0x54) - 0x20, P(int16_t, c, 0x52) + 0x20,
                       P(int16_t, c, 0x54) + 0x20};
             POINT pt = {P(int16_t, u, 0x52), P(int16_t, u, 0x54)};
-            if (PtInRect(&r, pt) || (!P(uint8_t, u, 0x147) && P(int16_t, u, 0x113) <= 0 &&
+            if (rc_contains(&r, pt.x, pt.y) || (!P(uint8_t, u, 0x147) && P(int16_t, u, 0x113) <= 0 &&
                                      P(int16_t, u, 0x11b) <= 0 && !(F(u) >> 14 & 1))) {
                 if (NET)
                     net_send_board(id, w, 0, 1);

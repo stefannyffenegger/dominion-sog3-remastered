@@ -9,6 +9,8 @@
 #include "mapgen.h"
 #include "objects.h"
 #include "crt.h"
+#include "strfmt.h"
+#include "platform.h"
 
 /* not rewritten yet */
 #define g_srand crt_srand
@@ -64,12 +66,12 @@ static void __stdcall mapgen_dump(int bw, int bh, Block *grid)
     char line[8];
     for (int r = 0; r < bh; r++) {
         for (int c = 0; c < bw; c++) {
-            wsprintfA(line, (const char *)ORIG_PTR(0x10130c8c), grid[r * bw + c].kind, grid[r * bw + c].group);
-            OutputDebugStringA(line);
+            str_printf(line, (const char *)ORIG_PTR(0x10130c8c), grid[r * bw + c].kind, grid[r * bw + c].group);
+            plat_debug_print(line);
         }
-        OutputDebugStringA((const char *)ORIG_PTR(0x10130c94));
+        plat_debug_print((const char *)ORIG_PTR(0x10130c94));
     }
-    OutputDebugStringA((const char *)ORIG_PTR(0x10130c98));
+    plat_debug_print((const char *)ORIG_PTR(0x10130c98));
 }
 
 /* 0x1001a964: marks block (x, y) (kind 2) and the one left of it (kind 1) with group

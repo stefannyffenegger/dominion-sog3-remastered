@@ -6,6 +6,7 @@
 #include "rt_bg.h"
 #include <mmsystem.h>
 #include "platform.h"
+#include "strfmt.h"
 
 #define HSL R(uint8_t *, RT_HSL)
 
@@ -76,7 +77,7 @@ void __stdcall bg_repaint(RECT *r)
     uint32_t info[24];
     SpriteGetInfo(R(uint8_t *, RT_COMPOSE_SPRITE), info);
     RECT *box = (RECT *)&info[15];
-    if (!info[10] || !IntersectRect(box, box, r)) {
+    if (!info[10] || !rc_intersect(box, box, r)) {
         plat_window_invalidate(wnd);
         plat_msg_send(wnd, PLAT_WM_PAINT, 0, 0);
         return;
@@ -376,11 +377,11 @@ void __cdecl rt_error(int code, ...)
     static const char *const text[] = {"plugin '%s' has no RtLibInit function", "plugin '%s' initialization failed",
                                        "extern function '%s' not found"};
     char buf[256];
-    wsprintfA(buf, "RtError:%04i ", code);
+    str_printf(buf, "RtError:%04i ", code);
     if (code >= 1 && code <= 3) {
         va_list args;
         va_start(args, code);
-        wvsprintfA(buf + lstrlenA(buf), text[code - 1], args);
+        str_vprintf(buf + str_len(buf), text[code - 1], args);
         va_end(args);
     }
     DebugStr(buf);

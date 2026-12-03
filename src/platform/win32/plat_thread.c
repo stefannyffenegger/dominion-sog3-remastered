@@ -105,6 +105,8 @@ void plat_mem_free(void *p)
         VirtualFree(p, 0, MEM_RELEASE);
 }
 
+int plat_mem_readable(const void *p, uint32_t size) { return !IsBadReadPtr(p, size); }
+
 int plat_mem_protect(void *p, uint32_t size, uint32_t prot)
 {
     static const DWORD win[8] = {PAGE_NOACCESS, PAGE_READONLY, PAGE_READWRITE, PAGE_READWRITE,
@@ -130,6 +132,13 @@ uint32_t plat_module_path_of(const void *addr, char *buf, uint32_t n)
     return GetModuleFileNameA(m, buf, n);
 }
 
-PlatModule plat_module_load(const char *name) { return (PlatModule)LoadLibraryA(name); }
+/* with the system's message box about a missing file turned off, as the engine had it */
+PlatModule plat_module_load(const char *name)
+{
+    UINT mode = SetErrorMode(SEM_NOOPENFILEERRORBOX);
+    HMODULE m = LoadLibraryA(name);
+    SetErrorMode(mode);
+    return (PlatModule)m;
+}
 void *plat_module_symbol(PlatModule m, const char *name) { return (void *)GetProcAddress((HMODULE)m, name); }
 void plat_module_free(PlatModule m) { FreeLibrary((HMODULE)m); }

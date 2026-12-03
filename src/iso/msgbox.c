@@ -8,6 +8,7 @@
 #include "msgbox.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define show_gdi ((void(__cdecl *)(void *))imp_RtShowGDISurface)    /* RtShowGDISurface */
 #define restore_gdi ((void(__cdecl *)(void *))imp_RtRestoreFromGDISurface) /* RtRestoreFromGDISurface */
@@ -23,7 +24,7 @@ int32_t __cdecl message_box(int32_t unused, const char *text, const char *title,
     if (I(int32_t, 0x175))
         IsoTaskSwitchC(g_iso, 1);
     show_gdi(I(void *, ISO_APP));
-    int32_t r = MessageBoxA(I(HWND, 0xd7c3), text, title, flags | 0x2000);
+    int32_t r = plat_message_box(I(PlatWindow, 0xd7c3), text, title, flags | PLAT_MB_TASKMODAL);
     restore_gdi(I(void *, ISO_APP));
     if (I(int32_t, 0x175))
         IsoTaskSwitchC(g_iso, 0);

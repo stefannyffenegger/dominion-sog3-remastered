@@ -5,6 +5,7 @@
 #include "sound.h"
 #include "playerinfo.h"
 #include "imports.h"
+#include "strfmt.h"
 
 /* not rewritten yet */
 /* WAVEPLAY.R32's play function (ordinal 47), through the original's import thunk */
@@ -66,7 +67,7 @@ int __cdecl unit_sound(uint8_t *u, int kind, int unused, int centered)
         else if (t >= 0x18 && t < 0x40)
             kind = 0xf;
     }
-    wsprintfA(name, (const char *)ORIG_PTR(0x10130e90), kind + 0x1387a);
+    str_printf(name, (const char *)ORIG_PTR(0x10130e90), kind + 0x1387a);
     if (centered)
         return sound_at(name, (int16_t)I(int32_t, ISO_SCROLL_X), (int16_t)I(int32_t, ISO_SCROLL_Y), 0, 0, 0, 0);
     return sound_at(name, P(int16_t, u, U_X), P(int16_t, u, U_Y), 0, 0, 0, 0);
@@ -89,7 +90,7 @@ int __cdecl unit_voice(uint8_t *u, int kind, int unused, int centered)
     if (P(int32_t, u, U_ID_TYPE) >= 0x18 && P(int32_t, u, U_ID_TYPE) < 0x40 && kind != 2 &&
         (int16_t)unit_max_health(u, 0) / 2 > P(int16_t, u, 0xd6))
         n++;
-    wsprintfA(name, (const char *)ORIG_PTR(0x10130db4), g_voice_prefix(kind), n);
+    str_printf(name, (const char *)ORIG_PTR(0x10130db4), g_voice_prefix(kind), n);
     if (centered)
         return sound_at(name, (int16_t)I(int32_t, ISO_SCROLL_X), (int16_t)I(int32_t, ISO_SCROLL_Y), 0, 0, 0, 0);
     return sound_at(name, P(int16_t, u, U_X), P(int16_t, u, U_Y), 0, 0, 0, 0);
@@ -99,11 +100,11 @@ int __cdecl unit_voice(uint8_t *u, int kind, int unused, int centered)
 static void weapon_wave(char *name, const uint8_t *w, int kind)
 {
     if (kind == 200)
-        wsprintfA(name, (const char *)ORIG_PTR(0x10130dc0), P(int32_t, w, 0x60));
+        str_printf(name, (const char *)ORIG_PTR(0x10130dc0), P(int32_t, w, 0x60));
     else if (kind == 0xd2)
-        wsprintfA(name, (const char *)ORIG_PTR(0x10130dd0), P(int32_t, w, 0x64));
+        str_printf(name, (const char *)ORIG_PTR(0x10130dd0), P(int32_t, w, 0x64));
     else
-        lstrcpyA(name, (const char *)ORIG_PTR(0x10130e18)); /* "bad90000.wav" */
+        str_copy(name, (const char *)ORIG_PTR(0x10130e18)); /* "bad90000.wav" */
 }
 
 /* 0x1001b785: a projectile's weapon sound (kind 200-0xd2) */
@@ -142,7 +143,7 @@ int __cdecl general_sound(int kind, int16_t x, int16_t y, int unused, int center
     (void)unused;
     if (kind < 6 || kind > 0x23)
         return -1;
-    wsprintfA(name, (const char *)ORIG_PTR(0x10130ea0), kind + 0x1387a);
+    str_printf(name, (const char *)ORIG_PTR(0x10130ea0), kind + 0x1387a);
     if (centered) {
         x = (int16_t)I(int32_t, ISO_SCROLL_X);
         y = (int16_t)I(int32_t, ISO_SCROLL_Y);

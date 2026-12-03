@@ -7,6 +7,7 @@
 #include "rt.h"
 #include "rt_interp.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -182,12 +183,12 @@ U __stdcall cmd_exec(const uint8_t *c, int *len)
             memset(rec, 0, sizeof rec);
             P(uint16_t, rec, 0) = 0x36;
             rec[0x102] = 1;
-            lstrcpyA((LPSTR)(rec + 2), (LPCSTR)(g_rt + RT_NEXT_SCENE));
+            str_copy((LPSTR)(rec + 2), (LPCSTR)(g_rt + RT_NEXT_SCENE));
             cmd_new_scene(rec);
         }
         n = 2;
         break;
-    case 0x3a: lstrcpyA((LPSTR)(g_rt + RT_NEXT_SCENE), (LPCSTR)(c + 2)); n = 0x102; break;
+    case 0x3a: str_copy((LPSTR)(g_rt + RT_NEXT_SCENE), (LPCSTR)(c + 2)); n = 0x102; break;
     case 0x3c: case 0x3d: scene_cmd((const int16_t *)c); n = 6; break;
     case 0x3e: RU(RT_SCRIPT_NAME) = F32(c, 2); n = 6; break;
     case 0x3f: cmdw_10016ddb(c); n = 0x18; break;

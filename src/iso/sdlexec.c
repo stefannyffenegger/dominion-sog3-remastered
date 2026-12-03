@@ -31,6 +31,7 @@
 #include "weapons.h"
 #include "orders2.h"
 #include "unitorder.h"
+#include "strfmt.h"
 
 #define player_count_type ((void(__cdecl *)(uint32_t, uint8_t))(void *)&player_unit_lost)
 #define unit_set_mode ((void(__cdecl *)(uint32_t, uint8_t))(void *)&unit_set_state)
@@ -80,7 +81,7 @@ static int main_record(uint32_t i, uint8_t *r, int32_t type)
         int32_t at, period;
         DebugStr(S(0x10135214), id, t, on, relative, repeat);
         if (id < 1 || id > 0x20) {
-            wsprintfA(TEXT_BUF, S(0x10135248), id, designer(0x10135234));
+            str_printf(TEXT_BUF, S(0x10135248), id, designer(0x10135234));
             return bad();
         }
         if (on) {
@@ -100,7 +101,7 @@ static int main_record(uint32_t i, uint8_t *r, int32_t type)
         for (int k = 0; k < P(int16_t, r, 8) - 3; k++) {
             int32_t s = V(r, 3 + k);
             if (s < 0 || s >= I(int32_t, 0xc2f1) || player < 0 || player >= 8) {
-                wsprintfA(TEXT_BUF, S(0x101352ac), id, player, kind, s, designer(0x10135298));
+                str_printf(TEXT_BUF, S(0x101352ac), id, player, kind, s, designer(0x10135298));
                 return bad();
             }
             P(uint8_t, I(uint8_t *, 0xc2eb) + s * 0x1e, 0x1a) |= (uint8_t)(1 << (player & 0x1f));
@@ -135,7 +136,7 @@ static int main_record(uint32_t i, uint8_t *r, int32_t type)
         I(uint8_t *, 0x1914) = r + 0x32;
         break;
     default:
-        wsprintfA(TEXT_BUF, S(0x101353a8), i & 0xffff, type, 0, designer(0x10135394));
+        str_printf(TEXT_BUF, S(0x101353a8), i & 0xffff, type, 0, designer(0x10135394));
         return bad();
     }
     return 1;
@@ -145,13 +146,13 @@ static int main_record(uint32_t i, uint8_t *r, int32_t type)
 static int add_unit(uint8_t *r)
 {
     if (!I(void *, ISO_MAP)) {
-        wsprintfA(TEXT_BUF, S(0x10135414), designer(0x10135400));
+        str_printf(TEXT_BUF, S(0x10135414), designer(0x10135400));
         return bad();
     }
     if (I(int, 0x175))
         return 1; /* multiplayer: the units come from the host */
     if (I(int32_t, ISO_HAVE_SPRITES) && !ai_ready()) {
-        wsprintfA(TEXT_BUF, S(0x10135478), designer(0x10135464));
+        str_printf(TEXT_BUF, S(0x10135478), designer(0x10135464));
         return bad();
     }
     int32_t player = V(r, 0);
@@ -262,13 +263,13 @@ static int add_unit(uint8_t *r)
 static int add_apc_unit(uint8_t *r)
 {
     if (!I(void *, ISO_MAP)) {
-        wsprintfA(TEXT_BUF, S(0x101354f8), designer(0x101354e4));
+        str_printf(TEXT_BUF, S(0x101354f8), designer(0x101354e4));
         return bad();
     }
     if (I(int, 0x175))
         return 1;
     if (I(int32_t, ISO_HAVE_SPRITES) && !ai_ready()) {
-        wsprintfA(TEXT_BUF, S(0x10135560), designer(0x1013554c));
+        str_printf(TEXT_BUF, S(0x10135560), designer(0x1013554c));
         return bad();
     }
     int32_t player = V(r, 0), b = V(r, 2), a = V(r, 3), mode = V(r, 4), x = V(r, 6);
@@ -303,7 +304,7 @@ static int add_apc_unit(uint8_t *r)
 static int add_object(uint8_t *r)
 {
     if (!I(void *, ISO_MAP)) {
-        wsprintfA(TEXT_BUF, S(0x101355cc), designer(0x101355b8));
+        str_printf(TEXT_BUF, S(0x101355cc), designer(0x101355b8));
         return bad();
     }
     int32_t id = IsoAddObject(g_iso, V(r, 0), V(r, 1), V(r, 2), (uint32_t)(V(r, 3) | V(r, 4) | V(r, 5)), -1, -1);
@@ -329,7 +330,7 @@ static int load_map(uint8_t *r)
     int rc = scenario_load(g_iso, (const char *)r + 10, !I(int32_t, ISO_HAVE_SPRITES), 1);
     DebugStr(S(0x101359e8), rc);
     if (rc < 0) {
-        wsprintfA(TEXT_BUF, S(0x10135a08), g_iso + 0xc1e1, r + 10, designer(0x101359f4));
+        str_printf(TEXT_BUF, S(0x10135a08), g_iso + 0xc1e1, r + 10, designer(0x101359f4));
         return bad();
     }
     if (I(int32_t, ISO_HAVE_SPRITES))
@@ -371,7 +372,7 @@ static int set_objective(uint8_t *r)
     int32_t type = V(r, 1), a = V(r, 4), b = V(r, 5);
     int32_t id = IsoFindUnitC(g_iso, V(r, 2), V(r, 3));
     if (id < 1 || P(int32_t, iso_unit(id), U_ID_TYPE) != type) {
-        wsprintfA(TEXT_BUF, S(0x101357a4), id, designer(0x10135790));
+        str_printf(TEXT_BUF, S(0x101357a4), id, designer(0x10135790));
         return bad();
     }
     P(uint8_t, iso_unit(id), 0x2b) = (uint8_t)a;
@@ -387,7 +388,7 @@ static int set_computer_player(uint8_t *r)
     int32_t posture = P(int16_t, r, 8) < 2 ? 0 : V(r, 1);
     if (!I(int, 0x175)) {
         if (p < 0 || p > 7) {
-            wsprintfA(TEXT_BUF, S(0x10135820), p, designer(0x1013580c));
+            str_printf(TEXT_BUF, S(0x10135820), p, designer(0x1013580c));
             return bad();
         }
         PL(p, 0x1b69) = 2;
@@ -412,11 +413,11 @@ static int set_player_race(uint8_t *r)
     int k = race >= 0 && race <= 3 ? race : 4;
     char *name = (char *)(g_iso + 0x1b6d + p * ISO_PLAYER_SIZE);
     if (PL(p, 0x1b69) == 2) {
-        lstrcpyA(name, S(ai_names[k]));
+        str_copy(name, S(ai_names[k]));
     } else {
         PL(p, 0x1b69) = 1;
         if (!I(int, 0x175))
-            lstrcpyA(name, S(names[k]));
+            str_copy(name, S(names[k]));
     }
     PLB(p, 0x1ba0) = 0;
     PLB(p, 0x1ba0) |= (uint8_t)(1 << (p & 0x1f)); /* allied with itself */
@@ -457,7 +458,7 @@ static int set_men_material(uint8_t *r)
     }
     if ((how == 0 || how == 2) && n > 4) {
         if (n < 8) {
-            wsprintfA(TEXT_BUF, S(0x10135980), designer(0x1013596c));
+            str_printf(TEXT_BUF, S(0x10135980), designer(0x1013596c));
             return bad();
         }
         if (I(uint8_t, 0x106a) == 1) {
@@ -503,7 +504,7 @@ static int set_debug_level(uint8_t *r)
 static int ai_needed(uint32_t text, uint32_t fallback)
 {
     if (I(int32_t, ISO_HAVE_SPRITES) && !ai_ready()) {
-        wsprintfA(TEXT_BUF, S(text), designer(fallback));
+        str_printf(TEXT_BUF, S(text), designer(fallback));
         return bad();
     }
     return 1;
@@ -615,7 +616,7 @@ static int default_obj(uint8_t *r)
     int32_t n = V(r, 0);
     uint32_t a = (uint32_t)V(r, 1), b = (uint32_t)V(r, 2);
     if (n < 0 || n > 0xa3 || (b | a) > 0xff) {
-        wsprintfA(TEXT_BUF, S(0x10135d4c), n, a, b, designer(0x10135d38));
+        str_printf(TEXT_BUF, S(0x10135d4c), n, a, b, designer(0x10135d38));
         return bad();
     }
     I(uint8_t, 0xf1e + n * 2) = (uint8_t)a;
@@ -630,13 +631,13 @@ static int change_player(uint8_t *r)
     uint32_t obj = (uint32_t)V(r, 0), p = (uint32_t)V(r, 3);
     int32_t x = V(r, 1), y = V(r, 2);
     if (p > 7) {
-        wsprintfA(TEXT_BUF, S(0x10135e88), obj, x, y, p, designer(0x10135e74));
+        str_printf(TEXT_BUF, S(0x10135e88), obj, x, y, p, designer(0x10135e74));
         return bad();
     }
     if (!obj) {
         int32_t id = IsoFindUnitC(g_iso, x, y);
         if (!id || !iso_unit(id)) {
-            wsprintfA(TEXT_BUF, S(0x10135db8), obj, x, y, p, designer(0x10135da4));
+            str_printf(TEXT_BUF, S(0x10135db8), obj, x, y, p, designer(0x10135da4));
             return bad();
         }
         unit_change_player((uint32_t)id, (int32_t)p, 1);
@@ -652,7 +653,7 @@ static int change_player(uint8_t *r)
         }
     }
     if (!n) {
-        wsprintfA(TEXT_BUF, S(0x10135e1c), obj, x, y, p, designer(0x10135e08));
+        str_printf(TEXT_BUF, S(0x10135e1c), obj, x, y, p, designer(0x10135e08));
         return bad();
     }
     return 1;
@@ -667,7 +668,7 @@ static int uncover(uint8_t *r)
     uint32_t obj = (uint32_t)V(r, 0), p = (uint32_t)V(r, 3);
     int32_t x = V(r, 1), y = V(r, 2), small = V(r, 4);
     if (p >= 8) {
-        wsprintfA(TEXT_BUF, S(0x10135ffc), obj, x, y, p, small, designer(0x10135fe8));
+        str_printf(TEXT_BUF, S(0x10135ffc), obj, x, y, p, small, designer(0x10135fe8));
         return bad();
     }
     int radius = small ? 8 : 6;
@@ -687,7 +688,7 @@ static int uncover(uint8_t *r)
         }
     }
     if (!n) {
-        wsprintfA(TEXT_BUF, S(0x10135f90), obj, x, y, p, small, designer(0x10135f7c));
+        str_printf(TEXT_BUF, S(0x10135f90), obj, x, y, p, small, designer(0x10135f7c));
         return bad();
     }
     return 1;
@@ -712,7 +713,7 @@ static int change_objective(uint8_t *r)
         }
     }
     if (!n) {
-        wsprintfA(TEXT_BUF, S(0x10135f0c), p, type, a, b, na, nb, designer(0x10135ef8));
+        str_printf(TEXT_BUF, S(0x10135f0c), p, type, a, b, na, nb, designer(0x10135ef8));
         return bad();
     }
     return 1;
@@ -722,12 +723,12 @@ static int change_objective(uint8_t *r)
 static int add_energy_well(uint8_t *r)
 {
     if (!I(void *, ISO_MAP)) {
-        wsprintfA(TEXT_BUF, S(0x10135648), designer(0x10135634));
+        str_printf(TEXT_BUF, S(0x10135648), designer(0x10135634));
         return bad();
     }
     int32_t x = V(r, 0), y = V(r, 1), a = V(r, 2), b = V(r, 3), c = V(r, 4);
     if (!a || b < 2) {
-        wsprintfA(TEXT_BUF, S(0x101356b0), x, y, a, b, designer(0x1013569c));
+        str_printf(TEXT_BUF, S(0x101356b0), x, y, a, b, designer(0x1013569c));
         message_box(0, TEXT_BUF, TITLE, 0); /* only a warning */
     } else {
         IsoAddEnergyWellC(g_iso, x - 0x20, y - 0x10, a, b, c, I(uint16_t, 0xc340), 0);
@@ -872,7 +873,7 @@ int __cdecl sdl_exec(uint32_t i)
         if (I(int32_t, ISO_HAVE_SPRITES)) {
             DebugStr(S(0x10135bb4));
             if (!timer_enable(V(r, 0))) {
-                wsprintfA(TEXT_BUF, S(0x10135bdc), V(r, 0), designer(0x10135bc8));
+                str_printf(TEXT_BUF, S(0x10135bdc), V(r, 0), designer(0x10135bc8));
                 return bad();
             }
         }
@@ -912,7 +913,7 @@ int __cdecl sdl_exec(uint32_t i)
         DebugStr(S(0x10135c80));
         int32_t lead = IsoFindUnitC(g_iso, V(r, 0), V(r, 1)), id = IsoFindUnitC(g_iso, V(r, 2), V(r, 3));
         if ((id | lead) < 1) {
-            wsprintfA(TEXT_BUF, S(0x10135cac), V(r, 0), V(r, 1), V(r, 2), V(r, 3), designer(0x10135c98));
+            str_printf(TEXT_BUF, S(0x10135cac), V(r, 0), V(r, 1), V(r, 2), V(r, 3), designer(0x10135c98));
             return bad();
         }
         unit_follow(id, lead, 1);
@@ -971,6 +972,6 @@ int __cdecl sdl_exec(uint32_t i)
         show_text((const char *)r + 10, 0);
         return 1;
     }
-    wsprintfA(TEXT_BUF, S(0x10136068), i & 0xffff, type, sub, designer(0x10136054));
+    str_printf(TEXT_BUF, S(0x10136068), i & 0xffff, type, sub, designer(0x10136054));
     return bad();
 }

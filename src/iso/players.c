@@ -9,6 +9,7 @@
 #include "playerset.h"
 #include "debugtime.h"
 #include "crt.h"
+#include "strfmt.h"
 #define orig_srand crt_srand
 #define orig_rand crt_rand
 
@@ -100,7 +101,7 @@ void __cdecl IsoEnableAlliances(uint8_t *iso, int32_t on, int32_t value)
     g_iso = iso;
     I(int32_t, 0x118) = on;
     I(int32_t, 0xd9d2) = value;
-    wsprintfA(TEXT_BUF, (const char *)ORIG_PTR(0x1013e954), (const char *)ORIG_PTR(on ? 0x1013e940 : 0x1013e948));
+    str_printf(TEXT_BUF, (const char *)ORIG_PTR(0x1013e954), (const char *)ORIG_PTR(on ? 0x1013e940 : 0x1013e948));
     iso_debug_log(6, TEXT_BUF);
     if (!on && I(int32_t, 0x175)) {
         I(int32_t, 0xd9d2) = 0;

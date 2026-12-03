@@ -16,6 +16,7 @@
 #include "view.h"
 #include "tiles.h"
 #include "utils.h"
+#include "strfmt.h"
 
 #define g_hsl G(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
@@ -547,7 +548,7 @@ char *__cdecl draw_order_name(int order)
 {
     static const char *const names[] = {"T", "O+T", "ARB", "T+S", "S+T", "O"};
     char *buf = (char *)ORIG_PTR(0x10089e78);
-    lstrcpyA(buf, order >= 0 && order <= 5 ? names[order] : "???");
+    str_copy(buf, order >= 0 && order <= 5 ? names[order] : "???");
     return buf;
 }
 

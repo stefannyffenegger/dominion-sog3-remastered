@@ -31,6 +31,7 @@
 #include "groupmove.h"
 #include "orders.h"
 #include "structcmd.h"
+#include "strfmt.h"
 
 /* the radar's move order: player, x, y, 2, 10, 0, flag */
 
@@ -42,7 +43,7 @@ static uint32_t g_last_tick = 0xffffffff;
 static void out(const char *text)
 {
     uint32_t n;
-    plat_file_write(g_log, text, (uint32_t)lstrlenA(text), &n);
+    plat_file_write(g_log, text, (uint32_t)str_len(text), &n);
 }
 
 static uint32_t fnv(uint32_t h, const void *p, int n)
@@ -82,14 +83,11 @@ static void log_tick(void)
         uint32_t flags[2] = {P(uint32_t, u, 0x3e) & ~0x40u, P(uint32_t, u, 0x10e) & ~0x100u};
         h = fnv(h, flags, sizeof flags);
         if (g_log_units && tick >= g_units_from && tick <= g_units_to) {
-            wsprintfA(line, "  %d t%d p%d (%d,%d) d%d hp%d a%d/%d f%08x/%08x c%d s%d\r\n", id,
-                      P(int32_t, u, 0x0c), P(uint8_t, u, 0x14), P(int16_t, u, 0x52), P(int16_t, u, 0x54),
-                      P(uint8_t, u, 0x79), P(int16_t, u, 0xd6), P(uint8_t, u, 0x147), P(uint8_t, u, 0x148),
-                      P(uint32_t, u, 0x3e) & ~0x40u, P(uint32_t, u, 0x10e) & ~0x100u, P(uint16_t, u, 0x145), P(uint8_t, u, 0x157));
+            str_printf(line, "  %d t%d p%d (%d,%d) d%d hp%d a%d/%d f%08x/%08x c%d s%d\r\n", id, P(int32_t, u, 0x0c), P(uint8_t, u, 0x14), P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(uint8_t, u, 0x79), P(int16_t, u, 0xd6), P(uint8_t, u, 0x147), P(uint8_t, u, 0x148), P(uint32_t, u, 0x3e) & ~0x40u, P(uint32_t, u, 0x10e) & ~0x100u, P(uint16_t, u, 0x145), P(uint8_t, u, 0x157));
             out(line);
         }
     }
-    wsprintfA(line, "%u %d %08x\r\n", tick, n, h);
+    str_printf(line, "%u %d %08x\r\n", tick, n, h);
     out(line);
 }
 
@@ -133,7 +131,7 @@ static int32_t base_find(uint32_t player, int lo, int hi)
 static void base_note(const char *what, int32_t a, int32_t b)
 {
     char line[80];
-    wsprintfA(line, "# %u %s %d %d\r\n", I(uint32_t, 0x17dd), what, a, b);
+    str_printf(line, "# %u %s %d %d\r\n", I(uint32_t, 0x17dd), what, a, b);
     out(line);
 }
 
@@ -234,10 +232,10 @@ static void give_orders(void)
         if (I(uint32_t, 0x17dd) == 100) { /* the map's walkable cells, as "#" lines */
             int w = I(int32_t, ISO_MAP_W), h = I(int32_t, ISO_MAP_H);
             static char row[300];
-            wsprintfA(row, "# map %d x %d\r\n", w, h);
+            str_printf(row, "# map %d x %d\r\n", w, h);
             out(row);
             for (int y = 0; y < h; y++) {
-                int n = wsprintfA(row, "# row ");
+                int n = str_printf(row, "# row ");
                 for (int x = 0; x < w && x < 256; x++) {
                     uint32_t m = I(uint32_t *, 0x1934)[((uint32_t)y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x];
                     row[n++] = (m & 1) || (m >> 14 & 1) ? 'x' : '.';
@@ -250,8 +248,7 @@ static void give_orders(void)
         }
         if (I(uint32_t, 0x17dd) % 8 == 0) { /* the view's corners in map coordinates */
             char row[80];
-            wsprintfA(row, "# view %d %d %d %d\r\n", I(int32_t, 0xd6b7), I(int32_t, 0xd6bb), I(int32_t, 0xd6bf),
-                      I(int32_t, 0xd6c3));
+            str_printf(row, "# view %d %d %d %d\r\n", I(int32_t, 0xd6b7), I(int32_t, 0xd6bb), I(int32_t, 0xd6bf), I(int32_t, 0xd6c3));
             out(row);
         }
         if (I(uint32_t, 0x17dd) < 600)
@@ -382,7 +379,7 @@ static void patch_import(HMODULE mod)
     if (!dir.VirtualAddress)
         return;
     for (IMAGE_IMPORT_DESCRIPTOR *d = (IMAGE_IMPORT_DESCRIPTOR *)(base + dir.VirtualAddress); d->Name; d++) {
-        if (lstrcmpiA((char *)(base + d->Name), "winmm.dll"))
+        if (plat_text_compare((char *)(base + d->Name), "winmm.dll", 1))
             continue;
         IMAGE_THUNK_DATA *names = (IMAGE_THUNK_DATA *)(base + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
         IMAGE_THUNK_DATA *iat = (IMAGE_THUNK_DATA *)(base + d->FirstThunk);
@@ -390,7 +387,7 @@ static void patch_import(HMODULE mod)
             if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal))
                 continue;
             IMAGE_IMPORT_BY_NAME *n = (IMAGE_IMPORT_BY_NAME *)(base + names->u1.AddressOfData);
-            if (lstrcmpA((char *)n->Name, "timeGetTime"))
+            if (plat_text_compare((char *)n->Name, "timeGetTime", 0))
                 continue;
             DWORD old;
             VirtualProtect(&iat->u1.Function, sizeof iat->u1.Function, PAGE_READWRITE, &old);

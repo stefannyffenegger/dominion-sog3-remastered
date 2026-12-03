@@ -25,6 +25,7 @@
 #include "netcargo.h"
 #include "structcmd.h"
 #include "unitorder.h"
+#include "strfmt.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define unit_locked ((int(__cdecl *)(uint32_t))(void *)&net_sale_pending)
@@ -330,9 +331,9 @@ void __cdecl give_to_ally(uint8_t to, uint16_t id)
             if (I(uint32_t, to * ISO_PLAYER_SIZE + 0x1b9b) > 99999)
                 I(uint32_t, to * ISO_PLAYER_SIZE + 0x1b9b) = 99999;
             I(int32_t, me * ISO_PLAYER_SIZE + 0x1b9b) -= 1000;
-            wsprintfA(text, (const char *)ORIG_PTR(0x10154518), 1000, my_name);
+            str_printf(text, (const char *)ORIG_PTR(0x10154518), 1000, my_name);
             net_chat_send(to, text, 0);
-            wsprintfA(text, (const char *)ORIG_PTR(0x10154540), 1000, its_name);
+            str_printf(text, (const char *)ORIG_PTR(0x10154540), 1000, its_name);
             net_chat_send(me, text, 0);
             given = 1;
         }
@@ -346,9 +347,9 @@ void __cdecl give_to_ally(uint8_t to, uint16_t id)
             if (I(uint32_t, to * ISO_PLAYER_SIZE + 0x1b97) > 9999)
                 I(uint32_t, to * ISO_PLAYER_SIZE + 0x1b97) = 9999;
             I(int32_t, me * ISO_PLAYER_SIZE + 0x1b97) -= 0x32;
-            wsprintfA(text, (const char *)ORIG_PTR(0x1015456c), 0x32, my_name);
+            str_printf(text, (const char *)ORIG_PTR(0x1015456c), 0x32, my_name);
             net_chat_send(to, text, 0);
-            wsprintfA(text, (const char *)ORIG_PTR(0x10154590), men, its_name);
+            str_printf(text, (const char *)ORIG_PTR(0x10154590), men, its_name);
             net_chat_send(me, text, 0);
             given = 1;
         }

@@ -17,6 +17,7 @@
 #include "utils.h"
 #include "res.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define g_hsl G(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
@@ -221,8 +222,8 @@ int __cdecl dd_set_mode(uint32_t w, uint32_t h)
     if (!d)
         return 0;
     H(uint32_t, 0xb44) = 0;
-    wsprintfA(msg, "setres: %d x %d\r\n", w, h);
-    OutputDebugStringA(msg);
+    str_printf(msg, "setres: %d x %d\r\n", w, h);
+    plat_debug_print(msg);
     r = plat_display_cooperate(d->dd2, H(PlatWindow, HSL_WND),
                                PLAT_DD_EXCLUSIVE | PLAT_DD_FULLSCREEN | PLAT_DD_ALLOWREBOOT);
     if (r != PLAT_DD_OK && r != PLAT_DD_EXCLUSIVE_SET)
@@ -239,19 +240,19 @@ int __cdecl dd_set_mode(uint32_t w, uint32_t h)
     }
     /* original: refused only if neither the width nor the height is the desktop's */
     if (unknown_mode && H(uint32_t, HSL_DESKTOP_W) != w && H(uint32_t, HSL_DESKTOP_H) != h) {
-        wsprintfA(msg, "WARNING: %d x %d is not supported by your video card and/or monitor. "
+        str_printf(msg, "WARNING: %d x %d is not supported by your video card and/or monitor. "
                        "Please choose another resolution or contact Eidos Tech Support", w, h);
-        MessageBoxA(H(HWND, HSL_WND), msg, "Dominion: Storm Over Gift3", MB_ICONHAND | MB_TASKMODAL);
+        plat_message_box(H(PlatWindow, HSL_WND), msg, "Dominion: Storm Over Gift3", PLAT_MB_ICONHAND | PLAT_MB_TASKMODAL);
         return 0;
     }
     /* first the size the engine had, then the new one if it differs */
-    wsprintfA(msg, "setres: -> %d x %d x 8\r\n", H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT));
-    OutputDebugStringA(msg);
+    str_printf(msg, "setres: -> %d x %d x 8\r\n", H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT));
+    plat_debug_print(msg);
     if (plat_display_set_mode(d->dd2, H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT), 8) != PLAT_DD_OK)
         return 0; /* (the same with UseDDraw1) */
     if (H(uint32_t, HSL_WIDTH) != w || H(uint32_t, HSL_HEIGHT) != h) {
-        wsprintfA(msg, "setres: -> %d x %d x 8\r\n", w, h);
-        OutputDebugStringA(msg);
+        str_printf(msg, "setres: -> %d x %d x 8\r\n", w, h);
+        plat_debug_print(msg);
         if (plat_display_set_mode(d->dd2, w, h, 8) != PLAT_DD_OK)
             return 0;
     }
@@ -276,7 +277,7 @@ int __cdecl SpritePaintDirectDrawSurfacesBlack(uint8_t *hsl, uint32_t w, uint32_
     if (!d || !d->dd2)
         return 0;
     fill_fx(d, 0);
-    SetRect(&r, 0, 0, (int)w, (int)h);
+    rc_set(&r, 0, 0, (int)w, (int)h);
     if (!d->front)
         return 0;
     while ((e = plat_surface_fill(d->front, (PlatRect *)&r, d->fx.color)) != PLAT_DD_OK)
@@ -324,7 +325,7 @@ int __cdecl SpritePaintDirectDrawSurfacesBlack1(uint8_t *hsl, uint32_t w, uint32
     if (!d || !d->dd2)
         return 0;
     fill_fx(d, 0);
-    SetRect(&r, 0, 0, (int)w, (int)h);
+    rc_set(&r, 0, 0, (int)w, (int)h);
     if (d->front) {
         while ((e = plat_surface_fill(d->front, (PlatRect *)&r, d->fx.color)) != PLAT_DD_OK)
             if (e != PLAT_DD_BUSY)
@@ -354,34 +355,34 @@ int __cdecl dd_create_surfaces(int w, int h)
     uint32_t total, free;
     int32_t pitch = 0;
     PlatDdResult r;
-    wsprintfA(msg, "cdds: %d x %d\r\n", w, h);
-    OutputDebugStringA(msg);
+    str_printf(msg, "cdds: %d x %d\r\n", w, h);
+    plat_debug_print(msg);
     d = DD();
     if (!d)
         return 0;
     dd_video_memory(&total, &free);
     if (!total || !free) {
-        OutputDebugStringA("***** NO FREE VIDMEM: assuming  4 MB *****\r\n");
+        plat_debug_print("***** NO FREE VIDMEM: assuming  4 MB *****\r\n");
         total = free = 0x400000;
     }
-    wsprintfA(msg, "vidmem before create: total=%u avail=%u\r\n", total, free);
-    OutputDebugStringA(msg);
+    str_printf(msg, "vidmem before create: total=%u avail=%u\r\n", total, free);
+    plat_debug_print(msg);
     if (!g_allow_triple || free < (uint32_t)(h * w * 2)) {
         if (free < (uint32_t)(h * w)) {
-            OutputDebugStringA("*** insufficient vram for double buffering!! *** \r\n");
+            plat_debug_print("*** insufficient vram for double buffering!! *** \r\n");
             return 0;
         }
         d->triple = 0;
         d->b0 = 0;
-        OutputDebugStringA("double buffer\r\n");
+        plat_debug_print("double buffer\r\n");
     } else {
         d->triple = 1;
         d->b0 = 0;
-        OutputDebugStringA("triple buffer\r\n");
+        plat_debug_print("triple buffer\r\n");
     }
     r = plat_surface_primary(d->dd2, d->triple ? 2 : 1, &d->front, &pitch);
-    wsprintfA(msg, "CREATE FLIP CHAIN: %d x %d, pitch %d,  %d bufs\r\n", w, h, pitch, d->triple ? 3 : 2);
-    OutputDebugStringA(msg);
+    str_printf(msg, "CREATE FLIP CHAIN: %d x %d, pitch %d,  %d bufs\r\n", w, h, pitch, d->triple ? 3 : 2);
+    plat_debug_print(msg);
     if (r == PLAT_DD_NO_EXCLUSIVE) {
         if (plat_display_cooperate(d->dd2, H(PlatWindow, HSL_WND),
                                    PLAT_DD_EXCLUSIVE | PLAT_DD_FULLSCREEN | PLAT_DD_ALLOWREBOOT) != PLAT_DD_OK)
@@ -391,19 +392,19 @@ int __cdecl dd_create_surfaces(int w, int h)
             return 0;
     }
     if (r != PLAT_DD_OK) {
-        OutputDebugStringA("*** couldn't create FlipSurface: CreateSurface() failed ***\n");
+        plat_debug_print("*** couldn't create FlipSurface: CreateSurface() failed ***\n");
         dd_video_memory(&total, &free);
-        wsprintfA(msg, "total=%d free=%d\r\n", total, free);
-        OutputDebugStringA(msg);
+        str_printf(msg, "total=%d free=%d\r\n", total, free);
+        plat_debug_print(msg);
         return 0;
     }
     H(int32_t, HSL_PITCH) = pitch;
     if ((d->back = plat_surface_back(d->front)) == NULL) {
-        OutputDebugStringA("*** GetAttachedSurface() failed ***\n");
+        plat_debug_print("*** GetAttachedSurface() failed ***\n");
         return 0;
     }
     if (d->triple && (d->third = plat_surface_attached(d->front)) == NULL) {
-        OutputDebugStringA("*** EnumAttachedSurfaces() failed ***\n");
+        plat_debug_print("*** EnumAttachedSurfaces() failed ***\n");
         return 0;
     }
     d->b0 = 0;
@@ -411,8 +412,8 @@ int __cdecl dd_create_surfaces(int w, int h)
     if (!paint_three_black((uint32_t)w, (uint32_t)h))
         return 0;
     dd_video_memory(&total, &free);
-    wsprintfA(msg, "after creating surfaces: vidmem = %lu\r\n", free);
-    OutputDebugStringA(msg);
+    str_printf(msg, "after creating surfaces: vidmem = %lu\r\n", free);
+    plat_debug_print(msg);
     if (d->palette)
         palette_attach();
     return 1;
@@ -429,7 +430,7 @@ int __cdecl dd_release_surfaces(void)
         RECT r;
         PlatDdResult e;
         fill_fx(d, 0);
-        SetRect(&r, 0, 0, H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT));
+        rc_set(&r, 0, 0, H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT));
         while ((e = plat_surface_fill(d->background, (PlatRect *)&r, d->fx.color)) != PLAT_DD_OK)
             if (e != PLAT_DD_BUSY)
                 return 0;
@@ -470,7 +471,7 @@ int __cdecl display_set_size(uint32_t w, uint32_t h, uint32_t depth)
     H(uint32_t, HSL_DEPTH) = depth;
     H(int32_t, HSL_ORIGIN_X) = (H(int32_t, HSL_SCREEN_RECT + 8) - 1) / 2;
     H(int32_t, HSL_ORIGIN_Y) = (H(int32_t, HSL_SCREEN_RECT + 12) - 1) / 2;
-    OffsetRect((RECT *)(g_hsl + HSL_SCREEN_RECT), -H(int32_t, HSL_ORIGIN_X), -H(int32_t, HSL_ORIGIN_Y));
+    rc_offset((RECT *)(g_hsl + HSL_SCREEN_RECT), -H(int32_t, HSL_ORIGIN_X), -H(int32_t, HSL_ORIGIN_Y));
     /* original: GetDeviceCaps(RASTERCAPS) & RC_PALETTE. A modern true-color desktop says
      * no, and the engine then takes an untested path that crashes (Phase 1a, problem 2);
      * patch_game.py "palette" forced this. */
@@ -591,7 +592,7 @@ void __cdecl ClearVideoMem(PlatDisplay dd)
         h = free / pitch;
         if (plat_surface_create(dd, pitch, h, PLAT_SURF_VIDEO, &s) != PLAT_DD_OK)
             return;
-        SetRect(&r, 0, 0, (int)pitch, (int)h);
+        rc_set(&r, 0, 0, (int)pitch, (int)h);
         while ((e = plat_surface_fill(s, (PlatRect *)&r, 0)) != PLAT_DD_OK)
             if (e != PLAT_DD_BUSY)
                 return;
@@ -792,7 +793,7 @@ static void scroll_surface(PlatSurface s, PlatSurface restore, int dx, int dy, c
     h = rect[3] - rect[1] + (dy < 0 ? dy : -dy) - 1;
     sx = dx < 0 ? x0 - dx : x0;
     sy = dy < 0 ? y0 - dy : y0;
-    SetRect(&src, sx, sy, sx + w, sy + h);
+    rc_set(&src, sx, sy, sx + w, sy + h);
     for (;;) {
         e = plat_surface_copy(s, (uint32_t)(dx + sx), (uint32_t)(sy + dy), s, (PlatRect *)&src, 1);
         if (e == PLAT_DD_OK)
@@ -837,7 +838,7 @@ void __cdecl back_fill(int32_t *pos, int w, int h)
                 sx = pos[0] - H(int32_t, HSL_VIEW);
                 sy = pos[1] - H(int32_t, HSL_VIEW + 4);
             }
-            SetRect(&r, sx, sy, w + sx, h + sy);
+            rc_set(&r, sx, sy, w + sx, h + sy);
             do {
                 fill_fx(d, H(int32_t, HSL_FILL) == -1 ? 0 : H(uint32_t, HSL_FILL));
                 e = plat_surface_fill(d->back, (PlatRect *)&r, d->fx.color);
@@ -846,7 +847,7 @@ void __cdecl back_fill(int32_t *pos, int w, int h)
     } else if (d->background) {
         RECT src;
         PlatDdResult e;
-        SetRect(&src, x, y, x + w, y + h);
+        rc_set(&src, x, y, x + w, y + h);
         while ((e = plat_surface_copy(d->back, (uint32_t)sx, (uint32_t)sy, d->background, (PlatRect *)&src, 0)) !=
                PLAT_DD_OK) {
             if (e == PLAT_DD_LOST && (plat_surface_restore(d->background) < 0 || plat_surface_restore(d->front) < 0))
@@ -947,7 +948,7 @@ int __cdecl iface_surface_create(int32_t *rect)
     d->iface_h = (int32_t)h;
     d->iface_w = (int32_t)w;
     fill_fx(d, 0);
-    SetRect(&r, 0, 0, d->iface_w - 1, d->iface_h - 1);
+    rc_set(&r, 0, 0, d->iface_w - 1, d->iface_h - 1);
     while ((e = plat_surface_fill(d->iface, (PlatRect *)&r, d->fx.color)) != PLAT_DD_OK)
         if (e != PLAT_DD_BUSY)
             return 0;
@@ -1112,7 +1113,7 @@ void __cdecl iface_blit(void)
     RECT src;
     if (!d || !d->iface)
         return;
-    SetRect(&src, 0, 0, d->iface_w, d->iface_h);
+    rc_set(&src, 0, 0, d->iface_w, d->iface_h);
     for (;;) {
         PlatDdResult e = plat_surface_copy(d->back, 0,
                                            (uint32_t)(H(int32_t, HSL_ORIGIN_Y) + H(int32_t, HSL_VIEW_BOTTOM) + 1),
@@ -1166,8 +1167,7 @@ void __cdecl blit_sprite_rect(uint8_t *s)
 {
     DisplayDD *d = DD();
     RECT r;
-    SetRect(&r, HS(int32_t, s, 0x44) + H(int32_t, HSL_ORIGIN_X), HS(int32_t, s, 0x48) + H(int32_t, HSL_ORIGIN_Y),
-            HS(int32_t, s, 0x4c) + H(int32_t, HSL_ORIGIN_X), HS(int32_t, s, 0x50) + H(int32_t, HSL_ORIGIN_Y));
+    rc_set(&r, HS(int32_t, s, 0x44) + H(int32_t, HSL_ORIGIN_X), HS(int32_t, s, 0x48) + H(int32_t, HSL_ORIGIN_Y), HS(int32_t, s, 0x4c) + H(int32_t, HSL_ORIGIN_X), HS(int32_t, s, 0x50) + H(int32_t, HSL_ORIGIN_Y));
     plat_surface_copy(d->surf94[g_blit_surface], 0, 0, d->back, (PlatRect *)&r, 0);
 }
 
@@ -1201,7 +1201,7 @@ int __stdcall SpriteFlipPages(uint8_t *hsl)
         return 0;
     if (!H(uint32_t, HSL_FLIP)) {
         RECT r;
-        SetRect(&r, 0, 0, H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT));
+        rc_set(&r, 0, 0, H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT));
         if (H(uint32_t, HSL_BORDER))
             border_paint((int32_t *)(g_hsl + HSL_BORDER_RECT));
         while ((e = plat_surface_copy(d->front, 0, 0, d->back, (PlatRect *)&r, 1)) != PLAT_DD_OK) {
@@ -1292,10 +1292,10 @@ int __stdcall display_activate(uint8_t *hsl, int active)
     d = DD();
     if (g_dd_borrowed)
         return 1;
-    wsprintfA(msg, "sdda:cur=%d new=%d\r\n", H(uint32_t, HSL_INACTIVE), active);
-    OutputDebugStringA(msg);
+    str_printf(msg, "sdda:cur=%d new=%d\r\n", H(uint32_t, HSL_INACTIVE), active);
+    plat_debug_print(msg);
     if (active) {
-        OutputDebugStringA("sdda: setres\r\n");
+        plat_debug_print("sdda: setres\r\n");
         dd_set_mode(H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT));
         surfaces_restore();
         if (H(uint32_t, HSL_IFACE_ON) && !H(uint32_t, HSL_B5C)) {
@@ -1352,7 +1352,7 @@ void __cdecl set_background(void *bg)
         return;
     const ResDib *b = bg;
     H(const void *, HSL_BACKGROUND) = bg;
-    SetRect(&d->bg_rect, 0, 0, (int)b->pitch, (int)b->height);
+    rc_set(&d->bg_rect, 0, 0, (int)b->pitch, (int)b->height);
     H(uint32_t, HSL_BG_X) = (H(uint32_t, HSL_WIDTH) - b->pitch) >> 1;
     H(uint32_t, HSL_BG_Y) = (H(uint32_t, HSL_HEIGHT) - b->height) >> 1;
     if (b->flags & DIB_RLE) {

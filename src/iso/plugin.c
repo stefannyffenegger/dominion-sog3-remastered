@@ -47,7 +47,7 @@ uint32_t __cdecl plugin_free(void)
         if (I(int, 0x175))
             IsoStopNetProcess(g_iso);
         IsoStopMoveProcess(g_iso);
-        LocalFree(g_iso);
+        plat_heap_free(g_iso);
         g_iso = 0;
     }
     return 0;
@@ -113,7 +113,7 @@ int __stdcall plugin_setup(void *app, uint8_t *info)
 /* RtLibInit (lib_init; hooks.c imports the name): the engine loads the plugin; returns the state block (or 0) */
 uint8_t *__cdecl lib_init(void *app, uint8_t *info)
 {
-    uint8_t *iso = LocalAlloc(LMEM_ZEROINIT, 0xe12f);
+    uint8_t *iso = plat_heap_alloc(0xe12f, 1);
     if (!iso)
         return 0;
     g_iso = iso;

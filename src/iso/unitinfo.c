@@ -20,6 +20,7 @@
 #include "unitinfo.h"
 #include "unitrange.h"
 #include "crt.h"
+#include "strfmt.h"
 
 #define TYPE_TABLE I(uint8_t *, 0x18ec) /* +0 the values, +0x2c values per type */
 #define RES_TABLE I(uint8_t *, 0x197c)  /* the same layout, by kind */
@@ -80,13 +81,13 @@ int32_t __cdecl unit_kind_quarter(uint32_t unit)
 }
 
 /* 0x1009ddd0: copies the name of unit kind k (by kind / 4); returns `out` */
-char *__cdecl unit_type_name(int32_t k, char *out) { return lstrcpyA(out, (const char *)ORIG_PTR(0x1013bee8) + k * 0x20); }
+char *__cdecl unit_type_name(int32_t k, char *out) { return str_copy(out, (const char *)ORIG_PTR(0x1013bee8) + k * 0x20); }
 
 /* The AI's debug names, copied into `out` (the address of each original string by value) */
 static char *name_of(uint32_t v, char *out, const uint32_t *names, uint32_t n, uint32_t unknown)
 {
     uint32_t a = v < n && names[v] ? names[v] : unknown;
-    return lstrcpyA(out, (const char *)ORIG_PTR(a));
+    return str_copy(out, (const char *)ORIG_PTR(a));
 }
 
 /* 0x1009de5b: an AI task type's name ("Scan Threats", "Recon", ...) */

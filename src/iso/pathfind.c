@@ -11,6 +11,8 @@
 #include "pfhelp.h"
 #include "pathnodes.h"
 #include "crt.h"
+#include "strfmt.h"
+#include "platform.h"
 
 #define MSG ((char *)(g_iso + 0xdea))
 #define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
@@ -38,9 +40,9 @@ static int32_t fail(int32_t code)
 /* a message for the debug output: the format with the unit, then a line end */
 static void report(uint32_t fmt, uint32_t unit, uint32_t tail)
 {
-    wsprintfA(MSG, (const char *)ORIG_PTR(fmt), unit & 0xffff);
-    lstrcatA(MSG, (const char *)ORIG_PTR(tail));
-    OutputDebugStringA(MSG);
+    str_printf(MSG, (const char *)ORIG_PTR(fmt), unit & 0xffff);
+    str_cat(MSG, (const char *)ORIG_PTR(tail));
+    plat_debug_print(MSG);
 }
 
 static int32_t dist2(int16_t ax, int16_t ay, int16_t bx, int16_t by)
@@ -156,8 +158,8 @@ int32_t __cdecl path_find(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int16_
             if (!pf_blocked(cell, (CX - CY) >> 1, CY + CX, unit)) {
                 int32_t at = ((CY + CX) << (SHIFT + 1)) + ((CX - CY) >> 1);
                 if (at < 0) {
-                    wsprintfA(MSG, (const char *)ORIG_PTR(0x10158f74), unit & 0xffff);
-                    wsprintfA(MSG, (const char *)ORIG_PTR(0x10158fa4), at, cell, CX, CY);
+                    str_printf(MSG, (const char *)ORIG_PTR(0x10158f74), unit & 0xffff);
+                    str_printf(MSG, (const char *)ORIG_PTR(0x10158fa4), at, cell, CX, CY);
                     /* (then to the compiled-out debug log) */
                     return fail(-0x3c);
                 }
@@ -246,9 +248,9 @@ int32_t __cdecl path_find(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int16_
         uint32_t player = v ? P(uint8_t, I(uint8_t **, ISO_UNITS)[unit & 0xffff], 0x14) : 0;
         int32_t k = vector_new((type & 0xffff0000) | (player & 0xff), type);
         if (k < 0) {
-            lstrcpyA(MSG, (const char *)ORIG_PTR(0x10159018));
-            lstrcatA(MSG, (const char *)ORIG_PTR(0x10159038));
-            OutputDebugStringA(MSG);
+            str_copy(MSG, (const char *)ORIG_PTR(0x10159018));
+            str_cat(MSG, (const char *)ORIG_PTR(0x10159038));
+            plat_debug_print(MSG);
             return fail(-0x14);
         }
         P(int16_t, VEC(k), 4) = P(int16_t, STEPS + i * 0x12, 4);

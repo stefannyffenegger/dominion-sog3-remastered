@@ -5,6 +5,7 @@
 #include "maptiles.h"
 #include "msgbox.h"
 #include "threatmap.h"
+#include "strfmt.h"
 
 
 #define ISO_OBJ_MAP 0x1934
@@ -67,7 +68,7 @@ int __stdcall IsoSetTileLib(uint8_t *iso, int slot, uint32_t name_id)
     const char *name = RtGetString(I(void *, ISO_APP), name_id);
     if (slot < 0 || slot > 9)
         return 0;
-    lstrcpyA((char *)(g_iso + slot * 0x104 + 0xc352), name);
+    str_copy((char *)(g_iso + slot * 0x104 + 0xc352), name);
     return 1;
 }
 

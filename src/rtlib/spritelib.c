@@ -14,6 +14,7 @@
 #include "view.h"
 #include "utils.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define g_hsl G(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
@@ -154,7 +155,7 @@ uint32_t __stdcall hsl_free(uint8_t *hsl)
         if (hsl == g_static_hsl)
             g_static_used = 0;
         else
-            LocalFree(hsl);
+            plat_heap_free(hsl);
     }
     return 0;
 }
@@ -162,7 +163,7 @@ uint32_t __stdcall hsl_free(uint8_t *hsl)
 uint8_t *__cdecl hsl_alloc(void)
 {
     if (g_static_used)
-        return LocalAlloc(LPTR, HSL_SIZE);
+        return plat_heap_alloc(HSL_SIZE, 1);
     g_static_used = 1;
     memset(g_static_hsl, 0, HSL_SIZE);
     return g_static_hsl;
@@ -187,8 +188,8 @@ uint8_t *__stdcall SpriteInitLibrary(PlatWindow hwnd, void *dc, int depth)
     } else if (n <= 0x100) {
         plat_system_palette_static(0);
         plat_system_palette_static(1);
-        wsprintfA(buf, "SpriteInitLibrary()  iSysColors = %d\n", n);
-        OutputDebugStringA(buf);
+        str_printf(buf, "SpriteInitLibrary()  iSysColors = %d\n", n);
+        plat_debug_print(buf);
         plat_system_palette(0, 0x100, (PlatColor *)(g_hsl + HSL_SYSPAL_LOW));
     }
     H(PlatWinPalette, HSL_HPALETTE) = NULL;
@@ -242,7 +243,7 @@ uint8_t *__stdcall SpriteInitLibrary(PlatWindow hwnd, void *dc, int depth)
     H(uint32_t, HSL_B84) = 0;
     H(uint32_t, HSL_PAINTING) = 0;
     for (int i = 0; i < 25; i++)
-        H(uint32_t, HSL_SYS_COLORS + i * 4) = GetSysColor(i);
+        H(uint32_t, HSL_SYS_COLORS + i * 4) = plat_sys_color(i);
     return hsl;
 }
 
@@ -365,7 +366,7 @@ int __stdcall screen_dib_fit(int w, int h)
 /* Copies bitmap bm to the window at x, y */
 void __stdcall background_draw(int x, int y, uint8_t *bm)
 {
-    SetRect(&g_draw_rect, x, y, S(int32_t, bm, 8), S(int32_t, bm, 0xc));
+    rc_set(&g_draw_rect, x, y, S(int32_t, bm, 8), S(int32_t, bm, 0xc));
     screen_blit(bm);
 }
 
@@ -428,7 +429,7 @@ void __stdcall parts_update_bounds(uint8_t *s)
         part[2] = S(int32_t, s, SP_Y) - hh / 2 + (S(char, s, SP_FLIP_Y) ? -oy : oy);
         part[4] = part[2] + S(int32_t, bm, 0xc);
         if (S(uint32_t, s, SP_SCROLLS))
-            OffsetRect((RECT *)(part + 1), H(int32_t, HSL_SCROLL_X), H(int32_t, HSL_SCROLL_Y));
+            rc_offset((RECT *)(part + 1), H(int32_t, HSL_SCROLL_X), H(int32_t, HSL_SCROLL_Y));
         if (S(uint32_t, info, INFO_RECT_PROC))
             S(RectProc, info, INFO_RECT_PROC)(g_hsl, s, part + 1);
         if (i == 0)
@@ -457,7 +458,7 @@ uint32_t __stdcall cmd_parts(uint8_t *s)
     int32_t old[4];
     memcpy(old, s + SP_RECT, 16);
     if (!S(uint32_t, s, SP_PARTS))
-        S(HLOCAL, s, SP_PARTS) = LocalAlloc(LMEM_ZEROINIT, 0xa0);
+        S(HLOCAL, s, SP_PARTS) = plat_heap_alloc(0xa0, 1);
     if (!S(uint32_t, s, SP_PARTS))
         return 1;
     int32_t bm[8];
@@ -665,13 +666,13 @@ void __stdcall sprite_move(uint8_t *s, int x, int y, int relative, int redraw)
     int dx = x - pos[0], dy = y - pos[1];
     pos[0] = x;
     pos[1] = y;
-    OffsetRect((RECT *)(s + SP_RECT), dx, dy);
+    rc_offset((RECT *)(s + SP_RECT), dx, dy);
     if (!S(uint32_t, s, SP_POSITIONED))
         return;
     S(uint32_t, s, SP_CC) = 0;
     S(uint32_t, s, SP_OVERLAPS) = intersect_rect(&old, &old, s + SP_RECT);
     for (uint32_t i = 0; i < S(uint32_t, s, SP_NPARTS); i++)
-        OffsetRect((RECT *)(S(uint8_t *, s, SP_PARTS) + i * 0x14 + 4), dx, dy);
+        rc_offset((RECT *)(S(uint8_t *, s, SP_PARTS) + i * 0x14 + 4), dx, dy);
     if (redraw)
         sprite_reposition(s);
     if (panel)

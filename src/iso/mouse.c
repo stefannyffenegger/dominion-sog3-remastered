@@ -11,6 +11,7 @@
 #include "mining.h"
 #include "weapons.h"
 #include "imports.h"
+#include "strfmt.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define unit_cargo ((uint32_t(__cdecl *)(uint32_t, uint32_t))(void *)&building_output)
@@ -152,25 +153,23 @@ static int popup_text(uint32_t id, uint8_t *u)
                 if (P(uint32_t, u, U_FLAGS) >> 0xc & 1)
                     pct >>= 1;
             }
-            wsprintfA(text, (const char *)ORIG_PTR(0x10118f70), (unsigned)colour_char, unit_name(u), pct);
+            str_printf(text, (const char *)ORIG_PTR(0x10118f70), (unsigned)colour_char, unit_name(u), pct);
         } else if (cls == 0x7c) {
-            wsprintfA(text, (const char *)ORIG_PTR(0x10118f60), colour_char + 1, unit_name(u),
-                      I(uint32_t, player * ISO_PLAYER_SIZE + 0x1b97),
-                      type_value(P(int32_t, u, U_ID_TYPE), 0x34) * I(int32_t, player * ISO_PLAYER_SIZE + 0x2e01));
+            str_printf(text, (const char *)ORIG_PTR(0x10118f60), colour_char + 1, unit_name(u), I(uint32_t, player * ISO_PLAYER_SIZE + 0x1b97), type_value(P(int32_t, u, U_ID_TYPE), 0x34) * I(int32_t, player * ISO_PLAYER_SIZE + 0x2e01));
         } else if (cls == 0x80) {
-            wsprintfA(text, (const char *)ORIG_PTR(0x10118f7c), unit_name(u), 100 - power_percent((int16_t)id));
+            str_printf(text, (const char *)ORIG_PTR(0x10118f7c), unit_name(u), 100 - power_percent((int16_t)id));
         } else {
-            wsprintfA(text, (const char *)ORIG_PTR(0x10118f88), unit_name(u));
+            str_printf(text, (const char *)ORIG_PTR(0x10118f88), unit_name(u));
         }
         if (P(uint8_t, u, 0x30) > 1 && player == local)
-            lstrcatA(text, (const char *)ORIG_PTR(0x10118f8c)); /* " (Adv)" */
+            str_cat(text, (const char *)ORIG_PTR(0x10118f8c)); /* " (Adv)" */
     } else if (!((1u << (player & 0x1f)) & allies_of(local))) {
         if (!I(int, 0x175))
-            wsprintfA(text, (const char *)ORIG_PTR(0x10118f48), unit_name(u));
+            str_printf(text, (const char *)ORIG_PTR(0x10118f48), unit_name(u));
         else
-            wsprintfA(text, (const char *)ORIG_PTR(0x10118f54), g_iso + player * ISO_PLAYER_SIZE + 0x1b6d);
+            str_printf(text, (const char *)ORIG_PTR(0x10118f54), g_iso + player * ISO_PLAYER_SIZE + 0x1b6d);
     } else {
-        wsprintfA(text, (const char *)ORIG_PTR(0x10118f3c), g_iso + player * ISO_PLAYER_SIZE + 0x1b6d);
+        str_printf(text, (const char *)ORIG_PTR(0x10118f3c), g_iso + player * ISO_PLAYER_SIZE + 0x1b6d);
     }
     void *map;
     if (!((1u << (local & 0x1f)) & allies_of(player)))

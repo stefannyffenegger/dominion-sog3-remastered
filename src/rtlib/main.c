@@ -10,6 +10,7 @@
 #include "rt.h"
 #include <stdarg.h>
 #include "platform.h"
+#include "strfmt.h"
 
 uint8_t *g_orig;
 uint8_t *g_odata;
@@ -20,9 +21,9 @@ void rt_debug(const char *fmt, ...)
     char buf[400];
     va_list ap;
     va_start(ap, fmt);
-    wvsprintfA(buf, fmt, ap);
+    str_vprintf(buf, fmt, ap);
     va_end(ap);
-    OutputDebugStringA(buf);
+    plat_debug_print(buf);
 }
 
 /* Calls a 2-argument stdcall callback that may change EBX, ESI or EDI */
@@ -80,7 +81,7 @@ static int map_original(HINSTANCE self)
         n--;
     if (n + sizeof "Rtlib32_orig.dll" > MAX_PATH)
         return 0;
-    lstrcpyA(path + n, "Rtlib32_orig.dll");
+    str_copy(path + n, "Rtlib32_orig.dll");
     g_orig = plat_image_map(path);
     return g_orig != NULL;
 }
@@ -92,7 +93,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         return TRUE;
     g_rt_instance = inst;
     if (!map_original(inst)) {
-        MessageBoxA(NULL, "Rtlib32_orig.dll (the original engine's data) is missing.", "Dominion", 0);
+        plat_message_box(NULL, "Rtlib32_orig.dll (the original engine's data) is missing.", "Dominion", 0);
         return FALSE;
     }
     /* the engine's globals: our copy of the original's data section, as the file has it */

@@ -18,6 +18,7 @@
 #include "weapons.h"
 #include "projectile.h"
 #include "crt.h"
+#include "strfmt.h"
 
 #define ISO_EFFECTS 0xd6db
 #define ISO_FX_SPRITES 0xd6e9   /* 0xe-byte records, the sprite at +6 */
@@ -202,7 +203,7 @@ int32_t __cdecl projectile_fly(uint32_t id, int32_t trail)
                 unit_update_bounds(hi | P(uint16_t, t, 0x1cb));
             else
                 SpriteGetBounds(I(void *, ISO_HSL), P(void *, t, 4), (RECT *)(t + 0xc6));
-            InflateRect((RECT *)(t + 0xc6), 0x10, 0x10);
+            rc_inflate((RECT *)(t + 0xc6), 0x10, 0x10);
             if (P(int16_t, e, 0x22) < P(int32_t, t, 0xc6) || P(int32_t, t, 0xce) <= P(int16_t, e, 0x22) ||
                 P(int16_t, e, 0x24) < P(int32_t, t, 0xca) || P(int32_t, t, 0xd2) <= P(int16_t, e, 0x24))
                 away = 1;

@@ -14,6 +14,7 @@
 #include "mining.h"
 #include "netchat.h"
 #include "imports.h"
+#include "strfmt.h"
 
 #define bf_draw_text_shadow                                                                        \
     ((int(__cdecl *)(void *, uint32_t, int32_t, int32_t, int, int, int, uint32_t, int, int))imp_BFDrawTextShadow)
@@ -21,7 +22,7 @@
 
 static void counter(uint32_t var, uint32_t value, uint32_t fmt, uint32_t pos)
 {
-    wsprintfA(RtGetVariableString(I(void *, ISO_APP), I(uint32_t, var)), (const char *)ORIG_PTR(fmt), value);
+    str_printf(RtGetVariableString(I(void *, ISO_APP), I(uint32_t, var)), (const char *)ORIG_PTR(fmt), value);
     bf_draw_text_shadow(I(void *, 0x1812), I(uint32_t, pos), I(int32_t, 0x17bd), -1, 0, 0, 0x23, I(uint32_t, var), 0, 0);
 }
 

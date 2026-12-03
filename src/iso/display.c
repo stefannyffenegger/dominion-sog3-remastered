@@ -5,6 +5,7 @@
 #include "display.h"
 #include "imports.h"
 #include "platform.h"
+#include "strfmt.h"
 
 /* 0x1007bd4c: what a wall line from `player`'s post finds in cell (x, y) going `dir` (only
  * the low 16 bits count): 0 free (no blocking bits 0 and 1) or a wall piece lying along the
@@ -161,7 +162,7 @@ void __cdecl messages_draw(void)
             /* original: the text goes into the engine's buffer of a string resource */
             char *text = (char *)RtGetString(APP, I(uint32_t, 0xc34a));
             if (text) {
-                lstrcpyA(text, (const char *)(g_iso + MSG(m, MSG_TEXT)));
+                str_copy(text, (const char *)(g_iso + MSG(m, MSG_TEXT)));
                 uint8_t *dib = *(uint8_t **)RtGetResource(APP, I(uint32_t, LINE_DIB(n)));
                 if (!dib)
                     return;

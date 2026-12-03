@@ -5,6 +5,7 @@
 #include "ringinit.h"
 #include "ringcell.h"
 #include "imports.h"
+#include "platform.h"
 
 #define RING(n, k) (((int32_t *)ORIG_PTR(0x10181328))[(n) * 4 + (k)])
 #define COUNT G(int32_t, 0x10159458)
@@ -69,11 +70,11 @@ void __cdecl ring_build(int32_t x, int32_t y, int32_t n, int32_t even)
         int32_t *p = ring_copy(x, y);
         RING(n, 2) = (int32_t)(uintptr_t)p;
         if (!p)
-            OutputDebugStringA((const char *)ORIG_PTR(0x10159460));
+            plat_debug_print((const char *)ORIG_PTR(0x10159460));
     } else {
         int32_t *p = ring_copy(x, y);
         RING(n, 3) = (int32_t)(uintptr_t)p;
         if (!p)
-            OutputDebugStringA((const char *)ORIG_PTR(0x1015949c));
+            plat_debug_print((const char *)ORIG_PTR(0x1015949c));
     }
 }

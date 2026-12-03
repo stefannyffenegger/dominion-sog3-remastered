@@ -387,7 +387,7 @@ char *__cdecl crt_strrev(char *s)
 /* (its one caller never frees the copy) */
 char *__cdecl crt_strdup(const char *s)
 {
-    char *d = HeapAlloc(GetProcessHeap(), 0, crt_strlen(s) + 1);
+    char *d = plat_heap_alloc(crt_strlen(s) + 1, 0);
     return d ? crt_strcpy(d, s) : NULL;
 }
 

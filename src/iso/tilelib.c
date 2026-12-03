@@ -7,6 +7,7 @@
 #include "tilelib.h"
 #include "crt.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define g_memmove memmove
 
@@ -20,9 +21,9 @@ static void debug_text(const char *fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    wvsprintfA(TEXT_BUF, fmt, ap);
+    str_vprintf(TEXT_BUF, fmt, ap);
     va_end(ap);
-    OutputDebugStringA(TEXT_BUF);
+    plat_debug_print(TEXT_BUF);
 }
 
 /* 0x10023185: loads the mask library named by string `name_id`; masks whose size is
@@ -52,7 +53,7 @@ int __cdecl IsoLoadMaskLibrary(uint8_t *iso, uint32_t name_id)
     if (!I(void *, ISO_MASKS)) {
         DebugStr((const char *)ORIG_PTR(0x10131714));
         IsoUnloadMaskSubSystem(iso);
-        OutputDebugStringA((const char *)ORIG_PTR(0x1013172c));
+        plat_debug_print((const char *)ORIG_PTR(0x1013172c));
         return 0; /* the original leaves the file open here */
     }
     int32_t size = plat_mmio_seek(f, 0, SEEK_END) - 0x12;
@@ -66,7 +67,7 @@ int __cdecl IsoLoadMaskLibrary(uint8_t *iso, uint32_t name_id)
     plat_mmio_close(f);
     if (got < size || !I(void *, ISO_MASK_DATA)) {
         DebugStr((const char *)ORIG_PTR(0x101317b8));
-        OutputDebugStringA((const char *)ORIG_PTR(0x101317d0));
+        plat_debug_print((const char *)ORIG_PTR(0x101317d0));
         IsoUnloadMaskSubSystem(iso);
         return 0;
     }
@@ -130,7 +131,7 @@ int __stdcall tilelib_load(char *name, int32_t *used, int32_t unused, uint32_t n
     I(void *, ISO_TILES) = winmalloc((SIZE_T)(h.count << 2), 1);
     if (!I(void *, ISO_TILES)) {
         tilelib_free();
-        OutputDebugStringA((const char *)ORIG_PTR(0x101317ec));
+        plat_debug_print((const char *)ORIG_PTR(0x101317ec));
         plat_mmio_close(f);
         return 0;
     }
@@ -155,7 +156,7 @@ int __stdcall tilelib_load(char *name, int32_t *used, int32_t unused, uint32_t n
             got = plat_mmio_read(f, I(HPSTR, ISO_TILE_DATA), data);
         debug_text((const char *)ORIG_PTR(0x1013184c), got);
         if (got < data || !I(void *, ISO_TILE_DATA)) {
-            OutputDebugStringA((const char *)ORIG_PTR(0x10131878));
+            plat_debug_print((const char *)ORIG_PTR(0x10131878));
             if (I(void *, ISO_TILE_DATA) || I(void *, ISO_TILES))
                 tilelib_free();
             plat_mmio_close(f);
@@ -179,7 +180,7 @@ int __stdcall tilelib_load(char *name, int32_t *used, int32_t unused, uint32_t n
             pos += 0x444;
             if (pos > end) {
                 tilelib_free();
-                OutputDebugStringA((const char *)ORIG_PTR(0x101318cc));
+                plat_debug_print((const char *)ORIG_PTR(0x101318cc));
                 plat_mmio_close(f);
                 return 0;
             }

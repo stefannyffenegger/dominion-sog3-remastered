@@ -6,6 +6,7 @@
 #include "netchat.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define g_strcpy crt_strcpy
@@ -67,9 +68,9 @@ uint32_t __cdecl net_chat_add(uint8_t *iso, int32_t from, const uint8_t *m)
 uint32_t __cdecl net_chat_send(uint32_t to, const char *text, int32_t named)
 {
     uint8_t m[0xbc];
-    OutputDebugStringA((const char *)ORIG_PTR(0x101385d4));
-    OutputDebugStringA(text);
-    OutputDebugStringA((const char *)ORIG_PTR(0x101385e4));
+    plat_debug_print((const char *)ORIG_PTR(0x101385d4));
+    plat_debug_print(text);
+    plat_debug_print((const char *)ORIG_PTR(0x101385e4));
     P(uint32_t, m, 0) = I(uint32_t, 0x17dd);
     g_strcpy((char *)m + 4, text);
     P(int32_t, m, 0xb8) = named;

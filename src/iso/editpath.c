@@ -11,6 +11,7 @@
 #include "editpath.h"
 #include "crt.h"
 #include "imports.h"
+#include "platform.h"
 
 #define TABLE I(uint8_t *, 0xe113)
 #define SEG(k) (P(uint8_t *, TABLE, 8) + (k) * 0x46c)
@@ -31,7 +32,7 @@ int32_t __cdecl keyseg_add(int16_t x1, int16_t y1, int16_t x2, int16_t y2)
         t[1] += 10;
         uint8_t *n = winmalloc((uint32_t)(t[1] * 0x46c), 0);
         if (!n) {
-            OutputDebugStringA((const char *)ORIG_PTR(0x101532fc));
+            plat_debug_print((const char *)ORIG_PTR(0x101532fc));
             return 0;
         }
         for (int32_t i = 0; i < t[0]; i++)
@@ -116,7 +117,7 @@ int32_t __cdecl keyseg_delete(int32_t k)
         return 0;
     int32_t *t = (int32_t *)TABLE;
     if (k < 0 || t[0] <= k) {
-        OutputDebugStringA((const char *)ORIG_PTR(0x10153340));
+        plat_debug_print((const char *)ORIG_PTR(0x10153340));
         return 0;
     }
     uint8_t *e = (uint8_t *)(uintptr_t)t[2];

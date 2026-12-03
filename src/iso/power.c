@@ -15,6 +15,7 @@
 #include "threatmap.h"
 #include "structshow.h"
 #include "structtick.h"
+#include "strfmt.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define unit_after_power ((void(__cdecl *)(uint32_t))(void *)&structure_tick)
@@ -656,13 +657,9 @@ int __cdecl IsoDisplayPowerInfo(uint8_t *iso)
         uses = P(uint32_t, g, 0x46);
     }
     char title[128], text[2048];
-    wsprintfA(title, (const char *)ORIG_PTR(0x10118868), id, P(int32_t, u, U_ID_TYPE), P(uint8_t, u, U_PLAYER),
-              P(int16_t, u, U_X), P(int16_t, u, U_Y), P(int16_t, u, 0x66));
+    str_printf(title, (const char *)ORIG_PTR(0x10118868), id, P(int32_t, u, U_ID_TYPE), P(uint8_t, u, U_PLAYER), P(int16_t, u, U_X), P(int16_t, u, U_Y), P(int16_t, u, 0x66));
     int16_t pct = power_percent((int16_t)id);
-    wsprintfA(text, (const char *)ORIG_PTR(0x101188b0), P(int16_t, u, U_POWER), gives, uses,
-              type_value(P(int32_t, u, U_ID_TYPE), TYPE_GIVES), type_value(P(int32_t, u, U_ID_TYPE), TYPE_USES),
-              P(int16_t, u, 0x42), P(int16_t, u, U_POWER_ICON), 100 - pct, P(uint32_t, u, U_FLAGS) >> 12 & 1,
-              P(int16_t, u, 0x4c));
+    str_printf(text, (const char *)ORIG_PTR(0x101188b0), P(int16_t, u, U_POWER), gives, uses, type_value(P(int32_t, u, U_ID_TYPE), TYPE_GIVES), type_value(P(int32_t, u, U_ID_TYPE), TYPE_USES), P(int16_t, u, 0x42), P(int16_t, u, U_POWER_ICON), 100 - pct, P(uint32_t, u, U_FLAGS) >> 12 & 1, P(int16_t, u, 0x4c));
     message_box(0, text, title, 0);
     IsoPauseGame(iso, 0, 1);
     return 1;

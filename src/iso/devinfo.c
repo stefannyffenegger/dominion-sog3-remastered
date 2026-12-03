@@ -19,6 +19,7 @@
 #include "crt.h"
 #include "imports.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define S(a) ((const char *)ORIG_PTR(a))
 #define g_strcat crt_strcat
@@ -110,36 +111,17 @@ int32_t __cdecl IsoShowSelectedUnitInfoC(uint8_t *iso)
         col = (I(uint16_t, 0xc2fd) - 1) & kt;
     }
     static char title[0x80], text[0x800], more[0x800];
-    wsprintfA(title, S(0x1013dc84), id, P(int32_t, u, 0xc), P(uint8_t, u, 0x14), P(int16_t, u, 0x52), P(int16_t, u, 0x54),
-              P(int16_t, u, 0x66));
+    str_printf(title, S(0x1013dc84), id, P(int32_t, u, 0xc), P(uint8_t, u, 0x14), P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(int16_t, u, 0x66));
     const char *chain = P(int8_t, u, 0x14d) >= 0 ? STATE_NAME(P(int8_t, u, 0x14d)) : S(0x1013dce8);
     const char *chain_next = P(int8_t, u, 0x14e) >= 0 ? STATE_NAME(P(int8_t, u, 0x14e)) : S(0x1013dce0);
     uint8_t vis = P(uint8_t, u, 0x2f);
-    wsprintfA(text, S(0x1013dcf0), STATE_NAME(P(uint8_t, u, 0x147)), STATE_NAME(P(uint8_t, u, 0x148)), chain, chain_next,
-              ACTION_NAME(P(uint8_t, u, 0x196)), ACTION_NAME(P(uint8_t, u, 0x197)), P(int16_t, u, 0xd6),
-              (int16_t)unit_max_health(u, 0), P(uint32_t, u, 0x3e) >> 2 & 1, P(uint8_t, u, 0x15), unit_flag_name(id, 3),
-              unit_flag_name(id, 0), P(uint8_t, u, 0x2b), P(uint8_t, u, 0x2c), P(uint8_t, u, 0x30), P(uint8_t, u, 0x79),
-              P(uint8_t, u, 0x7a), P(int16_t, u, 0x6c), P(int16_t, u, 0x6e), P(int16_t, u, 0xbe), P(int16_t, u, 0xc0),
-              unit_flag_name(id, 1), vis >> 7 & 1, vis >> 6 & 1, vis >> 5 & 1, vis >> 4 & 1, vis >> 3 & 1, vis >> 2 & 1,
-              vis >> 1 & 1, vis & 1);
+    str_printf(text, S(0x1013dcf0), STATE_NAME(P(uint8_t, u, 0x147)), STATE_NAME(P(uint8_t, u, 0x148)), chain, chain_next, ACTION_NAME(P(uint8_t, u, 0x196)), ACTION_NAME(P(uint8_t, u, 0x197)), P(int16_t, u, 0xd6), (int16_t)unit_max_health(u, 0), P(uint32_t, u, 0x3e) >> 2 & 1, P(uint8_t, u, 0x15), unit_flag_name(id, 3), unit_flag_name(id, 0), P(uint8_t, u, 0x2b), P(uint8_t, u, 0x2c), P(uint8_t, u, 0x30), P(uint8_t, u, 0x79), P(uint8_t, u, 0x7a), P(int16_t, u, 0x6c), P(int16_t, u, 0x6e), P(int16_t, u, 0xbe), P(int16_t, u, 0xc0), unit_flag_name(id, 1), vis >> 7 & 1, vis >> 6 & 1, vis >> 5 & 1, vis >> 4 & 1, vis >> 3 & 1, vis >> 2 & 1, vis >> 1 & 1, vis & 1);
     uint32_t f = P(uint32_t, u, 0x10e), fl = P(uint32_t, u, 0x3e);
     uint16_t a = P(uint16_t, u, 0x193);
     if (I(int32_t, 0x175)) {
-        wsprintfA(more, S(0x1013df10), P(uint16_t, u, 0x145), unit_flag_name(id, 2), P(int16_t, u, 0x113), P(int16_t, u, 0x119),
-                  P(int16_t, u, 0x11b), f >> 2 & 1, f >> 1 & 1, TF(f >> 14 & 1, 0x1013df00), P(uint16_t, u, 0x17d),
-                  P(uint16_t, u, 0x18b), TF(a & 1, 0x1013def0), unit_flag_name(id, 4), P(int16_t, u, 0x1a1),
-                  TF(fl >> 4 & 1, 0x1013dee0), f >> 13 & 1, f >> 30 & 1, f >> 24 & 1, kt, row, col, unit_group_entry(id),
-                  TF(a >> 2 & 1, 0x1013ded0), TF(a >> 4 & 1, 0x1013dec0), TF(fl >> 12 & 1, 0x1013deb0),
-                  TF(f >> 26 & 1, 0x1013dea0), TF(P(uint8_t, u, 0x112) & 1, 0x1013de90), TF(f >> 5 & 1, 0x1013de80),
-                  TF(f >> 4 & 1, 0x1013de70), P(int16_t, u, 0x42));
+        str_printf(more, S(0x1013df10), P(uint16_t, u, 0x145), unit_flag_name(id, 2), P(int16_t, u, 0x113), P(int16_t, u, 0x119), P(int16_t, u, 0x11b), f >> 2 & 1, f >> 1 & 1, TF(f >> 14 & 1, 0x1013df00), P(uint16_t, u, 0x17d), P(uint16_t, u, 0x18b), TF(a & 1, 0x1013def0), unit_flag_name(id, 4), P(int16_t, u, 0x1a1), TF(fl >> 4 & 1, 0x1013dee0), f >> 13 & 1, f >> 30 & 1, f >> 24 & 1, kt, row, col, unit_group_entry(id), TF(a >> 2 & 1, 0x1013ded0), TF(a >> 4 & 1, 0x1013dec0), TF(fl >> 12 & 1, 0x1013deb0), TF(f >> 26 & 1, 0x1013dea0), TF(P(uint8_t, u, 0x112) & 1, 0x1013de90), TF(f >> 5 & 1, 0x1013de80), TF(f >> 4 & 1, 0x1013de70), P(int16_t, u, 0x42));
     } else {
-        wsprintfA(more, S(0x1013e25c), P(uint16_t, u, 0x145), unit_flag_name(id, 2), P(int16_t, u, 0x113), P(int16_t, u, 0x119),
-                  P(int16_t, u, 0x11b), f >> 2 & 1, f >> 1 & 1, TF(f >> 14 & 1, 0x1013e24c), P(uint16_t, u, 0x17d),
-                  P(uint16_t, u, 0x18b), TF(a & 1, 0x1013e23c), unit_flag_name(id, 4), P(int16_t, u, 0x1a1),
-                  TF(fl >> 4 & 1, 0x1013e22c), f >> 13 & 1, f >> 30 & 1, f >> 24 & 1, kt, row, col, unit_group_entry(id),
-                  P(uint16_t, u, 0x1ab), TF(a >> 1 & 1, 0x1013e21c), TF(a >> 2 & 1, 0x1013e20c), TF(a >> 4 & 1, 0x1013e1fc), rec,
-                  TF(fl >> 12 & 1, 0x1013e1ec), TF(f >> 26 & 1, 0x1013e1dc), TF(P(uint8_t, u, 0x112) & 1, 0x1013e1cc),
-                  TF(f >> 4 & 1, 0x1013e1bc), TF(P(int16_t, u, 0x42) == 1, 0x1013e1ac));
+        str_printf(more, S(0x1013e25c), P(uint16_t, u, 0x145), unit_flag_name(id, 2), P(int16_t, u, 0x113), P(int16_t, u, 0x119), P(int16_t, u, 0x11b), f >> 2 & 1, f >> 1 & 1, TF(f >> 14 & 1, 0x1013e24c), P(uint16_t, u, 0x17d), P(uint16_t, u, 0x18b), TF(a & 1, 0x1013e23c), unit_flag_name(id, 4), P(int16_t, u, 0x1a1), TF(fl >> 4 & 1, 0x1013e22c), f >> 13 & 1, f >> 30 & 1, f >> 24 & 1, kt, row, col, unit_group_entry(id), P(uint16_t, u, 0x1ab), TF(a >> 1 & 1, 0x1013e21c), TF(a >> 2 & 1, 0x1013e20c), TF(a >> 4 & 1, 0x1013e1fc), rec, TF(fl >> 12 & 1, 0x1013e1ec), TF(f >> 26 & 1, 0x1013e1dc), TF(P(uint8_t, u, 0x112) & 1, 0x1013e1cc), TF(f >> 4 & 1, 0x1013e1bc), TF(P(int16_t, u, 0x42) == 1, 0x1013e1ac));
     }
     g_strcat(text, more);
     message_box(0, text, title, 0);
@@ -174,9 +156,8 @@ void __cdecl IsoShowComputerPlayerInfoC(uint8_t *iso)
         return;
     IsoPauseGame(iso, 1, 1);
     static char title[0x80], text[0x800];
-    wsprintfA(title, S(0x1013e55c), p);
-    wsprintfA(text, S(0x1013e578), PL(p, int32_t, 0x1b8b), PL(p, int32_t, 0x1b8f), PL(p, int32_t, 0x1b93), PL(p, int32_t, 0x1b97),
-              PL(p, int32_t, 0x1b9b), PL(p, uint8_t, 0x1baa));
+    str_printf(title, S(0x1013e55c), p);
+    str_printf(text, S(0x1013e578), PL(p, int32_t, 0x1b8b), PL(p, int32_t, 0x1b8f), PL(p, int32_t, 0x1b93), PL(p, int32_t, 0x1b97), PL(p, int32_t, 0x1b9b), PL(p, uint8_t, 0x1baa));
     dev_box(iso, text, title);
 }
 
@@ -187,10 +168,10 @@ void __cdecl IsoShowAllMenMaterialC(uint8_t *iso)
     IsoPauseGame(iso, 1, 1);
     static char title[0x80], text[0x800];
     char line[80];
-    wsprintfA(title, S(0x1013e5e4));
+    str_printf(title, S(0x1013e5e4));
     g_strcpy(text, S(0x1013e5f4));
     for (uint8_t p = 0; p < 8; p++) {
-        wsprintfA(line, S(0x1013e5f8), p, PL(p, int32_t, 0x1b97), PL(p, int32_t, 0x1b9b));
+        str_printf(line, S(0x1013e5f8), p, PL(p, int32_t, 0x1b97), PL(p, int32_t, 0x1b9b));
         g_strcat(text, line);
     }
     dev_box(iso, text, title);
@@ -204,15 +185,14 @@ void __cdecl IsoShowAllPlayerInfoC(uint8_t *iso)
     IsoPauseGame(iso, 1, 1);
     static char title[0x80], text[0x800];
     char line[80];
-    wsprintfA(title, S(0x1013e644));
+    str_printf(title, S(0x1013e644));
     g_strcpy(text, S(0x1013e650));
     for (uint8_t p = 0; (int32_t)p < I(int32_t, 0x1b1f); p++) {
         const char *name = (const char *)(g_iso + p * ISO_PLAYER_SIZE + 0x1b6d);
         if (!I(int32_t, 0x148))
-            wsprintfA(line, S(0x1013e688), name, PL(p, int32_t, 0x1b8b), PL(p, uint16_t, 0x2eab), PL(p, uint16_t, 0x2eff));
+            str_printf(line, S(0x1013e688), name, PL(p, int32_t, 0x1b8b), PL(p, uint16_t, 0x2eab), PL(p, uint16_t, 0x2eff));
         else
-            wsprintfA(line, S(0x1013e654), name, PL(p, int32_t, 0x1b8b), PL(p, uint16_t, 0x2eab), PL(p, uint16_t, 0x2eff),
-                      PL(p, int32_t, 0x2fc0));
+            str_printf(line, S(0x1013e654), name, PL(p, int32_t, 0x1b8b), PL(p, uint16_t, 0x2eab), PL(p, uint16_t, 0x2eff), PL(p, int32_t, 0x2fc0));
         g_strcat(text, line);
     }
     dev_box(iso, text, title);
@@ -308,7 +288,7 @@ void __cdecl IsoCaptureScreenC(uint8_t *iso)
     char text[0x100];
     capture_frame(I(void *, ISO_APP), S(0x1013e6e8), n);
     IsoDisplayLoop(g_iso);
-    wsprintfA(text, S(0x1013e6f0), n);
+    str_printf(text, S(0x1013e6f0), n);
     show_text(text, 1);
     I(uint16_t, 0xa16)++;
 }
@@ -367,13 +347,10 @@ int32_t __cdecl IsoShowSelectedSectorInfoC(uint8_t *iso)
     if (sec >= 0 && sec < I(int32_t, 0xc2f1)) {
         uint8_t *q = I(uint8_t *, 0xc2eb) + sec * 0x1e;
         static char title[0x80], text[0x800];
-        wsprintfA(title, S(0x1013e814), sec);
+        str_printf(title, S(0x1013e814), sec);
         int32_t bal = sector_balance(sec, me);
         uint8_t b0 = q[0x18], b1 = q[0x19], b2 = q[0x1a];
-        wsprintfA(text, S(0x1013e828), P(uint16_t, q, 0), P(uint16_t, q, 2), P(uint16_t, q, 0), P(uint16_t, q, 0x16), b0 >> 7,
-                  b0 >> 6 & 1, b0 >> 5 & 1, b0 >> 4 & 1, b0 >> 3 & 1, b0 >> 2 & 1, b0 >> 1 & 1, b0 & 1, b1 >> 7, b1 >> 6 & 1,
-                  b1 >> 5 & 1, b1 >> 4 & 1, b1 >> 3 & 1, b1 >> 2 & 1, b1 >> 1 & 1, b1 & 1, b2 >> 7, b2 >> 6 & 1, b2 >> 5 & 1,
-                  b2 >> 4 & 1, b2 >> 3 & 1, b2 >> 2 & 1, b2 >> 1 & 1, b2 & 1, q[0x1b], bal, 0, 0, 0, 0);
+        str_printf(text, S(0x1013e828), P(uint16_t, q, 0), P(uint16_t, q, 2), P(uint16_t, q, 0), P(uint16_t, q, 0x16), b0 >> 7, b0 >> 6 & 1, b0 >> 5 & 1, b0 >> 4 & 1, b0 >> 3 & 1, b0 >> 2 & 1, b0 >> 1 & 1, b0 & 1, b1 >> 7, b1 >> 6 & 1, b1 >> 5 & 1, b1 >> 4 & 1, b1 >> 3 & 1, b1 >> 2 & 1, b1 >> 1 & 1, b1 & 1, b2 >> 7, b2 >> 6 & 1, b2 >> 5 & 1, b2 >> 4 & 1, b2 >> 3 & 1, b2 >> 2 & 1, b2 >> 1 & 1, b2 & 1, q[0x1b], bal, 0, 0, 0, 0);
         message_box(0, text, title, 0);
         I(uint32_t, 0xd7fb) = plat_time_ms();
         r = 1;
@@ -414,7 +391,7 @@ void __cdecl IsoDisplayMapInfoC(uint8_t *iso)
 {
     g_iso = iso;
     char text[0x80];
-    wsprintfA(text, S(0x1013eae4), S(0x1013eac8));
+    str_printf(text, S(0x1013eae4), S(0x1013eac8));
     status_text(text, 0);
 }
 
@@ -436,11 +413,7 @@ void __cdecl IsoDisplaySpriteUsageC(uint8_t *iso)
     IsoPauseGame(iso, 1, 1);
     static char title[0x80], text[0x800];
     g_strcpy(title, S(0x1013eaf8));
-    wsprintfA(text, S(0x1013eb48), n, msg, 2000, I(int32_t, 0x1b43), 0x800, I(int32_t, 0x1b4d), 0x100, I(int32_t, 0xd6df), 0x1000,
-              I(int32_t, 0xd697), I(uint16_t, 0xd6e7), ufo, mem_size(), I(int32_t, 0x17dd), I(int32_t, 0xd877), I(int32_t, 0xd863),
-              TF(paused == 1, 0x1013eb38), TF(I(uint8_t, 0x180) == 1, 0x1013eb28), dp_sent(I(uint32_t, 0x1816)),
-              dp_received(I(uint32_t, 0x1816)), TF(I(int32_t, 0x148) == 1, 0x1013eb18), I(int32_t, 0x15c), I(int32_t, 0x175),
-              TF(I(int32_t, 0x10c) == 1, 0x1013eb08));
+    str_printf(text, S(0x1013eb48), n, msg, 2000, I(int32_t, 0x1b43), 0x800, I(int32_t, 0x1b4d), 0x100, I(int32_t, 0xd6df), 0x1000, I(int32_t, 0xd697), I(uint16_t, 0xd6e7), ufo, mem_size(), I(int32_t, 0x17dd), I(int32_t, 0xd877), I(int32_t, 0xd863), TF(paused == 1, 0x1013eb38), TF(I(uint8_t, 0x180) == 1, 0x1013eb28), dp_sent(I(uint32_t, 0x1816)), dp_received(I(uint32_t, 0x1816)), TF(I(int32_t, 0x148) == 1, 0x1013eb18), I(int32_t, 0x15c), I(int32_t, 0x175), TF(I(int32_t, 0x10c) == 1, 0x1013eb08));
     dev_box(iso, text, title);
 }
 
@@ -466,9 +439,8 @@ int32_t __cdecl IsoDisplayObstructInfoC(uint8_t *iso, int32_t x, uint32_t y)
     int32_t at = IsoTilePosC(iso, &x, &y, &a, &b);
     uint32_t c = I(uint32_t *, 0x1934)[(y << (I(uint8_t, 0x1aa0) & 0x1f)) + x];
     static char title[0x80], text[0x800];
-    wsprintfA(title, S(0x1013f05c), x, y, at);
-    wsprintfA(text, S(0x1013f08c), c & 1, c >> 1 & 1, c >> 2 & 1, c >> 3 & 1, c >> 4 & 0xf, c >> 8 & 0xf, c >> 12 & 1, c >> 13 & 1,
-              c >> 14 & 1, c >> 15 & 1, c >> 16 & 0xfff, c >> 28 & 1, c >> 29 & 1, c >> 30 & 1, c >> 31);
+    str_printf(title, S(0x1013f05c), x, y, at);
+    str_printf(text, S(0x1013f08c), c & 1, c >> 1 & 1, c >> 2 & 1, c >> 3 & 1, c >> 4 & 0xf, c >> 8 & 0xf, c >> 12 & 1, c >> 13 & 1, c >> 14 & 1, c >> 15 & 1, c >> 16 & 0xfff, c >> 28 & 1, c >> 29 & 1, c >> 30 & 1, c >> 31);
     dev_box(iso, text, title);
     return 1;
 }

@@ -10,6 +10,7 @@
 #include "math87.h"
 #include "rt_builtins.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define RU(off) R(U, off)
 #define RT_SP 0x3e4f
@@ -117,7 +118,7 @@ static void new_scene(const char *name, uint8_t arg, uint8_t flag)
     uint8_t c[0x104] = {0};
     put16(c, 0x36);
     c[0x102] = arg;
-    lstrcpyA((char *)c + 2, name);
+    str_copy((char *)c + 2, name);
     c[0x103] = flag;
     cmd_new_scene(c);
 }
@@ -222,7 +223,7 @@ void __stdcall builtin_call(U fn, U argc)
         if (!fmt)
             break;
         char buf[1025]; /* the original's 340 bytes could overflow */
-        wvsprintfA(buf, fmt, (va_list)(g_stack + RU(RT_SP) + 1));
+        str_vprintf(buf, fmt, (va_list)(g_stack + RU(RT_SP) + 1));
         RU(RT_SP)--;
         if (R(uint8_t, RT_SCRIPT_DEBUG))
             DebugStr("%s", buf);
@@ -309,7 +310,7 @@ void __stdcall builtin_call(U fn, U argc)
     case 0x41: {
         int32_t i = pop();
         char *s = pop_str();
-        ret(s && lstrlenA(s) >= i ? s[i] : 0);
+        ret(s && str_len(s) >= i ? s[i] : 0);
         break;
     }
     case 0x44:
@@ -347,7 +348,7 @@ void __stdcall builtin_call(U fn, U argc)
         break;
     }
     case 0x4c: {
-        DWORD v = GetVersion();
+        uint32_t v = plat_os_version();
         ret(((v >> 8) & 0xff) == 0x5f || (v & 0xff) == 4 ? 0x5f : 0x1f);
         break;
     }
@@ -407,9 +408,8 @@ void __stdcall builtin_call(U fn, U argc)
         char *out = string_var(popu());
         if (!out)
             break;
-        DWORD n = 0x200;
-        if (!GetUserNameA(out, &n))
-            lstrcpyA(out, "guest");
+        if (!plat_user_name(out, 0x200))
+            str_copy(out, "guest");
         break;
     }
     case 0x57: {
@@ -794,19 +794,19 @@ void __stdcall builtin_call(U fn, U argc)
     case 0xd6: {
         char *b = pop_str(), *a = pop_str();
         if (a && b)
-            ret(fn == 0xd6 ? lstrcmpiA(a, b) : lstrcmpA(a, b));
+            ret(plat_text_compare(a, b, fn == 0xd6));
         break;
     }
     case 0xd7: {
         char *s = pop_str();
         if (s)
-            ret(lstrlenA(s));
+            ret(str_len(s));
         break;
     }
     case 0xd8: { /* where a string is found in another from `start`, or -1 */
         int32_t start = pop();
         char *needle = pop_str(), *hay = pop_str(), *r = NULL;
-        if (hay && needle && lstrlenA(hay) > start)
+        if (hay && needle && str_len(hay) > start)
             r = crt_strstr(hay + start, needle);
         ret(r ? (int32_t)(r - hay) : -1);
         break;
@@ -825,16 +825,16 @@ void __stdcall builtin_call(U fn, U argc)
         if (!dst || !src)
             break;
         if (fn == 0xed)
-            lstrcatA(dst, src);
+            str_cat(dst, src);
         else
-            lstrcpyA(dst, src);
+            str_copy(dst, src);
         break;
     }
     case 0xef: {
         int32_t n = pop();
         char *src = pop_str(), *dst = pop_str();
         if (n && dst && src)
-            lstrcpynA(dst, src, n);
+            str_copyn(dst, src, n);
         break;
     }
     case 0x7:
@@ -1230,7 +1230,7 @@ void __stdcall builtin_call(U fn, U argc)
     case 0x107: { /* a message box */
         char *msg = pop_str();
         RtShowGDISurface(g_rt);
-        MessageBoxA(R(HWND, RT_HWND), msg, "Studio7", 0);
+        plat_message_box(R(PlatWindow, RT_HWND), msg, "Studio7", 0);
         RtRestoreFromGDISurface(g_rt);
         break;
     }

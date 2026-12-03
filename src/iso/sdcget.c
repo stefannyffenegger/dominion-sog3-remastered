@@ -15,6 +15,7 @@
 #include "walls.h"
 #include "crt.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define link_possible ((int(__cdecl *)(uint32_t, uint32_t))(void *)&unit_fire_line_clear)
 #define g_strcpy crt_strcpy
@@ -140,7 +141,7 @@ int32_t __cdecl sdc_save(char *file, int32_t keep)
         return 0;
     }
     uint32_t info[4];
-    wsprintfA(path, (const char *)ORIG_PTR(0x101361e8), (char *)g_iso + 0xc1e1, map);
+    str_printf(path, (const char *)ORIG_PTR(0x101361e8), (char *)g_iso + 0xc1e1, map);
     if (!map_file_info(path, info)) {
         DebugStr((const char *)ORIG_PTR(0x101361f0));
         return 0;
@@ -192,7 +193,7 @@ int __cdecl sdc_load(char *file, char *dir, int run)
     }
     g_strcpy((char *)(g_iso + 0xbfd9), file);
     g_strcpy((char *)(g_iso + 0xc1e1), dir);
-    wsprintfA(path, (const char *)ORIG_PTR(0x101362c8), dir, file);
+    str_printf(path, (const char *)ORIG_PTR(0x101362c8), dir, file);
     PlatMmio f = plat_mmio_open(path, 0);
     if (!f)
         return 0;

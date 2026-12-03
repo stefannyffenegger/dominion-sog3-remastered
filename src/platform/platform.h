@@ -202,6 +202,7 @@ void plat_reg_close(PlatKey k);
 void *plat_mem_alloc_at(void *addr, uint32_t size); /* zeroed, read-write; at addr (NULL: anywhere), NULL if not free */
 void plat_mem_free(void *p);
 int plat_mem_protect(void *p, uint32_t size, uint32_t prot);
+int plat_mem_readable(const void *p, uint32_t size); /* all of it can be read (IsBadReadPtr) */
 
 /* ---- the original files as data, and modules ----
  * The original DLLs are mapped as data, as Windows' LoadLibraryEx(DONT_RESOLVE_DLL_REFERENCES)
@@ -579,5 +580,40 @@ int plat_net_wait(const PlatSocket *s, int n, uint32_t ms, int *readable);
 uint32_t plat_net_resolve(const char *host); /* "a.b.c.d" or a name; 0 if unknown */
 int plat_net_host_ips(uint32_t *out, int max); /* this machine's addresses by its name */
 uint32_t plat_net_route_ip(uint32_t ip, uint16_t port); /* our address towards ip (no packet is sent) */
+
+/* ---- the rest (subsystem 9) ---- */
+
+/* the heap: Windows' process heap (the engine's moveable global memory, kept locked, was
+ * the same). zero clears new memory, also the part a reallocation adds. Never NULL for
+ * size 0 */
+void *plat_heap_alloc(uint32_t size, int zero);
+void *plat_heap_realloc(void *p, uint32_t size, int zero); /* NULL on failure, p kept */
+void plat_heap_free(void *p);                                /* NULL is fine */
+uint32_t plat_heap_size(const void *p);
+
+void plat_debug_print(const char *s); /* OutputDebugStringA */
+
+/* a message box; the flags and results are Windows' (MB_*, ID*) */
+#define PLAT_MB_OK 0
+#define PLAT_MB_RETRYCANCEL 5
+#define PLAT_MB_ICONHAND 0x10
+#define PLAT_MB_TASKMODAL 0x2000
+#define PLAT_MB_SETFOREGROUND 0x10000
+#define PLAT_ID_OK 1
+#define PLAT_ID_CANCEL 2
+int plat_message_box(PlatWindow owner, const char *text, const char *title, uint32_t flags);
+
+/* text as the user's locale sorts it (lstrcmpA, lstrcmpiA: -1, 0 or 1) and lower case
+ * (CharLowerA on one character); Windows-1252 */
+int plat_text_compare(const char *a, const char *b, int ignore_case);
+int plat_char_lower(int c);
+
+/* about the system */
+uint32_t plat_sys_color(int index);                          /* GetSysColor */
+void plat_memory_status(uint32_t *total_phys, uint32_t *load); /* GlobalMemoryStatus: bytes, percent */
+int plat_cpu_type(void);                                     /* 386, 486 or 586 (SYSTEM_INFO's) */
+uint32_t plat_os_version(void);                              /* GetVersion */
+int plat_user_name(char *out, uint32_t size);                /* 0 if unknown */
+void plat_last_error_text(char *out, uint32_t size);         /* the last failure, as text */
 
 #endif

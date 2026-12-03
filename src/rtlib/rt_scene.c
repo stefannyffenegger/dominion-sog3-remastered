@@ -7,6 +7,7 @@
 #include "rt.h"
 #include "rt_scene.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -283,7 +284,7 @@ U __stdcall scene_open(char *name)
     if (!title[1]) {
         plat_window_set_title(R(PlatWindow, RT_HWND), (LPCSTR)(g_rt + RT_TITLE));
     } else {
-        lstrcpyA((LPSTR)(g_rt + RT_RES_TITLE), title + 1);
+        str_copy((LPSTR)(g_rt + RT_RES_TITLE), title + 1);
         plat_window_set_title(R(PlatWindow, RT_HWND), (LPCSTR)(g_rt + RT_RES_TITLE));
     }
     RU(RT_MAX_FADE) = ResGetMaxFadeColors(RES);
@@ -299,7 +300,7 @@ U __stdcall scene_read(char *path)
 {
     char *name = SkipPath(path);
     RU(RT_SCENE) = 0;
-    while (RU(RT_SCENE) < RU(RT_SCENE_COUNT) && lstrcmpiA(name, (LPCSTR)scene_entry(RU(RT_SCENE))))
+    while (RU(RT_SCENE) < RU(RT_SCENE_COUNT) && plat_text_compare(name, (LPCSTR)scene_entry(RU(RT_SCENE)), 1))
         RU(RT_SCENE)++;
     if (RU(RT_SCENE) >= RU(RT_SCENE_COUNT)) {
         uint8_t *t = winrealloc(R(void *, RT_SCENES), (RU(RT_SCENE_COUNT) + 1) * SCENE_SIZE, 0);
@@ -318,7 +319,7 @@ U __stdcall scene_read(char *path)
             if (!P(U, e, 0x108))
                 return 0;
         }
-        lstrcpyA((LPSTR)scene_entry(RU(RT_SCENE_COUNT)), name);
+        str_copy((LPSTR)scene_entry(RU(RT_SCENE_COUNT)), name);
         ResEnumVariables(RES, (int(__stdcall *)(uint32_t, uint32_t))(void *)scene_var_set);
         RU(RT_SCENE) = RU(RT_SCENE_COUNT);
         RU(RT_SCENE_COUNT)++;
@@ -363,7 +364,7 @@ U __stdcall scene_find(char *path)
             cancel = 1;
             continue;
         }
-        lstrcpyA(msg, path);
+        str_copy(msg, path);
         msg[3] = 0;
         if (plat_drive_type(msg) != DRIVE_CDROM) {
             rt_message_box(NULL, 0x79, (U)(uintptr_t)path);
@@ -372,19 +373,19 @@ U __stdcall scene_find(char *path)
         }
         int named = 1;
         if (R(char, RT_DISC_TITLE))
-            lstrcpyA(title, (LPCSTR)(g_rt + RT_DISC_TITLE));
+            str_copy(title, (LPCSTR)(g_rt + RT_DISC_TITLE));
         else if (R(char, RT_RES_TITLE))
-            lstrcpyA(title, (LPCSTR)(g_rt + RT_RES_TITLE));
+            str_copy(title, (LPCSTR)(g_rt + RT_RES_TITLE));
         else if (R(char, RT_TITLE))
-            lstrcpyA(title, (LPCSTR)(g_rt + RT_TITLE));
+            str_copy(title, (LPCSTR)(g_rt + RT_TITLE));
         else
             named = 0;
         if (named)
-            wsprintfA(msg, (LPCSTR)ORIG_PTR(0x1007556c), title);
+            str_printf(msg, (LPCSTR)ORIG_PTR(0x1007556c), title);
         else
-            lstrcpyA(msg, (LPCSTR)ORIG_PTR(0x10075598));
+            str_copy(msg, (LPCSTR)ORIG_PTR(0x10075598));
         RtShowGDISurface(g_rt);
-        cancel = MessageBoxA(R(HWND, RT_HWND), msg, (LPCSTR)(g_rt + RT_TITLE), MB_RETRYCANCEL) == IDCANCEL;
+        cancel = plat_message_box(R(PlatWindow, RT_HWND), msg, (LPCSTR)(g_rt + RT_TITLE), PLAT_MB_RETRYCANCEL) == PLAT_ID_CANCEL;
         RtRestoreFromGDISurface(g_rt);
     } while (!found && !cancel);
     return found;

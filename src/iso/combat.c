@@ -26,6 +26,7 @@
 #include "unitorder.h"
 #include "unitsettarget.h"
 #include "platform.h"
+#include "strfmt.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define unit_set_anim ((void(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_order)
@@ -446,7 +447,7 @@ void __cdecl kill_units_on(uint8_t *u, int building, int keep_units)
     DebugStr((const char *)ORIG_PTR(0x10118ce0), building, keep_units);
     unit_bounds(u);
     RECT *area = (RECT *)(u + 0xc6);
-    InflateRect(area, (0xc0 - (area->right - area->left)) / 2, (0x60 - (area->bottom - area->top)) / 2);
+    rc_inflate(area, (0xc0 - (area->right - area->left)) / 2, (0x60 - (area->bottom - area->top)) / 2);
     int sx = (I(int32_t, 0xd6f1) >> 1) + P(int16_t, u, U_X);
     int sy = P(int16_t, u, U_Y) + (I(int32_t, 0xd6f5) >> 1);
     int sector = ((sy >> 8) << (I(uint8_t, 0xc2f5) & 0x1f)) + (sx >> 8);
@@ -470,7 +471,7 @@ void __cdecl kill_units_on(uint8_t *u, int building, int keep_units)
                     int32_t top = t > 0x2f && t < 0x38 ? P(int32_t, P(uint8_t *, w, 0x39d), 0xc4) : 0;
                     if (!(t > 0x2f && t < 0x38) || top == 10 || top == 9 || top == 5) {
                         unit_bounds(w);
-                        if (IntersectRect(&tmp, area, (RECT *)(w + 0xc6))) {
+                        if (rc_intersect(&tmp, area, (RECT *)(w + 0xc6))) {
                             unit_kill(v, 0x20, 1, 0);
                             if (!(P(uint32_t, w, U_FLAGS) >> 0x1e & 1)) {
                                 score_unit_lost(P(uint32_t, w, U_CLASS), P(uint8_t, w, U_PLAYER), P(uint8_t, u, U_PLAYER));
@@ -496,21 +497,21 @@ void __cdecl kill_units_on(uint8_t *u, int building, int keep_units)
                 (ot < 0x104 || ot > 0x107) && (ot < 0x78 || ot > 0x7b) && (ot < 0xaa || ot > 0xb1) &&
                 (ot < 300 || ot > 0x15d) && (ot < 0x15e || ot > 0x185)) {
                 SpriteGetBounds(I(void *, ISO_HSL), RtGetResource(I(void *, ISO_APP), P(uint32_t, ob, 0))[1], &r);
-                if (IntersectRect(&tmp, area, &r)) {
-                    UnionRect(&all, &all, &r);
+                if (rc_intersect(&tmp, area, &r)) {
+                    rc_union(&all, &all, &r);
                     object_kill(g_iso, (uint32_t)o, keep_units, 1);
                 }
             }
             o = next;
         }
-        InflateRect(&all, 0x20, 0x10);
+        rc_inflate(&all, 0x20, 0x10);
         for (int o = P(int16_t, rec, 4); o >= 0; o = P(int16_t, I(uint8_t *, 0x192c) + o * 0x12, 0xe)) {
             uint8_t *ob = I(uint8_t *, 0x192c) + o * 0x12;
             if (!P(uint32_t, ob, 0))
                 continue;
             SpriteGetBounds(I(void *, ISO_HSL), RtGetResource(I(void *, ISO_APP), P(uint32_t, ob, 0))[1], &r);
             RECT tmp2;
-            if (IntersectRect(&tmp2, &all, &r))
+            if (rc_intersect(&tmp2, &all, &r))
                 IsoRedrawObject(g_iso, (uint32_t)o);
         }
     }
@@ -522,5 +523,5 @@ BOOL __cdecl sprites_overlap(void *a, void *b)
     RECT ra, rb, tmp;
     SpriteGetBounds(I(void *, ISO_HSL), a, &ra);
     SpriteGetBounds(I(void *, ISO_HSL), b, &rb);
-    return IntersectRect(&tmp, &ra, &rb);
+    return rc_intersect(&tmp, &ra, &rb);
 }

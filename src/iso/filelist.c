@@ -7,6 +7,7 @@
 #include "msgbox.h"
 #include "crt.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define g_strlen crt_strlen
 #define g_strcmpi crt_strcmpi
@@ -25,7 +26,7 @@ int __cdecl file_listed(const char *name, const char *ini, const char *key, cons
     if (!value || !(entry = winmalloc(0x104, 1)))
         return 0;
     for (uint32_t i = 0; i < n; i++) {
-        wsprintfA(entry, (const char *)ORIG_PTR(0x101314e4), key, i + 1);
+        str_printf(entry, (const char *)ORIG_PTR(0x101314e4), key, i + 1);
         plat_ini_string(section, entry, (const char *)ORIG_PTR(0x101314ec), value, 0x104, ini);
         if (g_strlen(value) && !g_strcmpi(name, value)) {
             winfree(entry);
@@ -84,13 +85,13 @@ uint32_t __stdcall IsoBuildFileListIni(uint8_t *iso, uint32_t pattern_id, uint32
     find = plat_find_first(pattern, &fd);
     int listed = file_listed(fd.name, ini, key, section, n);
     if (listed)
-        lstrcpyA(NAME(0), fd.name);
+        str_copy(NAME(0), fd.name);
     uint32_t at = listed != 0;
     for (int i = 1; i < files; i++) {
         if (!plat_find_next(find, &fd))
             return list_failed(find);
         if (file_listed(fd.name, ini, key, section, n)) {
-            lstrcpyA(NAME(at), fd.name);
+            str_copy(NAME(at), fd.name);
             at++;
         }
     }
@@ -121,11 +122,11 @@ int __stdcall IsoBuildFileList(uint8_t *iso, uint32_t pattern_id)
     }
     I(void *, ISO_FILES) = winmalloc((SIZE_T)(count * 0x104), 1);
     find = plat_find_first(pattern, &fd);
-    lstrcpyA(NAME(0), fd.name);
+    str_copy(NAME(0), fd.name);
     for (int i = 1; i < count; i++) {
         if (!plat_find_next(find, &fd))
             return list_failed(find);
-        lstrcpyA(NAME(i), fd.name);
+        str_copy(NAME(i), fd.name);
     }
     I(int32_t, ISO_FILE_COUNT) = count;
     plat_find_close(find);
@@ -153,7 +154,7 @@ int __stdcall IsoGetSDLFilenameIndex(uint8_t *iso, uint32_t var)
     g_iso = iso;
     RtGetVariableString(I(void *, ISO_APP), var);
     for (int i = 0; i < I(int32_t, ISO_FILE_COUNT); i++) {
-        lstrcpyA(name, NAME(i));
+        str_copy(name, NAME(i));
         if (!g_strcmpi((const char *)(g_iso + 0xbfd9), name))
             return i;
     }
@@ -179,10 +180,10 @@ int __stdcall IsoGetWXPInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
     DebugStr((const char *)ORIG_PTR(0x101315e8), dir);
     if (!I(void *, ISO_FILES))
         return 1;
-    lstrcpyA(path, dir);
+    str_copy(path, dir);
     if (!I(int32_t, 0x148) && I(int, 0x175) && *I(char *, ISO_FILES)) {
-        lstrcpyA(name, NAME(0));
-        lstrcatA(path, name);
+        str_copy(name, NAME(0));
+        str_cat(path, name);
         name[g_strlen(name) - 4] = 0;
         path_unescape(path);
         PlatMmio f = plat_mmio_open(path, 0);
@@ -194,13 +195,13 @@ int __stdcall IsoGetWXPInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
             LONG got = plat_mmio_read(f, (HPSTR)h, 0x80);
             plat_mmio_close(f);
             if (got != 0x80) {
-                wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10131608), path);
+                str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10131608), path);
                 message_box(0, (const char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1013161c), 0);
                 return 1;
             }
             if (g_strcmp((const char *)h, (const char *)ORIG_PTR(0x10131628)) &&
                 g_strcmp((const char *)h, (const char *)ORIG_PTR(0x1013162c))) {
-                wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10131630), path, h);
+                str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10131630), path, h);
                 message_box(0, (const char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1013164c), 0);
                 return 1;
             }
@@ -211,8 +212,8 @@ int __stdcall IsoGetWXPInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
     } else {
         if (index < 0 || index > I(int32_t, ISO_FILE_COUNT))
             return 1;
-        lstrcpyA(name, NAME(index));
-        lstrcatA(path, name);
+        str_copy(name, NAME(index));
+        str_cat(path, name);
         name[g_strlen(name) - 4] = 0;
         path_unescape(path);
         memset(h, 0, 0x80);
@@ -230,7 +231,7 @@ int __stdcall IsoGetWXPInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
         plat_mmio_close(f);
         rc = 1;
     }
-    lstrcpyA(title, (const char *)h + 6);
+    str_copy(title, (const char *)h + 6);
     header_info(h, info);
     *is_wxm = !g_strcmp((const char *)h, (const char *)ORIG_PTR(0x10131674));
     return rc;
@@ -284,7 +285,7 @@ BOOL __cdecl IsoDeleteFile(uint8_t *iso, uint32_t name_id, int in_save_dir)
 {
     char path[0x104];
     (void)iso;
-    lstrcpyA(path, RtGetString(I(void *, ISO_APP), name_id));
+    str_copy(path, RtGetString(I(void *, ISO_APP), name_id));
     if (in_save_dir)
         path_to_save_dir(path);
     return plat_file_delete(path);
@@ -294,5 +295,5 @@ BOOL __cdecl IsoDeleteFile(uint8_t *iso, uint32_t name_id, int in_save_dir)
 void __cdecl IsoGetMapFilename(uint8_t *iso, uint32_t name_id)
 {
     g_iso = iso;
-    lstrcpyA((char *)RtGetString(I(void *, ISO_APP), name_id), (const char *)(g_iso + 0x1994));
+    str_copy((char *)RtGetString(I(void *, ISO_APP), name_id), (const char *)(g_iso + 0x1994));
 }

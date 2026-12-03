@@ -12,6 +12,7 @@
 #include "pathtable.h"
 #include "playerstate.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define OBJ(k) (I(uint8_t *, 0x192c) + (k) * 0x12)
 
@@ -50,7 +51,7 @@ void __cdecl player_check_lost(uint8_t p)
     for (uint8_t k = 0; k < 8; k++)
         iso_debug_print();
     char text[0x50];
-    wsprintfA(text, (const char *)ORIG_PTR(0x10158124), g_iso + p * ISO_PLAYER_SIZE + 0x1b6d);
+    str_printf(text, (const char *)ORIG_PTR(0x10158124), g_iso + p * ISO_PLAYER_SIZE + 0x1b6d);
     status_text(text, 0);
     iso_debug_print();
     iso_debug_print();
@@ -173,10 +174,10 @@ void __cdecl bridge_link(uint32_t id, int32_t destroyed)
     }
     if (destroyed) {
         sector_remove_pair(x1, y1, x2, y2);
-        wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10158244), x1, y1, x2, y2);
+        str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10158244), x1, y1, x2, y2);
     } else {
         sector_add_pair(x1, y1, x2, y2);
-        wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1015826c), x1, y1, x2, y2);
+        str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1015826c), x1, y1, x2, y2);
     }
 }
 

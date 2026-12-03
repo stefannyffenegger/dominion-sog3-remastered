@@ -7,6 +7,7 @@
 #include "movement.h"
 #include "imports.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define dp_player_event ((PlatEvent(__cdecl *)(uint32_t))imp_DPGetPlayerEvent) /* DPGetPlayerEvent */
@@ -222,12 +223,12 @@ void __stdcall IsoNetWindowC(uint8_t *iso, int32_t how, int32_t player, int32_t 
         memset(P(void *, dib, 0x20), 0, (size_t)(P(int32_t, dib, 8) * P(int32_t, dib, 0xc)));
         int32_t y = (int32_t)(P(uint32_t, dib, 0xc) / 5);
         void *map = ORIG_PTR(0x101418d8);
-        wsprintfA(line, (const char *)ORIG_PTR(0x10139d2c), (const char *)(g_iso + I(int32_t, 0x1b05) * ISO_PLAYER_SIZE + 0x1b6d));
+        str_printf(line, (const char *)ORIG_PTR(0x10139d2c), (const char *)(g_iso + I(int32_t, 0x1b05) * ISO_PLAYER_SIZE + 0x1b6d));
         BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, -1, y, line, 0);
-        wsprintfA(line, (const char *)ORIG_PTR(0x10139d40), I(int32_t, 0x1b09));
+        str_printf(line, (const char *)ORIG_PTR(0x10139d40), I(int32_t, 0x1b09));
         BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, -1, y + 0x1c, line, 0);
         if (I(int32_t, 0x148)) {
-            wsprintfA(line, (const char *)ORIG_PTR(0x10139d50));
+            str_printf(line, (const char *)ORIG_PTR(0x10139d50));
             BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, -1, y + 0x38, line, 0);
         }
         G(uint32_t, 0x101572c4) = 0;
@@ -274,16 +275,16 @@ void __cdecl net_info_draw(int32_t full)
             if (I(uint16_t, p * ISO_PLAYER_SIZE + 0x2fc7) >> 8 & 1)
                 map = ORIG_PTR(0x10141cd8);
             int32_t y = base + (int32_t)((uint32_t)row * (uint32_t)-0x13);
-            wsprintfA(line, (const char *)ORIG_PTR(0x10139d98), name);
+            str_printf(line, (const char *)ORIG_PTR(0x10139d98), name);
             BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0x18, y, line, 0);
-            wsprintfA(line, (const char *)ORIG_PTR(0x10139d9c), I(uint16_t, p * ISO_PLAYER_SIZE + 0x2fb9));
+            str_printf(line, (const char *)ORIG_PTR(0x10139d9c), I(uint16_t, p * ISO_PLAYER_SIZE + 0x2fb9));
             if (!I(int32_t, 0x175)) {
                 BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0xe2, y, line, 0);
             } else {
                 BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0xb1, y, line, 0);
-                wsprintfA(line, (const char *)ORIG_PTR(0x10139da4));
+                str_printf(line, (const char *)ORIG_PTR(0x10139da4));
                 BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0xec, y, line, 0);
-                wsprintfA(line, (const char *)ORIG_PTR(0x10139da8), I(int32_t, p * ISO_PLAYER_SIZE + 0x2fc0));
+                str_printf(line, (const char *)ORIG_PTR(0x10139da8), I(int32_t, p * ISO_PLAYER_SIZE + 0x2fc0));
                 BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0xf6, y, line, 0);
             }
             uint32_t res = I(uint8_t, p * ISO_PLAYER_SIZE + 0x1b9f) + I(uint32_t, 0xbe7d) + 1;

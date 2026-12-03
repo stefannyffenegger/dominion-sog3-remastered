@@ -65,7 +65,7 @@ void __cdecl dlist_link(uint8_t *l, uint8_t *n, uintptr_t where)
  * `src` or with zeros, and with free function `free_fn`; its data, or 0 */
 void *__cdecl dlist_add(uint8_t *l, uintptr_t where, uint32_t size, const void *src, void *free_fn)
 {
-    uint8_t *n = GlobalAlloc(GPTR, size + 0xc);
+    uint8_t *n = plat_heap_alloc(size + 0xc, 1);
     if (!n)
         return 0;
     COUNT(l)++;
@@ -89,7 +89,7 @@ void __cdecl dlist_clear(uint8_t *l)
         FIRST(l) = NEXT(n);
         if (FIRST(l))
             PREV(FIRST(l)) = 0;
-        GlobalFree(n);
+        plat_heap_free(n);
         COUNT(l)--;
     }
 }
@@ -119,7 +119,7 @@ void __cdecl dlist_remove(uint8_t *l, void *data)
     dlist_unlink(l, n);
     if (P(void *, n, 8))
         dlist_call1(P(void *, n, 8), n + 0xc);
-    GlobalFree(n);
+    plat_heap_free(n);
     COUNT(l)--;
 }
 
@@ -203,7 +203,7 @@ int32_t __cdecl dlist_count(uint8_t *l)
 /* 0x100ca2b9: a new empty list, or 0 */
 void *__cdecl dlist_new(void)
 {
-    uint8_t *l = GlobalAlloc(GPTR, 0x10);
+    uint8_t *l = plat_heap_alloc(0x10, 1);
     if (!l)
         return 0;
     COUNT(l) = 0;
@@ -218,7 +218,7 @@ void __cdecl dlist_free(uint8_t *l)
     if (!l)
         return;
     dlist_clear(l);
-    GlobalFree(l);
+    plat_heap_free(l);
 }
 
 /* ---- the AI process exports ---- */

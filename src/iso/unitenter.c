@@ -9,6 +9,7 @@
 #include "unitsettarget.h"
 #include "patrollegs.h"
 #include "unitenter.h"
+#include "platform.h"
 
 #define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
 
@@ -64,7 +65,7 @@ void __cdecl unit_entry_point(uint32_t id, int16_t *from, int16_t *to, int16_t *
     }
     int32_t a = vector_new(P(uint8_t, u, 0x14), (uint8_t)P(int32_t, u, 0xc));
     if (a < 0) {
-        OutputDebugStringA((const char *)ORIG_PTR(0x10158510));
+        plat_debug_print((const char *)ORIG_PTR(0x10158510));
         return;
     }
     P(int16_t, NODE(a), 4) = x;
@@ -77,7 +78,7 @@ void __cdecl unit_entry_point(uint32_t id, int16_t *from, int16_t *to, int16_t *
         path_release(id, -1, 1, 0);
     int32_t b = vector_new(P(uint8_t, u, 0x14), (uint8_t)P(int32_t, u, 0xc));
     if (b < 0) {
-        OutputDebugStringA((const char *)ORIG_PTR(0x1015853c));
+        plat_debug_print((const char *)ORIG_PTR(0x1015853c));
         return;
     }
     P(int16_t, NODE(b), 4) = x;
@@ -86,7 +87,7 @@ void __cdecl unit_entry_point(uint32_t id, int16_t *from, int16_t *to, int16_t *
     vector_link(b, -3, 1);
     int32_t c = vector_new(P(uint8_t, u, 0x14), (uint8_t)P(int32_t, u, 0xc));
     if (c < 0) {
-        OutputDebugStringA((const char *)ORIG_PTR(0x10158568));
+        plat_debug_print((const char *)ORIG_PTR(0x10158568));
         return;
     }
     P(int16_t, NODE(c), 4) = then[0];

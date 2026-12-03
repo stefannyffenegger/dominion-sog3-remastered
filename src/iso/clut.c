@@ -4,20 +4,21 @@
 #include "iso_core.h"
 #include "clut.h"
 #include "platform.h"
+#include "strfmt.h"
 
 /* IsoLoadClut (C++ name ?IsoLoadClut@@YAHPAXI@Z): loads clut<n>.dat. 0 if it cannot */
 int32_t __cdecl IsoLoadClutC(uint8_t *iso, uint32_t n)
 {
     char name[0x40];
     g_iso = iso;
-    wsprintfA(name, (const char *)ORIG_PTR(0x10152a70), n);
+    str_printf(name, (const char *)ORIG_PTR(0x10152a70), n);
     if (I(void *, 0x18e0))
         winfree(I(void *, 0x18e0));
     I(void *, 0x18e0) = winmalloc(0x10000, 1);
     if (!I(void *, 0x18e0))
         return 0;
-    wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10152a7c), 0x10000, name);
-    OutputDebugStringA((const char *)(g_iso + 0xdea));
+    str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10152a7c), 0x10000, name);
+    plat_debug_print((const char *)(g_iso + 0xdea));
     PlatMmio h = plat_mmio_open(name, 0);
     if (!h) {
         winfree(I(void *, 0x18e0));
@@ -41,15 +42,15 @@ int32_t __cdecl IsoLoadBlutC(uint8_t *iso)
 {
     char name[0x40];
     g_iso = iso;
-    wsprintfA(name, (const char *)ORIG_PTR(0x10152aa8));
+    str_printf(name, (const char *)ORIG_PTR(0x10152aa8));
     if (I(void *, 0x185c))
         winfree(I(void *, 0x185c));
     I(uint32_t *, 0x185c) = winmalloc(0x1400, 1);
     uint8_t *raw = winmalloc(0x500, 1);
     if (!I(void *, 0x185c) || !raw)
         return 0;
-    wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10152ab4), 0x1400, name);
-    OutputDebugStringA((const char *)(g_iso + 0xdea));
+    str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10152ab4), 0x1400, name);
+    plat_debug_print((const char *)(g_iso + 0xdea));
     PlatMmio h = plat_mmio_open(name, 0);
     if (!h) {
         winfree(I(void *, 0x185c));

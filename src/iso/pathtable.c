@@ -16,6 +16,7 @@
 #include "crt.h"
 #include "imports.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define TABLE I(uint8_t *, 0xe113)
 #define SECTOR_SIZE 0x46c
@@ -63,12 +64,12 @@ int32_t __cdecl path_table_init(void)
         if (ok)
             path_table_fill(P(uint8_t *, TABLE, 0x1c));
         else
-            OutputDebugStringA((const char *)ORIG_PTR(0x10153268));
+            plat_debug_print((const char *)ORIG_PTR(0x10153268));
     }
     if (!I(int32_t, ISO_HAVE_SPRITES) && !path_buffer_alloc())
         ok = 0;
     if (!ok)
-        OutputDebugStringA((const char *)ORIG_PTR(0x1015329c));
+        plat_debug_print((const char *)ORIG_PTR(0x1015329c));
     return ok;
 }
 
@@ -546,9 +547,9 @@ int32_t __cdecl path_error(const char *file, int32_t line, const char *msg, cons
 {
     char where[128];
     RtShowGDISurface(I(void *, ISO_APP));
-    wsprintfA(where, (const char *)ORIG_PTR(0x1015310c), file, line);
+    str_printf(where, (const char *)ORIG_PTR(0x1015310c), file, line);
     g_strcat(where, msg);
-    int32_t r = MessageBoxA((HWND)plat_window_active(), msg, title, flags);
+    int32_t r = plat_message_box(plat_window_active(), msg, title, flags);
     RtRestoreFromGDISurface(I(void *, ISO_APP));
     return r;
 }
@@ -1009,7 +1010,7 @@ int32_t __cdecl path_regions(void)
     P(int32_t, t, 0xc) = n;
     P(uint8_t *, t, 0x10) = winmalloc((uint32_t)(n * 0x2a), 0);
     if (!P(void *, t, 0x10)) {
-        OutputDebugStringA((const char *)ORIG_PTR(0x10153120));
+        plat_debug_print((const char *)ORIG_PTR(0x10153120));
         return 0;
     }
     for (int32_t r = 0; r < n; r++) {
@@ -1018,7 +1019,7 @@ int32_t __cdecl path_regions(void)
         memcpy(d + 2, REGION(r) + 1, 0x28);
         if (P(int16_t, d, 0) > 0x13) {
             char text[128];
-            wsprintfA(text, (const char *)ORIG_PTR(0x1015316c), 0x13);
+            str_printf(text, (const char *)ORIG_PTR(0x1015316c), 0x13);
             message_box((int32_t)(intptr_t)plat_window_active(), text, (const char *)ORIG_PTR(0x101531b8), 0);
         }
     }

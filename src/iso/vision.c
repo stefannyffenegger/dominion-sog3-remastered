@@ -9,6 +9,7 @@
 #include "radarmap.h"
 #include "vision.h"
 #include "debugtime.h"
+#include "strfmt.h"
 
 #define SHAPES ((uint8_t **)ORIG_PTR(0x10149634))     /* by radius: the round view shapes */
 #define SHAPES_DIR ((uint8_t **)ORIG_PTR(0x101494d8)) /* by radius and direction: the cones */
@@ -136,12 +137,9 @@ void __cdecl iso_reveal(int32_t x, uint32_t y, uint32_t player, int16_t radius, 
                 bits |= (uint8_t)(1 << b);
         }
         if (FOG_TILE[bits] == 0x1e) {
-            wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1014eaf0), (uint32_t)(uint8_t)e, (uint32_t)FOG_TILE[bits],
-                      bits >> 7, (bits & 0x40) >> 6, (bits & 0x20) >> 5, (bits & 0x10) >> 4, (bits & 8) >> 3,
-                      (bits & 4) >> 2, (bits & 2) >> 1, bits & 1, (uint32_t)bits);
+            str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1014eaf0), (uint32_t)(uint8_t)e, (uint32_t)FOG_TILE[bits], bits >> 7, (bits & 0x40) >> 6, (bits & 0x20) >> 5, (bits & 0x10) >> 4, (bits & 8) >> 3, (bits & 4) >> 2, (bits & 2) >> 1, bits & 1, (uint32_t)bits);
             iso_debug_log(6, (const char *)(g_iso + 0xdea));
-            wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1014eb28), (uint32_t)m, m >> 7, (m & 0x40) >> 6,
-                      (m & 0x20) >> 5, (m & 0x10) >> 4, (m & 8) >> 3, (m & 4) >> 2, (m & 2) >> 1, m & 1);
+            str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1014eb28), (uint32_t)m, m >> 7, (m & 0x40) >> 6, (m & 0x20) >> 5, (m & 0x10) >> 4, (m & 8) >> 3, (m & 4) >> 2, (m & 2) >> 1, m & 1);
             iso_debug_log(6, (const char *)(g_iso + 0xdea));
         }
         *f = FOG_TILE[bits];

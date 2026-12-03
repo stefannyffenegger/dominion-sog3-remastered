@@ -7,6 +7,7 @@
 #include "rt.h"
 #include "rt_movie.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define RU(off) R(U, off)
 #define HSL R(uint8_t *, RT_HSL)
@@ -201,7 +202,7 @@ U __stdcall movie_free(Movie *m)
             i++;
         }
     }
-    LocalFree(m);
+    plat_heap_free(m);
     return 0;
 }
 
@@ -210,7 +211,7 @@ Movie *__stdcall movie_open(uint8_t *cmds, U size, U id)
 {
     if (RU(RT_MOVIE_COUNT) >= MAX_MOVIES)
         return NULL;
-    Movie *m = LocalAlloc(LPTR, sizeof(Movie));
+    Movie *m = plat_heap_alloc(sizeof(Movie), 1);
     if (!m)
         return NULL;
     m->id_data = id;
@@ -255,7 +256,7 @@ void __stdcall movie_diff(uint8_t *old, uint8_t *new)
     RECT a, b, i;
     dib_rect(old, &a);
     dib_rect(new, &b);
-    if (IntersectRect(&i, &a, &b))
+    if (rc_intersect(&i, &a, &b))
         SpriteDibDiff((uint32_t)(uintptr_t) new, (uint32_t)(uintptr_t)old, (uint32_t)(i.right - i.left),
                       (uint32_t)(i.bottom - i.top), i.left - b.left, i.top - b.top, i.left - a.left, i.top - a.top);
 }

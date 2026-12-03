@@ -9,6 +9,7 @@
 #include "tilepos.h"
 #include "spriteinit.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define IsoSnapTilePos ((int32_t(__stdcall *)(uint8_t *, int *, uint32_t *, int *, int *))(void *)&IsoSnapTilePosC)
 #define DX(k) G(int8_t, 0x1015b568 + (k))
@@ -38,7 +39,7 @@ int32_t __cdecl sectors_init(void)
     I(uint8_t *, 0xc2eb) = winmalloc((SIZE_T)I(int32_t, 0xc2f9), 1);
     if (!I(uint8_t *, 0xc2eb))
         return 0;
-    wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x101573a8), I(uint32_t, 0xc2f9));
+    str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x101573a8), I(uint32_t, 0xc2f9));
     iso_debug_log(7, (const char *)(g_iso + 0xdea));
     for (int16_t r = 0; r < rows; r++)
         for (int16_t c = 0; c < cols; c++) {
@@ -81,7 +82,7 @@ int32_t __cdecl sectors_init(void)
     I(uint8_t *, 0x17a7) = winmalloc((SIZE_T)I(int32_t, 0x17b5), 1);
     if (!I(uint8_t *, 0x17a7))
         return 0;
-    wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x101573d8), I(uint32_t, 0x17b5));
+    str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x101573d8), I(uint32_t, 0x17b5));
     iso_debug_log(7, (const char *)(g_iso + 0xdea));
     return 1;
 }

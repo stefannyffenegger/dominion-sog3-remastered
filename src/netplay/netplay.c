@@ -16,6 +16,7 @@
 #include "net.h"
 #include <mmsystem.h>
 #include "platform.h"
+#include "strfmt.h"
 
 /* engine (Rtlib32.dll) */
 char *__cdecl RtGetString(void *app, unsigned id);
@@ -258,7 +259,7 @@ static int file_receive(Ctx *c, uint32_t from)
                 if (c->file == NULL) {
                     c->file = NULL;
                     RtShowGDISurface(c->app);
-                    MessageBoxA(NULL, "Can't open destination file.", "Dominion", 0);
+                    plat_message_box(NULL, "Can't open destination file.", "Dominion", 0);
                     RtRestoreFromGDISurface(c->app);
                 }
             }
@@ -652,10 +653,10 @@ static void post_sessions(Ctx *c, uint32_t msg, char *out, int short_names, int 
         if (!short_names) {
             /* "name|max|current" */
             np_strcat(out, "|");
-            wsprintfA(num, "%d", s->info.max_players);
+            str_printf(num, "%d", s->info.max_players);
             np_strcat(out, num);
             np_strcat(out, "|");
-            wsprintfA(num, "%d", s->info.cur_players);
+            str_printf(num, "%d", s->info.cur_players);
             np_strcat(out, num);
         } else {
             out[40] = 0;

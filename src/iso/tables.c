@@ -5,6 +5,7 @@
 #include "tables.h"
 #include "crt.h"
 #include "platform.h"
+#include "strfmt.h"
 
 /* the original's C library */
 #define orig_access crt_access
@@ -77,8 +78,8 @@ int32_t __stdcall IsoLoadExternalTable(uint8_t *iso, uint32_t res, uint32_t file
 {
     g_iso = iso;
     if (!RtLoad(I(void *, 0x180e), res)) {
-        wsprintfA(TEXT_BUF, (const char *)ORIG_PTR(0x1013d748), res);
-        OutputDebugStringA(TEXT_BUF);
+        str_printf(TEXT_BUF, (const char *)ORIG_PTR(0x1013d748), res);
+        plat_debug_print(TEXT_BUF);
         return 0;
     }
     int32_t *t = *(int32_t **)RtGetResource(I(void *, 0x180e), res);

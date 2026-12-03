@@ -7,6 +7,7 @@
 #include "msgbox.h"
 #include "crt.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define S(a) ((const char *)ORIG_PTR(a))
 #define g_strcpy crt_strcpy
@@ -74,7 +75,7 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
     int32_t answer = 6, ruleset[9];
     if (!I(int32_t, 0x154)) {
         if (!is_wxm) {
-            wsprintfA(path, S(0x10134a30), map);
+            str_printf(path, S(0x10134a30), map);
             answer = message_box(0, path, S(0x10134a54), 3);
             if (answer == 2)
                 return 1;
@@ -90,7 +91,7 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
     PlatMmio f = plat_mmio_open(path, 0x1001);
     if (!f)
         return 0;
-    wsprintfA(line, S(0x10134a74));
+    str_printf(line, S(0x10134a74));
     put(f, line);
     g_strncpy(author, or_none(0x1918, 0x10134a98), 0x13);
     g_strncpy(version, or_none(0x191c, 0x10134aa8), 0x13);
@@ -98,81 +99,78 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
     g_strncpy(wav, or_none(0x18d8, 0x10134abc), 0x13);
     for (int i = 0; i < 3; i++)
         g_strncpy(cine[i], or_none(0x1908 + i * 4, 0x10134ac8), 0x13);
-    wsprintfA(line, S(0x10134ad0), author, version, date);
+    str_printf(line, S(0x10134ad0), author, version, date);
     put(f, line);
-    wsprintfA(line, S(0x10134afc), cine[0], cine[1], cine[2]);
+    str_printf(line, S(0x10134afc), cine[0], cine[1], cine[2]);
     put(f, line);
-    wsprintfA(line, S(0x10134b24), wav);
+    str_printf(line, S(0x10134b24), wav);
     put(f, line);
     int32_t lines = 1;
     while (I(int32_t, 0x1860 + lines * 4) && lines < 0x1e)
         lines++;
     if (lines > 1) {
-        wsprintfA(line, S(0x10134b44), lines - 1);
+        str_printf(line, S(0x10134b44), lines - 1);
         put(f, line);
     }
     for (int32_t i = 1; i < lines; i++) {
         const char *t = I(const char *, 0x1860 + i * 4);
-        wsprintfA(line, S(0x10134b70), g_strcmp(t, S(0x10134b68)) ? t : S(0x10134b6c));
+        str_printf(line, S(0x10134b70), g_strcmp(t, S(0x10134b68)) ? t : S(0x10134b6c));
         put(f, line);
     }
-    wsprintfA(line, S(0x10134b78));
+    str_printf(line, S(0x10134b78));
     put(f, line);
-    wsprintfA(line, S(0x10134b88), map);
+    str_printf(line, S(0x10134b88), map);
     put(f, line);
     if (I(int32_t, 0x1928)) {
-        wsprintfA(line, S(0x10134b9c), I(const char *, 0x1928));
+        str_printf(line, S(0x10134b9c), I(const char *, 0x1928));
         put(f, line);
     }
-    wsprintfA(line, S(0x10134bbc), players);
+    str_printf(line, S(0x10134bbc), players);
     put(f, line);
     for (int32_t p = 1; p < players; p++) {
         static const uint32_t postures[4] = {0x10134bfc, 0x10134c10, 0x10134c24, 0x10134c38};
         uint8_t k = *I(uint8_t *, p * ISO_PLAYER_SIZE + 0x2dfd);
         if (k < 4)
             g_strcpy(posture, S(postures[k]));
-        wsprintfA(line, S(0x10134c4c), p, posture);
+        str_printf(line, S(0x10134c4c), p, posture);
         put(f, line);
     }
     for (int32_t p = 0; p < players; p++) {
         static const uint32_t names[4] = {0x10134ca8, 0x10134cb0, 0x10134cb8, 0x10134cc0};
-        wsprintfA(line, S(0x10134c8c), p);
+        str_printf(line, S(0x10134c8c), p);
         put(f, line);
         if ((uint32_t)races[p] < 4)
             g_strcpy(race, S(names[races[p]]));
-        wsprintfA(line, S(0x10134cc8), p, race);
+        str_printf(line, S(0x10134cc8), p, race);
         put(f, line);
-        wsprintfA(line, S(0x10134d0c), p, I(int32_t, p * ISO_PLAYER_SIZE + 0x1ba2));
+        str_printf(line, S(0x10134d0c), p, I(int32_t, p * ISO_PLAYER_SIZE + 0x1ba2));
         put(f, line);
         if (I(uint8_t, 0xdaa6 + p) < 0x15)
-            wsprintfA(tech, S(0x10134d58), I(uint8_t, 0xdaa6 + p));
+            str_printf(tech, S(0x10134d58), I(uint8_t, 0xdaa6 + p));
         else
             g_strcpy(tech, S(0x10134d5c));
-        wsprintfA(line, S(0x10134d6c), p, tech);
+        str_printf(line, S(0x10134d6c), p, tech);
         put(f, line);
-        wsprintfA(line, S(0x10134db0), p, I(int32_t, 0xd9e6 + p * 4), I(int32_t, 0xda46 + p * 4),
-                  I(int32_t, 0xda06 + p * 4), I(int32_t, 0xda66 + p * 4), I(int32_t, 0xda26 + p * 4),
-                  I(int32_t, 0xda86 + p * 4));
+        str_printf(line, S(0x10134db0), p, I(int32_t, 0xd9e6 + p * 4), I(int32_t, 0xda46 + p * 4), I(int32_t, 0xda06 + p * 4), I(int32_t, 0xda66 + p * 4), I(int32_t, 0xda26 + p * 4), I(int32_t, 0xda86 + p * 4));
         put(f, line);
     }
     if (answer == 6) {
-        wsprintfA(line, S(0x10134e24));
+        str_printf(line, S(0x10134e24));
         put(f, line);
         ta_write(f);
     }
-    wsprintfA(line, S(0x10134e4c));
+    str_printf(line, S(0x10134e4c));
     put(f, line);
-    wsprintfA(line, S(0x10134e58));
+    str_printf(line, S(0x10134e58));
     put(f, line);
     for (int i = 0; i < 0x28; i++) {
         uint8_t *w = g_iso + i * 0x2b;
         if (P(uint8_t, w, 0x10ab)) {
-            wsprintfA(line, S(0x10134e74), P(int32_t, w, 0x109b), P(int32_t, w, 0x109f), P(int32_t, w, 0x10a3),
-                      P(int32_t, w, 0x10a7), P(int32_t, w, 0x10b2));
+            str_printf(line, S(0x10134e74), P(int32_t, w, 0x109b), P(int32_t, w, 0x109f), P(int32_t, w, 0x10a3), P(int32_t, w, 0x10a7), P(int32_t, w, 0x10b2));
             put(f, line);
         }
     }
-    wsprintfA(line, S(0x10134e9c));
+    str_printf(line, S(0x10134e9c));
     put(f, line);
     g_qsort(I(void *, 0xd67a), I(uint32_t, 0x1b43), 4, unit_save_order);
     uint32_t prev_group = 1, group = 1, prev_owner = 0xffffffff, owner = 0;
@@ -192,21 +190,21 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
         group = P(uint8_t, u, 0x15);
         owner = P(uint8_t, u, 0x14);
         if (prev_group != 1 && (group != prev_group || owner != prev_owner)) {
-            wsprintfA(line, S(!moving || first_moving ? 0x10134eb8 : 0x10134ec8));
+            str_printf(line, S(!moving || first_moving ? 0x10134eb8 : 0x10134ec8));
             put(f, line);
         }
         if (first_moving) {
             first_moving = 0;
-            wsprintfA(line, S(0x10134ed8));
+            str_printf(line, S(0x10134ed8));
             put(f, line);
         }
         if (group == 1 || (group == prev_group && owner == prev_owner)) {
             if (owner != prev_owner) {
-                wsprintfA(line, S(moving ? 0x10134f54 : 0x10134f7c), owner);
+                str_printf(line, S(moving ? 0x10134f54 : 0x10134f7c), owner);
                 put(f, line);
             }
         } else {
-            wsprintfA(line, S(moving ? 0x10134ef4 : 0x10134f24), owner, group, owner);
+            str_printf(line, S(moving ? 0x10134ef4 : 0x10134f24), owner, group, owner);
             put(f, line);
         }
         prev_group = group;
@@ -221,8 +219,7 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
         uint8_t ak = P(uint8_t, P(uint8_t *, u, 0x3a1), 5);
         g_strcpy(act, S(ak == 1 ? 0x10135030 : ak == 2 ? 0x1013503c : 0x10135048));
         g_strcpy(pad, S(P(uint32_t, u, 0x3e) >> 11 & 1 ? 0x1013504c : 0x1013505c));
-        wsprintfA(line, S(0x10135060), P(uint8_t, u, 0x14), P(int32_t, u, 0xc), P(uint8_t, u, 0x79), P(uint8_t, u, 0x2b),
-                  act, pad, P(int16_t, u, 0x52), P(int16_t, u, 0x54), level, difficulty);
+        str_printf(line, S(0x10135060), P(uint8_t, u, 0x14), P(int32_t, u, 0xc), P(uint8_t, u, 0x79), P(uint8_t, u, 0x2b), act, pad, P(int16_t, u, 0x52), P(int16_t, u, 0x54), level, difficulty);
         if (!put(f, line)) {
             plat_mmio_close(f);
             DebugStr(S(0x10135098));
@@ -230,19 +227,19 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
         }
     }
     if (!I(int32_t, 0x1b43)) {
-        wsprintfA(line, S(0x101350b4));
+        str_printf(line, S(0x101350b4));
         put(f, line);
     } else if (owner != prev_owner || prev_group != 1) {
-        wsprintfA(line, S(moving ? 0x101350bc : 0x101350cc));
+        str_printf(line, S(moving ? 0x101350bc : 0x101350cc));
         put(f, line);
     }
     for (int k = 0; k < 9; k++) {
         void *t = ai_temp_file(k, 0xf);
         ruleset[k] = 0;
         if (!t) {
-            wsprintfA((char *)(g_iso + 0xdea), S(0x101350dc), k);
+            str_printf((char *)(g_iso + 0xdea), S(0x101350dc), k);
             DebugStr((const char *)(g_iso + 0xdea));
-            wsprintfA(caption, S(0x101350f8), k);
+            str_printf(caption, S(0x101350f8), k);
             message_box(0, (const char *)(g_iso + 0xdea), caption, 0);
             continue;
         }
@@ -252,7 +249,7 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
         if (!buf[0])
             continue; /* (the file stays open, as in the original) */
         g_fseek(t, 0, 0);
-        wsprintfA(line, S(0x10135118), k);
+        str_printf(line, S(0x10135118), k);
         put(f, line);
         while (!(P(uint32_t, t, 0xc) & 0x10)) { /* the C library's end-of-file flag */
             ruleset[k] = 1;
@@ -261,13 +258,13 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
             put(f, buf);
         }
         g_fclose(t);
-        wsprintfA(line, S(0x1013512c));
+        str_printf(line, S(0x1013512c));
         put(f, line);
     }
     if (!ruleset[0]) {
         static const uint32_t def[6] = {0x10135130, 0x10135148, 0x10135190, 0x101351c8, 0x101351d8, 0x101351ec};
         for (int i = 0; i < 6; i++) {
-            wsprintfA(line, S(def[i]));
+            str_printf(line, S(def[i]));
             put(f, line);
         }
     }

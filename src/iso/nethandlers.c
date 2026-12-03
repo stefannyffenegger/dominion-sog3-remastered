@@ -45,6 +45,7 @@
 #include "netflags.h"
 #include "imports.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define net_delay_ticks ((int32_t(__cdecl *)(void))(void *)&net_delay)
@@ -512,8 +513,7 @@ uint32_t __cdecl net_in_player_out(uint8_t *iso, int32_t from, const uint8_t *m)
     char text[80];
     uint8_t p = m[4];
     if (I(int32_t, 0x1b65) != from - 1) {
-        wsprintfA(text, (const char *)ORIG_PTR(m[5] ? 0x1013998c : 0x101399a0),
-                  (const char *)(g_iso + p * ISO_PLAYER_SIZE + 0x1b6d));
+        str_printf(text, (const char *)ORIG_PTR(m[5] ? 0x1013998c : 0x101399a0), (const char *)(g_iso + p * ISO_PLAYER_SIZE + 0x1b6d));
         status_text(text, 0);
     }
     I(uint16_t, p * ISO_PLAYER_SIZE + 0x2fc7) |= 0x100;
@@ -778,21 +778,21 @@ void __cdecl IsoToggleAlliedC(uint8_t *iso, int32_t reply)
         if (I(uint8_t, 0xe098) == 1)
             change_colour(iso, other, -2);
         radar_redraw_wells();
-        wsprintfA(text, (const char *)ORIG_PTR(0x1013e9c0), NAME(me), NAME(other));
+        str_printf(text, (const char *)ORIG_PTR(0x1013e9c0), NAME(me), NAME(other));
         tell_all(text);
         player_announce(I(uint32_t, 0x1b65), 0x3f, 1);
     } else if (!reply || !(bit & OFFERS(me))) {
         if (reply)
             return;
         net_send_ally_offer((uint8_t)me, (uint8_t)other);
-        wsprintfA(text, (const char *)ORIG_PTR(0x1013e9fc), NAME(me), NAME(other));
+        str_printf(text, (const char *)ORIG_PTR(0x1013e9fc), NAME(me), NAME(other));
         for (int32_t q = 0; q < I(int32_t, 0x1b1f); q++) {
             if (I(int32_t, 0x175) && !(NETF(q) >> 9 & 1))
                 continue;
             if ((uint32_t)q == other) {
-                wsprintfA(text, (const char *)ORIG_PTR(0x1013ea1c), NAME(me));
+                str_printf(text, (const char *)ORIG_PTR(0x1013ea1c), NAME(me));
                 net_chat_send((uint32_t)q, text, 0);
-                wsprintfA(text, (const char *)ORIG_PTR(0x1013ea4c), NAME(me), NAME(other));
+                str_printf(text, (const char *)ORIG_PTR(0x1013ea4c), NAME(me), NAME(other));
             } else {
                 net_chat_send((uint32_t)q, text, 0);
             }
@@ -809,7 +809,7 @@ void __cdecl IsoToggleAlliedC(uint8_t *iso, int32_t reply)
         I(int32_t, 0x1c) = -1;
         I(int32_t, 0x20) = 0;
         allies_stop_attacking((uint8_t)me, (uint8_t)other);
-        wsprintfA(text, (const char *)ORIG_PTR(0x1013e9e0), NAME(me), NAME(other));
+        str_printf(text, (const char *)ORIG_PTR(0x1013e9e0), NAME(me), NAME(other));
         tell_all(text);
         player_announce(I(uint32_t, 0x1b65), 0x3e, 1);
     }

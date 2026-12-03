@@ -11,6 +11,7 @@
 #include "exports.h"
 #include "smallexp.h"
 #include "crt.h"
+#include "strfmt.h"
 
 #define orig_strlen crt_strlen
 
@@ -108,7 +109,7 @@ int32_t __stdcall IsoFindObjectC(uint8_t *iso, LONG x, LONG y, uint32_t *info)
         void **o = (void **)RtGetResource(I(void *, ISO_APP), (uint32_t)res);
         SpriteGetBounds(I(void *, ISO_HSL), o[1], &r);
         POINT pt = {x, y};
-        if (PtInRect(&r, pt)) {
+        if (rc_contains(&r, pt.x, pt.y)) {
             *info = P(uint16_t, I(uint8_t *, 0x192c), i * 0x12 + 10);
             DebugStr((const char *)ORIG_PTR(0x101577d8), i);
             return i;
@@ -443,16 +444,12 @@ int32_t __cdecl IsoDisplayRefineryInfoC(uint8_t *iso)
         return 0;
     char title[128], text[2048];
     IsoPauseGame(iso, 1, 1);
-    wsprintfA(title, (const char *)ORIG_PTR(0x101542a8), id, P(uint32_t, u, 0xc), P(uint8_t, u, 0x14), P(int16_t, u, 0x52),
-              P(int16_t, u, 0x54), P(int16_t, u, 0x66));
+    str_printf(title, (const char *)ORIG_PTR(0x101542a8), id, P(uint32_t, u, 0xc), P(uint8_t, u, 0x14), P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(int16_t, u, 0x66));
     if (P(int32_t, u, 0xfa) < 0) {
-        wsprintfA(text, (const char *)ORIG_PTR(0x101544bc), P(int32_t, u, 0xfa), P(int16_t, u, 0x42), P(uint8_t, u, 0x14));
+        str_printf(text, (const char *)ORIG_PTR(0x101544bc), P(int32_t, u, 0xfa), P(int16_t, u, 0x42), P(uint8_t, u, 0x14));
     } else {
         uint8_t *w = g_iso + P(int32_t, u, 0xfa) * 0x2b;
-        wsprintfA(text, (const char *)ORIG_PTR(0x101542f0), P(int32_t, u, 0xfa), P(int16_t, u, 0x42), P(uint32_t, w, 0x109b),
-                  P(uint32_t, w, 0x109f), P(uint8_t, w, 0x10ab), P(uint32_t, w, 0x10a3), P(uint32_t, w, 0x10a7),
-                  P(uint8_t, w, 0x10ac), P(uint8_t, w, 0x10ad), P(uint32_t, w, 0x10ae), P(uint32_t, w, 0x10b2),
-                  P(uint32_t, w, 0x10be));
+        str_printf(text, (const char *)ORIG_PTR(0x101542f0), P(int32_t, u, 0xfa), P(int16_t, u, 0x42), P(uint32_t, w, 0x109b), P(uint32_t, w, 0x109f), P(uint8_t, w, 0x10ab), P(uint32_t, w, 0x10a3), P(uint32_t, w, 0x10a7), P(uint8_t, w, 0x10ac), P(uint8_t, w, 0x10ad), P(uint32_t, w, 0x10ae), P(uint32_t, w, 0x10b2), P(uint32_t, w, 0x10be));
     }
     message_box(0, text, title, 0);
     IsoPauseGame(iso, 0, 1);

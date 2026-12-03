@@ -12,6 +12,7 @@
 #include "crt.h"
 #include "imports.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define DPGetGameData ((int(__cdecl *)(uint32_t, void *, void *, void *, void *))imp_DPGetGameData)
 #define orig_srand crt_srand
@@ -141,16 +142,16 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
     }
     if (!(I(void *, ISO_UNITS) = winmalloc(8000, 1)))
         return -0x28;
-    wsprintfA((char *)(g_iso + 0xdea), STR(0x10157558), 8000);
+    str_printf((char *)(g_iso + 0xdea), STR(0x10157558), 8000);
     iso_debug_print();
-    wsprintfA((char *)(g_iso + 0xdea), STR(0x10157594), 0x3a9);
+    str_printf((char *)(g_iso + 0xdea), STR(0x10157594), 0x3a9);
     iso_debug_log();
-    wsprintfA((char *)(g_iso + 0xdea), STR(0x101575ac), 0xe12f);
+    str_printf((char *)(g_iso + 0xdea), STR(0x101575ac), 0xe12f);
     iso_debug_log();
     I(uint32_t, 0xd67e) = 0;
     if (!realloc_at(0xd6db, 0x4400))
         return -0x82;
-    wsprintfA((char *)(g_iso + 0xdea), STR(0x101575c0), 0x4400);
+    str_printf((char *)(g_iso + 0xdea), STR(0x101575c0), 0x4400);
     iso_debug_print();
     if (I(void *, 0xd6e3))
         winfree(I(void *, 0xd6e3));
@@ -163,26 +164,26 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
     I(uint32_t, 0xd67e) = 0;
     if (!realloc_at(ISO_UNIT_LIST, 8000))
         return -0x32;
-    wsprintfA((char *)(g_iso + 0xdea), STR(0x101575fc), 0x4400); /* the original prints the previous size */
+    str_printf((char *)(g_iso + 0xdea), STR(0x101575fc), 0x4400); /* the original prints the previous size */
     iso_debug_print();
     realloc_at(0x192c, 0x9000);
     I(uint32_t, 0x1acd) = 0;
     if (!I(void *, 0x192c))
         return -0x78;
-    wsprintfA((char *)(g_iso + 0xdea), STR(0x1015762c), 0x9000, 0x800);
+    str_printf((char *)(g_iso + 0xdea), STR(0x1015762c), 0x9000, 0x800);
     iso_debug_print();
     realloc_at(0xcd9e, 0x340);
     I(uint32_t, 0x1ad5) = 0;
     if (!I(void *, 0xcd9e))
         return -0x96;
-    wsprintfA((char *)(g_iso + 0xdea), STR(0x1015766c), 0x340, 0x20);
+    str_printf((char *)(g_iso + 0xdea), STR(0x1015766c), 0x340, 0x20);
     iso_debug_print();
     load_res(res8, 0xcda6, 0x18f8);
     load_res(res9, 0xceca, 0x1930);
     load_res(res6, 0xced2, 0x1964);
     if (!realloc_at(0x1984, 0x12000))
         return -0x6e;
-    wsprintfA((char *)(g_iso + 0xdea), STR(0x101576ac), 0x12000, 0x1000);
+    str_printf((char *)(g_iso + 0xdea), STR(0x101576ac), 0x12000, 0x1000);
     iso_debug_print();
     I(uint32_t, 0xd697) = 0x1000;
     I(uint32_t, 0x1ad9) = 1;
@@ -200,7 +201,7 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
         load_res(res5, 0xceda, 0x1988);
         if (!realloc_at(0x1938, 0x800))
             return -0x64;
-        wsprintfA((char *)(g_iso + 0xdea), STR(0x1015773c), 0x800);
+        str_printf((char *)(g_iso + 0xdea), STR(0x1015773c), 0x800);
         iso_debug_print();
         for (int p = 0; p < 8; p++) {
             I(uint32_t, p * 4 + 0x1b23) = 0;
@@ -208,7 +209,7 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
         }
         if (!realloc_at(0x18e8, 0x1600))
             return -0x8c;
-        wsprintfA((char *)(g_iso + 0xdea), STR(0x10157770), 0x1600, 0x200);
+        str_printf((char *)(g_iso + 0xdea), STR(0x10157770), 0x1600, 0x200);
         iso_debug_print();
         for (int32_t k = 0; k < 0x200; k++) {
             P(int16_t, I(uint8_t *, 0x18e8), 9 + k * 0xb) = (int16_t)(k + 1);

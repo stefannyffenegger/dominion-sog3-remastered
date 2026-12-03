@@ -27,6 +27,7 @@
 #include "rtlib32.h"
 #include "smk.h"
 #include "platform.h"
+#include "strfmt.h"
 
 enum { METHOD_1X, METHOD_2X, METHOD_2X_SMOOTH, METHOD_2X_INTERLACE };
 
@@ -90,13 +91,13 @@ typedef struct Smacker {
 
 static void *mem_alloc(size_t n)
 {
-    return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n);
+    return plat_heap_alloc(n, 1);
 }
 
 static void mem_free(void *p)
 {
     if (p)
-        HeapFree(GetProcessHeap(), 0, p);
+        plat_heap_free(p);
 }
 
 static const SmkAlloc smk_alloc = {mem_alloc, mem_free};
@@ -106,9 +107,9 @@ static void debug(const char *fmt, ...)
     char buf[256];
     va_list ap;
     va_start(ap, fmt);
-    wvsprintfA(buf, fmt, ap);
+    str_vprintf(buf, fmt, ap);
     va_end(ap);
-    OutputDebugStringA(buf);
+    plat_debug_print(buf);
 }
 
 void __stdcall SmackerUpdateHook(Smacker *sm);
@@ -705,7 +706,7 @@ int __cdecl SmackerSetScreenRes(Smacker *sm, uint32_t w, uint32_t h)
 
 void __cdecl SmackerMessageBox(Smacker *sm, unsigned caption_id, unsigned text_id, UINT type)
 {
-    MessageBoxA(NULL, RtGetString(sm->app, text_id), RtGetString(sm->app, caption_id), type);
+    plat_message_box(NULL, RtGetString(sm->app, text_id), RtGetString(sm->app, caption_id), type);
 }
 
 /* The original only remembered the context here. */

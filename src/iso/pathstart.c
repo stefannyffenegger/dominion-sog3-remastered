@@ -351,7 +351,7 @@ int32_t __cdecl patrol_check(uint8_t *u)
         if (n < 0) {
             g_strcpy_((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x101582c0));
             g_strcat_((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x101582e0));
-            OutputDebugStringA((const char *)(g_iso + 0xdea));
+            plat_debug_print((const char *)(g_iso + 0xdea));
             if (I(uint8_t, 0xeeb) & 0x20)
                 debug_sprite_hide(4);
             I(int32_t, 0x1b59) = -20;

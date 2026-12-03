@@ -3,6 +3,7 @@
 #include <windows.h>
 #include "crt.h"
 #include "platform.h"
+#include "strfmt.h"
 
 /* rand and srand: the C library's generator, kept per thread as the original's is.
  * A thread starts at seed 1; the TLS slot holds the seed XOR 1 so that its initial 0
@@ -113,7 +114,7 @@ char *crt_getdcwd(int drive, char *buf, int n)
 int crt_assert_failed(const char *file, int line, const char *expr)
 {
     char msg[300];
-    wsprintfA(msg, "Assertion failed: %s, %s line %d\r\n", expr, file, line);
-    OutputDebugStringA(msg);
+    str_printf(msg, "Assertion failed: %s, %s line %d\r\n", expr, file, line);
+    plat_debug_print(msg);
     return 0;
 }

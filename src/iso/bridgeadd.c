@@ -24,6 +24,7 @@
 #include "structcmd.h"
 #include "unitcolor.h"
 #include "bridgeadd.h"
+#include "strfmt.h"
 
 #define FAIL G(uint8_t, 0x1017df58)
 #define NETBUILT G(int32_t, 0x1017df50)
@@ -323,7 +324,7 @@ uint32_t __stdcall IsoCheckBridgeFootprint(uint8_t *iso, uint32_t type, int32_t 
                         if (beyond > 2)
                             break;
                     } else {
-                        wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1015bc50));
+                        str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x1015bc50));
                         status_text((const char *)(g_iso + 0xdea), 0);
                         if (in_way)
                             wall = 1;

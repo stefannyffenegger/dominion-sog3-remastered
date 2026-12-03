@@ -14,6 +14,7 @@
 #include "iso.h"
 #include "statelog.h"
 #include "platform.h"
+#include "strfmt.h"
 
 const int g_iso_native = 1;
 
@@ -105,7 +106,7 @@ static BOOL map_original(HINSTANCE inst)
         n--;
     if (n + sizeof "ISO_orig.dll" > MAX_PATH)
         return FALSE;
-    lstrcpyA(path + n, "ISO_orig.dll");
+    str_copy(path + n, "ISO_orig.dll");
     g_orig = plat_image_map(path);
     return g_orig != NULL;
 }
@@ -116,7 +117,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     if (reason != DLL_PROCESS_ATTACH)
         return TRUE;
     if (!map_original(inst)) {
-        MessageBoxA(NULL, "ISO_orig.dll (the original game logic's data) is missing.", "Dominion", 0);
+        plat_message_box(NULL, "ISO_orig.dll (the original game logic's data) is missing.", "Dominion", 0);
         return FALSE;
     }
     sort_index();

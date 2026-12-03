@@ -33,6 +33,7 @@
 #include "savegame.h"
 #include "crt.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define FILE_H I(PlatMmio, 0xe028)
 #define BUF I(uint8_t *, 0xe024)
@@ -67,7 +68,7 @@ int32_t __cdecl save_slot_valid(const char *name)
             ok = 0;
     }
     if (!ok) {
-        wsprintfA(MSG, S(0x101475e8), name);
+        str_printf(MSG, S(0x101475e8), name);
         DebugStr(MSG);
     }
     return ok;
@@ -158,7 +159,7 @@ int32_t __cdecl save_chunk_peek(int32_t *type)
         return 0;
     }
     DebugStr(S(0x101476d8));
-    wsprintfA(MSG, S(0x101476f4));
+    str_printf(MSG, S(0x101476f4));
     *type = 0;
     return 0;
 }
@@ -169,7 +170,7 @@ int32_t __cdecl save_chunk_read(void)
     int32_t type = 0;
     if (!FILE_H) {
         DebugStr(S(0x10147710));
-        wsprintfA(MSG, S(0x1014772c));
+        str_printf(MSG, S(0x1014772c));
         return 0;
     }
     int32_t size = save_chunk_peek(&type);
@@ -177,13 +178,13 @@ int32_t __cdecl save_chunk_read(void)
         return type;
     BUF = save_buf_alloc((uint32_t)size);
     if (!BUF) {
-        wsprintfA(MSG, S(0x10147750), size);
+        str_printf(MSG, S(0x10147750), size);
         return 0;
     }
     G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)BUF, size);
     if (size != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x10147770));
-        wsprintfA(MSG, S(0x1014778c), type, size);
+        str_printf(MSG, S(0x1014778c), type, size);
         return 0;
     }
     DebugStr(S(0x101477b4), G(int32_t, 0x101475d8), type);
@@ -202,7 +203,7 @@ int32_t __cdecl save_write_header(void)
 int32_t __cdecl save_check_header(const uint8_t *chunk)
 {
     DebugStr(S(0x101477f4));
-    wsprintfA(MSG, S(0x10147810));
+    str_printf(MSG, S(0x10147810));
     return P(int32_t, chunk, 8) == 0x44534746;
 }
 
@@ -229,7 +230,7 @@ int32_t __cdecl save_write_walls(void)
 int32_t __cdecl save_read_walls(const uint8_t *chunk)
 {
     DebugStr(S(0x10147884));
-    wsprintfA(MSG, S(0x101478a0));
+    str_printf(MSG, S(0x101478a0));
     G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)I(uint8_t *, 0xe123), P(int32_t, chunk, 8));
     if (P(int32_t, chunk, 8) != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x101478bc));
@@ -315,7 +316,7 @@ int32_t __cdecl save_read_sdl(const uint8_t *chunk)
     orig_memcpy(&n, chunk + 9, 4);
     orig_memcpy(&len, chunk + 13, 4);
     DebugStr(S(0x10148d54));
-    wsprintfA(MSG, S(0x10148d6c));
+    str_printf(MSG, S(0x10148d6c));
     if (n * 0x5a != len) {
         DebugStr(S(0x10148d84));
         return 0;
@@ -375,7 +376,7 @@ int32_t __cdecl save_read_ai(const uint8_t *chunk)
 {
     (void)chunk;
     DebugStr(S(0x10148bc8));
-    wsprintfA(MSG, S(0x10148be4));
+    str_printf(MSG, S(0x10148be4));
     if (!ai_command(10, FILE_H)) {
         DebugStr(S(0x10148c44));
         return 0;
@@ -416,7 +417,7 @@ int32_t __cdecl save_read_sectors(const uint8_t *chunk)
 {
     int32_t len = P(int32_t, chunk, 8);
     DebugStr(S(0x10148a8c));
-    wsprintfA(MSG, S(0x10148aa8));
+    str_printf(MSG, S(0x10148aa8));
     if (I(int32_t, 0xc2f9) != len) {
         DebugStr(S(0x10148ac4));
         return 0;
@@ -441,7 +442,7 @@ static int32_t read_blob_to(uint8_t **slot, int32_t len, int32_t want, uint32_t 
                          uint32_t bad, uint32_t done)
 {
     DebugStr(S(name));
-    wsprintfA(MSG, S(name2));
+    str_printf(MSG, S(name2));
     if (len != want)
         DebugStr(S(bad_size));
     if (*slot)
@@ -492,7 +493,7 @@ int32_t __cdecl save_read_map(const uint8_t *chunk)
 {
     int32_t len = P(int32_t, chunk, 8), n = I(int32_t, 0x1a98) * I(int32_t, 0x1a9c) * 4;
     DebugStr(S(0x10148434));
-    wsprintfA(MSG, S(0x10148450));
+    str_printf(MSG, S(0x10148450));
     if (len != n && len / 2 != n) {
         DebugStr(S(0x1014846c));
         return 0;
@@ -535,7 +536,7 @@ int32_t __cdecl save_read_selection(const uint8_t *chunk)
 {
     int32_t len = P(int32_t, chunk, 8);
     DebugStr(S(0x101486e8));
-    wsprintfA(MSG, S(0x10148704));
+    str_printf(MSG, S(0x10148704));
     if (len != 0x800)
         DebugStr(S(0x10148720));
     if (I(uint8_t *, 0x1938))
@@ -563,7 +564,7 @@ int32_t __cdecl save_read_fog(const uint8_t *chunk)
 {
     if (I(int32_t, 0x17b5) != P(int32_t, chunk, 8)) {
         DebugStr(S(0x101481e8));
-        wsprintfA(MSG, S(0x10148200));
+        str_printf(MSG, S(0x10148200));
         DebugStr(S(0x10148218));
         return 0;
     }
@@ -599,7 +600,7 @@ int32_t __cdecl save_write_commander(void)
 int32_t __cdecl save_read_commander(const uint8_t *chunk)
 {
     DebugStr(S(0x10147a1c));
-    wsprintfA(MSG, S(0x10147a3c));
+    str_printf(MSG, S(0x10147a3c));
     return orig_memcpy(ORIG_PTR(0x1017c8a0), chunk + 8, 0x140) != 0;
 }
 
@@ -623,7 +624,7 @@ int32_t __cdecl save_write_key_terrain(void)
 int32_t __cdecl save_read_key_terrain(const uint8_t *chunk)
 {
     DebugStr(S(0x10147a78), P(uint32_t, chunk, 0xc));
-    wsprintfA(MSG, S(0x10147a9c), P(uint32_t, chunk, 0xc));
+    str_printf(MSG, S(0x10147a9c), P(uint32_t, chunk, 0xc));
     return kt_add(P(int32_t, chunk, 8), P(uint32_t, chunk, 0xc), P(int32_t, chunk, 0x10)) != 0;
 }
 
@@ -654,7 +655,7 @@ int32_t __cdecl save_write_aoa(void)
 int32_t __cdecl save_read_aoa(const uint8_t *chunk)
 {
     DebugStr(S(0x10147af0));
-    wsprintfA(MSG, S(0x10147b08));
+    str_printf(MSG, S(0x10147b08));
     int32_t *a = aoa_new();
     if (a) {
         for (int k = 4; k <= 8; k++)
@@ -772,7 +773,7 @@ int32_t __cdecl save_read_apc_list(const uint8_t *chunk)
 {
     int32_t id = P(int32_t, chunk, 8);
     DebugStr(S(0x10147f88));
-    wsprintfA(MSG, S(0x10147fa8));
+    str_printf(MSG, S(0x10147fa8));
     if (id < 0 || id > 2000) {
         DebugStr(S(0x10147fc8), id);
         return 0;
@@ -798,7 +799,7 @@ int32_t __cdecl save_read_hover(const uint8_t *chunk)
 {
     int32_t id = P(int32_t, chunk, 8);
     DebugStr(S(0x10148090));
-    wsprintfA(MSG, S(0x101480a8));
+    str_printf(MSG, S(0x101480a8));
     if (id < 0 || id > 2000) {
         DebugStr(S(0x101480c0), id);
         return 0;
@@ -849,14 +850,14 @@ int32_t __cdecl save_read_unit(const uint8_t *chunk)
                               P(uint8_t, saved, 0x30), 1, P(uint8_t, saved, 0x196) == '#' ? 2 : 0);
     if ((int32_t)id < 1) {
         DebugStr(S(0x10147df8), slot, P(uint32_t, saved, 0xc));
-        wsprintfA(MSG, S(0x10147e44), slot, P(uint32_t, saved, 0xc));
+        str_printf(MSG, S(0x10147e44), slot, P(uint32_t, saved, 0xc));
         message_box(0, MSG, S(0x10147e90), 0);
         return 0;
     }
     uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
     if (!u && (P(int32_t, saved, 0xc) < 0x88 || P(int32_t, saved, 0xc) > 0x9f)) {
         DebugStr(S(0x10147ea8), slot, P(uint32_t, saved, 0xc));
-        wsprintfA(MSG, S(0x10147f0c), slot, P(uint32_t, saved, 0xc));
+        str_printf(MSG, S(0x10147f0c), slot, P(uint32_t, saved, 0xc));
         message_box(0, MSG, S(0x10147f70), 0);
         return 0;
     }
@@ -992,7 +993,7 @@ void __cdecl save_fix_timers(void)
 int32_t __cdecl save_read_state(const uint8_t *saved)
 {
     DebugStr(S(0x101478f0));
-    wsprintfA(MSG, S(0x10147908));
+    str_printf(MSG, S(0x10147908));
     if (P(int32_t, saved, 4) != 0xe137) {
         message_box(0, S(0x10147964), S(0x1014794c), 0);
         return 0;
@@ -1187,7 +1188,7 @@ int32_t __cdecl save_load_chunks(void)
         uint32_t type = (uint32_t)save_chunk_read();
         const uint8_t *c = BUF;
         if (type)
-            wsprintfA(MSG, S(0x10148e54), type);
+            str_printf(MSG, S(0x10148e54), type);
         switch (type) {
         case 0:
             message_box(0, MSG, S(0x10148e74), 0);
@@ -1228,7 +1229,7 @@ int32_t __cdecl save_load_chunks(void)
         case 0x352: failed = !save_read_hover(c); break;
         case 0x35c: failed = !save_read_walls(c); break;
         default:
-            wsprintfA(MSG, S(0x10148e8c), type);
+            str_printf(MSG, S(0x10148e8c), type);
             message_box(0, MSG, S(0x10148ea8), 0);
             DebugStr(MSG);
             break;
@@ -1272,7 +1273,7 @@ int32_t __cdecl IsoLoadSavedGameC(uint8_t *iso, uint32_t name, uint32_t file, in
     const char *f = RtGetString(I(void *, ISO_APP), file);
     orig_strcpy((char *)(g_iso + 0xc1e1), n);
     if (!save_open(f)) {
-        wsprintfA(MSG, S(0x10148f94), f);
+        str_printf(MSG, S(0x10148f94), f);
         DebugStr(MSG);
         return 0;
     }

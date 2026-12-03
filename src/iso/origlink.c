@@ -4,6 +4,8 @@
 #include "orig.h"
 #include "iso.h" /* prototypes of everything in ported.h */
 #include <stdarg.h>
+#include "strfmt.h"
+#include "platform.h"
 
 uint8_t *g_orig;
 
@@ -12,9 +14,9 @@ void rt_debug(const char *fmt, ...)
     char buf[400];
     va_list ap;
     va_start(ap, fmt);
-    wvsprintfA(buf, fmt, ap);
+    str_vprintf(buf, fmt, ap);
     va_end(ap);
-    OutputDebugStringA(buf);
+    plat_debug_print(buf);
 }
 
 __attribute__((naked)) uint32_t __cdecl orig_call2_unsafe(void *fn, uint32_t a, uint32_t b)

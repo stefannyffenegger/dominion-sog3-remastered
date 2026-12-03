@@ -19,6 +19,7 @@
 #include "debugtime.h"
 #include "unitselectable.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define APP I(void *, ISO_APP)
 #define ISO_SCROLL_X 0xcd82
@@ -89,7 +90,7 @@ int __stdcall drag_start(intptr_t pos)
 {
     POINT pt = { (int16_t)pos, (int16_t)((uint32_t)pos >> 16) };
     RtMapPoint(APP, &pt);
-    if (I(int32_t, MAP_RECT) < I(int32_t, MAP_RECT + 8) && !PtInRect((RECT *)(g_iso + MAP_RECT), pt))
+    if (I(int32_t, MAP_RECT) < I(int32_t, MAP_RECT + 8) && !rc_contains((RECT *)(g_iso + MAP_RECT), pt.x, pt.y))
         return 0;
     if (I(void *, CUR_SPRITE) && !I(int, DIRECTDRAW)) {
         SpriteEmptyQueue(I(void *, ISO_HSL), I(void *, CUR_SPRITE));

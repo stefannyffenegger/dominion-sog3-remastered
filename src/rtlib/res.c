@@ -7,6 +7,7 @@
 #include "compress.h"
 #include "blit.h"
 #include "platform.h"
+#include "strfmt.h"
 
 /* globals of the original */
 #define g_res_module G(HMODULE, 0x1008f900)
@@ -267,7 +268,7 @@ int __stdcall res_open_data_files(ResFile *rf, LPCSTR path)
 {
     char name[260];
     char *dot;
-    lstrcpyA(name, path);
+    str_copy(name, path);
     dot = NULL;
     for (char *p = name; *p; p++)
         if (*p == '.')
@@ -275,12 +276,12 @@ int __stdcall res_open_data_files(ResFile *rf, LPCSTR path)
     if (!dot)
         return 0;
     *dot = 0;
-    lstrcpyA(rf->base, name);
+    str_copy(rf->base, name);
     for (uint32_t i = 0; i < rf->n_index; i++) {
         ResEntry *e = res_entry(rf, i);
         if (e->type && e->type < RTYPE_MOVIE && !rf->data[e->file]) {
             PlatMmio f;
-            wsprintfA(dot, ".%03i", e->file);
+            str_printf(dot, ".%03i", e->file);
             f = res_open(name, PLAT_MMIO_READ);
             if (!f)
                 return 0;
@@ -292,12 +293,12 @@ int __stdcall res_open_data_files(ResFile *rf, LPCSTR path)
 
 ResFile *__stdcall ResOpenFile(LPSTR path, uint32_t flags)
 {
-    ResFile *rf = LocalAlloc(LPTR, sizeof *rf);
+    ResFile *rf = plat_heap_alloc(sizeof *rf, 1);
     if (!rf)
         return NULL;
     rf->main = res_open(path, flags);
     if (!rf->main) {
-        LocalFree(rf);
+        plat_heap_free(rf);
         return NULL;
     }
     if (!res_read_header(rf->main, &rf->header))
@@ -349,7 +350,7 @@ int __stdcall ResCloseFile(ResFile *rf)
         winfree(rf->const_strings);
     if (rf->variables)
         winfree(rf->variables);
-    LocalFree(rf);
+    plat_heap_free(rf);
     return 0;
 }
 
@@ -717,7 +718,7 @@ int __cdecl ResEnumResTypes(ResFile *rf, int(__stdcall *cb)(void *))
     if (!rf || !cb)
         return 0;
     for (uint32_t t = 1; t < 0x1b; t++) {
-        lstrcpyA(g_type_name, TYPE_NAMES[t]);
+        str_copy(g_type_name, TYPE_NAMES[t]);
         memcpy(g_type_name + 0x19, &t, 4);
         if (!cb(g_type_name))
             break;
@@ -762,12 +763,12 @@ uint32_t __stdcall ResGetIndex(ResFile *rf, LPCSTR name)
     uint8_t *p;
     if (!rf || !rf->n_names || !name)
         return 0xffffffff;
-    len = lstrlenA(name);
+    len = str_len(name);
     if (!len)
         return 0;
     p = rf->names;
     for (uint32_t i = 0; i < rf->n_names; i++, p += 0x2c) {
-        if (lstrlenA((char *)p + 4) == len && !lstrcmpA(name, (char *)p + 4)) {
+        if (str_len((char *)p + 4) == len && !plat_text_compare(name, (char *)p + 4, 0)) {
             uint32_t id;
             memcpy(&id, p, 4);
             return id;
@@ -855,12 +856,12 @@ int __stdcall res_write_header(ResFile *rf)
 
 ResFile *__stdcall ResCreateFile(LPSTR path)
 {
-    ResFile *rf = LocalAlloc(LPTR, sizeof *rf);
+    ResFile *rf = plat_heap_alloc(sizeof *rf, 1);
     if (!rf)
         return NULL;
     rf->main = plat_mmio_open(path, PLAT_MMIO_CREATE | PLAT_MMIO_ALLOCBUF | PLAT_MMIO_READWRITE);
     if (!rf->main) {
-        LocalFree(rf);
+        plat_heap_free(rf);
         return NULL;
     }
     rf->header.magic = RES_MAGIC;
@@ -914,14 +915,14 @@ void __stdcall ResSetTitle(ResFile *rf, LPCSTR title, LPCSTR subtitle)
     int a, b;
     rf->dirty = 1;
     memset(&rf->header.title_len, 0, 0x50);
-    a = lstrlenA(title) + 1;
+    a = str_len(title) + 1;
     if (a > 0x50)
         a = 0x50;
-    b = lstrlenA(subtitle) + 1;
+    b = str_len(subtitle) + 1;
     if (a + b > 0x50)
         b = 0x50 - a;
-    lstrcpynA(rf->header.title + a, subtitle, b);
-    lstrcpynA(rf->header.title, title, a);
+    str_copyn(rf->header.title + a, subtitle, b);
+    str_copyn(rf->header.title, title, a);
     rf->header.title_len = (uint8_t)(a + b);
 }
 
@@ -1033,7 +1034,7 @@ void __cdecl res_delete_cached_files(void)
         res_mark_cached(p, 0);
         if (FileExist(p))
             plat_mmio_open(p, PLAT_MMIO_DELETE);
-        n = lstrlenA(p);
+        n = str_len(p);
         left -= (DWORD)n;
         if (left)
             p += n + 1;
@@ -1045,7 +1046,7 @@ void __cdecl res_delete_cached_files(void)
 void __stdcall res_cache_path(ResFile *rf, int file, char *out)
 {
     char name[256], dir[256], base[256];
-    wsprintfA(name, "%s.%03i", rf->base, file);
+    str_printf(name, "%s.%03i", rf->base, file);
     GetPathAndFile(name, dir, base);
     MakeFullPath(out, g_res_dir, base);
 }
@@ -1124,7 +1125,7 @@ void __stdcall res_drop_cache(ResFile *rf, int file)
     plat_mmio_close(rf->data[file]);
     plat_mmio_open(path, PLAT_MMIO_DELETE);
     res_mark_cached(path, 0);
-    wsprintfA(path, "%s.%03i", rf->base, file);
+    str_printf(path, "%s.%03i", rf->base, file);
     rf->data[file] = plat_mmio_open(path, PLAT_MMIO_ALLOCBUF);
     rf->cached[file] = 0;
 }

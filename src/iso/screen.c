@@ -8,6 +8,7 @@
 #include "screen.h"
 #include "groupmove.h"
 #include "imports.h"
+#include "strfmt.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define BF_BlastText                                                                         \
@@ -152,7 +153,7 @@ void __cdecl unit_update_bounds(uint32_t id)
     int32_t hx = P(int32_t, s, 0x3c), hy = P(int32_t, s, 0x40);
     RECT r;
     SpriteGetBounds(HSL, s, &r);
-    InflateRect(&r, 1, 1);
+    rc_inflate(&r, 1, 1);
     P(int32_t, u, 0xc6) = P(int16_t, u, U_X) - (hx - r.left);
     P(int32_t, u, 0xca) = P(int16_t, u, U_Y) - (hy - r.top);
     P(int32_t, u, 0xce) = (r.right - hx) + P(int16_t, u, U_X);
@@ -176,7 +177,7 @@ void __cdecl countdown_draw(void)
     uint8_t *dib = I(uint8_t *, 0xcd92);
     memset(P(void *, dib, 0x20), 0, P(uint32_t, dib, 8) * P(uint32_t, dib, 0xc));
     char text[32];
-    wsprintfA(text, (const char *)ORIG_PTR(0x10118b0c), a, b, c);
+    str_printf(text, (const char *)ORIG_PTR(0x10118b0c), a, b, c);
     BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), ORIG_PTR(0x101418d8), -1, 0, text, 0);
     G(uint32_t, 0x101572c4) = 0;
     G(uint32_t, 0x101572c8) = 0;

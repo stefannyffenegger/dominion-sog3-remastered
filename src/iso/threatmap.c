@@ -4,6 +4,7 @@
 #include "iso_core.h"
 #include "threatmap.h"
 #include "crt.h"
+#include "platform.h"
 
 #define OCC 0xe117 /* the map: {int cells; short h, w; uint8_t *v} */
 #define OCC_N (*I(int32_t *, OCC))
@@ -46,7 +47,7 @@ int32_t __cdecl occ_new(void)
         P(int32_t, m, 0) = P(int16_t, m, 4) * P(int16_t, m, 6);
         P(uint8_t *, m, 8) = winmalloc((SIZE_T)P(int32_t, m, 0), 0);
         if (!P(uint8_t *, m, 8)) {
-            OutputDebugStringA((const char *)ORIG_PTR(0x10140548));
+            plat_debug_print((const char *)ORIG_PTR(0x10140548));
             ok = 0;
         } else {
             memset(P(uint8_t *, m, 8), 0, (size_t)P(int32_t, m, 0));

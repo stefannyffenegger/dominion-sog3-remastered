@@ -18,6 +18,7 @@
 #include "unitlists.h"
 #include "crt.h"
 #include "platform.h"
+#include "strfmt.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define choke_link_fix ((void(__cdecl *)(void *))(void *)&path_slots_walk)
@@ -230,8 +231,8 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
     g_iso = iso;
     uint8_t *h = g_iso + 0xbf40; /* the header */
     memset(h, 0, 0x80);
-    lstrcpyA((char *)(g_iso + 0x1994), name);
-    wsprintfA(path, (const char *)ORIG_PTR(0x10131318), g_iso + 0xc1e1, g_iso + 0x1994);
+    str_copy((char *)(g_iso + 0x1994), name);
+    str_printf(path, (const char *)ORIG_PTR(0x10131318), g_iso + 0xc1e1, g_iso + 0x1994);
     PlatMmio f = plat_mmio_open(path, 0);
     if (!f)
         return -0x32;

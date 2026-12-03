@@ -11,6 +11,8 @@
 #include "spriteinit.h"
 #include "pathinit.h"
 #include "sectors.h"
+#include "strfmt.h"
+#include "platform.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define map_reset_objects map_neighbour_offsets
@@ -98,14 +100,14 @@ int __stdcall IsoCreateMap(uint8_t *iso, uint32_t w, uint32_t h, int scenario, i
     if (I(void *, ISO_MAP))
         map_free();
     int32_t size = (int32_t)(h * w * 4);
-    wsprintfA(TEXT_BUF, (const char *)ORIG_PTR(0x10131198), size);
-    OutputDebugStringA(TEXT_BUF);
+    str_printf(TEXT_BUF, (const char *)ORIG_PTR(0x10131198), size);
+    plat_debug_print(TEXT_BUF);
     I(void *, ISO_MAP) = winmalloc((SIZE_T)size, 1);
     if (!I(void *, ISO_MAP))
         return -30;
     size = (int32_t)(h * w * 4);
-    wsprintfA(TEXT_BUF, (const char *)ORIG_PTR(0x101311c4), size);
-    OutputDebugStringA(TEXT_BUF);
+    str_printf(TEXT_BUF, (const char *)ORIG_PTR(0x101311c4), size);
+    plat_debug_print(TEXT_BUF);
     I(void *, 0x1934) = winmalloc((SIZE_T)size, 1);
     if (!I(void *, 0x1934))
         return -30;
@@ -137,15 +139,15 @@ int __stdcall IsoCreateMap(uint8_t *iso, uint32_t w, uint32_t h, int scenario, i
     I(int32_t, 0x17fe) = I(int32_t, ISO_MAP_W) * 2;
     I(int32_t, 0x17fa) = I(int32_t, ISO_MAP_H) * 2;
     if (!pathfinder_init(I(int32_t, 0x17fe), I(int32_t, 0x17fa))) {
-        OutputDebugStringA((const char *)ORIG_PTR(0x10131200));
+        plat_debug_print((const char *)ORIG_PTR(0x10131200));
         return -200;
     }
-    OutputDebugStringA((const char *)ORIG_PTR(0x10131224));
+    plat_debug_print((const char *)ORIG_PTR(0x10131224));
     if (!ai_init()) {
-        OutputDebugStringA((const char *)ORIG_PTR(0x1013124c));
+        plat_debug_print((const char *)ORIG_PTR(0x1013124c));
         return -0xd2;
     }
-    OutputDebugStringA((const char *)ORIG_PTR(0x10131270));
+    plat_debug_print((const char *)ORIG_PTR(0x10131270));
     I(int32_t, 0xc2ff) = 0;
     I(int16_t, 0x1b4b) = (int16_t)(10000 / I(int32_t, 0xd709));
     if (!I(int16_t, 0x1b4b))

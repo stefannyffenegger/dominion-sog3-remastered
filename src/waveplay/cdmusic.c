@@ -13,6 +13,7 @@
 #include "waveplay.h"
 #include <mmsystem.h>
 #include "platform.h"
+#include "strfmt.h"
 
 typedef struct Music {
     WavePlay *wp;
@@ -72,7 +73,7 @@ static PlatFile track_open(int track, WavInfo *wi)
     char path[MAX_PATH];
     PlatFile f = NULL;
     for (int i = 0; i < 2 && f == NULL; i++) {
-        wsprintfA(path, patterns[i], music.base, music.disc, track);
+        str_printf(path, patterns[i], music.base, music.disc, track);
         f = plat_file_open(path, PLAT_READ | PLAT_SHARE_READ, PLAT_OPEN_EXISTING);
     }
     if (f == NULL)
@@ -233,12 +234,12 @@ void music_init(WavePlay *wp)
     if (!music.lock_ready) {
         char *p, path[MAX_PATH];
         plat_module_path_of((const void *)music_init, path, MAX_PATH);
-        p = path + lstrlenA(path);
+        p = path + str_len(path);
         while (p > path && p[-1] != '\\' && p[-1] != '/')
             p--;
         *p = 0;
-        wsprintfA(music.base, "%smusic\\", path);
-        lstrcpyA(music.disc, "DOMINION1");
+        str_printf(music.base, "%smusic\\", path);
+        str_copy(music.disc, "DOMINION1");
         music.volume = 9960; /* what the original reported for a full CD volume */
         plat_mutex_init(&music.lock);
         music.lock_ready = 1;
@@ -294,8 +295,8 @@ int __cdecl DSCheckCDIdentity(WavePlay *wp, unsigned label_id, int by_identity)
 {
     (void)by_identity;
     const char *label = RtGetString(wp->app, label_id);
-    if (label && lstrlenA(label) < (int)sizeof music.disc)
-        lstrcpyA(music.disc, label);
+    if (label && str_len(label) < (int)sizeof music.disc)
+        str_copy(music.disc, label);
     wp_debug("WAVEPLAY: disc %s\n", music.disc);
     return 1;
 }

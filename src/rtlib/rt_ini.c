@@ -10,6 +10,7 @@
 #include "rt_ini.h"
 #include <mmsystem.h>
 #include "platform.h"
+#include "strfmt.h"
 
 #define HSL R(uint8_t *, RT_HSL)
 #define AUDIO R(uint8_t *, 0x0c90)
@@ -148,7 +149,7 @@ void __stdcall ini_scramble(char *s, char key)
         *o++ = (char)(((int8_t)b >> 4) + '0');
     }
     *o = 0;
-    lstrcpyA(s, out);
+    str_copy(s, out);
 }
 
 /* 0x1001b2af: undoes it (an odd-length string reads past its end, as in the original) */
@@ -158,7 +159,7 @@ void __stdcall ini_unscramble(char *s, char key)
     for (const char *p = s; *p; p += 2)
         *o++ = (char)(((uint8_t)(p[1] * 0x10) | (uint8_t)(p[0] - '0')) - (uint8_t)key);
     *o = 0;
-    lstrcpyA(s, out);
+    str_copy(s, out);
 }
 
 /* 0x1001b0e9: reads a string (escapes undone, unscrambled with the key's first letter) */
@@ -170,7 +171,7 @@ void __stdcall ini_get_string(LPCSTR file, LPCSTR section, LPCSTR key, LPSTR out
     ini_unescape(g_value, raw);
     if (crypt)
         ini_unscramble(g_value, *key);
-    lstrcpynA(out, g_value, 0x200);
+    str_copyn(out, g_value, 0x200);
 }
 
 /* 0x1001b368 */
@@ -192,7 +193,7 @@ void __stdcall ini_set_string(LPCSTR file, LPCSTR section, LPCSTR key, LPCSTR va
     ini_escape(esc, value);
     value = esc;
     if (crypt) {
-        lstrcpynA(g_value, value, 0x200);
+        str_copyn(g_value, value, 0x200);
         ini_scramble(g_value, *key);
         value = g_value;
     }
@@ -207,7 +208,7 @@ void __stdcall ini_set_int(LPCSTR file, LPCSTR section, LPCSTR key, int32_t valu
 {
     if (!file || !section || !key)
         return;
-    wsprintfA(g_value, "%d", value);
+    str_printf(g_value, "%d", value);
     if (crypt)
         ini_scramble(g_value, *key);
     plat_ini_write(section, key, g_value, file);
@@ -259,7 +260,7 @@ void __stdcall backup_name(char *out, char *dir)
 {
     char name[256];
     for (uint32_t i = 1; i <= 0x3e7; i++) {
-        wsprintfA(name, "7thlevel.%03i", i);
+        str_printf(name, "7thlevel.%03i", i);
         MakeFullPath(out, dir, name);
         if (!plat_mmio_open(out, PLAT_MMIO_EXIST)) /* (an existing one stays open) */
             return;
@@ -341,9 +342,9 @@ void __stdcall reg_get_string(PlatKey root, LPCSTR path, LPCSTR key, LPCSTR name
         plat_reg_get(b, name, out, &size);
         plat_reg_close(b);
         if (crypt) {
-            lstrcpynA(buf, (LPCSTR)out, 0x200);
+            str_copyn(buf, (LPCSTR)out, 0x200);
             ini_unscramble(buf, *key);
-            lstrcpynA((LPSTR)out, buf, 0x200);
+            str_copyn((LPSTR)out, buf, 0x200);
         }
     }
     plat_reg_close(a);
@@ -380,11 +381,11 @@ void __stdcall reg_set_string(PlatKey root, LPCSTR path, LPCSTR key, LPCSTR name
             plat_reg_delete_value(b, name);
         else {
             if (crypt) {
-                lstrcpynA(buf, (LPCSTR)value, 0x200);
+                str_copyn(buf, (LPCSTR)value, 0x200);
                 ini_scramble(buf, *key);
                 value = (const BYTE *)buf;
             }
-            plat_reg_set(b, name, PLAT_REG_SZ, value, (uint32_t)lstrlenA((LPCSTR)value));
+            plat_reg_set(b, name, PLAT_REG_SZ, value, (uint32_t)str_len((LPCSTR)value));
         }
         plat_reg_close(b);
     }
@@ -421,6 +422,6 @@ void __cdecl RtCaptureFrame(uint8_t *rt, char *prefix, uint32_t n)
     char name[256];
     g_rt = rt;
     capture_name(name, prefix, 0x100, n);
-    if (lstrlenA(name))
+    if (str_len(name))
         SpriteInitScreenCapture(R(uint8_t *, RT_HSL), name);
 }

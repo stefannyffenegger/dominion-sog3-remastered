@@ -8,6 +8,7 @@
 #include "rt.h"
 #include "rt_cmds.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define HSL R(uint8_t *, RT_HSL)
 #define F(c, off) P(uint32_t, c, off)
@@ -355,7 +356,7 @@ uint32_t __stdcall cmd_set_position(const uint8_t *c)
 int __stdcall format_arg_count(LPCSTR fmt)
 {
     int n = 0;
-    uint32_t len = (uint32_t)lstrlenA(fmt);
+    uint32_t len = (uint32_t)str_len(fmt);
     for (uint32_t i = 0; i < len; i++) {
         if (fmt[i] != '%')
             continue;
@@ -381,7 +382,7 @@ void __stdcall cmd_format(const uint8_t *c)
         return;
     uint32_t n = F(c, 0xc);
     if (!n) {
-        lstrcpynA(dst, fmt, 0x200);
+        str_copyn(dst, fmt, 0x200);
         return;
     }
     char *buf = winmalloc(0x400, 0);
@@ -407,8 +408,8 @@ void __stdcall cmd_format(const uint8_t *c)
             args[i] = (uint32_t)(uintptr_t)(s ? s : "<NULL>");
         }
     }
-    wvsprintfA(buf, fmt, (va_list)args);
-    lstrcpynA(dst, buf, 0x200);
+    str_vprintf(buf, fmt, (va_list)args);
+    str_copyn(dst, buf, 0x200);
     winfree(buf);
 }
 
@@ -547,7 +548,7 @@ void __stdcall cmd_strcmp(const uint8_t *c)
     if (!a || !b)
         return;
     int32_t *v = script_var(F(c, 2));
-    *v = P(int16_t, c, 0) == 0xd6 ? lstrcmpiA(a, b) : lstrcmpA(a, b);
+    *v = plat_text_compare(a, b, P(int16_t, c, 0) == 0xd6);
 }
 
 /* 0x1001a70c: runs entry +10 of list +2; past the end, script +6 if +0xe; +0xf: step

@@ -19,6 +19,7 @@
 #include "queue.h"
 #include "utils.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define g_hsl G(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
@@ -177,12 +178,12 @@ uint8_t *__cdecl sprite_alloc(void)
     uint8_t *s;
     if (H(uint32_t, HSL_COUNT) >= MAX_SPRITES)
         return NULL;
-    s = LocalAlloc(LPTR, SP_SIZE);
+    s = plat_heap_alloc(SP_SIZE, 1);
     if (!s)
         return NULL;
     S(void *, s, SP_INFO) = winmalloc(INFO_SIZE, 0);
     if (!S(void *, s, SP_INFO)) {
-        LocalFree(s);
+        plat_heap_free(s);
         return NULL;
     }
     memset(S(void *, s, SP_INFO), 0, INFO_SIZE);
@@ -259,16 +260,16 @@ void __stdcall sprite_free(uint8_t *s)
     if (H(uint8_t *, HSL_TOPMOST) == s)
         H(uint8_t *, HSL_TOPMOST) = NULL;
     if (S(void *, s, SP_PARTS))
-        LocalFree(S(void *, s, SP_PARTS));
+        plat_heap_free(S(void *, s, SP_PARTS));
     if (S(void *, s, SP_QUEUE))
         winfree(S(void *, s, SP_QUEUE));
     if (S(void *, s, SP_CELS))
-        LocalFree(S(void *, s, SP_CELS));
+        plat_heap_free(S(void *, s, SP_CELS));
     if (S(void *, s, SP_1C))
-        LocalFree(S(void *, s, SP_1C));
+        plat_heap_free(S(void *, s, SP_1C));
     if (S(void *, s, SP_INFO))
         winfree(S(void *, s, SP_INFO));
-    LocalFree(s);
+    plat_heap_free(s);
 }
 
 HLOCAL __stdcall local_copy(HLOCAL h)
@@ -277,14 +278,10 @@ HLOCAL __stdcall local_copy(HLOCAL h)
     SIZE_T n;
     if (!h)
         return NULL;
-    n = LocalSize(h);
-    c = LocalAlloc(LPTR, n);
-    if (c) {
-        void *src = LocalLock(h), *dst = LocalLock(c);
-        memcpy(dst, src, n);
-        LocalUnlock(h);
-        LocalUnlock(c);
-    }
+    n = plat_heap_size(h);
+    c = plat_heap_alloc(n, 1);
+    if (c)
+        memcpy(c, h, n);
     return c;
 }
 
@@ -300,7 +297,7 @@ int __stdcall sprite_bounds_from_first_cel(uint8_t *s)
     S(int32_t, s, SP_RECT + 4) = S(int32_t, s, SP_Y) - (S(int32_t, bmp, 0xc) - 1) / 2 + S(int32_t, bmp, 0x18);
     S(int32_t, s, SP_RECT + 12) = S(int32_t, s, SP_RECT + 4) + S(int32_t, bmp, 0xc);
     if (S(uint32_t, s, SP_SCROLLS))
-        OffsetRect((RECT *)(s + SP_RECT), H(int32_t, HSL_SCROLL_X), H(int32_t, HSL_SCROLL_Y));
+        rc_offset((RECT *)(s + SP_RECT), H(int32_t, HSL_SCROLL_X), H(int32_t, HSL_SCROLL_Y));
     return 1;
 }
 
@@ -316,7 +313,7 @@ uint8_t *__stdcall SpriteCreate(uint8_t *hsl, int32_t level, uint32_t bitmap)
     S(uint32_t, s, SP_POSITIONED) = 1;
     S(uint32_t, s, SP_MERGE) = H(uint32_t, HSL_DEFAULT_MERGE);
     if (bitmap) {
-        uint32_t *cels = LocalAlloc(LPTR, 4);
+        uint32_t *cels = plat_heap_alloc(4, 1);
         if (!cels) {
             DebugStr("SpriteCreate: out of memory");
             return (uint8_t *)(uintptr_t)SpriteDestroy(hsl, s, 0, 0);
@@ -336,7 +333,7 @@ int __stdcall SpriteDestroy(uint8_t *hsl, uint8_t *s, int hide, int free_bitmaps
 {
     g_hsl = hsl;
     if (sprite_check(s) < 0) {
-        OutputDebugStringA("trying to delete an invalid sprite\n");
+        plat_debug_print("trying to delete an invalid sprite\n");
         return 0;
     }
     if (S(uint32_t, s, SP_VISIBLE) && hide)
@@ -421,8 +418,8 @@ int __stdcall SpriteAppendBitmap(uint8_t *hsl, uint8_t *s, uint32_t bitmap)
     uint32_t *cels;
     g_hsl = hsl;
     cels = S(void *, s, SP_CELS)
-               ? LocalReAlloc(S(HLOCAL, s, SP_CELS), S(uint32_t, s, SP_NCELS) * 4 + 4, LMEM_MOVEABLE | LMEM_ZEROINIT)
-               : LocalAlloc(LPTR, 4);
+               ? plat_heap_realloc(S(HLOCAL, s, SP_CELS), S(uint32_t, s, SP_NCELS) * 4 + 4, 1)
+               : plat_heap_alloc(4, 1);
     if (!cels) {
         DebugStr("SpriteAppendBitmap: out of memory");
         return 0;
@@ -448,8 +445,8 @@ int __stdcall SpriteAppendBitmaps(uint8_t *hsl, uint8_t *s, const uint32_t *bitm
     uint32_t *cels;
     g_hsl = hsl;
     cels = S(void *, s, SP_CELS)
-               ? LocalReAlloc(S(HLOCAL, s, SP_CELS), (S(uint32_t, s, SP_NCELS) + n) * 4, LMEM_MOVEABLE | LMEM_ZEROINIT)
-               : LocalAlloc(LPTR, n << 2);
+               ? plat_heap_realloc(S(HLOCAL, s, SP_CELS), (S(uint32_t, s, SP_NCELS) + n) * 4, 1)
+               : plat_heap_alloc(n << 2, 1);
     if (!cels) {
         DebugStr("SpriteAppendBitmaps: out of memory");
         return 0;
@@ -509,7 +506,7 @@ void __stdcall sprite_update_bounds(uint8_t *s)
                                  (S(uint8_t, s, SP_FLIP_Y) ? -S(int32_t, bmp, 0x18) : S(int32_t, bmp, 0x18));
     S(int32_t, s, SP_RECT + 12) = S(int32_t, s, SP_RECT + 4) + S(int32_t, bmp, 0xc);
     if (S(uint32_t, s, SP_SCROLLS))
-        OffsetRect((RECT *)(s + SP_RECT), H(int32_t, HSL_SCROLL_X), H(int32_t, HSL_SCROLL_Y));
+        rc_offset((RECT *)(s + SP_RECT), H(int32_t, HSL_SCROLL_X), H(int32_t, HSL_SCROLL_Y));
     if (S(BoundsProc, S(uint8_t *, s, SP_INFO), INFO_BOUNDS_PROC))
         S(BoundsProc, S(uint8_t *, s, SP_INFO), INFO_BOUNDS_PROC)(g_hsl, s, (RECT *)(s + SP_RECT));
     S(uint32_t, s, SP_MOVED) = intersect_rect(&old, &old, (RECT *)(s + SP_RECT));
@@ -685,7 +682,7 @@ int __stdcall SpriteGetBounds(uint8_t *hsl, uint8_t *s, RECT *r)
         return 0;
     memcpy(r, s + SP_RECT, sizeof *r);
     if (S(uint32_t, s, SP_SCROLLS))
-        OffsetRect(r, -H(int32_t, HSL_SCROLL_X), -H(int32_t, HSL_SCROLL_Y));
+        rc_offset(r, -H(int32_t, HSL_SCROLL_X), -H(int32_t, HSL_SCROLL_Y));
     return 1;
 }
 
@@ -786,7 +783,7 @@ uint32_t __stdcall SpriteGetSprite(uint8_t *hsl, uint32_t unused)
 {
     (void)unused;
     g_hsl = hsl;
-    OutputDebugStringA("**** SpriteGetSprite UNIMPLEMENTED ****\r\n"); /* original */
+    plat_debug_print("**** SpriteGetSprite UNIMPLEMENTED ****\r\n"); /* original */
     return 0;
 }
 
@@ -1047,7 +1044,7 @@ void __stdcall sprite_set_level_relative(uint8_t *hsl, uint32_t a, uint32_t b, u
 {
     (void)a, (void)b, (void)c;
     g_hsl = hsl;
-    OutputDebugStringA("**** SpriteSetLevelRelative UNIMPLEMENTED ****\r\n"); /* original */
+    plat_debug_print("**** SpriteSetLevelRelative UNIMPLEMENTED ****\r\n"); /* original */
 }
 
 void __stdcall SpriteSetTopMost(uint8_t *hsl, uint8_t *s)
@@ -1056,14 +1053,14 @@ void __stdcall SpriteSetTopMost(uint8_t *hsl, uint8_t *s)
     if (!s)
         H(uint8_t *, HSL_TOPMOST) = NULL;
     if (sprite_check(s) >= 0)
-        OutputDebugStringA("*** SpriteSetTopMost UNIMPLEMENTED ***\r\n"); /* original */
+        plat_debug_print("*** SpriteSetTopMost UNIMPLEMENTED ***\r\n"); /* original */
 }
 
 uint32_t __stdcall SpriteSwapOrder(uint8_t *hsl, uint32_t a, uint32_t b, uint32_t c, uint32_t d)
 {
     (void)a, (void)b, (void)c, (void)d;
     g_hsl = hsl;
-    OutputDebugStringA("*** SpriteSwapOrder UNIMPLEMENTED ***\r\n"); /* original */
+    plat_debug_print("*** SpriteSwapOrder UNIMPLEMENTED ***\r\n"); /* original */
     return 0;
 }
 
@@ -1260,7 +1257,7 @@ void __stdcall SpriteTransfer(uint8_t *src, uint8_t *dst)
     S(uint32_t, dst, SP_NPARTS) = S(uint32_t, src, SP_NPARTS);
     S(uint32_t, src, SP_NPARTS) = 0;
     if (S(HLOCAL, dst, SP_PARTS))
-        LocalFree(S(HLOCAL, dst, SP_PARTS));
+        plat_heap_free(S(HLOCAL, dst, SP_PARTS));
     S(uint32_t, dst, SP_PARTS) = S(uint32_t, src, SP_PARTS);
     S(uint32_t, src, SP_PARTS) = 0;
     S(uint32_t, dst, SP_VISIBLE) = S(uint32_t, src, SP_VISIBLE);
@@ -1285,7 +1282,7 @@ void __stdcall SpriteScreenShake(uint8_t *hsl, int dx, int dy)
     int mx = r.right - (view[2] - view[0] + 1), my = r.bottom - (view[3] - view[1] + 1);
     r.left = view[0], r.top = view[1], r.right = view[2], r.bottom = view[3];
     if (mx < 0 || my < 0)
-        InflateRect(&r, mx / 2, my / 2);
+        rc_inflate(&r, mx / 2, my / 2);
     plat_window_scroll(H(PlatWindow, HSL_HWND), dx, dy, (PlatRect *)&r);
     plat_window_scroll(H(PlatWindow, HSL_HWND), dx * -2, dy * -2, (PlatRect *)&r);
     plat_window_scroll(H(PlatWindow, HSL_HWND), dx, dy, (PlatRect *)&r);
@@ -1391,10 +1388,10 @@ void __stdcall SpriteSetAuxillaryScrollPos(uint8_t *hsl, const int32_t *pos)
 /* Moves the bounds, parts and a pending move command of s by dx, dy */
 void __stdcall sprite_offset_rects(uint8_t *s, int dx, int dy)
 {
-    OffsetRect((RECT *)(s + SP_RECT), dx, dy);
-    OffsetRect((RECT *)(s + SP_OLD_RECT), dx, dy);
+    rc_offset((RECT *)(s + SP_RECT), dx, dy);
+    rc_offset((RECT *)(s + SP_OLD_RECT), dx, dy);
     for (uint32_t i = 0; i < S(uint32_t, s, SP_NPARTS); i++)
-        OffsetRect((RECT *)(S(uint8_t *, s, SP_PARTS) + i * 0x14 + 4), dx, dy);
+        rc_offset((RECT *)(S(uint8_t *, s, SP_PARTS) + i * 0x14 + 4), dx, dy);
     int16_t *cmd = S(int16_t *, s, SP_QUEUE_CUR);
     if (!cmd)
         return;
@@ -1437,7 +1434,7 @@ void __stdcall SpriteScrollPosition(uint8_t *hsl, uint8_t *s, int x, int y)
     S(int32_t, s, SP_RECT + 4) = y - (h - 1) / 2 + S(int32_t, bm, 0x18);
     S(int32_t, s, SP_RECT + 12) = S(int32_t, s, SP_RECT + 4) + h;
     if (S(uint32_t, s, SP_SCROLLS))
-        OffsetRect((RECT *)(s + SP_RECT), H(int32_t, HSL_SCROLL_X), H(int32_t, HSL_SCROLL_Y));
+        rc_offset((RECT *)(s + SP_RECT), H(int32_t, HSL_SCROLL_X), H(int32_t, HSL_SCROLL_Y));
 }
 
 /* 0x10062c34, 0x10062ccc, 0x10066a1c, 0x10062d30: the assembly routines, now in blit.c */

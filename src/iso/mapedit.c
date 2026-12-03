@@ -6,6 +6,7 @@
 #include "mapedit.h"
 #include "crt.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define g_srand crt_srand
 #define g_rand crt_rand
@@ -23,9 +24,9 @@ static void debug_text(const char *fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    wvsprintfA(TEXT_BUF, fmt, ap);
+    str_vprintf(TEXT_BUF, fmt, ap);
     va_end(ap);
-    OutputDebugStringA(TEXT_BUF);
+    plat_debug_print(TEXT_BUF);
 }
 
 /* 0x1001d0a6: frees the tile background and the tile library */
@@ -138,7 +139,7 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
     I(void *, ISO_TILE_LIST) = winmalloc((SIZE_T)list, 1);
     if (!I(void *, ISO_TILE_LIST)) {
         tiles_free();
-        OutputDebugStringA((const char *)ORIG_PTR(0x10131004));
+        plat_debug_print((const char *)ORIG_PTR(0x10131004));
         plat_mmio_close(f);
         return 0;
     }
@@ -161,7 +162,7 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
             got = plat_mmio_read(f, I(HPSTR, ISO_TILE_DATA), data);
         debug_text((const char *)ORIG_PTR(0x10131068), got);
         if (got < data || !I(void *, ISO_TILE_DATA)) {
-            OutputDebugStringA((const char *)ORIG_PTR(0x10131094));
+            plat_debug_print((const char *)ORIG_PTR(0x10131094));
             if (I(void *, ISO_TILE_DATA) || I(void *, ISO_TILE_LIST))
                 tiles_free();
             plat_mmio_close(f);
@@ -188,7 +189,7 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
             pos += sizes[i] < 0 ? -sizes[i] : sizes[i];
             if (pos > end) {
                 tiles_free();
-                OutputDebugStringA((const char *)ORIG_PTR(0x101310e8));
+                plat_debug_print((const char *)ORIG_PTR(0x101310e8));
                 plat_mmio_close(f);
                 return 0;
             }
@@ -236,7 +237,7 @@ int __stdcall IsoCompileTileLibrary(uint8_t *iso, uint32_t list, uint16_t tag, u
     if (!f)
         return -0xe6;
     int32_t n = t[0x28 / 4];
-    lstrcpyA(h.magic, (const char *)ORIG_PTR(0x10131104));
+    str_copy(h.magic, (const char *)ORIG_PTR(0x10131104));
     h.tag = tag;
     h.count = 0;
     h.bytes = 0;

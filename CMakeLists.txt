@@ -15,6 +15,7 @@ set(DOM_MODULE_FLAGS -Wall -Wextra -O2 -ffreestanding -fno-builtin -fno-stack-pr
                      -fno-asynchronous-unwind-tables)
 set(DOM_MODULE_LINK -nostdlib -static-libgcc -Wl,--enable-stdcall-fixup -Wl,-e,_DllMain@12)
 
+add_subdirectory(src/common)
 add_subdirectory(src/platform)
 add_subdirectory(src/engine)
 add_subdirectory(src/bmpfont)

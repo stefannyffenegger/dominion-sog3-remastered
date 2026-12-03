@@ -11,6 +11,7 @@
 #include "sdcget.h"
 #include "msgbox.h"
 #include "crt.h"
+#include "strfmt.h"
 
 #define g_fopen crt_fopen
 #define g_fclose crt_fclose
@@ -80,13 +81,13 @@ int __cdecl sdl_load(char *file, char *dir, int check)
     ai_names_sort();
     g_strcpy((char *)(g_iso + 0xbfd9), file);
     g_strcpy((char *)(g_iso + 0xc1e1), dir);
-    wsprintfA(path, S(0x101348a0), g_iso + 0xc1e1, g_iso + 0xbfd9);
+    str_printf(path, S(0x101348a0), g_iso + 0xc1e1, g_iso + 0xbfd9);
     void *f = g_fopen(path, S(0x101348a8));
     if (!f) {
         char title[128];
-        wsprintfA(TEXT_BUF, S(0x101348ac), path);
+        str_printf(TEXT_BUF, S(0x101348ac), path);
         DebugStr(TEXT_BUF);
-        wsprintfA(title, S(0x101348c0), path);
+        str_printf(title, S(0x101348c0), path);
         message_box(0, TEXT_BUF, title, 0);
         return 0;
     }
@@ -164,9 +165,9 @@ int __cdecl sdl_load(char *file, char *dir, int check)
                 char *cmd = g_strtok(t, S(0x10134914));
                 if (!cmd) {
                     char title[128];
-                    wsprintfA(TEXT_BUF, S(0x10134918), t);
+                    str_printf(TEXT_BUF, S(0x10134918), t);
                     DebugStr(TEXT_BUF);
-                    wsprintfA(title, S(0x10134930), file);
+                    str_printf(title, S(0x10134930), file);
                     message_box(0, TEXT_BUF, title, 0);
                     if (ai_file)
                         g_fclose(ai_file);
@@ -189,9 +190,9 @@ int __cdecl sdl_load(char *file, char *dir, int check)
                             if (i < P(int8_t, CMD(k), 0x1d)) {
                                 char title[128];
                                 g_fclose(f);
-                                wsprintfA(TEXT_BUF, S(0x10134950), lines, token);
+                                str_printf(TEXT_BUF, S(0x10134950), lines, token);
                                 DebugStr(TEXT_BUF);
-                                wsprintfA(title, S(0x1013496c), file);
+                                str_printf(title, S(0x1013496c), file);
                                 message_box(0, TEXT_BUF, title, 0);
                                 return 0;
                             }
@@ -233,9 +234,9 @@ int __cdecl sdl_load(char *file, char *dir, int check)
                 if (!text) {
                     if (!known) {
                         char title[128];
-                        wsprintfA(TEXT_BUF, S(0x101349b8), cmd);
+                        str_printf(TEXT_BUF, S(0x101349b8), cmd);
                         DebugStr(TEXT_BUF);
-                        wsprintfA(title, S(0x101349d0), file);
+                        str_printf(title, S(0x101349d0), file);
                         message_box(0, TEXT_BUF, title, 0);
                         return 0;
                     }

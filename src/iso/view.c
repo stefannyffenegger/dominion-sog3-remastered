@@ -11,6 +11,7 @@
 #include "tilepos.h"
 #include "rubber.h"
 #include "platform.h"
+#include "strfmt.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define IsoHidePopupMenu ((void(__stdcall *)(uint8_t *))(void *)&IsoHidePopupMenuC)
@@ -73,7 +74,7 @@ void __cdecl IsoPowerBarBrowse(uint8_t *iso)
 {
     char text[32];
     g_iso = iso;
-    wsprintfA(text, (const char *)ORIG_PTR(0x10118a48), I(uint8_t, ISO_POWER_LEFT));
+    str_printf(text, (const char *)ORIG_PTR(0x10118a48), I(uint8_t, ISO_POWER_LEFT));
     status_text(text, 0);
 }
 

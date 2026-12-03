@@ -10,6 +10,7 @@
 #include "crt.h"
 #include "imports.h"
 #include "platform.h"
+#include "strfmt.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define g_strcpy crt_strcpy
@@ -35,14 +36,13 @@
  * error. Not reached by a test. */
 void __cdecl file_missing(const char *name)
 {
-    char *sys = NULL, text[256];
-    FormatMessageA(0x1100, NULL, GetLastError(), 0x400, (LPSTR)&sys, 0, NULL);
+    char sys[256], text[256];
+    plat_last_error_text(sys, sizeof sys);
     crt_strcpy(text, (const char *)ORIG_PTR(0x10139e08));
     crt_strcat(text, name);
     crt_strcat(text, (const char *)ORIG_PTR(0x10139e18));
     crt_strcat(text, sys);
     message_box(0, text, (const char *)ORIG_PTR(0x10139e20), 0);
-    LocalFree(sys);
 }
 /* what the host sends about its files */
 #pragma pack(push, 1)
@@ -172,7 +172,7 @@ uint32_t __cdecl map_send_info(uint8_t *iso, uint32_t player, const char *name)
         return 0;
     }
     if (strcmp(m.header, (const char *)ORIG_PTR(0x10136e34)) && strcmp(m.header, (const char *)ORIG_PTR(0x10136e38))) {
-        wsprintfA((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10136e3c), m.header);
+        str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10136e3c), m.header);
         message_box(0, (const char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10136e58), 0);
         return 0;
     }

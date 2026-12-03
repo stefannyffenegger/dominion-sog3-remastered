@@ -23,6 +23,7 @@
 #include "waveplay.h"
 #include <mmsystem.h>
 #include "platform.h"
+#include "strfmt.h"
 
 WavePlay *g_wp;
 
@@ -30,13 +31,13 @@ WavePlay *g_wp;
 
 void *wp_alloc(size_t n)
 {
-    return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n ? n : 1);
+    return plat_heap_alloc(n ? n : 1, 1);
 }
 
 void wp_free(void *p)
 {
     if (p)
-        HeapFree(GetProcessHeap(), 0, p);
+        plat_heap_free(p);
 }
 
 void wp_debug(const char *fmt, ...)
@@ -44,9 +45,9 @@ void wp_debug(const char *fmt, ...)
     char buf[256];
     va_list ap;
     va_start(ap, fmt);
-    wvsprintfA(buf, fmt, ap);
+    str_vprintf(buf, fmt, ap);
     va_end(ap);
-    OutputDebugStringA(buf);
+    plat_debug_print(buf);
 }
 
 static uint32_t rd32(const uint8_t *p)
@@ -102,7 +103,7 @@ static int rdf_open(WavePlay *wp, const char *path)
     uint8_t hdr[0xcc];
     uint32_t n;
     if (!plat_file_read(f, hdr, sizeof hdr, &n) || n != sizeof hdr) {
-        OutputDebugStringA("error reading in rdf header\n");
+        plat_debug_print("error reading in rdf header\n");
         plat_file_close(f);
         return 0;
     }
@@ -111,12 +112,12 @@ static int rdf_open(WavePlay *wp, const char *path)
     uint8_t *index = wp_alloc((size_t)files * RDF_REC);
     plat_file_seek(f, (LONG)index_at, PLAT_SEEK_SET);
     if (!index || !plat_file_read(f, index, (DWORD)files * RDF_REC, &n) || n != (DWORD)files * RDF_REC) {
-        OutputDebugStringA("error reading in index records\n");
+        plat_debug_print("error reading in index records\n");
         wp_free(index);
         plat_file_close(f);
         return 0;
     }
-    OutputDebugStringA("rdf file opened...\n");
+    plat_debug_print("rdf file opened...\n");
     wp->rdf = f;
     wp->rdf_files = files;
     wp->rdf_index = index;
@@ -421,7 +422,7 @@ int __cdecl DSInitWavePlay(WavePlay *wp)
     wp->n_channels = n < 8 ? 8 : n > MAX_CHANNELS ? MAX_CHANNELS : n;
     memset(wp->ch, 0, sizeof wp->ch);
     if (!plat_audio_open((PlatWindow)RtGetWindow(wp->app), &wp->ds)) {
-        MessageBoxA(NULL,
+        plat_message_box(NULL,
                     "ERROR initializing DirectSound. Do you have another application that has "
                     "access to your sound hardware? Please close all other applications and verify "
                     "that your sound hardware is working properly.",
@@ -582,7 +583,7 @@ int __cdecl rdfLoadWave(WavePlay *wp, const char *name, int unused)
         return -1;
     g_wp = wp;
     int idx = wp->rdf_open ? rdf_find(wp, name) : -1;
-    uint32_t key = idx >= 0 ? (uint32_t)idx : calc_crc32((const uint8_t *)name, lstrlenA(name));
+    uint32_t key = idx >= 0 ? (uint32_t)idx : calc_crc32((const uint8_t *)name, str_len(name));
     int slot = find_wave(wp, key, 0);
     if (slot >= 0)
         return slot;
@@ -649,7 +650,7 @@ int __cdecl _LoadWaveFile(const char *name)
         return -1;
     }
     w->used = 1;
-    w->key = calc_crc32((const uint8_t *)name, lstrlenA(name));
+    w->key = calc_crc32((const uint8_t *)name, str_len(name));
     w->queue_pos = -1;
     return slot;
 }
@@ -747,7 +748,7 @@ static void wave_log(const char *name, int volume, int pan)
     }
     if (log == NULL)
         return;
-    uint32_t n = (uint32_t)wsprintfA(line, "%s %d %d\r\n", name, volume, pan), done;
+    uint32_t n = (uint32_t)str_printf(line, "%s %d %d\r\n", name, volume, pan), done;
     plat_file_write(log, line, n, &done);
 }
 
@@ -821,7 +822,7 @@ int __cdecl DSStopWave(WavePlay *wp, uint32_t key)
 static uint32_t name_key(WavePlay *wp, const char *name)
 {
     int idx = wp->rdf_open ? rdf_find(wp, name) : -1;
-    return idx >= 0 ? (uint32_t)idx : calc_crc32((const uint8_t *)name, lstrlenA(name));
+    return idx >= 0 ? (uint32_t)idx : calc_crc32((const uint8_t *)name, str_len(name));
 }
 
 int __cdecl rdfStopWave(WavePlay *wp, const char *name)

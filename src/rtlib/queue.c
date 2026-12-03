@@ -13,6 +13,7 @@
 #include "utils.h"
 #include "blit.h"
 #include "display.h"
+#include "strfmt.h"
 
 #define g_hsl G(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
@@ -947,7 +948,7 @@ uint32_t __stdcall cmd_movie(uint8_t *s)
     r[1] = S(int32_t, s, SP_Y) - hh + S(int32_t, bm, 0x18);
     r[3] = r[1] + S(int32_t, bm, 0xc);
     if (S(uint32_t, s, SP_SCROLLS))
-        OffsetRect((RECT *)r, H(int32_t, HSL_SCROLL_X), H(int32_t, HSL_SCROLL_Y));
+        rc_offset((RECT *)r, H(int32_t, HSL_SCROLL_X), H(int32_t, HSL_SCROLL_Y));
     S(uint32_t, s, SP_OVERLAPS) = rect_intersect(old, old, r);
     S(uint32_t, s, SP_UPDATED) = 0;
     S(uint32_t, s, SP_VISIBLE) = 1;
