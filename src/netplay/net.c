@@ -5,7 +5,6 @@
  * "DOMS" + version + session answers. */
 #include "net.h"
 #include <stdarg.h>
-#include <ws2tcpip.h>
 #include "platform.h"
 
 #define NET_VERSION 1
@@ -41,7 +40,7 @@ typedef struct Player {
 
 typedef struct Peer {
     int used;
-    SOCKET s;
+    PlatSocket s;
     int proc;    /* 0 until its hello arrived */
     uint32_t ip; /* network order */
     uint16_t port;
@@ -65,7 +64,7 @@ static struct {
     uint32_t sflags, smax, user[4];
     int my_proc, next_proc;
     uint32_t next_seq;
-    SOCKET listen_s, udp_s;
+    PlatSocket listen_s, udp_s;
     uint16_t listen_port;
     Peer peers[MAX_PEERS];
     Player players[NET_MAX_PLAYERS];
@@ -75,7 +74,7 @@ static struct {
     PlatThread thread;
     volatile LONG running;
     /* LAN search */
-    SOCKET enum_s;
+    PlatSocket enum_s;
     char target[128];
     NetSessionInfo cache[MAX_SESSIONS];
 } N;
@@ -224,11 +223,11 @@ static void getstr(Rd *r, char *out, uint32_t size)
 
 /* ---- sockets ---- */
 
-static int send_all(SOCKET s, const void *p, uint32_t n)
+static int send_all(PlatSocket s, const void *p, uint32_t n)
 {
     const char *c = p;
     while (n) {
-        int k = send(s, c, (int)n, 0);
+        int k = plat_tcp_send(s, c, n);
         if (k <= 0)
             return NET_ERR;
         c += k;
@@ -237,74 +236,23 @@ static int send_all(SOCKET s, const void *p, uint32_t n)
     return NET_OK;
 }
 
-static void set_blocking(SOCKET s, int on)
-{
-    u_long nb = on ? 0 : 1;
-    ioctlsocket(s, FIONBIO, &nb);
-}
-
-static void tune(SOCKET s)
-{
-    int one = 1, timeout = 10000;
-    setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one);
-    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, (const char *)&timeout, sizeof timeout);
-}
-
-static SOCKET connect_to(uint32_t ip, uint16_t port, DWORD timeout)
-{
-    SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    struct sockaddr_in a;
-    fd_set w, e;
-    struct timeval tv;
-    if (s == INVALID_SOCKET)
-        return s;
-    memset(&a, 0, sizeof a);
-    a.sin_family = AF_INET;
-    a.sin_addr.s_addr = ip;
-    a.sin_port = htons(port);
-    set_blocking(s, 0);
-    if (connect(s, (struct sockaddr *)&a, sizeof a) != 0 && WSAGetLastError() != WSAEWOULDBLOCK) {
-        closesocket(s);
-        return INVALID_SOCKET;
-    }
-    FD_ZERO(&w);
-    FD_ZERO(&e);
-    FD_SET(s, &w);
-    FD_SET(s, &e);
-    tv.tv_sec = (long)(timeout / 1000);
-    tv.tv_usec = (long)(timeout % 1000) * 1000;
-    if (select(0, NULL, &w, &e, &tv) != 1 || FD_ISSET(s, &e)) {
-        closesocket(s);
-        return INVALID_SOCKET;
-    }
-    set_blocking(s, 1);
-    tune(s);
-    return s;
-}
-
 /* Reads one whole frame with a timeout (used while joining, before the thread runs). */
-static int recv_frame(SOCKET s, uint8_t **out, uint32_t *len, DWORD timeout)
+static int recv_frame(PlatSocket s, uint8_t **out, uint32_t *len, DWORD timeout)
 {
     DWORD start = plat_tick_count();
     uint8_t hdr[4];
     uint32_t got = 0, need = 4;
     uint8_t *body = NULL;
     while (got < need) {
-        fd_set r;
-        struct timeval tv;
         DWORD left, el = plat_tick_count() - start;
-        int k;
+        int k, readable;
         if (el >= timeout)
             goto fail;
         left = timeout - el;
-        FD_ZERO(&r);
-        FD_SET(s, &r);
-        tv.tv_sec = (long)(left / 1000);
-        tv.tv_usec = (long)(left % 1000) * 1000;
-        if (select(0, &r, NULL, NULL, &tv) != 1)
+        if (plat_net_wait(&s, 1, left, &readable) != 1)
             goto fail;
         if (!body) {
-            k = recv(s, (char *)hdr + got, (int)(4 - got), 0);
+            k = plat_tcp_recv(s, hdr + got, 4 - got);
             if (k <= 0)
                 goto fail;
             got += (uint32_t)k;
@@ -316,7 +264,7 @@ static int recv_frame(SOCKET s, uint8_t **out, uint32_t *len, DWORD timeout)
                 got = 0;
             }
         } else {
-            k = recv(s, (char *)body + got, (int)(need - got), 0);
+            k = plat_tcp_recv(s, body + got, need - got);
             if (k <= 0)
                 goto fail;
             got += (uint32_t)k;
@@ -332,14 +280,7 @@ fail:
 
 static uint32_t parse_ip(const char *s)
 {
-    struct hostent *h;
-    uint32_t ip = inet_addr(s);
-    if (ip != INADDR_NONE)
-        return ip;
-    h = gethostbyname(s);
-    if (h && h->h_addrtype == AF_INET && h->h_addr_list[0])
-        return *(uint32_t *)h->h_addr_list[0];
-    return 0;
+    return plat_net_resolve(s);
 }
 
 static uint16_t ini_port(void)
@@ -353,35 +294,16 @@ uint32_t net_local_ip(void)
     /* original: the first address of the host name; if there is none, the address a
      * UDP socket would use to reach Ion Storm's old server (no packet is sent). We
      * skip loopback addresses, which some systems list for their own name. */
-    char host[256];
-    uint32_t ip = 0;
-    if (gethostname(host, sizeof host) == 0) {
-        struct hostent *h = gethostbyname(host);
-        if (h && h->h_addrtype == AF_INET) {
-            for (int i = 0; h->h_addr_list[i]; i++) {
-                uint32_t a = *(uint32_t *)h->h_addr_list[i];
-                if ((a & 0xff) != 127) {
-                    ip = a;
-                    break;
-                }
-            }
+    uint32_t ips[16], ip = 0;
+    int n = plat_net_host_ips(ips, 16);
+    for (int i = 0; i < n; i++) {
+        if ((ips[i] & 0xff) != 127) {
+            ip = ips[i];
+            break;
         }
     }
-    if (!ip) {
-        SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-        if (s != INVALID_SOCKET) {
-            struct sockaddr_in a;
-            int len = sizeof a;
-            memset(&a, 0, sizeof a);
-            a.sin_family = AF_INET;
-            a.sin_port = htons(7);
-            a.sin_addr.s_addr = inet_addr("204.96.11.27");
-            if (connect(s, (struct sockaddr *)&a, sizeof a) == 0 &&
-                getsockname(s, (struct sockaddr *)&a, &len) == 0)
-                ip = a.sin_addr.s_addr;
-            closesocket(s);
-        }
-    }
+    if (!ip)
+        ip = plat_net_route_ip(plat_net_resolve("204.96.11.27"), 7);
     return ip;
 }
 
@@ -550,8 +472,7 @@ static void remove_peer(Peer *p, int notify)
     if (!p->used)
         return;
     np_debug("NETPLAY: game %d left\n", p->proc);
-    if (p->s != INVALID_SOCKET)
-        closesocket(p->s);
+    plat_socket_close(p->s);
     if (p->proc) {
         for (int i = 0; i < NET_MAX_PLAYERS; i++) {
             Player *pl = &N.players[i];
@@ -564,10 +485,9 @@ static void remove_peer(Peer *p, int notify)
     }
     np_free(p->rbuf);
     memset(p, 0, sizeof *p);
-    p->s = INVALID_SOCKET;
 }
 
-static Peer *new_peer(SOCKET s, uint32_t ip)
+static Peer *new_peer(PlatSocket s, uint32_t ip)
 {
     for (int i = 0; i < MAX_PEERS; i++) {
         if (!N.peers[i].used) {
@@ -579,7 +499,7 @@ static Peer *new_peer(SOCKET s, uint32_t ip)
             return p;
         }
     }
-    closesocket(s);
+    plat_socket_close(s);
     return NULL;
 }
 
@@ -748,7 +668,7 @@ static void handle_frame(Peer *p, const uint8_t *d, uint32_t n)
 static void read_peer(Peer *p)
 {
     char tmp[8192];
-    int k = recv(p->s, tmp, sizeof tmp, 0);
+    int k = plat_tcp_recv(p->s, tmp, sizeof tmp);
     if (k <= 0) {
         remove_peer(p, 1);
         return;
@@ -790,9 +710,9 @@ static void read_peer(Peer *p)
 static void answer_query(void)
 {
     char q[64];
-    struct sockaddr_in from;
-    int fl = sizeof from;
-    int k = recvfrom(N.udp_s, q, sizeof q, 0, (struct sockaddr *)&from, &fl);
+    uint32_t from_ip;
+    uint16_t from_port;
+    int k = plat_udp_recv(N.udp_s, q, sizeof q, &from_ip, &from_port);
     Buf *b;
     uint32_t version;
     if (k < 8 || memcmp(q, "DOMQ", 4))
@@ -821,7 +741,7 @@ static void answer_query(void)
             }
         }
     }
-    sendto(N.udp_s, (const char *)b->d, (int)b->n, 0, (struct sockaddr *)&from, fl);
+    plat_udp_send(N.udp_s, from_ip, from_port, b->d, b->n);
     np_free(b);
 }
 
@@ -829,40 +749,40 @@ static uint32_t PLAT_CALL net_thread(void *unused)
 {
     (void)unused;
     while (N.running) {
-        fd_set r;
-        struct timeval tv = {0, 50000};
-        FD_ZERO(&r);
+        PlatSocket socks[MAX_PEERS + 2];
+        Peer *who[MAX_PEERS + 2];
+        int readable[MAX_PEERS + 2], n = 0;
         plat_mutex_lock(&N.lock);
-        if (N.listen_s != INVALID_SOCKET)
-            FD_SET(N.listen_s, &r);
-        if (N.udp_s != INVALID_SOCKET)
-            FD_SET(N.udp_s, &r);
+        if (N.listen_s)
+            who[n] = NULL, socks[n++] = N.listen_s;
+        if (N.udp_s)
+            who[n] = NULL, socks[n++] = N.udp_s;
         for (int i = 0; i < MAX_PEERS; i++)
             if (N.peers[i].used)
-                FD_SET(N.peers[i].s, &r);
+                who[n] = &N.peers[i], socks[n++] = N.peers[i].s;
         plat_mutex_unlock(&N.lock);
-        if (r.fd_count == 0) {
+        if (n == 0) {
             plat_sleep(50);
             continue;
         }
-        if (select(0, &r, NULL, NULL, &tv) <= 0)
+        if (plat_net_wait(socks, n, 50, readable) <= 0)
             continue;
         plat_mutex_lock(&N.lock);
         if (N.running) {
-            if (N.listen_s != INVALID_SOCKET && FD_ISSET(N.listen_s, &r)) {
-                struct sockaddr_in a;
-                int al = sizeof a;
-                SOCKET s = accept(N.listen_s, (struct sockaddr *)&a, &al);
-                if (s != INVALID_SOCKET) {
-                    tune(s);
-                    new_peer(s, a.sin_addr.s_addr);
+            for (int i = 0; i < n; i++) {
+                if (!readable[i])
+                    continue;
+                if (!who[i] && socks[i] == N.listen_s) {
+                    uint32_t ip;
+                    PlatSocket s = plat_tcp_accept(N.listen_s, &ip);
+                    if (s)
+                        new_peer(s, ip);
+                } else if (!who[i] && socks[i] == N.udp_s) {
+                    answer_query();
+                } else if (who[i] && who[i]->used && who[i]->s == socks[i]) {
+                    read_peer(who[i]);
                 }
             }
-            if (N.udp_s != INVALID_SOCKET && FD_ISSET(N.udp_s, &r))
-                answer_query();
-            for (int i = 0; i < MAX_PEERS; i++)
-                if (N.peers[i].used && FD_ISSET(N.peers[i].s, &r))
-                    read_peer(&N.peers[i]);
         }
         plat_mutex_unlock(&N.lock);
     }
@@ -873,15 +793,12 @@ static uint32_t PLAT_CALL net_thread(void *unused)
 
 int net_init(void)
 {
-    WSADATA w;
     if (N.ready)
         return NET_OK;
-    if (WSAStartup(MAKEWORD(2, 2), &w) != 0)
+    if (!plat_net_init())
         return NET_ERR;
     plat_mutex_init(&N.lock);
-    N.listen_s = N.udp_s = N.enum_s = INVALID_SOCKET;
-    for (int i = 0; i < MAX_PEERS; i++)
-        N.peers[i].s = INVALID_SOCKET;
+    N.listen_s = N.udp_s = N.enum_s = NULL;
     N.ready = 1;
     return NET_OK;
 }
@@ -891,11 +808,10 @@ void net_shutdown(void)
     if (!N.ready)
         return;
     net_close();
-    if (N.enum_s != INVALID_SOCKET)
-        closesocket(N.enum_s);
-    N.enum_s = INVALID_SOCKET;
+    plat_socket_close(N.enum_s);
+    N.enum_s = NULL;
     plat_mutex_destroy(&N.lock);
-    WSACleanup();
+    plat_net_shutdown();
     N.ready = 0;
 }
 
@@ -913,14 +829,14 @@ static void read_answers(void)
 {
     for (;;) {
         uint8_t d[2048];
-        struct sockaddr_in from;
-        int fl = sizeof from, k;
-        u_long avail = 0;
+        uint32_t from_ip;
+        uint16_t from_port;
+        int k;
         Rd r;
         NetSessionInfo s, *slot = NULL;
-        if (ioctlsocket(N.enum_s, FIONREAD, &avail) != 0 || avail == 0)
+        if (plat_net_pending(N.enum_s) == 0)
             return;
-        k = recvfrom(N.enum_s, (char *)d, sizeof d, 0, (struct sockaddr *)&from, &fl);
+        k = plat_udp_recv(N.enum_s, d, sizeof d, &from_ip, &from_port);
         if (k < 8 || memcmp(d, "DOMS", 4))
             continue;
         r.p = d + 4;
@@ -948,7 +864,7 @@ static void read_answers(void)
         }
         if (r.bad)
             continue;
-        s.ip = from.sin_addr.s_addr;
+        s.ip = from_ip;
         s.seen = plat_tick_count();
         for (int i = 0; i < MAX_SESSIONS && !slot; i++)
             if (N.cache[i].seen && !memcmp(N.cache[i].guid, s.guid, 16))
@@ -964,19 +880,14 @@ static void read_answers(void)
 int net_enum_sessions(NetSessionInfo *out, int max)
 {
     char q[8];
-    struct sockaddr_in a;
     int n = 0;
     uint16_t port = ini_port();
     if (!N.ready)
         return 0;
     plat_mutex_lock(&N.lock);
-    if (N.enum_s == INVALID_SOCKET) {
-        int one = 1;
-        N.enum_s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-        if (N.enum_s != INVALID_SOCKET)
-            setsockopt(N.enum_s, SOL_SOCKET, SO_BROADCAST, (const char *)&one, sizeof one);
-    }
-    if (N.enum_s == INVALID_SOCKET) {
+    if (!N.enum_s)
+        N.enum_s = plat_udp_open(0, 1);
+    if (!N.enum_s) {
         plat_mutex_unlock(&N.lock);
         return 0;
     }
@@ -985,8 +896,6 @@ int net_enum_sessions(NetSessionInfo *out, int max)
         uint32_t v = NET_VERSION;
         memcpy(q + 4, &v, 4);
     }
-    memset(&a, 0, sizeof a);
-    a.sin_family = AF_INET;
     if (N.target[0]) {
         /* "host" or "host:port", like DirectPlay's address box */
         char host[128];
@@ -1005,16 +914,12 @@ int net_enum_sessions(NetSessionInfo *out, int max)
             if (v && v < 65536)
                 p = (uint16_t)v;
         }
-        a.sin_addr.s_addr = parse_ip(host);
-        a.sin_port = htons(p);
-        if (a.sin_addr.s_addr)
-            sendto(N.enum_s, q, 8, 0, (struct sockaddr *)&a, sizeof a);
+        uint32_t ip = parse_ip(host);
+        if (ip)
+            plat_udp_send(N.enum_s, ip, p, q, 8);
     } else {
-        a.sin_port = htons(port);
-        a.sin_addr.s_addr = INADDR_BROADCAST;
-        sendto(N.enum_s, q, 8, 0, (struct sockaddr *)&a, sizeof a);
-        a.sin_addr.s_addr = htonl(INADDR_LOOPBACK); /* a host on this machine */
-        sendto(N.enum_s, q, 8, 0, (struct sockaddr *)&a, sizeof a);
+        plat_udp_send(N.enum_s, 0xffffffffu, port, q, 8); /* broadcast */
+        plat_udp_send(N.enum_s, 0x0100007fu, port, q, 8); /* 127.0.0.1: a host on this machine */
     }
     plat_mutex_unlock(&N.lock);
     plat_sleep(150); /* give hosts on the LAN time to answer */
@@ -1045,49 +950,23 @@ static int start_thread(void)
     return N.thread ? NET_OK : NET_ERR;
 }
 
-static SOCKET listen_on(uint16_t port, uint16_t *actual)
-{
-    SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    struct sockaddr_in a;
-    int len = sizeof a;
-    if (s == INVALID_SOCKET)
-        return s;
-    memset(&a, 0, sizeof a);
-    a.sin_family = AF_INET;
-    a.sin_port = htons(port);
-    if (bind(s, (struct sockaddr *)&a, sizeof a) != 0 || listen(s, 8) != 0 ||
-        getsockname(s, (struct sockaddr *)&a, &len) != 0) {
-        closesocket(s);
-        return INVALID_SOCKET;
-    }
-    *actual = ntohs(a.sin_port);
-    return s;
-}
-
 int net_create_session(const char *name, const char *password, uint32_t flags,
                        uint32_t max_players, const uint32_t user[4])
 {
-    struct sockaddr_in a;
     uint16_t port = ini_port();
     if (!N.ready)
         return NET_ERR;
     net_close();
     plat_mutex_lock(&N.lock);
-    N.listen_s = listen_on(port, &N.listen_port);
-    if (N.listen_s == INVALID_SOCKET) {
+    N.listen_s = plat_tcp_listen(port, &N.listen_port);
+    if (!N.listen_s) {
         np_debug("NETPLAY: cannot listen on TCP port %d\n", port);
         plat_mutex_unlock(&N.lock);
         return NET_ERR;
     }
-    N.udp_s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-    memset(&a, 0, sizeof a);
-    a.sin_family = AF_INET;
-    a.sin_port = htons(port);
-    if (N.udp_s != INVALID_SOCKET && bind(N.udp_s, (struct sockaddr *)&a, sizeof a) != 0) {
+    N.udp_s = plat_udp_open(port, 0);
+    if (!N.udp_s)
         np_debug("NETPLAY: UDP port %d busy, the game can only be joined by address\n", port);
-        closesocket(N.udp_s);
-        N.udp_s = INVALID_SOCKET;
-    }
     make_guid(N.guid);
     copy_name(N.sname, sizeof N.sname, name);
     copy_name(N.password, sizeof N.password, password);
@@ -1107,11 +986,11 @@ int net_create_session(const char *name, const char *password, uint32_t flags,
 static int join_peer(uint32_t proc, uint32_t ip, uint16_t port)
 {
     Buf *b = np_alloc(sizeof *b);
-    SOCKET s = connect_to(ip, port, 3000);
+    PlatSocket s = plat_tcp_connect(ip, port, 3000);
     uint8_t *d = NULL;
     uint32_t n;
     Peer *p;
-    if (!b || s == INVALID_SOCKET) {
+    if (!b || s == NULL) {
         np_free(b);
         return NET_ERR;
     }
@@ -1125,7 +1004,7 @@ static int join_peer(uint32_t proc, uint32_t ip, uint16_t port)
     if (send_all(s, b->d, b->n) || recv_frame(s, &d, &n, CONNECT_TIMEOUT) || d[0] != F_PEER_PLAYERS) {
         np_free(b);
         np_free(d);
-        closesocket(s);
+        plat_socket_close(s);
         return NET_ERR;
     }
     np_free(b);
@@ -1144,7 +1023,7 @@ static int join_peer(uint32_t proc, uint32_t ip, uint16_t port)
 int net_join_session(const NetSessionInfo *s, const char *password)
 {
     Buf *b;
-    SOCKET hs;
+    PlatSocket hs;
     uint8_t *d = NULL;
     uint32_t n, np, nplayers;
     Rd r;
@@ -1158,13 +1037,13 @@ int net_join_session(const NetSessionInfo *s, const char *password)
     net_close();
     {
         UINT pp = plat_ini_int("Dominion", "NetPeerPort", 0, "Dominion.ini");
-        N.listen_s = listen_on((uint16_t)pp, &N.listen_port);
+        N.listen_s = plat_tcp_listen((uint16_t)pp, &N.listen_port);
     }
-    if (N.listen_s == INVALID_SOCKET)
+    if (N.listen_s == NULL)
         return NET_ERR;
-    hs = connect_to(s->ip, s->port, CONNECT_TIMEOUT);
+    hs = plat_tcp_connect(s->ip, s->port, CONNECT_TIMEOUT);
     b = np_alloc(sizeof *b);
-    if (hs == INVALID_SOCKET || !b)
+    if (hs == NULL || !b)
         goto fail;
     frame_start(b, F_JOIN_HELLO);
     put32(b, MAGIC);
@@ -1208,7 +1087,7 @@ int net_join_session(const NetSessionInfo *s, const char *password)
         goto fail;
     }
     host = new_peer(hs, s->ip);
-    hs = INVALID_SOCKET;
+    hs = NULL;
     if (host) {
         host->proc = 1;
         host->port = s->port;
@@ -1228,8 +1107,8 @@ int net_join_session(const NetSessionInfo *s, const char *password)
 fail:
     np_free(d);
     np_free(b);
-    if (hs != INVALID_SOCKET)
-        closesocket(hs);
+    if (hs != NULL)
+        plat_socket_close(hs);
     net_close();
     return NET_ERR;
 }
@@ -1256,11 +1135,11 @@ void net_close(void)
     for (int i = 0; i < MAX_PEERS; i++)
         if (N.peers[i].used)
             remove_peer(&N.peers[i], 0);
-    if (N.listen_s != INVALID_SOCKET)
-        closesocket(N.listen_s);
-    if (N.udp_s != INVALID_SOCKET)
-        closesocket(N.udp_s);
-    N.listen_s = N.udp_s = INVALID_SOCKET;
+    if (N.listen_s != NULL)
+        plat_socket_close(N.listen_s);
+    if (N.udp_s != NULL)
+        plat_socket_close(N.udp_s);
+    N.listen_s = N.udp_s = NULL;
     memset(N.players, 0, sizeof N.players);
     flush_queue();
     N.local_id = 0;

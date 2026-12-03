@@ -110,6 +110,8 @@ Still to come in part 2: the windowed mode's drawing (and its drag box), the zoo
 
 Part 2: moved. All of Dominion's sound goes through the platform layer in DirectSound's terms, which `WAVEPLAY.R32` (the effects and the music from ripped CD tracks) and Smacker (the videos' sound) are written in: a device, the primary buffer (the master volume and pan), and sound buffers of PCM that play once or looping, are filled by locking a part (a ring that may wrap), report their play position, and have volume, pan and frequency. On Windows each call is the DirectSound call it replaces; the SDL implementation will mix the buffers itself. `DSGetObject`, which the menu script passes on to Smacker, returns the layer's device.
 
+**Subsystem 8, sockets (2026-12-03):** moved. Only our multiplayer module (`net.c`, the DirectPlay replacement) uses the network. The layer is shaped by what it does rather than by Winsock: TCP streams connected with a timeout or accepted, tuned for games (no delay, a 10 s send timeout); UDP with broadcast for the LAN search; waiting until some sockets can be read; looking up a name, this machine's addresses, and the address it would use towards another (no packet is sent). Addresses are in network byte order, ports in host byte order. The POSIX implementation will use BSD sockets.
+
 ### Stage 3: the SDL3 implementation and the native build
 A second implementation of the platform layer, on SDL3 and POSIX. Then:
 * a native 32-bit Linux build: one executable with every module linked in. It needs `SDL3-devel.i686` and `glibc-devel.i686`;

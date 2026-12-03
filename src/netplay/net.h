@@ -16,7 +16,6 @@
 
 #include <stdint.h>
 #include <string.h>
-#include <winsock2.h>
 #include <windows.h>
 #include "platform.h"
 

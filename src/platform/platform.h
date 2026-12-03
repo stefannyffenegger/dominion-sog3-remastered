@@ -554,4 +554,30 @@ int plat_sound_pan(PlatSound s, int32_t *pan);
 int plat_sound_set_frequency(PlatSound s, uint32_t hz);
 int plat_sound_frequency(PlatSound s, uint32_t *hz);
 
+/* ---- sockets (subsystem 8) ----
+ * IPv4 TCP and UDP for the multiplayer module, shaped by what it does: TCP streams that
+ * are connected with a timeout, or accepted, and tuned for games (no delay, a 10 s send
+ * timeout); UDP with broadcast; waiting until some sockets can be read. Addresses are in
+ * network byte order, ports in host byte order. On Windows each call is the Winsock code
+ * the module had; the POSIX implementation uses BSD sockets. */
+typedef struct PlatSocket *PlatSocket; /* NULL: none */
+int plat_net_init(void); /* 1 = ok */
+void plat_net_shutdown(void);
+void plat_socket_close(PlatSocket s);
+PlatSocket plat_tcp_connect(uint32_t ip, uint16_t port, uint32_t timeout_ms);
+PlatSocket plat_tcp_listen(uint16_t port, uint16_t *actual); /* port 0: any */
+PlatSocket plat_tcp_accept(PlatSocket l, uint32_t *ip);
+int plat_tcp_send(PlatSocket s, const void *p, uint32_t n); /* bytes sent, <= 0 on error */
+int plat_tcp_recv(PlatSocket s, void *p, uint32_t n);       /* bytes, 0 closed, < 0 error */
+PlatSocket plat_udp_open(uint16_t port, int broadcast);     /* bound to port unless 0 */
+int plat_udp_send(PlatSocket s, uint32_t ip, uint16_t port, const void *p, uint32_t n);
+int plat_udp_recv(PlatSocket s, void *p, uint32_t n, uint32_t *ip, uint16_t *port);
+uint32_t plat_net_pending(PlatSocket s); /* bytes waiting to be read */
+/* waits up to ms until one of the n sockets can be read; readable[i] tells which. The
+ * number of readable sockets, 0 on timeout, < 0 on error */
+int plat_net_wait(const PlatSocket *s, int n, uint32_t ms, int *readable);
+uint32_t plat_net_resolve(const char *host); /* "a.b.c.d" or a name; 0 if unknown */
+int plat_net_host_ips(uint32_t *out, int max); /* this machine's addresses by its name */
+uint32_t plat_net_route_ip(uint32_t ip, uint16_t port); /* our address towards ip (no packet is sent) */
+
 #endif

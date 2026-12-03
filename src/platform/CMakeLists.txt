@@ -1,8 +1,8 @@
 # The platform layer (platform.h); for now its Windows implementation, linked into every module.
-add_library(platform STATIC peimage.c win32/plat_thread.c win32/plat_file.c win32/plat_window.c win32/plat_display.c win32/plat_sound.c)
+add_library(platform STATIC peimage.c win32/plat_thread.c win32/plat_file.c win32/plat_window.c win32/plat_display.c win32/plat_sound.c win32/plat_net.c)
 target_compile_options(platform PRIVATE ${DOM_MODULE_FLAGS})
 target_include_directories(platform PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(platform PUBLIC kernel32 user32 gdi32 ddraw dsound winmm advapi32)
+target_link_libraries(platform PUBLIC kernel32 user32 gdi32 ddraw dsound winmm advapi32 ws2_32)
 
 # tests/platform/imagecheck.c: our image mapper against Windows' loader (not installed)
 add_executable(imagecheck ${PROJECT_SOURCE_DIR}/tests/platform/imagecheck.c ${PROJECT_SOURCE_DIR}/src/common/minicrt.c)
