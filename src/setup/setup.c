@@ -11,12 +11,14 @@
  *   3. writes the game's Dominion.ini (its own defaults, the folders set) into the settings
  *      folder the program presents as the Windows folder, unless there is one;
  *   4. copies our program from the folder next to dominion-setup (program/) in;
- *   5. rips the music from the discs if there is a drive and the player wants it;
+ *   5. rips the music from the discs if there is a drive and the player wants it, or opens the
+ *      folder it goes into, for music ripped before;
  *   6. on Linux, adds a desktop entry with the game's icon.
  *
  * Folders: Linux ~/.local/share/dominion-sog3/{game,windows}; Windows
  * %LOCALAPPDATA%\dominion-sog3\{game,windows}.
- * usage: dominion-setup [--disc1 PATH] [--disc2 PATH] [--dest DIR] [--no-music] [--yes] */
+ * usage: dominion-setup [--disc1 PATH] [--disc2 PATH] [--dest DIR] [--no-music] [--yes]
+ *        dominion-setup --music   (the music only, for an installed game) */
 #include "cab.h"
 #include "cdaudio.h"
 #include "disc.h"
@@ -103,10 +105,12 @@ static int choose(int folder, const char *start, char *out, size_t n)
 
 /* ---- the discs ---- */
 
-/* disc 1 has the cabinet; disc 2 the videos without it */
+/* disc 1 has the cabinet; disc 2 the Mercenaries' videos (and its label) */
 static int is_disc(Disc *d, int number)
 {
-    return number == 1 ? disc_has(d, "SETUP/DATA1.CAB") : disc_has(d, "CINE/H_OPEN.SMK") || disc_has(d, "CINE");
+    if (number == 1)
+        return disc_has(d, "SETUP/DATA1.CAB");
+    return !disc_has(d, "SETUP/DATA1.CAB") && (disc_has(d, "CINE/M_END.SMK") || !SDL_strcasecmp(disc_label(d), "DOMINION2"));
 }
 
 /* a drive holding the disc, mounted: its folder */
@@ -393,36 +397,77 @@ static int rip_disc(const char *drive_name, int *done)
     return ok ? 1 : -1;
 }
 
+/* the music folders, with a note on what goes in them, opened in the file manager: for music
+ * ripped before (or with another program) */
+static void open_music_folder(void)
+{
+    static const char note[] =
+        "Dominion's music: the CD audio tracks of the two game discs, as WAV files\r\n"
+        "(44.1 kHz, 16-bit stereo, as ripped from the discs).\r\n\r\n"
+        "Disc 1's tracks go into DOMINION1, disc 2's into DOMINION2, named after their\r\n"
+        "track numbers: track02.wav, track03.wav ... (track01 is the data track; names\r\n"
+        "like track02.cdda.wav, as cd-paranoia writes them, work as well).\r\n\r\n"
+        "The game finds them the next time it starts.\r\n";
+    char dir[1200], sub[1300];
+    join(dir, sizeof dir, g_game, "music");
+    SDL_CreateDirectory(dir);
+    join(sub, sizeof sub, dir, "DOMINION1");
+    SDL_CreateDirectory(sub);
+    join(sub, sizeof sub, dir, "DOMINION2");
+    SDL_CreateDirectory(sub);
+    join(sub, sizeof sub, dir, "README.txt");
+    SDL_SaveFile(sub, note, sizeof note - 1);
+    say("the music folder: %s", dir);
+    if (g_yes)
+        return;
+    char url[1400];
+#ifdef _WIN32
+    SDL_snprintf(url, sizeof url, "file:///%s", dir);
+#else
+    SDL_snprintf(url, sizeof url, "file://%s", dir);
+#endif
+    for (char *c = url; *c; c++)
+        if (*c == '\\')
+            *c = '/';
+    if (!SDL_OpenURL(url)) {
+        char text[1500];
+        SDL_snprintf(text, sizeof text, "Put the music files into:\n%s\n\n(see README.txt there)", dir);
+        tell(SDL_MESSAGEBOX_INFORMATION, text);
+    }
+}
+
 static void music(void)
 {
     char drives[8][64];
     int n = cd_drives(drives, 8), done[2] = {0, 0};
-    if (!n) {
-        say("no CD drive: the game plays without its music (rip it later with dominion-setup --music)");
+    static const char *const with_drive[] = {"Rip from the discs", "I have the files...", "Not now"};
+    static const char *const no_drive[] = {"I have the files...", "Not now"};
+    const char *text = n ? "The game's music is on the discs as CD audio, which disc images usually don't have.\n\n"
+                           "Rip it from the discs now (both discs, a few minutes each)? Or, if you ripped it "
+                           "before, open the folder it goes into."
+                         : "The game's music is on the discs as CD audio, which disc images usually don't have, "
+                           "and there is no CD drive to rip it from.\n\nIf you ripped it before, open the folder it "
+                           "goes into? (dominion-setup --music does this later too.)";
+    int b = ask(SDL_MESSAGEBOX_INFORMATION, text, n ? 3 : 2, n ? with_drive : no_drive);
+    if (g_yes) /* (no questions: no ripping either) */
+        return;
+    if (b < 0 || b == (n ? 2 : 1))
+        return;
+    if (b == (n ? 1 : 0)) {
+        open_music_folder();
         return;
     }
-    static const char *const yes_no[] = {"Rip the music", "Not now"};
-    if (ask(SDL_MESSAGEBOX_INFORMATION,
-            "The game's music is on the discs as CD audio, which disc images usually don't have.\n\n"
-            "Rip it from the discs now? (Both discs, a few minutes each.)",
-            2, yes_no) != 0)
-        return;
     while (!done[0] || !done[1]) {
-        int got = 0;
-        for (int i = 0; i < n; i++) {
-            int r = rip_disc(drives[i], done);
-            if (r < 0)
+        for (int i = 0; i < n; i++)
+            if (rip_disc(drives[i], done) < 0)
                 tell(SDL_MESSAGEBOX_WARNING, "Reading the disc failed. Clean it and try again.");
-            got |= r != 0;
-        }
         if (done[0] && done[1])
             break;
-        char text[256];
+        char put[256];
         static const char *const next[] = {"OK, it's in", "Skip"};
-        SDL_snprintf(text, sizeof text, "Put disc %d into the drive.", done[0] ? 2 : 1);
-        if (g_yes || ask(SDL_MESSAGEBOX_INFORMATION, text, 2, next) != 0)
+        SDL_snprintf(put, sizeof put, "Put disc %d into the drive.", done[0] ? 2 : 1);
+        if (ask(SDL_MESSAGEBOX_INFORMATION, put, 2, next) != 0)
             break;
-        (void)got;
         SDL_Delay(3000); /* (the drive takes a moment to read a new disc) */
     }
 }

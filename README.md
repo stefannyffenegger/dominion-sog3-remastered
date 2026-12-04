@@ -6,61 +6,59 @@ A source port of *Dominion: Storm Over Gift 3* (Ion Storm, 1998), a real-time st
 
 ## Status
 
-Work in progress; the game is not yet playable without the original program files.
+Playable natively on Linux and Windows, without Wine and without any of the original's code: the original files are read only as data (graphics, maps, missions, sounds, videos, texts, and the original engine and game logic's tables). It plays exactly like the original: scripted test games compute the same battle, tick by tick, as the original program, and the Linux and Windows builds play multiplayer together and with the original.
 
-The original game consists of `dominion.exe`, an engine (`Rtlib32.dll`, the "7th Level Runtime Player") and plugin modules. They are replaced one by one with our own code, each tested against the original:
+The original game consisted of `dominion.exe`, an engine (`Rtlib32.dll`, the "7th Level Runtime Player") and plugin modules. Each was rewritten, tested against the original:
 
-| Module | What it does | Status |
-|---|---|---|
-| `BmpFont.r32` | bitmap fonts | **ours** (pixel-identical) |
-| `Smacker.r32` | cutscene playback | **ours** (own Smacker decoder) |
-| `WAVEPLAY.R32` | sound effects and music | **ours** (plays the CD music from ripped files) |
-| `NETPLAY.R32` | multiplayer | **ours** (TCP/IP, no DirectPlay needed) |
-| `Rtlib32.dll` | the engine: scripts, sprites, display, input, sound | **ours**, completely |
-| `ISO.R32` | the game logic: units, AI, combat, interface | **ours**: none of the original's code runs; its data (the game's tables and texts) is read from the original file, as `ISO_orig.dll` |
-| `dominion.exe` | the launcher | **ours** |
+| Module | What it does |
+|---|---|
+| `dominion.exe` | the launcher |
+| `Rtlib32.dll` | the engine: scripts, sprites, display, input, sound |
+| `ISO.R32` | the game logic: units, AI, combat, interface |
+| `BmpFont.r32` | bitmap fonts (pixel-identical) |
+| `Smacker.r32` | cutscene playback (our own Smacker decoder) |
+| `WAVEPLAY.R32` | sound effects and music (the CD music from ripped files) |
+| `NETPLAY.R32` | multiplayer (TCP/IP, no DirectPlay needed) |
 
-No original code runs any more; the original files are read as data, and the game still runs under Wine (Linux) with our files dropped into an installed copy. Next steps: SDL3 under our code (native on Windows and Linux, no Wine), then 64-bit, and installers for both. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the status and the plans.
+Under them is a platform layer (`src/platform`): on Windows it calls Windows, on Linux SDL3 and POSIX. The Linux build is one program with every module linked in. Next: 64-bit, then optional extras (see [`docs/ROADMAP.md`](docs/ROADMAP.md)).
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
 
-## Requirements
+## Installing and playing
 
-* The original game: the English Windows release, version 1.1, as disc images (`DOMINION1.iso`, `DOMINION2.iso`) or discs.
-* Linux with Wine (tested with Wine 11 Staging), `7z` (p7zip), Python 3.
-* To build the modules: CMake 3.20+ and the MinGW-w64 32-bit cross compiler (`i686-w64-mingw32-gcc`; on Fedora `mingw32-gcc`).
-* Optional, for the music: `cd-paranoia` and the original discs (the music is CD audio, which disc images usually lack).
+You need the original game: the English Windows release, version 1.1, as its discs or disc images (`DOMINION1.iso`, `DOMINION2.iso`). Download a release, run `dominion-setup` and follow it; it unpacks the game from your discs and can rip the music (CD audio, which disc images usually lack) from the physical discs. See [`docs/INSTALL.md`](docs/INSTALL.md).
 
-## Install and run (Linux)
+## Building
+
+* **Linux** (the native build and the Linux installer): CMake 3.20+, GCC with 32-bit support and the 32-bit SDL3 (Fedora: `glibc-devel.i686 libatomic.i686 SDL3-devel.i686`).
+  ```sh
+  cmake -B build-linux -DCMAKE_TOOLCHAIN_FILE=cmake/linux32.cmake
+  cmake --build build-linux        # build-linux/src/launcher/dominion, build-linux/src/setup/dominion-setup
+  ```
+* **Windows** (cross-compiled): the MinGW-w64 32-bit compiler (Fedora: `mingw32-gcc`), and `mingw32-SDL3` for the installer.
+  ```sh
+  cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw32.cmake
+  cmake --build build              # dominion.exe and the modules, dominion-setup.exe
+  ```
+* `tools/package.sh VERSION` makes both release archives into `dist/`.
+
+### Under Wine, for the comparison tests
+
+The tests compare our build with the original under Wine (`docs/TESTING.md`). That needs Wine (tested with Wine 11 Staging), `7z` (p7zip) and Python 3:
 
 ```sh
-# 1. Install the original game into its own Wine prefix (default ~/.local/share/dominion-remastered,
-#    override with DOMINION_HOME). Applies the compatibility patches and writes Dominion.ini.
-tools/setup_wine.sh /path/to/folder/with/the/iso/files 640      # or 800, 1024, 1280
-
-# 2. Build our modules
-cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw32.cmake
-cmake --build build
-
-# 3. Install them over the game's own (the originals are kept as *.orig)
-tools/install_modules.sh
-
-# 4. Optional: rip the music from each original disc
-tools/rip_music.sh /dev/sr0
-
-# 5. Play
+tools/setup_wine.sh /path/to/folder/with/the/iso/files 640   # the original, into its own Wine prefix
+tools/install_modules.sh                                     # our Windows build over its modules (*.orig kept)
 tools/run_wine.sh
 ```
 
-`tools/install_modules.sh --restore` puts the original modules back. Step 1 alone (without our modules) gives the original game, patched to run under Wine; see [`docs/PHASE1A_WINE.md`](docs/PHASE1A_WINE.md) for what the patches fix.
-
-Windows is not supported yet: our modules are Windows DLLs and should work there too, but this is untested. The native build will come with our own executable.
+`tools/install_modules.sh --restore` puts the original modules back; see [`docs/PHASE1A_WINE.md`](docs/PHASE1A_WINE.md) for the patches the original needs under Wine. With `DOMINION_NATIVE=build-linux/src/launcher/dominion` the test scripts run the native build instead.
 
 ## For developers
 
 * `src/`: our modules, one folder each. The engine (`src/rtlib`) and the game logic (`src/iso`) were rewritten function by function, each part tested against the original. They now run none of the original's code; the original files are read as data only. For comparison runs, `ISO_shell.R32` (test-only) still runs the original game logic with our rewrites patched in (`DOMINION_ISO_ORIGINAL=name,...` keeps parts original).
 * `tests/`: comparison tests against the original (byte-exact codec and blitter tests, scripted game sessions with screenshots, and a tick-by-tick log of every unit's state). See [`docs/TESTING.md`](docs/TESTING.md).
-* `tools/`: setup, install, patch and analysis scripts.
+* `src/setup`: the installer. `tools/`: packaging, test setup, install, patch and analysis scripts.
 * `docs/ROADMAP.md`: the status, the next steps and the plans for later phases, with a list of all documents.
 * `docs/PHASE1B_MODULES.md`: how each module works, part by part.
 

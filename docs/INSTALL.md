@@ -1,0 +1,31 @@
+# Installing
+
+You need your own copy of the game: the English Windows release of *Dominion: Storm Over Gift 3*, version 1.1, as its two discs or as disc images (`DOMINION1.iso`, `DOMINION2.iso`). Nothing of the game is included in this project; the installer takes everything from your discs.
+
+## Linux
+
+1. Install the 32-bit SDL3 from your distribution (Fedora: `sudo dnf install SDL3.i686`).
+2. Unpack `dominion-sog3-VERSION-linux.tar.gz` and run `dominion-setup` in it.
+3. It asks for disc 1 and disc 2: an image file, or the disc itself (a disc in the drive is found by itself). The game goes to `~/.local/share/dominion-sog3/game`, its settings (`Dominion.ini`) to `~/.local/share/dominion-sog3/windows`.
+4. Start the game from the menu (Dominion: Storm Over Gift 3) or with `~/.local/share/dominion-sog3/game/dominion`.
+
+## Windows
+
+1. Unpack `dominion-sog3-VERSION-windows.zip` and run `dominion-setup.exe` in it.
+2. It asks for disc 1 and disc 2, as on Linux. The game goes to `%LOCALAPPDATA%\dominion-sog3\game`, its settings to `%LOCALAPPDATA%\dominion-sog3\windows`: no administrator rights are needed.
+3. Start `dominion.exe` in the game folder.
+
+## The music
+
+The game's music is CD audio on the discs, which disc images usually don't have. The installer offers to rip it from the physical discs (both, a few minutes each), and you can do that later with `dominion-setup --music`. If you ripped it before, choose "I have the files..." and put the WAV files into the folder it opens: disc 1's tracks into `music/DOMINION1`, disc 2's into `music/DOMINION2`, named `track02.wav`, `track03.wav` ... (`track02.cdda.wav`, as `cd-paranoia` writes them, works too). Without music the game plays silently between its sound effects, as the original did without its disc.
+
+## Playing
+
+* Full screen by default; **Alt+Enter** switches to a window and back.
+* Our own settings are a section of `Dominion.ini`: `[Remastered]` with `Fullscreen=1` (0: a window), `WindowScale=2` (the window's size, 640x480 times this), `Scale=fit` (or `integer`: whole pixels, with wider black borders).
+* The game's own settings (video mode, speed, sound) are in the same file's `[Dominion]` section and its options screen, as in the original.
+* Multiplayer: TCP/IP. The host is found on the local network; over the internet, type the host's address. The Linux and Windows builds play together, and with the original under Wine.
+
+## Without the installer
+
+`dominion-setup` takes options for scripts: `--disc1 PATH --disc2 PATH` (images, discs or folders), `--dest DIR` (the game folder), `--no-music`, `--yes` (no questions). To build everything yourself see the README's "Building" section and `tools/package.sh`.

@@ -1,5 +1,7 @@
 /* A game disc: an ISO 9660 image file, or a folder (the mounted disc, a drive, or a copy).
- * Files are found by their path, ignoring case; an image's names lose their ";1". */
+ * Files are found by their path, ignoring case; an image's names lose their ";1". An image's
+ * long names come from its Joliet extension when it has one (the plain ISO 9660 names are
+ * cut to 8.3: "D_MIS~16.SMK"). */
 #include "disc.h"
 #include <SDL3/SDL.h>
 #include <string.h>
@@ -10,6 +12,7 @@ struct Disc {
     char path[1024];
     SDL_IOStream *image; /* NULL: a folder */
     uint32_t root_lba, root_size;
+    int joliet; /* names in UCS-2, big-endian */
     char label[33];
 };
 
@@ -73,6 +76,16 @@ Disc *disc_open(const char *path)
         d->label[i] = 0;
     d->root_lba = le32(pvd + 156 + 2);
     d->root_size = le32(pvd + 156 + 10);
+    /* a Joliet descriptor (type 2, escape %/@, %/C or %/E): its tree has the long names */
+    uint8_t vd[SECTOR];
+    for (uint32_t s = 17; s < 32 && read_at(d, (uint64_t)s * SECTOR, vd, SECTOR) && vd[0] != 255; s++)
+        if (vd[0] == 2 && !memcmp(vd + 1, "CD001", 5) && vd[88] == '%' && vd[89] == '/' &&
+            (vd[90] == '@' || vd[90] == 'C' || vd[90] == 'E')) {
+            d->root_lba = le32(vd + 156 + 2);
+            d->root_size = le32(vd + 156 + 10);
+            d->joliet = 1;
+            break;
+        }
     return d;
 }
 
@@ -115,8 +128,19 @@ static int each_entry(Disc *d, uint32_t lba, uint32_t size, int (*fn)(void *ctx,
         uint8_t nlen = buf[at + 32];
         const char *name = (const char *)buf + at + 33;
         Entry e = {le32(buf + at + 2), le32(buf + at + 10), (buf[at + 25] & 2) != 0};
-        if (!(nlen == 1 && (name[0] == 0 || name[0] == 1))) /* (not . and ..) */
+        char wide[128];
+        if (!(nlen == 1 && (name[0] == 0 || name[0] == 1))) { /* (not . and ..) */
+            if (d->joliet) { /* UCS-2 big-endian: Latin-1 here ('?' for the rest) */
+                size_t k = 0;
+                for (size_t i = 0; i + 1 < nlen && k < sizeof wide - 1; i += 2) {
+                    unsigned c = (unsigned)(uint8_t)name[i] << 8 | (uint8_t)name[i + 1];
+                    wide[k++] = (char)(c < 256 ? c : '?');
+                }
+                name = wide;
+                nlen = (uint8_t)k;
+            }
             r = fn(ctx, name, nlen, e);
+        }
         at += len;
     }
     SDL_free(buf);

@@ -94,7 +94,7 @@ int cab_extract(const uint8_t *d, size_t size, const char *out, int (*skip)(cons
             got = expanded;
         }
         if (got != expanded) {
-            SDL_Log("cab: %s: %zu of %u bytes", r, got, (unsigned)expanded);
+            SDL_Log("cab: %s: %lu of %u bytes", r, (unsigned long)got, (unsigned)expanded);
             SDL_free(data);
             return 0;
         }
