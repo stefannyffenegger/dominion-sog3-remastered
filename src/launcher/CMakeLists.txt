@@ -1,4 +1,11 @@
-if(WIN32)
+if(WIN32 AND DOM_WINDOWS_SDL)
+    # Windows with SDL3: the native program's start on platform.dll
+    add_executable(dominion WIN32 main_native.c)
+    target_compile_options(dominion PRIVATE -Wall -Wextra -O2)
+    target_link_options(dominion PRIVATE -static-libgcc)
+    target_link_libraries(dominion PRIVATE platform rtlib32)
+    add_dependencies(dominion rtlib32_implib)
+elseif(WIN32)
     # Our dominion.exe: the launcher (main.c). No C library; its own entry point.
     add_executable(dominion WIN32 main.c)
     target_compile_options(dominion PRIVATE ${DOM_MODULE_FLAGS})

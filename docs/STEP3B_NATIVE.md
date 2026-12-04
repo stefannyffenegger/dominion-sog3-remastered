@@ -157,6 +157,8 @@ A second implementation of the platform layer, on SDL3 and POSIX. Then:
 
 **Across platforms:** `tests/game/mpstate.sh` takes `n` for the native build (`no`: native hosts, the original under Wine joins; `on`: the other way round). The chain match: no faults either way, host and joiner differ only in the usual window (1820-1834 and 1812-1826, 9 ticks), and agree at the end, as between two Windows games.
 
+**Windows with SDL3** (`-DDOM_WINDOWS_SDL=ON`, with `mingw32-SDL3`): the same SDL layer on Windows, with Windows' own system half (files, threads, sockets). Since the modules stay DLLs there, the layer is one `platform.dll` they all share (one window, one queue); the launcher is the native program's start. It runs (tested under Wine); the Windows-API layer stays the Windows release and the reference.
+
 **Status (2026-12-04):** parts 1 and 2: the layer is complete and the native program plays: the menus, the videos, the missions. **`statecheck` on the native build: equal to the original's runs up to ticks 970, 970, 989 and 847**, the same as our Windows build under Wine, as far as the original's runs agree with each other. On the way: with frames held to 60 Hz (or to SDL's vsync) a game tick took 50-70 ms of real time against Wine's 6 ms on the test display, and the engine's real-time timers made a hit land two ticks early (tick 123); the trace, a dump of the game logic's data and its random state showed everything else the same.
 
 ## Risks

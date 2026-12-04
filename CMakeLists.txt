@@ -73,6 +73,8 @@ endif()
 # A trace of the platform layer's calls and of the window messages (tools/plattrace.py), for
 # comparing the Windows and the native build: -DDOM_PLAT_TRACE=ON, then $DOMINION_PLAT_TRACE=<file>
 option(DOM_PLAT_TRACE "trace the platform layer (tools/plattrace.py)" OFF)
+# Windows with SDL3 instead of the Windows API for the window, display and sound (platform.dll)
+option(DOM_WINDOWS_SDL "Windows build on SDL3 (needs mingw32-SDL3)" OFF)
 if(DOM_PLAT_TRACE)
     set(DOM_TRACE_C ${CMAKE_BINARY_DIR}/plat_trace.c)
     set(DOM_TRACE_RSP ${CMAKE_BINARY_DIR}/plat_trace.rsp)

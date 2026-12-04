@@ -1,14 +1,19 @@
 /* The native program's start (step 3b stage 3, docs/STEP3B_NATIVE.md): what our
- * dominion.exe (main.c) does on Windows, on the platform layer. Every module is linked in;
- * the engine is "loaded" like a DLL (its DllMain runs), then started, and the message loop
- * runs with the game's service routine between messages. */
+ * dominion.exe (main.c) does on Windows, on the platform layer. On Linux every module is
+ * linked in and the engine is "loaded" like a DLL (its DllMain runs); on Windows with SDL3
+ * (DOM_WINDOWS_SDL) the modules are DLLs as ever. Then the engine starts, and the message
+ * loop runs with the game's service routine between messages. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <fcntl.h>
 #include <sys/file.h>
 #include <unistd.h>
+#endif
 #include "platform.h"
 #include "rtlib32.h"
 
@@ -16,11 +21,13 @@ uint32_t __cdecl RtStartup(void *module, uint32_t arg, const char *cmdline);
 uint32_t __cdecl RtFree(void *app);
 void __cdecl RtService(void *app);
 
+#ifndef _WIN32
 /* the modules linked in (tools/mkmodule.py), which plat_module_load finds by name */
 extern const PlatModuleInfo dom_module_rtlib, dom_module_iso, dom_module_netplay, dom_module_waveplay, dom_module_bmpfont,
     dom_module_smacker;
 const PlatModuleInfo *const plat_native_modules[] = {&dom_module_rtlib, &dom_module_iso, &dom_module_netplay,
                                                      &dom_module_waveplay, &dom_module_bmpfont, &dom_module_smacker, NULL};
+#endif
 
 static void *g_app;
 
@@ -48,6 +55,12 @@ static int run(void)
 
 int main(int argc, char **argv)
 {
+#ifdef _WIN32
+    /* the game folder is the current directory, as a shortcut starts it; one copy runs */
+    CreateMutexA(NULL, FALSE, "dominion-sog3");
+    if (GetLastError() == ERROR_ALREADY_EXISTS)
+        return 1;
+#else
     /* the game folder is the current directory, as a Windows shortcut starts it
      * ($DOMINION_GAME_DIR, or the program's own folder; plat_file.c finds it the same way) */
     char dir[4096];
@@ -80,6 +93,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "dominion: the game is running already\n");
         return 1;
     }
+
+#endif
 
     /* Windows' x87 precision, 53 bits (the original's C start-up set it as well); the game
      * logic's results depend on it. Threads of the layer set it too. */

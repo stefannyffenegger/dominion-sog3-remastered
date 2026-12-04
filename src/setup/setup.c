@@ -196,7 +196,9 @@ static int skip_file(const char *path)
     for (unsigned i = 0; i < sizeof dirs / sizeof *dirs; i++)
         if (!SDL_strncasecmp(path, dirs[i], strlen(dirs[i])))
             return 1;
-    return !SDL_strcasecmp(path, "mpdomin.mpi");
+    /* and the 1998 C runtime: nothing of ours uses it, and on Windows an old msvcrt.dll in
+     * the game folder could stand in the way of the system's */
+    return !SDL_strcasecmp(path, "mpdomin.mpi") || !SDL_strcasecmp(path, "msvcrt.dll");
 }
 
 typedef struct {
