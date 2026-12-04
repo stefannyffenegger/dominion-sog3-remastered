@@ -200,7 +200,7 @@ static int right_click_popup(void)
             break;
         }
     int foreign = category && u && P(uint8_t, u, 0x14) != I(uint32_t, ISO_LOCAL_PLAYER);
-    int quick = plat_time_ms() - I(uint32_t, RIGHT_DOWN_AT) < I(uint32_t, POPUP_DELAY);
+    int quick = iso_time_ms() - I(uint32_t, RIGHT_DOWN_AT) < I(uint32_t, POPUP_DELAY);
     int count = I(int32_t, ISO_SELECTED_N + player * 4);
     int op = I(int32_t, MOUSE_OP);
     if (!I(int, POPUP_ENABLED) || I(uint8_t, 0x17d) || foreign || (!category && (others || quick || count)) ||
@@ -303,7 +303,7 @@ intptr_t PLAT_CALL iso_window_proc(PlatWindow wnd, uint32_t msg, uintptr_t wp, i
     }
 modifiers:
     if (msg == PLAT_WM_RBUTTONDOWN)
-        I(uint32_t, RIGHT_DOWN_AT) = plat_time_ms();
+        I(uint32_t, RIGHT_DOWN_AT) = iso_time_ms();
     read_modifiers();
 dispatch:
     if (msg == PLAT_WM_KEYDOWN || msg == PLAT_WM_KEYUP) {

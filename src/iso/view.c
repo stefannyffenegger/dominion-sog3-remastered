@@ -370,7 +370,7 @@ int __cdecl view_scroll(int forced, int dx, int dy)
             SpriteShow(HSL, s, P(uint32_t, s, 0x74), 1);
         }
         if (I(int, 0xd7a7))
-            I(uint32_t, 0xd7ff) = plat_time_ms();
+            I(uint32_t, 0xd7ff) = iso_time_ms();
     }
     return 1;
 }

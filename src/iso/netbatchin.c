@@ -49,7 +49,7 @@ uint32_t __cdecl net_receive_kills(uint8_t *iso, int32_t from, const uint8_t *m)
         for (int8_t k = 0; k < 10; k++) {
             if (id != GONE_ID(k))
                 continue;
-            DWORD now = plat_time_ms();
+            DWORD now = iso_time_ms();
             uint32_t age = now < GONE_AT(k) ? now - GONE_AT(k) - 1 : now - GONE_AT(k);
             GONE_ID(k) = 0;
             GONE_AT(k) = 0;

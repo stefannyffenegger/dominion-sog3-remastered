@@ -139,7 +139,7 @@ void __cdecl ring_tick(uint32_t id)
         return;
     if (P(uint32_t, u, U_FLAGS) >> 0x15 & 1) {
         uint8_t *slot = SLOT(u);
-        if (plat_time_ms() < P(uint32_t, slot, RING_UNTIL)) {
+        if (iso_time_ms() < P(uint32_t, slot, RING_UNTIL)) {
             ring_draw((int16_t)id, P(int16_t, slot, RING_ANGLE), P(int16_t, slot, RING_RADIUS));
             P(int16_t, slot, RING_ANGLE) = (int16_t)(P(int16_t, slot, RING_ANGLE) + P(int16_t, slot, RING_SPEED));
             if (P(int16_t, slot, RING_ANGLE) > 0xe0f)
@@ -152,7 +152,7 @@ void __cdecl ring_tick(uint32_t id)
                 if (P(int16_t, slot, RING_FULL) <= P(int16_t, slot, RING_RADIUS)) {
                     P(int16_t, slot, RING_RADIUS) = P(int16_t, slot, RING_FULL);
                     if (P(int32_t, slot, RING_UNTIL) != -1)
-                        P(uint32_t, slot, RING_UNTIL) = plat_time_ms() + 5000;
+                        P(uint32_t, slot, RING_UNTIL) = iso_time_ms() + 5000;
                 }
             }
         } else {

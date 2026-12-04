@@ -226,7 +226,7 @@ int __stdcall IsoInitDisplayProcess(uint8_t *iso)
 {
     g_iso = iso;
     I(uint32_t, ISO_FRAME_DELAY) = 0x28;
-    I(uint32_t, 0xd883) = plat_time_ms();
+    I(uint32_t, 0xd883) = iso_time_ms();
     I(uint32_t, 0xd853) = I(uint32_t, 0xd883);
     G(int32_t, 0x1017baf8) = 1;
     return 1;

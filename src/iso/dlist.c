@@ -229,7 +229,7 @@ int32_t __stdcall IsoInitAIProcessC(uint8_t *iso)
 {
     g_iso = iso;
     I(int32_t, 0xd837) = 0x1e;
-    I(uint32_t, 0xd83b) = plat_time_ms();
+    I(uint32_t, 0xd83b) = iso_time_ms();
     return 1;
 }
 

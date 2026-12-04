@@ -65,7 +65,7 @@ int __cdecl net_sale_pending(uint32_t id)
     uint8_t *u = iso_unit(id & 0xffff);
     if (!(P(uint32_t, u, 0x3e) & SELLING))
         return 0;
-    DWORD now = plat_time_ms();
+    DWORD now = iso_time_ms();
     uint32_t since = P(uint32_t, u, 0x179);
     uint32_t waited = now < since ? now - since - 1 : now - since;
     if (waited < 3000)
@@ -94,7 +94,7 @@ uint32_t __stdcall IsoSendSellUnitRequest(uint8_t *iso, uint32_t id)
     }
     if (!I(int32_t, 0x148)) {
         P(uint32_t, u, 0x3e) |= SELLING;
-        P(uint32_t, u, 0x179) = plat_time_ms();
+        P(uint32_t, u, 0x179) = iso_time_ms();
         return dp_send(I(uint32_t, 0x1816), 0, 1, MSG_SELL_REQUEST, &m, sizeof m);
     }
     return receive_sell_request(iso, I(int32_t, 0x1b65), &m);

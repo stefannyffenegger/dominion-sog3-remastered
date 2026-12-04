@@ -59,7 +59,7 @@ uint16_t __cdecl unit_find_threat(uint16_t id, uint32_t player, int32_t range, i
         x = P(int16_t, u, 0x52);
         y = P(int16_t, u, 0x54);
     }
-    uint32_t since = plat_time_ms();
+    uint32_t since = iso_time_ms();
     iso_debug_print();
     for (int32_t k = 0; k < I(int32_t, 0x1b43); k++) {
         uint8_t *t = UNITS[I(int32_t *, 0xd67a)[k]];

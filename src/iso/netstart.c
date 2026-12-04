@@ -128,7 +128,7 @@ uint32_t __cdecl net_start(uint8_t *iso, int32_t from, const uint32_t *msg)
     dp_num_players(NET_SESSION);  /* only for the debug print */
     fade_out(I(void *, ISO_APP), 0);
     if (IS_HOST) {
-        I(uint32_t, 0xd873) = plat_time_ms();
+        I(uint32_t, 0xd873) = iso_time_ms();
         I(uint8_t, 0x17e) = 0;
     }
     for (int i = 0; i < (int)sizeof rec; i++)

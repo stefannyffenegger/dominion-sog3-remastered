@@ -70,7 +70,7 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
     I(UINT, 0x10c) = ini_int(0x10157454, 0x10157448, 0, 0x10157438);   /* DebuggingOn */
     I(UINT, 0x107b) = ini_int(0x10157480, 0x10157470, 1000, 0x10157460); /* RadarUpdateTime */
     I(UINT, 0x1083) = ini_int(0x101574ac, 0x1015749c, 0, 0x1015748c);   /* AutoSaveTime */
-    I(uint32_t, 0x107f) = plat_time_ms();
+    I(uint32_t, 0x107f) = iso_time_ms();
     {
         uint32_t a, b, c, d;
         DPGetGameData(I(uint32_t, 0x1816), &a, &b, &c, &d);
@@ -249,6 +249,6 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
     colormap_load();
     I(uint8_t, 0xd947) = 0;
     I(uint32_t, 0xd94a) = 0;
-    I(uint32_t, 0xd7fb) = plat_time_ms();
+    I(uint32_t, 0xd7fb) = iso_time_ms();
     return 1;
 }

@@ -26,11 +26,11 @@ uint32_t __cdecl net_send_ping(void)
     if (I(int32_t, 0x148))
         return 0;
     PingMsg m;
-    m.time = plat_time_ms();
+    m.time = iso_time_ms();
     m.player = (uint8_t)I(uint32_t, 0x1b65);
     m.longest = LONGEST;
     I(uint32_t, 0xd92a) = m.time;
-    I(uint32_t, 0xd91e) = plat_time_ms();
+    I(uint32_t, 0xd91e) = iso_time_ms();
     LONGEST = 0;
     return dp_send(I(uint32_t, 0x1816), 0, 1, MSG_PING, &m, sizeof m);
 }
@@ -44,7 +44,7 @@ uint32_t __cdecl net_receive_ping(uint32_t unused, int32_t from, const PingMsg *
     if (I(int32_t, 0xd813))
         plat_mutex_lock(NET_LOCK);
     if (m->player == I(uint32_t, 0x1b65)) {
-        DWORD now = plat_time_ms();
+        DWORD now = iso_time_ms();
         if (I(uint32_t, 0xd92a) != m->time) {
             if (I(int32_t, 0xd813))
                 plat_mutex_unlock(NET_LOCK);

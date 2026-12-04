@@ -51,22 +51,22 @@ uint32_t __stdcall IsoInitNetProcess(uint8_t *iso, uint32_t arg)
     I(uint32_t, 0xd89b) = I(uint32_t, 0xd922);
     if (!I(int32_t, 0x148)) {
         I(uint8_t, 0xd910) = 0;
-        I(uint32_t, 0xd873) = plat_time_ms();
+        I(uint32_t, 0xd873) = iso_time_ms();
     } else {
-        I(uint32_t, 0xd873) = plat_time_ms();
+        I(uint32_t, 0xd873) = iso_time_ms();
         I(uint8_t, 0xd910) = 1;
     }
-    I(uint32_t, 0xd7fb) = plat_time_ms();
+    I(uint32_t, 0xd7fb) = iso_time_ms();
     I(int32_t, 0xd911) = 1;
     I(uint32_t, 0xd8ec) = (data >> 16) / 5;
-    I(uint32_t, 0xd91e) = plat_time_ms();
+    I(uint32_t, 0xd91e) = iso_time_ms();
     I(uint32_t, 0xd932) = INI_INT(0x10139bf8, 0x10139be8, 0x682, 0x10139bd8);
     I(uint32_t, 0xd92e) = I(uint32_t, 0xd932);
     I(uint32_t, 0xd887) = 0;
     I(uint32_t, 0xd88b) = (uint32_t)READY;
     I(uint32_t, 0xd88f) = 0;
     I(uint32_t, 0xd867) = 10;
-    I(uint32_t, 0xd86f) = plat_time_ms();
+    I(uint32_t, 0xd86f) = iso_time_ms();
     I(int32_t, 0xd803) = 0;
     I(uint8_t, 0xd946) = (uint8_t)INI_INT(0x10139c2c, 0x10139c14, 0, 0x10139c04);
     I(int32_t, 0x1b1f) = 0;
@@ -168,6 +168,6 @@ void __stdcall IsoSetNetworkTimer(uint8_t *iso, int32_t timer, uint32_t value)
         return;
     I(int32_t, 0xd936) = timer;
     I(uint32_t, 0xd93a) = value;
-    I(uint32_t, 0xd93e) = plat_time_ms();
+    I(uint32_t, 0xd93e) = iso_time_ms();
     I(uint32_t, 0xd942) = 0;
 }

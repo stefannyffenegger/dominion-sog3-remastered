@@ -24,8 +24,6 @@
 /* ---- time ---- */
 
 uint32_t plat_time_ms(void);    /* milliseconds since some start, wrapping (timeGetTime) */
-uint32_t plat_time_real_ms(void);            /* the same, never overridden */
-void plat_time_override(uint32_t (*fn)(void)); /* tests: plat_time_ms() of this module calls fn */
 uint32_t plat_tick_count(void); /* the same, of the coarser system tick (GetTickCount) */
 uint32_t plat_perf_low(void);   /* the low 32 bits of a fast counter, for seeds */
 void plat_sleep(uint32_t ms);

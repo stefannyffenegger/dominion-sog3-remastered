@@ -183,7 +183,7 @@ void __stdcall main_loop(uint8_t *iso)
     if (I(uint32_t, 0xd936)) {
         if (!I(int32_t, 0xd813)) {
             /* a script message at an interval (iso+0xd93a) */
-            uint32_t now = plat_time_ms();
+            uint32_t now = iso_time_ms();
             uint32_t t = since(now, I(uint32_t, 0xd93e));
             uint32_t left = I(uint32_t, 0xd93a) - I(uint32_t, 0xd942);
             if (t <= left)
@@ -204,7 +204,7 @@ void __stdcall main_loop(uint8_t *iso)
     }
     I(uint32_t, 0xd911) = 0;
     if (I(uint32_t, 0xd863)) {
-        uint32_t t = since(plat_time_ms(), I(uint32_t, 0xd7fb));
+        uint32_t t = since(iso_time_ms(), I(uint32_t, 0xd7fb));
         if (t >= 5) {
             uint32_t q = t / 5;
             uint32_t steps = q < 200 ? q : 200;
@@ -267,11 +267,11 @@ void __stdcall main_loop(uint8_t *iso)
                 I(uint32_t, 0xd7fb) = 1;
             if (I(int32_t, 0x175) && I(int32_t, 0xd813)) {
                 plat_mutex_lock(CS_NET);
-                uint32_t e = since(plat_time_ms(), I(uint32_t, 0xd873));
+                uint32_t e = since(iso_time_ms(), I(uint32_t, 0xd873));
                 uint32_t every = I(int32_t, 0x148) ? I(uint32_t, 0xd89b) : I(uint32_t, 0xd857) * 2 + I(uint32_t, 0xd89b);
                 if (every <= e)
                     net_send_ticks();
-                if (I(uint8_t, 0xd90f) && I(uint32_t, 0xd922) <= since(plat_time_ms(), I(uint32_t, 0xd91e)))
+                if (I(uint8_t, 0xd90f) && I(uint32_t, 0xd922) <= since(iso_time_ms(), I(uint32_t, 0xd91e)))
                     net_send_ping();
                 if (I(uint8_t, 0xd90f)) {
                     if (!I(uint32_t, 0xd92e)) {
@@ -287,27 +287,27 @@ void __stdcall main_loop(uint8_t *iso)
         }
     }
     if (I(int32_t, 0x175) && !I(int32_t, 0x17dd)) {
-        uint32_t t0 = plat_time_ms();
+        uint32_t t0 = iso_time_ms();
         net_pump(iso);
-        uint32_t took = plat_time_ms() - t0;
+        uint32_t took = iso_time_ms() - t0;
         I(uint32_t, 0xbee2) = (I(uint32_t, 0xbee2) + took) >> 1;
     }
     if (I(uint32_t, 0xd863) && RUNNING && I(uint32_t, 0x17e1) < I(uint32_t, 0x17e5)) {
-        uint32_t t0 = plat_time_ms();
+        uint32_t t0 = iso_time_ms();
         IsoMovementLoop(iso);
-        uint32_t took = plat_time_ms() - t0;
+        uint32_t took = iso_time_ms() - t0;
         I(uint32_t, 0xbede) = (I(uint32_t, 0xbede) + took) >> 1;
     }
     if (I(uint32_t, 0xd897) && RUNNING && I(uint32_t, 0x17ed) < I(uint32_t, 0x17f1)) {
-        uint32_t t0 = plat_time_ms();
+        uint32_t t0 = iso_time_ms();
         IsoWeaponMovementLoop(iso, 1);
-        uint32_t took = plat_time_ms() - t0;
+        uint32_t took = iso_time_ms() - t0;
         I(uint32_t, 0xbeea) = (I(uint32_t, 0xbeea) + took) >> 1;
     }
     if (I(uint32_t, 0xd84f) && I(int32_t, ISO_HAVE_SPRITES) && RUNNING) {
-        if (since(plat_time_ms(), I(uint32_t, 0xd883)) > 10) {
+        if (since(iso_time_ms(), I(uint32_t, 0xd883)) > 10) {
             view_scroll(0, 0, 0);
-            I(uint32_t, 0xd883) = plat_time_ms();
+            I(uint32_t, 0xd883) = iso_time_ms();
             if (I(int32_t, 0xd79f)) {
                 IsoDisplayLoop(iso);
                 cursor_follow();
@@ -319,11 +319,11 @@ void __stdcall main_loop(uint8_t *iso)
         cursor_follow();
     }
     if (I(uint32_t, 0xd84f) && RUNNING) {
-        uint32_t t0 = plat_time_ms();
+        uint32_t t0 = iso_time_ms();
         uint32_t e = since(t0, I(uint32_t, 0xd853));
         uint32_t rate = I(int32_t, 0xd79f) ? I(uint32_t, 0xd83f) : I(uint32_t, 0xd84f);
         if (rate < e) {
-            I(uint32_t, 0xd853) = plat_time_ms();
+            I(uint32_t, 0xd853) = iso_time_ms();
             if (!I(int32_t, 0xd79f)) {
                 IsoDisplayLoop(iso);
                 I(int32_t, 0x17c9)++;
@@ -337,38 +337,38 @@ void __stdcall main_loop(uint8_t *iso)
                     I(uint32_t, 0xbed6) = (I(uint32_t, 0xbed6) + f) >> 1;
                 }
             }
-            I(uint32_t, 0x17d9) = plat_time_ms() - I(uint32_t, 0x17d5);
+            I(uint32_t, 0x17d9) = iso_time_ms() - I(uint32_t, 0x17d5);
             if (I(uint32_t, 0x17d9) > 1000) {
                 I(int32_t, 0xbeda) = (I(int32_t, 0x17c9) + I(int32_t, 0xbeda)) / 2;
                 I(int32_t, 0x17c9) = 0;
-                I(uint32_t, 0x17d5) = plat_time_ms();
+                I(uint32_t, 0x17d5) = iso_time_ms();
             }
-            uint32_t took = plat_time_ms() - t0;
+            uint32_t took = iso_time_ms() - t0;
             if (!I(int32_t, 0xd79f))
                 I(uint32_t, 0xbed6) = (I(uint32_t, 0xbed6) + took) >> 1;
         } else if (I(int32_t, 0xd79f)) {
             cursor_follow();
         }
     } else if (I(int32_t, 0xd79f) && I(uint32_t, 0xd83f)) {
-        uint32_t e = since(plat_time_ms(), I(uint32_t, 0xd843));
+        uint32_t e = since(iso_time_ms(), I(uint32_t, 0xd843));
         cursor_follow();
         if (I(uint32_t, 0xd83f) < e) {
             SpriteAnimate(I(void *, 0x181e));
             SpriteAnimate(I(void *, 0x181e));
             RtFlipPages(I(void *, ISO_APP));
-            I(uint32_t, 0xd843) = plat_time_ms();
+            I(uint32_t, 0xd843) = iso_time_ms();
         }
     }
     if (I(uint32_t, 0xd837) && RUNNING) {
-        uint32_t t0 = plat_time_ms();
+        uint32_t t0 = iso_time_ms();
         if (I(uint32_t, 0xd837) < since(t0, I(uint32_t, 0xd83b))) {
-            I(uint32_t, 0xd83b) = plat_time_ms();
+            I(uint32_t, 0xd83b) = iso_time_ms();
             IsoAILoop(iso);
-            uint32_t took = plat_time_ms() - t0;
+            uint32_t took = iso_time_ms() - t0;
             I(uint32_t, 0xbece) = (I(uint32_t, 0xbece) + took) >> 1;
         }
     }
-    uint32_t now = plat_time_ms();
+    uint32_t now = iso_time_ms();
     if (I(uint32_t, 0x1083) && !I(int32_t, 0x175) && I(uint32_t, 0xd863) && RUNNING && !I(int32_t, 0x168) &&
         I(uint32_t, 0x1083) < now - I(uint32_t, 0x107f)) {
         IsoQuickSaveGame(g_iso, 1);
@@ -376,7 +376,7 @@ void __stdcall main_loop(uint8_t *iso)
     }
     if (I(uint8_t, 0xeeb) & 0x20) {
         /* the debug FPS display */
-        uint32_t t = plat_time_ms();
+        uint32_t t = iso_time_ms();
         if (t - I(uint32_t, 0xbee6) > 1000) {
             if (I(int32_t, 0x175))
                 orig_sprintf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10157e50), I(uint32_t, 0xbeda),

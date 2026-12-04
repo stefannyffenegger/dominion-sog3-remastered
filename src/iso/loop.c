@@ -197,7 +197,7 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
         IsoSetMouseCursorState(g_iso, cursor, 1);
     if (I(uint8_t, 0xeea) & 1)
         IsoRefreshScreen(g_iso);
-    uint32_t now = plat_time_ms();
+    uint32_t now = iso_time_ms();
     if (I(uint32_t, 0x107b) < now - I(uint32_t, 0x1077)) {
         if (I(int, 0xbf06) && I(int, 300)) {
             G(uint32_t, 0x1015728c) = 2;

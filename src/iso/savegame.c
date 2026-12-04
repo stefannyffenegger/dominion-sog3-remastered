@@ -1079,7 +1079,7 @@ int32_t __cdecl save_read_state(const uint8_t *saved)
     P(uint32_t, g_iso, 0x17dd) = P(uint32_t, saved, 0x17e5);
     P(uint32_t, g_iso, 0xd893) = P(uint32_t, saved, 0xd89b);
     P(uint32_t, g_iso, 0xd897) = P(uint32_t, saved, 0xd89f);
-    uint32_t now = plat_time_ms();
+    uint32_t now = iso_time_ms();
     I(uint32_t, 0xd83b) = now;
     I(uint32_t, 0xd84b) = now;
     I(uint32_t, 0xd853) = now;

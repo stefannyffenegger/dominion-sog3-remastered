@@ -16,7 +16,6 @@ _Static_assert(sizeof(pthread_mutex_t) <= sizeof(PlatMutex), "a PlatMutex holds 
 
 /* ---- time ---- */
 
-static uint32_t (*g_time_fn)(void);
 
 static uint64_t mono_ns(void)
 {
@@ -25,10 +24,8 @@ static uint64_t mono_ns(void)
     return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
 }
 
-uint32_t plat_time_real_ms(void) { return (uint32_t)(mono_ns() / 1000000u); }
-uint32_t plat_time_ms(void) { return g_time_fn ? g_time_fn() : plat_time_real_ms(); }
-void plat_time_override(uint32_t (*fn)(void)) { g_time_fn = fn; }
-uint32_t plat_tick_count(void) { return plat_time_real_ms(); }
+uint32_t plat_time_ms(void) { return (uint32_t)(mono_ns() / 1000000u); }
+uint32_t plat_tick_count(void) { return plat_time_ms(); }
 uint32_t plat_perf_low(void) { return (uint32_t)mono_ns(); }
 uint32_t plat_process_id(void) { return (uint32_t)getpid(); }
 

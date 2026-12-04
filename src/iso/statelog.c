@@ -330,7 +330,6 @@ void statelog_install(void)
 
 static uint32_t g_clock, g_clock_step;
 static int g_clock_on; /* from the first displayed frame of a mission; real time before */
-static uint32_t (*real_time)(void); /* the real clock (plat_time_ms is overridden) */
 
 static uint32_t g_frame_real; /* the real time of the last displayed frame */
 
@@ -339,8 +338,8 @@ static uint32_t g_frame_real; /* the real time of the last displayed frame */
 static uint32_t virtual_time(void) /* no arguments: cdecl and stdcall alike, so it can go in an import table too */
 {
     if (!g_clock_on)
-        return real_time();
-    uint32_t now = real_time();
+        return plat_time_ms();
+    uint32_t now = plat_time_ms();
     if (now - g_frame_real > 500) {
         g_clock += now - g_frame_real;
         g_frame_real = now;
@@ -353,11 +352,11 @@ void statelog_frame(void)
     if (!g_clock_step)
         return;
     if (!g_clock_on) {
-        g_clock = real_time();
+        g_clock = plat_time_ms();
         g_clock_on = 1;
     }
     g_clock += g_clock_step;
-    g_frame_real = real_time();
+    g_frame_real = plat_time_ms();
 }
 
 static void clock_install(void)
@@ -369,7 +368,8 @@ static void clock_install(void)
         g_clock_step = g_clock_step * 10 + (uint32_t)(*p - '0');
     if (!g_clock_step)
         return;
-    real_time = plat_time_real_ms;
-    plat_time_override(virtual_time);
     statelog_shell_clock(virtual_time); /* the original's code, in the test shell */
 }
+
+/* the game logic's clock (iso_core.h) */
+uint32_t iso_time_ms(void) { return g_clock_step ? virtual_time() : plat_time_ms(); }

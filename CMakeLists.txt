@@ -51,7 +51,11 @@ else()
         add_custom_command(OUTPUT ${gen}.c ${gen}.keep
             COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/mkmodule.py ${id} ${def} ${gen} ${depargs} ${impargs}
             DEPENDS ${PROJECT_SOURCE_DIR}/tools/mkmodule.py ${def} ${DOM_IMPORT_DEFS} ${M_IMPORT_TABLES})
-        add_library(${id}_objs OBJECT ${M_SOURCES} ${gen}.c)
+        # (with the modules' own memcpy and the rest, as on Windows: their exact behaviour, also
+        # on overlapping memory, not the C library's)
+        add_library(${id}_objs OBJECT ${M_SOURCES} ${gen}.c ${PROJECT_SOURCE_DIR}/src/common/minicrt.c)
+        set_source_files_properties(${PROJECT_SOURCE_DIR}/src/common/minicrt.c TARGET_DIRECTORY ${id}_objs
+                                    PROPERTIES COMPILE_OPTIONS "-ffreestanding;-fno-tree-loop-distribute-patterns")
         target_compile_options(${id}_objs PRIVATE ${DOM_MODULE_FLAGS})
         target_link_libraries(${id}_objs PRIVATE platform rtlib32)
         set(out ${CMAKE_CURRENT_BINARY_DIR}/${id}.module.o)
@@ -64,6 +68,21 @@ else()
         set_property(GLOBAL APPEND PROPERTY DOM_NATIVE_MODULES ${out})
         set_property(GLOBAL APPEND PROPERTY DOM_NATIVE_MODULE_TARGETS ${id}_module)
     endfunction()
+endif()
+
+# A trace of the platform layer's calls and of the window messages (tools/plattrace.py), for
+# comparing the Windows and the native build: -DDOM_PLAT_TRACE=ON, then $DOMINION_PLAT_TRACE=<file>
+option(DOM_PLAT_TRACE "trace the platform layer (tools/plattrace.py)" OFF)
+if(DOM_PLAT_TRACE)
+    set(DOM_TRACE_C ${CMAKE_BINARY_DIR}/plat_trace.c)
+    set(DOM_TRACE_RSP ${CMAKE_BINARY_DIR}/plat_trace.rsp)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    execute_process(COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/plattrace.py
+                            ${PROJECT_SOURCE_DIR}/src/platform/platform.h ${DOM_TRACE_C} ${DOM_TRACE_RSP}
+                    COMMAND_ERROR_IS_FATAL ANY)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/platform/platform.h
+                                                                   ${PROJECT_SOURCE_DIR}/tools/plattrace.py)
+    list(APPEND DOM_MODULE_LINK "@${DOM_TRACE_RSP}")
 endif()
 
 add_subdirectory(src/common)

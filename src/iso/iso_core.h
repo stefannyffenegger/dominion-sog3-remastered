@@ -7,6 +7,10 @@
 #include "orig.h"
 #include "rtlib32.h"
 
+/* the game logic's clock: plat_time_ms, or the state log's virtual clock in tests (only the
+ * game logic's: the engine's timers keep real time, as in the reference runs) */
+uint32_t iso_time_ms(void);
+
 #define g_iso G(uint8_t *, 0x1017c584)
 #define I(type, off) (*(type *)(g_iso + (off)))
 #define P(type, p, off) (*(type *)((uint8_t *)(p) + (off)))

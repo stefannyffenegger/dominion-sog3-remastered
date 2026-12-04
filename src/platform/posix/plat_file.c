@@ -61,7 +61,7 @@ static void make_dirs(const char *path) /* mkdir -p */
     mkdir(p, 0755);
 }
 
-/* drive C: the settings folder, made on first use with its WINDOWS folder */
+/* drive C: the settings folder, made on first use with its windows folder */
 static const char *c_drive(void)
 {
     static char dir[PATH_MAX_REAL];
@@ -76,7 +76,7 @@ static const char *c_drive(void)
         else
             snprintf(dir, sizeof dir, "%s/.local/share/dominion-sog3", home ? home : ".");
         char w[PATH_MAX_REAL + 16];
-        snprintf(w, sizeof w, "%s/WINDOWS", dir);
+        snprintf(w, sizeof w, "%s/windows", dir);
         make_dirs(w);
     }
     return dir;
@@ -562,7 +562,7 @@ uint32_t plat_current_dir(char *buf, uint32_t n)
 uint32_t plat_windows_dir(char *buf, uint32_t n)
 {
     c_drive(); /* (makes it) */
-    const char *w = "C:\\WINDOWS";
+    const char *w = "C:\\windows"; /* (as Wine names it) */
     uint32_t len = (uint32_t)strlen(w);
     if (len + 1 > n)
         return len + 1;

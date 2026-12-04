@@ -111,7 +111,7 @@ uint32_t __cdecl net_player_left(int32_t player)
             int32_t n = (int32_t)dp_num_players(I(uint32_t, 0x1816));
             I(int32_t, 0x148) = 1;
             I(uint8_t, 0xd947) = 1;
-            I(uint32_t, 0xd873) = plat_time_ms();
+            I(uint32_t, 0xd873) = iso_time_ms();
             I(int32_t, 0xd88b) = READY;
             I(int32_t, 0xd887) = 0;
             for (int32_t i = 0; i < n; i++)

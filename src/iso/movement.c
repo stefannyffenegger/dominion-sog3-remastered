@@ -69,7 +69,7 @@ int32_t __stdcall IsoInitMoveProcess(uint8_t *iso)
     static const uint32_t zero[] = { 0x17dd, 0x1093, 0xd877, 0xd8c3, 0xd87b, 0x17e5, 0x17e1, 0xd87f, 0x17f1, 0x17ed };
     for (unsigned k = 0; k < sizeof zero / sizeof *zero; k++)
         I(uint32_t, zero[k]) = 0;
-    I(uint32_t, 0xd7fb) = plat_time_ms();
+    I(uint32_t, 0xd7fb) = iso_time_ms();
     return 1;
 }
 
@@ -93,7 +93,7 @@ void __stdcall IsoPauseGame(uint8_t *iso, uint32_t paused, uint32_t unused)
     if (P(uint32_t, iso, 0x17cd) > 1 && !P(int32_t, iso, 0x175)) {
         P(uint8_t, iso, 0x181) = 0;
         I(uint8_t, 0x17e) = (uint8_t)paused;
-        I(uint32_t, 0xd7fb) = plat_time_ms();
+        I(uint32_t, 0xd7fb) = iso_time_ms();
     }
 }
 
@@ -190,12 +190,12 @@ void __stdcall IsoMovementLoop(uint8_t *iso)
     while (due) {
         for (uint16_t k = 0; k < 8; k++)
             G(uint32_t, 0x1017df88 + k * 4) = 0;
-        uint32_t t0 = plat_time_ms();
+        uint32_t t0 = iso_time_ms();
         if (statelog_tick)
             statelog_tick(iso);
         else
             net_pump(iso);
-        uint32_t t1 = plat_time_ms();
+        uint32_t t1 = iso_time_ms();
         I(uint32_t, 0xbee2) = (I(uint32_t, 0xbee2) + (t1 - t0)) >> 1;
         if (I(int32_t, 0xd94a) && I(uint32_t, 0x17dd) % 5 == 0)
             sell_marked();
@@ -205,9 +205,9 @@ void __stdcall IsoMovementLoop(uint8_t *iso)
         I(uint32_t, 0x17dd)++;
         I(int32_t, 0x1093) += I(int32_t, 0xd863);
         if (!I(int32_t, 0x110)) {
-            t0 = plat_time_ms();
+            t0 = iso_time_ms();
             ai_tick();
-            t1 = plat_time_ms();
+            t1 = iso_time_ms();
             I(uint32_t, 0xbed2) = (I(uint32_t, 0xbed2) + (t1 - t0)) >> 1;
         }
         for (uint16_t k = 0; (int32_t)k < I(int32_t, ISO_UNIT_COUNT); k++) {

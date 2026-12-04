@@ -7,11 +7,7 @@
 typedef char mutex_size_check[sizeof(PlatMutex) == sizeof(CRITICAL_SECTION) ? 1 : -1];
 typedef char date_size_check[sizeof(PlatDateTime) == sizeof(SYSTEMTIME) ? 1 : -1];
 
-static uint32_t (*g_time_fn)(void);
-
-uint32_t plat_time_ms(void) { return g_time_fn ? g_time_fn() : timeGetTime(); }
-uint32_t plat_time_real_ms(void) { return timeGetTime(); }
-void plat_time_override(uint32_t (*fn)(void)) { g_time_fn = fn; }
+uint32_t plat_time_ms(void) { return timeGetTime(); }
 uint32_t plat_tick_count(void) { return GetTickCount(); }
 void plat_sleep(uint32_t ms) { Sleep(ms); }
 uint32_t plat_process_id(void) { return GetCurrentProcessId(); }

@@ -57,7 +57,7 @@ int __cdecl status_text(const char *text, int ms)
     if (!ms)
         I(uint32_t, 0xd8d0) = 0;
     else
-        I(uint32_t, 0xd8d0) = (uint32_t)ms + plat_time_ms();
+        I(uint32_t, 0xd8d0) = (uint32_t)ms + iso_time_ms();
     return rc;
 }
 

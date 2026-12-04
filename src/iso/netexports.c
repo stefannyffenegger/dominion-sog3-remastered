@@ -355,7 +355,7 @@ void __stdcall IsoResetElapsedClockC(uint8_t *iso)
 {
     (void)iso;
     if (!I(uint8_t, 0x180))
-        I(uint32_t, 0xd7fb) = plat_time_ms();
+        I(uint32_t, 0xd7fb) = iso_time_ms();
 }
 
 /* 0x10047b75 (exported): the game window loses (`away` 1) or regains (0) the focus.

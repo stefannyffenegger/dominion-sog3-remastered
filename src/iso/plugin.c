@@ -105,7 +105,7 @@ int __stdcall plugin_setup(void *app, uint8_t *info)
     I(int, 0xd9da) = 1;
     crt_srand((uint32_t)crt_time(0));
     init_state(g_iso);
-    I(uint32_t, 0xd7fb) = plat_time_ms();
+    I(uint32_t, 0xd7fb) = iso_time_ms();
     plat_window_set_title(I(PlatWindow, WINDOW), S(0x1013f984));
     return I(PlatWndProc, OLD_PROC) != 0;
 }
