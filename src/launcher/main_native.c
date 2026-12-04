@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
+#include <sys/file.h>
 #include <unistd.h>
 #include "platform.h"
 #include "rtlib32.h"
@@ -60,6 +62,22 @@ int main(int argc, char **argv)
     }
     if (*game && chdir(game)) {
         fprintf(stderr, "dominion: cannot enter the game folder %s\n", game);
+        return 1;
+    }
+
+    /* only one copy of the game runs (with these settings: the settings folder, the C: drive
+     * of plat_file.c), as the original's launcher makes sure */
+    char lock_path[4200];
+    const char *c = getenv("DOMINION_C_DRIVE"), *xdg = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
+    if (c && *c)
+        snprintf(lock_path, sizeof lock_path, "%s/dominion.lock", c);
+    else if (xdg && *xdg)
+        snprintf(lock_path, sizeof lock_path, "%s/dominion-sog3/dominion.lock", xdg);
+    else
+        snprintf(lock_path, sizeof lock_path, "%s/.local/share/dominion-sog3/dominion.lock", home ? home : ".");
+    int lock = open(lock_path, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+    if (lock >= 0 && flock(lock, LOCK_EX | LOCK_NB)) {
+        fprintf(stderr, "dominion: the game is running already\n");
         return 1;
     }
 

@@ -523,6 +523,16 @@ static Module *module_named(const char *name)
 
 static void module_free(Module *m);
 
+/* a module linked into the program has this file name (the engine looks for a plugin's file
+ * before loading it: plat_file.c answers for these as if they were there) */
+int plat_module_linked(const char *name) /* (plat_file.c) */
+{
+    pthread_mutex_lock(&g_module_lock);
+    int found = module_named(name) != NULL;
+    pthread_mutex_unlock(&g_module_lock);
+    return found;
+}
+
 static Module *module_load(const char *name)
 {
     Module *m = module_named(name);

@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # usage: mpstate.sh OUTDIR PAIRING [SECONDS] - one two-player match with a unit state log on
 # each side, compared tick by tick. PAIRING: oo (original on both), op (original hosts, ours
-# joins), po (ours hosts, original joins), pp (ours on both). MP_ACTIONS names a script from
+# joins), po (ours hosts, original joins), pp (ours on both); n is our native build (no: native
+# hosts, original joins; on: the other way round; nn, np, pn). MP_ACTIONS names a script from
 # tests/game/actions/ to play during the match, MP_MAP_ROW picks a map from the lobby's list
 # (0 2_2Prong, the default, 1 2_Backwoods, ...), MP_TRACE=1 writes OUTDIR/PAIRING_reached.txt. See docs/TESTING.md for the scenarios.
 cd "$(dirname "$(readlink -f "$0")")/../.."
 R=$PWD; O=$1; C=$2; T=${3:-60}; mkdir -p "$O"
 export DOMINION_HOME=$R/work/dh2 DOMINION_HOME2=$R/work/dh3
-unset MP_HOST_ORIGINAL MP_JOIN_ORIGINAL
+unset MP_HOST_ORIGINAL MP_JOIN_ORIGINAL MP_HOST_NATIVE MP_JOIN_NATIVE
 [ "${C:0:1}" = o ] && export MP_HOST_ORIGINAL=all
 [ "${C:1:1}" = o ] && export MP_JOIN_ORIGINAL=all
+[ "${C:0:1}" = n ] && export MP_HOST_NATIVE=$R/build-linux/src/launcher/dominion
+[ "${C:1:1}" = n ] && export MP_JOIN_NATIVE=$R/build-linux/src/launcher/dominion
 [ -n "${MP_HOST_KEEP:-}" ] && export MP_HOST_ORIGINAL=$MP_HOST_KEEP  # functions the host keeps original (bisecting)
 [ -n "${MP_JOIN_KEEP:-}" ] && export MP_JOIN_ORIGINAL=$MP_JOIN_KEEP  # functions the joiner keeps original (bisecting)
 rm -f "$O/${C}_h.log" "$O/${C}_j.log" "$O/${C}_reached.txt"

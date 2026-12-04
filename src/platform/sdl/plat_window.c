@@ -247,6 +247,17 @@ static uint32_t cp1252_from_utf8(const char *s, char *out, uint32_t n)
 
 /* ---- the window ---- */
 
+#define SETTINGS "Remastered" /* our own settings: a section of the game's Dominion.ini */
+#define SETTINGS_FILE "Dominion.ini"
+
+/* Alt+Enter: full screen or a window, remembered */
+static void toggle_fullscreen(void)
+{
+    int full = !(SDL_GetWindowFlags(g_window.sdl) & SDL_WINDOW_FULLSCREEN);
+    SDL_SetWindowFullscreen(g_window.sdl, full);
+    plat_ini_write(SETTINGS, "Fullscreen", full ? "1" : "0", SETTINGS_FILE);
+}
+
 static PlatPoint g_mouse; /* the last position seen, client pixels */
 static PlatPoint client_point(float x, float y);
 
@@ -280,11 +291,20 @@ PlatWindow plat_window_create(const char *title, int w, int h)
         return NULL;
     char utf8[512];
     utf8_from_1252(title ? title : "", utf8, sizeof utf8);
-    /* full screen, as the original; $DOMINION_WINDOWED=<scale> for a window */
+    /* full screen, as the original, or a window ([Remastered] in Dominion.ini; Alt+Enter
+     * switches); $DOMINION_WINDOWED=<scale> for a window of that scale */
     const char *windowed = SDL_getenv("DOMINION_WINDOWED");
     int scale = windowed && *windowed ? SDL_atoi(windowed) : 0;
-    SDL_WindowFlags flags = scale > 0 ? 0 : SDL_WINDOW_FULLSCREEN;
-    win->sdl = SDL_CreateWindow(utf8, (scale > 0 ? scale : 1) * w, (scale > 0 ? scale : 1) * h, flags);
+    int full = scale > 0 ? 0 : (int)plat_ini_int(SETTINGS, "Fullscreen", 1, SETTINGS_FILE);
+    if (scale <= 0)
+        scale = (int)plat_ini_int(SETTINGS, "WindowScale", 2, SETTINGS_FILE);
+    if (scale < 1 || scale > 8)
+        scale = 2;
+    if (full) /* (the screen's size; a window remembers its own) */
+        scale = 1;
+    win->sdl = SDL_CreateWindow(utf8, scale * w, scale * h, (full ? SDL_WINDOW_FULLSCREEN : 0) | SDL_WINDOW_RESIZABLE);
+    if (!full)
+        SDL_SetWindowFullscreenMode(win->sdl, NULL); /* (Alt+Enter: the desktop's size) */
     if (!win->sdl)
         return NULL;
     win->ren = SDL_CreateRenderer(win->sdl, NULL);
@@ -626,6 +646,12 @@ static void pump(void)
             break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP: {
+            if ((e.key.scancode == SDL_SCANCODE_RETURN || e.key.scancode == SDL_SCANCODE_KP_ENTER) &&
+                (e.key.mod & SDL_KMOD_ALT) && !(e.key.mod & SDL_KMOD_CTRL)) {
+                if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat)
+                    toggle_fullscreen(); /* (ours: the game doesn't see it) */
+                break;
+            }
             Key k = g_keys[e.key.scancode];
             if (!k.vk)
                 break;

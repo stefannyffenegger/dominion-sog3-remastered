@@ -108,7 +108,26 @@ void plat_find_close(PlatFind f)
 }
 
 uint32_t plat_current_dir(char *buf, uint32_t n) { return GetCurrentDirectoryA(n, buf); }
-uint32_t plat_windows_dir(char *buf, uint32_t n) { return GetWindowsDirectoryA(buf, n); }
+/* where the game's Dominion.ini lives: the per-user folder our installer makes
+ * (%LOCALAPPDATA%\dominion-sog3\windows: no administrator rights needed), else the
+ * Windows folder, as the original had it */
+uint32_t plat_windows_dir(char *buf, uint32_t n)
+{
+    char dir[MAX_PATH];
+    DWORD len = GetEnvironmentVariableA("LOCALAPPDATA", dir, MAX_PATH);
+    if (len && len + sizeof "\\dominion-sog3\\windows" < MAX_PATH) {
+        lstrcatA(dir, "\\dominion-sog3\\windows");
+        DWORD a = GetFileAttributesA(dir);
+        if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)) {
+            len = (DWORD)lstrlenA(dir);
+            if (len + 1 > n)
+                return len + 1;
+            lstrcpyA(buf, dir);
+            return len;
+        }
+    }
+    return GetWindowsDirectoryA(buf, n);
+}
 uint32_t plat_getenv(const char *name, char *buf, uint32_t n) { return GetEnvironmentVariableA(name, buf, n); }
 uint32_t plat_drive_type(const char *root) { return GetDriveTypeA(root); }
 

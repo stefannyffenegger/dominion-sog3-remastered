@@ -690,7 +690,12 @@ void sdl_present(int now)
             return;
         SDL_SetTextureScaleMode(win->tex, SDL_SCALEMODE_NEAREST);
         win->tex_w = (int)w, win->tex_h = (int)h;
-        SDL_SetRenderLogicalPresentation(win->ren, (int)w, (int)h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        /* scaled to fit with black borders, or by whole pixels ([Remastered] Scale=integer) */
+        char scale[16];
+        plat_ini_string("Remastered", "Scale", "fit", scale, sizeof scale, "Dominion.ini");
+        SDL_SetRenderLogicalPresentation(win->ren, (int)w, (int)h,
+                                         (scale[0] | 0x20) == 'i' ? SDL_LOGICAL_PRESENTATION_INTEGER_SCALE
+                                                                  : SDL_LOGICAL_PRESENTATION_LETTERBOX);
     }
     SDL_UpdateTexture(win->tex, NULL, g_frame, (int)w * 4);
     SDL_SetRenderDrawColor(win->ren, 0, 0, 0, 255);

@@ -597,6 +597,8 @@ uint32_t plat_drive_type(const char *root)
 
 /* ---- mmio: files read and written through a buffer (the modules use no chunks) ---- */
 
+int plat_module_linked(const char *name); /* plat_thread.c */
+
 struct PlatMmio {
     PlatFile f;
 };
@@ -619,8 +621,8 @@ PlatMmio plat_mmio_open(char *path, uint32_t flags)
         return full_path(path) ? (PlatMmio)1 : NULL;
     if (flags & PLAT_MMIO_DELETE)
         return plat_file_delete(path) ? (PlatMmio)1 : NULL;
-    if (flags & PLAT_MMIO_EXIST)
-        return plat_file_attributes(path) != PLAT_ATTR_NONE ? (PlatMmio)1 : NULL;
+    if (flags & PLAT_MMIO_EXIST) /* (a module linked into the program is there too) */
+        return plat_file_attributes(path) != PLAT_ATTR_NONE || plat_module_linked(path) ? (PlatMmio)1 : NULL;
     uint32_t mode = flags & 3;
     uint32_t access = mode == PLAT_MMIO_WRITE ? PLAT_WRITE : mode == PLAT_MMIO_READWRITE ? PLAT_READ | PLAT_WRITE : PLAT_READ;
     PlatFile f = plat_file_open(path, access | PLAT_SHARE_READ, flags & PLAT_MMIO_CREATE ? PLAT_CREATE_ALWAYS : PLAT_OPEN_EXISTING);

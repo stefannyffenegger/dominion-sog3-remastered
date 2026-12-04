@@ -151,7 +151,11 @@ A second implementation of the platform layer, on SDL3 and POSIX. Then:
 * **Sockets:** BSD sockets doing what the Winsock code did; waiting with `poll`; no `SIGPIPE`; this machine's addresses from its network interfaces.
 * The modules' own `memcpy`, `memset`, `memmove` and `memcmp` (`minicrt.c`) are linked into each native module too, as on Windows: their exact behaviour, not the C library's.
 
+**Playing:** full screen by default; Alt+Enter switches to a window and back, remembered in a section of our own in `Dominion.ini` (`[Remastered]`: `Fullscreen=1`, `WindowScale=2`, `Scale=fit` or `integer` for whole pixels). Only one copy runs with the same settings folder (a lock file in it). A plugin the engine looks for as a file before loading it is there when it is linked into the program, so a native install needs no module files. On Windows the game's Windows folder (its `Dominion.ini`) is `%LOCALAPPDATA%\dominion-sog3\windows` when that exists (the installer makes it), else the Windows folder as before.
+
 **Tests:** `tools/xvfb_session.sh` runs the native build instead of Wine when `$DOMINION_NATIVE` names it (on the same game folder, its C: drive in `$DOMINION_HOME/native_c` with the prefix's `Dominion.ini`, silent sound, no vsync), so every test script runs it unchanged.
+
+**Across platforms:** `tests/game/mpstate.sh` takes `n` for the native build (`no`: native hosts, the original under Wine joins; `on`: the other way round). The chain match: no faults either way, host and joiner differ only in the usual window (1820-1834 and 1812-1826, 9 ticks), and agree at the end, as between two Windows games.
 
 **Status (2026-12-04):** parts 1 and 2: the layer is complete and the native program plays: the menus, the videos, the missions. **`statecheck` on the native build: equal to the original's runs up to ticks 970, 970, 989 and 847**, the same as our Windows build under Wine, as far as the original's runs agree with each other. On the way: with frames held to 60 Hz (or to SDL's vsync) a game tick took 50-70 ms of real time against Wine's 6 ms on the test display, and the engine's real-time timers made a hit land two ticks early (tick 123); the trace, a dump of the game logic's data and its random state showed everything else the same.
 
