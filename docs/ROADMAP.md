@@ -2,27 +2,31 @@
 
 The current state of the project and what comes next, in one place. The original plan and analysis (2026-11-09) is `PHASE0_ANALYSIS.md`; the other documents are listed at the end.
 
-## Where it stands (2026-12-01)
+## Where it stands (2026-12-05)
+
+Every part of the original is rewritten, and the game runs natively on Linux and Windows without Wine and without any of the original's code: the original files are read only as data. **v1.0.0, the faithful release.**
 
 | Part | Status |
 |---|---|
 | `BmpFont.r32`, `Smacker.r32`, `WAVEPLAY.R32`, `NETPLAY.R32` | ours |
-| `Rtlib32.dll`, the engine | ours; none of the original's code runs, its data (tables, resources) is read from the original file (`Rtlib32_orig.dll`) |
-| `ISO.R32`, the game logic | ours: all 1,811 game functions the game can reach are rewritten. Since step 3a (v0.9.0) none of the original's code runs; its data is read from the original file (`ISO_orig.dll`) |
-| `dominion.exe`, the launcher | ours (step 3b stage 1); no original code runs any more |
+| `Rtlib32.dll`, the engine | ours; its data (tables, resources) is read from the original file (`Rtlib32_orig.dll`) |
+| `ISO.R32`, the game logic | ours: all 1,811 game functions the game can reach are rewritten; its data is read from the original file (`ISO_orig.dll`) |
+| `dominion.exe`, the launcher | ours |
+| the platform layer (`src/platform`) | everything the modules need from the system: on Windows the Windows API, on Linux SDL3 and POSIX (also on Windows with SDL3, `DOM_WINDOWS_SDL`) |
+| the installers (`src/setup`) | Linux and Windows: from the player's discs or disc images, the music ripped from the discs (`INSTALL.md`) |
 
-* The game runs under Wine on Linux, with our modules installed over an installed copy (`README.md`). Windows should work, but is untested.
-* Everything is still a 32-bit Windows program: the engine draws with DirectDraw, plays sound with waveOut and runs a Windows message loop.
-* Every rewritten part is checked against the original by whole-game test runs (`TESTING.md`). The functions no test reaches (most of parts 330-460, mostly the map editor, network-only and AI code) are ported but unchecked.
+* The Linux build is one 32-bit program with every module linked in; the Windows build our `dominion.exe` and modules.
+* It plays like the original: scripted test games compute the same battle tick by tick as the original program, on Windows (under Wine) and natively on Linux; the builds play multiplayer together and with the original, and load each other's saves (`TESTING.md`, `STEP3B_NATIVE.md`).
+* The functions no test reaches (most of parts 330-460, mostly the map editor, network-only and AI code) are ported but unchecked.
 
-## Next: the rest of Phase 1b
+## Next
 
 The steps were split this way in the plan check of 2026-11-15 (`PHASE0_ANALYSIS.md` section 6).
 
-1. **Step 3a, `ISO.R32` without the original's code** (`STEP3A_ISO_DATA.md`): done. Tagged **v0.9.0**: every module is ours, the game still runs under Wine with the original `dominion.exe`.
-2. **v1.0.0, the faithful release:** tagged once our own executable runs natively (step 3b), still playing exactly like the original. Phase 2 starts after it.
-3. **Step 3b, our own executable and SDL3** (`STEP3B_NATIVE.md`; stage 1, our launcher, is done): a replacement for `dominion.exe`, and SDL3 for the window, drawing, sound and input. The engine's DirectDraw, waveOut and window code is the main work. The result is a native 32-bit Linux build, without Wine.
-4. **Installers for Linux and Windows:** they read the player's discs or disc images, unpack the game's data and install our program. The CD music needs the physical discs once, to rip it, because disc images usually lack the audio tracks. All other game content (graphics, maps, missions, sounds, videos, scripts) comes from the discs too, and can't be shipped with the project.
+1. **Step 3a, `ISO.R32` without the original's code** (`STEP3A_ISO_DATA.md`): done, **v0.9.0**.
+2. **Step 3b, our own executable, the platform layer and SDL3** (`STEP3B_NATIVE.md`): done.
+3. **Installers for Linux and Windows** (`INSTALL.md`): done.
+4. **v1.0.0, the faithful release:** the above. Phase 2 starts after it.
 5. **Step 3c, 64-bit:** our code addresses the original's structures by offset, with 32-bit pointers inside them. Naming the structures and widening the pointers comes first.
 6. **Tests for the unchecked code:** new scenarios for what no test reaches (`TESTING.md` section 5).
 
@@ -37,7 +41,7 @@ Phase 2 builds on main, after the faithful release (v1.0.0). Changes that alter 
 * **From the original plan** (`PHASE0_ANALYSIS.md`, Phase 2):
   * crash fixes;
   * multiplayer: a lobby or relay server, rejoining after a disconnect;
-  * quality of life: any resolution, windowed mode, rebindable keys, larger selections, faster game speeds.
+  * quality of life: any resolution, rebindable keys, larger selections, faster game speeds (a window and scaling came with v1.0.0).
 
 ## Phase 3: a "Definitive Edition"
 
@@ -59,6 +63,7 @@ New renderer, art, UI and sound; the outlook on AI upscaling is in `PHASE3_UPSCA
 | `PHASE1B_MODULES.md` | every rewritten module and part, how it works and what was found |
 | `STEP3A_ISO_DATA.md` | step 3a: the game logic without the original's code |
 | `STEP3B_NATIVE.md` | step 3b: our own executable, and the game without Windows |
+| `INSTALL.md` | installing and playing: the installers, the music, the settings |
 | `TESTING.md` | how the rewrite is checked against the original, and what the tests miss |
 | `HIDDEN_AND_UNUSED.md` | hidden settings, cheats, debug features, unused content and the original's bugs |
 | `PHASE3_UPSCALING.md` | the outlook on AI upscaling of art, cutscenes and sound |
