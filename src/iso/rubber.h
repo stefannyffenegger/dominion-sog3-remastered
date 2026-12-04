@@ -3,7 +3,7 @@
 #define DOMINION_ISO_RUBBER_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 void __stdcall RubberBand(uint8_t *iso, uint32_t handler);
 void __stdcall RubberSetActiveBox(uint8_t *iso, int32_t left, int32_t top, int32_t right, int32_t bottom);

@@ -3,6 +3,7 @@
  * inputs, and every difference is written to the file, then "crtcheck: N differences".
  * Math results are compared as 80-bit values; qsort on arrays with many equal keys, where
  * an unstable sort shows its order. Only for the shell (step 3a); remove with the original. */
+#include <windows.h> /* (test-only: Windows itself) */
 #include <stdarg.h>
 #include "iso_core.h"
 #include "crt.h"

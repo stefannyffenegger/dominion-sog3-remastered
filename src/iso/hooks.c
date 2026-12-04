@@ -9,6 +9,7 @@
  *
  * DOMINION_ISO_ORIGINAL=ResOpenFile,ResCloseFile (or "all", or "@lo-hi" for an address range)
  * leaves those functions original, for comparing behavior. */
+#include <windows.h> /* (test-only: Windows itself) */
 #include "orig.h"
 #include "iso.h" /* prototypes of everything in ported.h */
 #include "statelog.h"
@@ -223,4 +224,83 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 /* a function of the original as a value: its own address; its jump patch leads to ours */
 void *__cdecl iso_fn(uint32_t addr) { return ORIG_PTR(addr); }
 
-const int g_iso_native = 0;
+/* ---- the state log's patches of the original's code (statelog.h) ---- */
+
+#define TICK_CALL 0x1008d375 /* in IsoMovementLoop: call <the tick's game logic> */
+
+/* the original's movement loop calls the tick through the state log's stub */
+void statelog_shell_tick(void(__stdcall *stub)(uint8_t *iso))
+{
+    uint8_t *p = ORIG(uint8_t *, TICK_CALL);
+    if (p[0] != 0xE8)
+        return;
+    int32_t rel = (int32_t)((uint8_t *)stub - (p + 5));
+    DWORD old;
+    VirtualProtect(p, 5, PAGE_EXECUTE_READWRITE, &old);
+    memcpy(p + 1, &rel, 4);
+    VirtualProtect(p, 5, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), p, 5);
+}
+
+/* points a module's import of winmm's timeGetTime at the virtual clock */
+static void patch_import(HMODULE mod, uint32_t (*virtual_time)(void))
+{
+    uint8_t *base = (uint8_t *)mod;
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+    IMAGE_DATA_DIRECTORY dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir.VirtualAddress)
+        return;
+    for (IMAGE_IMPORT_DESCRIPTOR *d = (IMAGE_IMPORT_DESCRIPTOR *)(base + dir.VirtualAddress); d->Name; d++) {
+        if (lstrcmpiA((char *)(base + d->Name), "winmm.dll"))
+            continue;
+        IMAGE_THUNK_DATA *names = (IMAGE_THUNK_DATA *)(base + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
+        IMAGE_THUNK_DATA *iat = (IMAGE_THUNK_DATA *)(base + d->FirstThunk);
+        for (; names->u1.AddressOfData; names++, iat++) {
+            if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal))
+                continue;
+            IMAGE_IMPORT_BY_NAME *n = (IMAGE_IMPORT_BY_NAME *)(base + names->u1.AddressOfData);
+            if (lstrcmpA((char *)n->Name, "timeGetTime"))
+                continue;
+            DWORD old;
+            VirtualProtect(&iat->u1.Function, sizeof iat->u1.Function, PAGE_READWRITE, &old);
+            iat->u1.Function = (uintptr_t)virtual_time;
+            VirtualProtect(&iat->u1.Function, sizeof iat->u1.Function, old, &old);
+        }
+    }
+}
+
+/* When the original IsoDisplayLoop runs (left original, e.g. DOMINION_ISO_ORIGINAL=all), its
+ * frames drive the clock too: its entry jumps to a stub that advances the clock, runs its first
+ * three instructions (push ebp; mov ebp, esp; sub esp, 0xd8) and goes on after them. So
+ * reference runs can be wholly original. Ours advances the clock itself. */
+static void clock_original_frames(void)
+{
+    static const uint8_t prologue[9] = {0x55, 0x8b, 0xec, 0x81, 0xec, 0xd8, 0x00, 0x00, 0x00};
+    uint8_t *entry = ORIG(uint8_t *, 0x100065c3);
+    if (memcmp(entry, prologue, sizeof prologue))
+        return; /* ours (patched) or not the expected code */
+    uint8_t *stub = VirtualAlloc(NULL, 32, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!stub)
+        return;
+    int32_t rel;
+    stub[0] = 0xe8; /* call statelog_frame */
+    rel = (int32_t)((uint8_t *)statelog_frame - (stub + 5));
+    memcpy(stub + 1, &rel, 4);
+    memcpy(stub + 5, prologue, sizeof prologue);
+    stub[14] = 0xe9; /* jmp entry + 9 */
+    rel = (int32_t)((entry + 9) - (stub + 19));
+    memcpy(stub + 15, &rel, 4);
+    DWORD old;
+    VirtualProtect(entry, 5, PAGE_EXECUTE_READWRITE, &old);
+    entry[0] = 0xe9;
+    rel = (int32_t)(stub - (entry + 5));
+    memcpy(entry + 1, &rel, 4);
+    VirtualProtect(entry, 5, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), NULL, 0);
+}
+
+void statelog_shell_clock(uint32_t (*virtual_time)(void))
+{
+    patch_import(GetModuleHandleA("ISO_orig.dll"), virtual_time);
+    clock_original_frames();
+}

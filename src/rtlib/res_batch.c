@@ -1,6 +1,7 @@
 /* Resource files, 0x10069f90-0x1006a588: loading many bitmaps at once (sorted by place
  * in the data files, neighbours read in one go of up to 64,000 bytes). The run-length
  * expander that follows (0x1006a588) is in blit.c. Rewritten from the original. */
+#include <stdio.h> /* SEEK_SET and the rest */
 #include "orig.h"
 #include "res.h"
 #include "utils.h"

@@ -4,8 +4,7 @@
 
 #include <stdint.h>
 #include "platform.h"
-#include <windows.h>
-#include <mmsystem.h>
+#include "wintypes.h"
 
 void __stdcall cmd_zoom(const uint8_t *c);
 void __cdecl cd_stop(void);

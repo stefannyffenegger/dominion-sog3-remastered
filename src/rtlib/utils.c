@@ -7,7 +7,6 @@
 #include "orig.h"
 #include "utils.h"
 #include <stdarg.h>
-#include <mmsystem.h>
 #include "platform.h"
 #include "strfmt.h"
 

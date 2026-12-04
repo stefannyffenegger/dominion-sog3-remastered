@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_COMPRESS_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 #include "codec.h"
 
 void *__cdecl DecompressBitmapInit(void);

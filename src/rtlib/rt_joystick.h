@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_RT_JOYSTICK_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 typedef uint32_t U;
 U __cdecl builtin_play_midi(void);

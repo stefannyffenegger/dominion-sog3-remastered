@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_RT_STARTUP_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 typedef uint32_t U;
 uint8_t *__cdecl rt_alloc(void);

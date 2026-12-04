@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_SPRITELIB_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 #include "platform.h"
 
 void __stdcall SpriteExitLibrary(uint8_t *hsl);

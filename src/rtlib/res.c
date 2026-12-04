@@ -1,6 +1,7 @@
 /* The engine's resource file library ("Res"), rewritten from the original
  * (addresses 0x10066ad0-0x10069e90). See res.h for the file layout.
  * Behavior kept from the original on purpose is marked "original:". */
+#include <stdio.h> /* SEEK_SET and the rest */
 #include "orig.h"
 #include "res.h"
 #include "utils.h"

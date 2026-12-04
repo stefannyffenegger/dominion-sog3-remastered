@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_VIEW_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 void __stdcall SpriteSetScrollable(uint8_t *hsl, uint8_t *s, int on);
 void __stdcall SpriteSetScrollBox(uint8_t *hsl, const RECT *r);

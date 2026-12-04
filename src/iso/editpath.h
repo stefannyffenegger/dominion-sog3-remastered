@@ -3,7 +3,7 @@
 #define DOMINION_ISO_EDITPATH_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 int32_t __cdecl keyseg_add(int16_t x1, int16_t y1, int16_t x2, int16_t y2);
 int32_t __cdecl keyseg_set(int16_t k, int16_t x1, int16_t y1, int16_t x2, int16_t y2);

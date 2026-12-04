@@ -1,5 +1,6 @@
 /* The game logic, 0x10020bea-0x10021667: saving a scenario (IsoSaveScenario, the map
  * editor's save): the counterpart of IsoLoadScenario in scenario.c. Not reached by a test. */
+#include <stdio.h> /* SEEK_SET and the rest */
 #include "iso_core.h"
 #include "pathtable.h"
 #include "sdlsave.h"

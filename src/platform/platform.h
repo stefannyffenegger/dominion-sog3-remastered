@@ -592,6 +592,7 @@ void plat_heap_free(void *p);                                /* NULL is fine */
 uint32_t plat_heap_size(const void *p);
 
 void plat_debug_print(const char *s); /* OutputDebugStringA */
+void plat_debug_break(void);           /* DebugBreak: stops in a debugger, else ends the program */
 
 /* a message box; the flags and results are Windows' (MB_*, ID*) */
 #define PLAT_MB_OK 0

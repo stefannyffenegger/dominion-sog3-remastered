@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_RT_INPUT_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 void __stdcall click_set(uint8_t *c);
 void __stdcall mouse_down(uint32_t msg, uint32_t keys, uint32_t lparam);

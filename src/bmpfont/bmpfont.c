@@ -11,10 +11,9 @@
  * Callers: the menu script (DOMINION.bin) and the game logic (ISO.R32). They pass the
  * context returned by RtLibInit as the first argument of every call. */
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 #include "rtlib32.h"
 
-#include <mmsystem.h>
 #include "platform.h"
 
 typedef struct BmpFont {

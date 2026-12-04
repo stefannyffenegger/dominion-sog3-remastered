@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_RT_TIMER_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 typedef uint32_t U;
 int __stdcall ctimer_delete(int i);

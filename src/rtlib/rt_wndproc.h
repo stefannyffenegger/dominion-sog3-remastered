@@ -4,7 +4,7 @@
 
 #include "platform.h"
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 typedef uint32_t U;
 void __stdcall paint_black(PlatWindow w);

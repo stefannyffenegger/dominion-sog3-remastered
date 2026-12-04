@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_DISPLAY_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 #include "platform.h"
 
 

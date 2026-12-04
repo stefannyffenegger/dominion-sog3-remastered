@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_RT_MOVIE_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 typedef uint32_t U;
 

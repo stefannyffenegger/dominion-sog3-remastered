@@ -1,6 +1,7 @@
 /* The game logic, 0x1004e360-0x1004ea01: the map's neighbour offsets, the external
  * tables (text files of comma-separated numbers loaded into an engine resource), cel
  * offsets, the short unit type names and the file-name comparator. */
+#include <stdio.h> /* SEEK_SET and the rest */
 #include "iso_core.h"
 #include "tables.h"
 #include "crt.h"

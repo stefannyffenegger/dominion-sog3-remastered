@@ -3,7 +3,7 @@
 #define DOMINION_WAVEPLAY_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 #include "platform.h"
 
 #define MAX_CHANNELS 20

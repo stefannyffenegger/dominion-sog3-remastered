@@ -1,6 +1,6 @@
 /* The few C runtime functions the engine used from its own (statically linked, 1998
  * debug) C library, so we no longer borrow them from the original DLL. */
-#include <windows.h>
+#include "wintypes.h"
 #include "crt.h"
 #include "platform.h"
 #include "strfmt.h"

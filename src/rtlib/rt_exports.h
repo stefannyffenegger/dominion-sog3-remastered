@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_RT_EXPORTS_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 typedef uint32_t U;
 U __cdecl RtCopy(uint8_t *rt, U id);

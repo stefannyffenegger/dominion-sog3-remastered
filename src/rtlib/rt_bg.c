@@ -4,7 +4,6 @@
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_bg.h"
-#include <mmsystem.h>
 #include "platform.h"
 #include "strfmt.h"
 

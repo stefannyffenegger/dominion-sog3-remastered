@@ -17,6 +17,7 @@
 #include "tiles.h"
 #include "utils.h"
 #include "strfmt.h"
+#include "platform.h"
 
 #define g_hsl G(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
@@ -105,7 +106,7 @@ uint32_t __cdecl dib_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int
     uint8_t *s = (uint8_t *)(uintptr_t)src;
     if (sx < 0 || sy < 0 || S(uint32_t, s, 4) - 1 < (uint32_t)sx || S(uint32_t, s, 0xc) - 1 < (uint32_t)sy || w < 1 ||
         h < 1 || dx < 0 || dy < 0) {
-        DebugBreak(); /* original */
+        plat_debug_break(); /* original */
         return 0;
     }
     if (!(S(uint8_t, s, 0x10) & 0x80))
@@ -136,7 +137,7 @@ void __cdecl dib_fx_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int 
     uint8_t *s = (uint8_t *)(uintptr_t)src;
     if (sx < 0 || sy < 0 || S(uint32_t, s, 4) - 1 < (uint32_t)sx || S(uint32_t, s, 0xc) - 1 < (uint32_t)sy || w < 1 ||
         h < 1 || dx < 0 || dy < 0) {
-        DebugBreak(); /* original */
+        plat_debug_break(); /* original */
         return;
     }
     if (!(S(uint8_t, s, 0x10) & 0x80)) {

@@ -1,6 +1,7 @@
 /* The game logic, 0x1001c7c0-0x1001d92f: the map's tiles as the engine's tile
  * background, the tile library (a .TL2 file: an 18-byte "TLX" header and the tiles),
  * and the map editor's tile library compiler and autofill. */
+#include <stdio.h> /* SEEK_SET and the rest */
 #include <stdarg.h>
 #include "iso_core.h"
 #include "mapedit.h"

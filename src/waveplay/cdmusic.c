@@ -11,7 +11,6 @@
 #include <string.h>
 #include "rtlib32.h"
 #include "waveplay.h"
-#include <mmsystem.h>
 #include "platform.h"
 #include "strfmt.h"
 

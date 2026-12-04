@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_RT_OBJ_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 uint32_t __cdecl RtGetLibraryState(uint8_t *rt, LPCSTR name);
 uint32_t *__stdcall obj_entry(uint32_t id);

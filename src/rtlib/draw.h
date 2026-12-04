@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_DRAW_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 int __stdcall draw_iface_rect(const int32_t *r);
 uint8_t *__stdcall draw_sprites(const RECT *r, int panel, int pass, uint8_t *from);

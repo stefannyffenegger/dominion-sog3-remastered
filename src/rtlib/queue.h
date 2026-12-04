@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_QUEUE_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 void __stdcall sprite_callback(uint8_t *s);
 uint32_t __stdcall cmd_size(const uint16_t *c);

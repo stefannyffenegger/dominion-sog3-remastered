@@ -2,6 +2,7 @@
  * or .wxp file (all shipped ones are version 1.5): a 0x80-byte header, the map's cells,
  * its tiles (from the tile library, or embedded), the objects, and the AI's choke
  * points (versions x.3-x.5). */
+#include <stdio.h> /* SEEK_SET and the rest */
 #include "iso_core.h"
 #include "radarmap.h"
 #include "tilelib.h"

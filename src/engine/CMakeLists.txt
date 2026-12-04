@@ -8,5 +8,5 @@ add_custom_target(rtlib32_implib DEPENDS ${RTLIB_IMPLIB})
 
 add_library(rtlib32 INTERFACE)
 add_dependencies(rtlib32 rtlib32_implib)
-target_include_directories(rtlib32 INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(rtlib32 INTERFACE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src/common)
 target_link_libraries(rtlib32 INTERFACE ${RTLIB_IMPLIB})

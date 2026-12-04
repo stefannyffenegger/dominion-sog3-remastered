@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_RT_GEOM_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 typedef uint32_t U;
 int __stdcall div10000(int v);

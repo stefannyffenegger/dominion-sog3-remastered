@@ -8,7 +8,7 @@
  *   files: text mode (CR LF read as LF, Ctrl-Z ends a file, LF written as CR LF), 20 slots,
  *     closing a closed one does nothing (sdl.c closes the AI file again on every line).
  * The rest only needs the C standard's results. */
-#include <windows.h>
+#include "wintypes.h"
 #include <stdarg.h>
 #include "crt.h"
 #include "platform.h"

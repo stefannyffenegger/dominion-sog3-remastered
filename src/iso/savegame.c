@@ -2,6 +2,7 @@
  * (type, size including this 8-byte header, data), written and read with the mmio file
  * functions through the handle at +0xe028; a chunk being read is in the buffer at +0xe024.
  * Messages for the player go to +0xdea. Not reached by a test. */
+#include <stdio.h> /* SEEK_SET and the rest */
 #include "iso_core.h"
 #include "aicommand.h"
 #include "scenario.h"

@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_TILES_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 void __cdecl tile_outline_build(void);
 void __cdecl tile_tables_start(void);

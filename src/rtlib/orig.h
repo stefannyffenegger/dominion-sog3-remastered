@@ -14,7 +14,7 @@
 
 #include <stdint.h>
 #include <string.h>
-#include <windows.h>
+#include "wintypes.h"
 
 #define ORIG_BASE 0x10000000u
 

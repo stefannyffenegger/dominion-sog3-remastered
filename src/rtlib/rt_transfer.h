@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_RT_TRANSFER_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 typedef uint32_t U;
 void __stdcall res_unref(U id);

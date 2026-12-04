@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_RT_INTERP_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 typedef uint32_t U;
 U __stdcall script_cmd_size(const uint16_t *c);

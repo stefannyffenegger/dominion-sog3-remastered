@@ -3,7 +3,7 @@
 #define DOMINION_ISO_ENGINEEXP_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 void __stdcall IsoInitReconnectAndPauseWindowC(uint8_t *iso, uint32_t a, uint32_t b, uint32_t c);
 int32_t __stdcall IsoFindUnitC(uint8_t *iso, LONG x, LONG y);

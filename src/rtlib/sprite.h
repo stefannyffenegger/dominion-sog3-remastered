@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_SPRITE_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 typedef void(__stdcall *SpriteServiceFn)(uint32_t);
 

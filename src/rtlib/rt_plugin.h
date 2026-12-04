@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_RT_PLUGIN_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 uint32_t __stdcall rt_set_cef0(uint32_t a, uint32_t unused1, uint32_t unused2);
 void __stdcall plugins_notify_18(uint32_t arg);

@@ -4,7 +4,7 @@
  * Bitmaps ("DIBs") are a 0x24-byte header followed by the pixels: width at +4, row pitch
  * at +8, height at +0xc, flags at +0x10 (0x40: rows stored top-down, 0x80: run-length
  * coded), pixel pointer at +0x20. Bottom-up bitmaps store the last row first. */
-#include <windows.h>
+#include "wintypes.h"
 #include "blit.h"
 #include <string.h>
 #include "platform.h"

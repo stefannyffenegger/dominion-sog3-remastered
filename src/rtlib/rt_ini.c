@@ -4,11 +4,11 @@
  * Values can be stored scrambled ("crypted"): a string becomes two characters per byte
  * after adding the key name's first letter; a number written to the registry has its
  * bits shuffled through a table and 0xbebc205 added. */
+#include <stdio.h> /* SEEK_SET and the rest */
 #include "rtcore.h"
 #include "crt.h"
 #include "rt.h"
 #include "rt_ini.h"
-#include <mmsystem.h>
 #include "platform.h"
 #include "strfmt.h"
 

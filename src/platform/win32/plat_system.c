@@ -21,6 +21,7 @@ void plat_heap_free(void *p)
 uint32_t plat_heap_size(const void *p) { return (uint32_t)HeapSize(GetProcessHeap(), 0, p); }
 
 void plat_debug_print(const char *s) { OutputDebugStringA(s); }
+void plat_debug_break(void) { DebugBreak(); }
 
 int plat_message_box(PlatWindow owner, const char *text, const char *title, uint32_t flags)
 {

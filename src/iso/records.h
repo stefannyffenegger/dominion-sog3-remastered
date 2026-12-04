@@ -3,7 +3,7 @@
 #define DOMINION_ISO_RECORDS_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 #include "platform.h"
 
 int __cdecl records_init(void);

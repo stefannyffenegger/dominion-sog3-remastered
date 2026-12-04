@@ -3,7 +3,7 @@
 #define DOMINION_ISO_PATHTABLE_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 void __cdecl path_table_fill(uint8_t *cells);
 int32_t __cdecl path_table_init(void);

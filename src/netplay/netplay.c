@@ -14,7 +14,6 @@
  * Every export is cdecl; the first argument is the context RtLibInit returned.
  * Behavior kept from the original on purpose is marked "original:". */
 #include "net.h"
-#include <mmsystem.h>
 #include "platform.h"
 #include "strfmt.h"
 

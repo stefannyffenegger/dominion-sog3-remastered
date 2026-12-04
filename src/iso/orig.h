@@ -12,7 +12,7 @@
 
 #include <stdint.h>
 #include <string.h>
-#include <windows.h>
+#include "wintypes.h"
 
 #define ORIG_BASE 0x10000000u
 
@@ -37,7 +37,6 @@ typedef struct Hook {
 } Hook;
 extern const Hook g_ported[];
 extern const uint32_t g_ported_count;
-extern const int g_iso_native; /* 1 in ISO.R32, 0 in the test-only shell */
 
 void rt_debug(const char *fmt, ...);
 

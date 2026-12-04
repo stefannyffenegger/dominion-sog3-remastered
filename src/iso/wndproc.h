@@ -4,7 +4,7 @@
 
 #include "platform.h"
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 int __stdcall drag_start(intptr_t pos);
 int __stdcall drag_end(int cancel);

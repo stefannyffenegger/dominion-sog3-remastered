@@ -3,8 +3,7 @@
 #define DOMINION_RTLIB_UTILS_H
 
 #include <stdint.h>
-#include <windows.h>
-#include <mmsystem.h>
+#include "wintypes.h"
 #include "platform.h"
 
 void __stdcall CopyHugeBytes(void *dst, const void *src, uint32_t n);

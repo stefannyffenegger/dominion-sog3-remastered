@@ -16,7 +16,9 @@
 #include "platform.h"
 #include "strfmt.h"
 
-const int g_iso_native = 1;
+/* the original's code never runs here: nothing to patch (statelog.h) */
+void statelog_shell_tick(void(__stdcall *stub)(uint8_t *iso)) { (void)stub; }
+void statelog_shell_clock(uint32_t (*virtual_time)(void)) { (void)virtual_time; }
 
 static uint32_t *g_by_addr; /* indexes into g_ported, sorted by original address */
 

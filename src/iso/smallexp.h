@@ -3,7 +3,7 @@
 #define DOMINION_ISO_SMALLEXP_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 uint32_t __cdecl IsoGetUnitTypeStringC(uint8_t *iso, int32_t type, uint32_t res);
 int32_t __stdcall IsoRepairUnitC(uint8_t *iso, int32_t id, int32_t unused);

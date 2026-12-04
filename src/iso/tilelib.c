@@ -1,6 +1,7 @@
 /* The game logic, 0x10023185-0x10023ee6: the mask library (IsoLoadMaskLibrary, a "TLX"
  * file of fog masks) and the scenario's tile library (a "TL2" file of 0x444-byte tiles,
  * all or the ones the map uses) with the tile background the engine draws. */
+#include <stdio.h> /* SEEK_SET and the rest */
 #include <stdarg.h>
 #include "iso_core.h"
 #include "mapedit.h"

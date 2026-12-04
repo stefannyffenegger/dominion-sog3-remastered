@@ -3,7 +3,7 @@
 #define DOMINION_RTLIB_RT_SCENE_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 typedef uint32_t U;
 U __stdcall scene_var_set(U n, U v);

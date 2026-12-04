@@ -12,8 +12,7 @@
 #define DOMINION_RTLIB_RES_H
 
 #include <stdint.h>
-#include <windows.h>
-#include <mmsystem.h>
+#include "wintypes.h"
 #include "platform.h"
 
 #define RES_MAGIC 0x4c37

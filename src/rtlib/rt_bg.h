@@ -4,7 +4,7 @@
 #define DOMINION_RTLIB_RT_BG_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 typedef struct RtArray {
     uint8_t *data;

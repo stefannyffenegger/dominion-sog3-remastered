@@ -3,7 +3,7 @@
 #define DOMINION_ISO_COMBAT_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 void __cdecl unit_hit_by(uint32_t id, uint16_t attacker, uint32_t effect, int16_t distance);
 void __cdecl unit_hit(uint32_t id);

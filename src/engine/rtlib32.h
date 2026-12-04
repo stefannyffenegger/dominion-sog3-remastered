@@ -4,7 +4,7 @@
 #define DOMINION_RTLIB32_H
 
 #include <stdint.h>
-#include <windows.h>
+#include "wintypes.h"
 
 /* 8-bit bitmap ("DIB") as the engine stores it. Only the fields we use are named.
  * Rows are stored bottom-up, like a Windows DIB. */

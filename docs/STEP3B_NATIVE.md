@@ -125,6 +125,11 @@ Part 2: moved. All of Dominion's sound goes through the platform layer in Direct
 * The `/w` and `/k` switches are ignored; `/s`, the screensaver mode, stays.
 * What is left of Windows in the modules is `windows.h` itself and its types, and the state log's patches of the original's code (part 3).
 
+**Subsystem 9, part 3 (2026-12-04): `windows.h` out of the modules.** Stage 2 is complete: no module includes a Windows header or calls Windows; only the platform layer's `win32/` does, and the test-only ISO shell around the original (`hooks.c`, `crtcheck.c`) and the launcher.
+* The Windows types, structures and constants the modules use are our own definitions (`src/common/wintypes.h`): the integer types, `RECT`, `POINT`, `SIZE`, the bitmap and palette structures, `WAVEFORMATEX` and a few constants, with Windows' sizes and layout since the original's data and files hold them. Handles are only passed around, as pointers. `SEEK_SET` and the rest come from `stdio.h`.
+* `DebugBreak` (the engine's check on a sprite drawn from outside its bitmap) goes through the layer.
+* The state log's patches of the original's code (the tick call, the clock import and the display loop's entry, for the reference runs) moved into the shell (`hooks.c`); ISO.R32 has empty ones. The flag telling the two apart went with them.
+
 ### Stage 3: the SDL3 implementation and the native build
 A second implementation of the platform layer, on SDL3 and POSIX. Then:
 * a native 32-bit Linux build: one executable with every module linked in. It needs `SDL3-devel.i686` and `glibc-devel.i686`;

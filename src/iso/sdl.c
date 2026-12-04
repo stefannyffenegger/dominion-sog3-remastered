@@ -3,6 +3,7 @@
  * two passes (count, then parse). Multiplayer clients use another loader (0x1002cf1c).
  * All C runtime calls are the original's, so that the FILE objects, strtok's state and
  * the parsing stay the same. */
+#include <stdio.h> /* SEEK_SET and the rest */
 #include "iso_core.h"
 #include "terrain.h"
 #include "aiglue.h"

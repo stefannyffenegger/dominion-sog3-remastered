@@ -45,7 +45,7 @@ int32_t __stdcall kt_nearest(uint32_t from, int32_t type, int32_t(__cdecl *test)
 void __cdecl sector_threats_log(void);
 void __stdcall IsoPrintSectorThreatsC(uint8_t *iso);
 int32_t __stdcall IsoGetTerrainTypeC(uint8_t *iso, int32_t sector);
-#include <windows.h>
+#include "wintypes.h"
 #include "platform.h"
 int32_t __cdecl ta_write(PlatMmio f);
 

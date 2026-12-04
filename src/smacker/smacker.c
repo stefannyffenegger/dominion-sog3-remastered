@@ -22,7 +22,7 @@
  * windowed (non-DirectDraw) mode, which the game never uses. */
 #include <stdint.h>
 #include <string.h>
-#include <windows.h>
+#include "wintypes.h"
 
 #include "rtlib32.h"
 #include "smk.h"

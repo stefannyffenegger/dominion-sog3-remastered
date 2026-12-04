@@ -16,7 +16,7 @@
 
 #include <stdint.h>
 #include <string.h>
-#include <windows.h>
+#include "wintypes.h"
 #include "platform.h"
 
 #define NET_DEFAULT_PORT 47624 /* DirectPlay's port, so old firewall rules still apply */
