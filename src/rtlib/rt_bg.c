@@ -392,130 +392,18 @@ void __cdecl rt_debug_str(LPCSTR s)
     DebugStr(s);
 }
 
-/* ---- screen capture (0x10002100-0x10002910) ---- */
-
-/* 0x10002542: size of a bitmap header's color table */
-int __stdcall bmi_colors_size(const uint8_t *bi)
-{
-    int n = 0;
-    if (P(int32_t, bi, 0x20))
-        n = P(int32_t, bi, 0x20);
-    else if (P(int16_t, bi, 0xe) == 1)
-        n = 2;
-    else if (P(int16_t, bi, 0xe) == 4)
-        n = 0x10;
-    else if (P(int16_t, bi, 0xe) == 8)
-        n = 0x100;
-    return n << 2;
-}
-
-/* 0x100022ba: the part of the screen in r (which it puts in order) as a bitmap */
-HBITMAP __stdcall screen_grab_bitmap(int32_t *r)
-{
-    HBITMAP bm = NULL;
-    if (r[2] < r[0]) {
-        int32_t t = r[0];
-        r[0] = r[2], r[2] = t;
-    }
-    if (r[3] < r[1]) {
-        int32_t t = r[1];
-        r[1] = r[3], r[3] = t;
-    }
-    HDC screen = GetDC(NULL);
-    if (!screen)
-        return NULL;
-    HDC mem = CreateCompatibleDC(screen);
-    if (mem) {
-        int sw = GetDeviceCaps(screen, HORZRES), sh = GetDeviceCaps(screen, VERTRES);
-        int x0 = r[0] < 0 ? 0 : r[0], y0 = r[1] < 0 ? 0 : r[1];
-        int x1 = sw < r[2] ? sw : r[2], y1 = sh < r[3] ? sh : r[3];
-        bm = CreateCompatibleBitmap(screen, x1 - x0, y1 - y0);
-        if (bm) {
-            HGDIOBJ old = SelectObject(mem, bm);
-            BitBlt(mem, 0, 0, x1 - x0, y1 - y0, screen, x0, y0, SRCCOPY);
-            SelectObject(mem, old);
-        }
-        DeleteDC(mem);
-    }
-    ReleaseDC(NULL, screen);
-    return bm;
-}
-
-/* 0x10002488: a GDI palette with the engine's colors */
-HPALETTE __cdecl palette_copy(void)
-{
-    int n = R(uint8_t, RT_PALETTE_DEVICE) ? plat_screen_caps(PLAT_CAPS_PALETTE_SIZE) : 0x100;
-    LOGPALETTE *lp = winmalloc(n * 4 + 8, 1);
-    if (!lp)
-        return NULL;
-    lp->palVersion = 0x300;
-    lp->palNumEntries = (WORD)n;
-    SpriteGetPalette(HSL, lp->palPalEntry, 0, 0x100);
-    HPALETTE pal = CreatePalette(lp);
-    winfree(lp);
-    return pal;
-}
-
-/* 0x100021a2: an 8-bit packed DIB of bm (the palette argument is not used) */
-BITMAPINFO *__stdcall bitmap_to_dib(HBITMAP bm, uint32_t unused)
-{
-    (void)unused;
-    BITMAP info;
-    if (!GetObjectA(bm, sizeof info, &info))
-        return NULL;
-    BITMAPINFOHEADER h;
-    memset(&h, 0, sizeof h);
-    h.biSize = sizeof h;
-    h.biWidth = info.bmWidth;
-    h.biHeight = info.bmHeight;
-    h.biPlanes = 1;
-    h.biBitCount = 8;
-    h.biCompression = 0;
-    h.biSizeImage = ((info.bmWidth + 3) / 4) * 4 * info.bmHeight;
-    SIZE_T size = h.biSizeImage + bmi_colors_size((const uint8_t *)&h) + h.biSize;
-    BITMAPINFO *bi = winmalloc(size, 0);
-    if (!bi)
-        return NULL;
-    bi->bmiHeader = h;
-    uint8_t *bits = (uint8_t *)bi + bmi_colors_size((const uint8_t *)bi) + (uint16_t)bi->bmiHeader.biSize;
-    HDC dc = GetDC(R(HWND, RT_HWND)); /* (the window's own DC; subsystem 9) */
-    int got = GetDIBits(dc, bm, 0, h.biHeight & 0xffff, bits, bi, DIB_RGB_COLORS);
-    ReleaseDC(R(HWND, RT_HWND), dc);
-    if (!got)
-        return winfree(bi);
-    return bi;
-}
-
-/* 0x10002100: the part of the screen in r as a packed DIB; a message box when it fails */
-BITMAPINFO *__stdcall screen_grab(int32_t *r)
-{
-    BITMAPINFO *bi = NULL;
-    MemSetNotify(0);
-    HBITMAP bm = screen_grab_bitmap(r);
-    if (bm) {
-        HPALETTE pal = palette_copy();
-        bi = bitmap_to_dib(bm, (uint32_t)(uintptr_t)pal);
-        if (pal)
-            DeleteObject(pal);
-        DeleteObject(bm);
-    }
-    MemSetNotify((uint32_t)(uintptr_t)R(HWND, RT_HWND));
-    if (!bi)
-        rt_message_box(R(HWND, RT_HWND), 0x6d, 0);
-    return bi;
-}
+/* ---- saving bitmaps (0x10002100-0x10002910) ----
+ * The screen captures here (0x10002100-0x10002542, 0x100027e9), which made the Windows
+ * wallpaper, were dropped in step 3b with the wallpaper (rt_wallpaper.c). */
 
 static int bmp_write(LPSTR path, const void *file_head, const void *a, LONG na, const void *b, LONG nb,
-                     const void *c, LONG nc, int exact)
+                     const void *c, LONG nc)
 {
     PlatMmio f = plat_mmio_open(path, PLAT_MMIO_CREATE | PLAT_MMIO_WRITE);
     if (!f)
         return -1;
-    int ok;
-    if (exact) /* 0x100027e9 checks the byte counts, 0x100025d4 only for 0 */
-        ok = plat_mmio_write(f, file_head, 0xe) == 0xe && plat_mmio_write(f, a, na) == na;
-    else
-        ok = plat_mmio_write(f, file_head, 0xe) && plat_mmio_write(f, a, na) && plat_mmio_write(f, b, nb) && plat_mmio_write(f, c, nc);
+    int ok = plat_mmio_write(f, file_head, 0xe) && plat_mmio_write(f, a, na) && plat_mmio_write(f, b, nb) &&
+             plat_mmio_write(f, c, nc);
     plat_mmio_close(f);
     if (!ok)
         plat_mmio_open(path, PLAT_MMIO_DELETE);
@@ -557,28 +445,12 @@ int __stdcall dib_save_bmp(uint8_t *bm, LPSTR path)
     fh.type[0] = 'B', fh.type[1] = 'M';
     fh.off_bits = 0x400 + 0x36;
     fh.size = fh.off_bits + bytes;
-    int ok = bmp_write(path, &fh, &h, 0x28, pal, 0x400, P(void *, bm, 0x20), bytes, 0);
+    int ok = bmp_write(path, &fh, &h, 0x28, pal, 0x400, P(void *, bm, 0x20), bytes);
     if (ok < 0) {
         winfree(pal);
         return 0;
     }
     return ok;
-}
-
-/* 0x100027e9: saves a packed DIB as a .bmp */
-int __stdcall bmi_save_bmp(int32_t *bi, LPSTR path)
-{
-    int32_t head = bi[0] + bmi_colors_size((const uint8_t *)bi);
-    int32_t bits = P(uint16_t, bi, 0xe) * bi[1] + 0x1f;
-    int32_t image = (bits / 32) * bi[2] * 4;
-    bi[5] = image;
-    BmpFileHead fh;
-    memset(&fh, 0, sizeof fh);
-    fh.type[0] = 'B', fh.type[1] = 'M';
-    fh.size = image + head + 0xe;
-    fh.off_bits = head + 0xe;
-    int ok = bmp_write(path, &fh, bi, image + head, NULL, 0, NULL, 0, 1);
-    return ok < 0 ? 0 : ok;
 }
 
 /* ---- background transitions (0x10002910-0x10003039) ----

@@ -117,7 +117,13 @@ Part 2: moved. All of Dominion's sound goes through the platform layer in Direct
 * `tests/platform/strcheck.c` compares them with user32 under Wine: 104,448 checks, all equal. Left out: `#` on a decimal number, where Wine's user32 counts a `0x` it never writes and copies the number's terminating 0 and a stale byte; Windows doesn't, nor does ours, and no format of the game uses it.
 * Through the platform layer: the heap (`LocalAlloc`, `GlobalAlloc` and `HeapAlloc` alike: the engine's moveable global memory was always kept locked, so a heap block does the same), debug output, message boxes, the locale's text comparison (`lstrcmpA` and `lstrcmpiA`: Windows' word sort, which the scripts' string comparison returns; a traced game calls it) and lower case, whether memory can be read (the blitter's stray-row check), and what the modules ask about the system: the system colours, the memory status, the processor type, the Windows version, the user name, the last error's text.
 * `RedrawWindow` with only `RDW_NOERASE` (after a display mode change) was dropped: it neither invalidates nor paints. The engine's `SetErrorMode` around loading a plugin moved into the layer's module loading.
-* Still to come: the run modes and program launching (part 2), and `windows.h` with the Windows types (part 3).
+
+**Subsystem 9, part 2 (2026-12-04): the engine's Windows desktop features dropped.** Dominion uses none of them, and a native build couldn't have them (`HIDDEN_AND_UNUSED.md`):
+* run mode 1, the "Living Wall Paper" (`/w`): the window kept behind all others, the screen grabbed into a `.bmp` in the Windows directory and made the desktop wallpaper, closing another copy. Its rubber band was on in every mode: in the shipped game, Ctrl+Shift+dragging in the menus set the Windows wallpaper (tested under Wine). The script command that saves a resource as a file no longer makes it the wallpaper afterwards. The name of the frame captures' files (`capture_name`, for `RtCaptureFrame`) stays;
+* run mode 2, the kiosk (`/k`): closing the window logged Windows off;
+* launching another program from a script and watching its windows; the script built-ins that add a Windows atom and that count the game's windows. Launching fails as with no command, the count says this is the only copy.
+* The `/w` and `/k` switches are ignored; `/s`, the screensaver mode, stays.
+* What is left of Windows in the modules is `windows.h` itself and its types, and the state log's patches of the original's code (part 3).
 
 ### Stage 3: the SDL3 implementation and the native build
 A second implementation of the platform layer, on SDL3 and POSIX. Then:

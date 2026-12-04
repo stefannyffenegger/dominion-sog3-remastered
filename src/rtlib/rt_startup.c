@@ -206,7 +206,9 @@ U __cdecl colors_check(void)
     return n > 0xff;
 }
 
-/* 0x1001e512, 0x1001e583: subclass the window for input kinds 3 and 1 */
+/* 0x1001e512: subclasses the window for the screensaver (run mode 3). Run modes 1 (the
+ * living wallpaper, 0x1001e583) and 2 (the kiosk) were dropped in step 3b; their switches
+ * are ignored (cmdline_switch) */
 U __cdecl input_hook_3(void)
 {
     R(PlatWndProc, RT_WNDPROC) = plat_window_set_proc(R(PlatWindow, RT_HWND), saver_wndproc);
@@ -216,27 +218,11 @@ U __cdecl input_hook_3(void)
     return 1;
 }
 
-U __cdecl input_hook_1(void)
-{
-    R(PlatWndProc, RT_WNDPROC) = plat_window_set_proc(R(PlatWindow, RT_HWND), wallpaper_wndproc);
-    if (!RU(RT_WNDPROC))
-        return 0;
-    plat_window_double_clicks(R(PlatWindow, RT_HWND));
-    wallpaper_single();
-    return 1;
-}
-
 /* 0x1001e49a */
 U __cdecl input_hook(void)
 {
-    switch (RU(RT_INPUT_KIND)) {
-    case 1:
-        return input_hook_1();
-    case 3:
+    if (RU(RT_INPUT_KIND) == 3)
         return input_hook_3();
-    case 2:
-        return (U)input_hook_2() & 0xff;
-    }
     return 1;
 }
 

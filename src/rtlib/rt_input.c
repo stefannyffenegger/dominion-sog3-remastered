@@ -49,14 +49,9 @@
 #define RT_LEFT_DOWN 0x95e6
 #define RT_PAUSED 0x95f1
 #define RT_RIGHT_DOWN 0x95f5
-#define RT_95FB 0x95fb
-#define RT_95FE 0x95fe
 #define RT_ZOOMED 0x9601
 
 #define mouse_filter mouse_controller
-#define fn_1002799a band_start
-#define fn_10027bbd band_end
-#define fn_10028012 band_move
 
 #define CLICKS ((RtArray *)(g_rt + RT_CLICK_RECTS))
 #define PAIRS ((RtArray *)(g_rt + RT_COLLIDE_PAIRS))
@@ -248,10 +243,12 @@ void __stdcall mouse_down(uint32_t msg, uint32_t keys, uint32_t lparam)
         R(uint8_t, RT_RIGHT_DOWN) = 1;
     if (R(uint8_t, RT_PAUSED))
         return;
+    (void)keys; /* (only the band looked at the modifier keys) */
     POINT pt = {(int16_t)lparam, (int16_t)(lparam >> 16)};
-    if (msg == PLAT_WM_LBUTTONDOWN && R(uint8_t, RT_95FE) && ((uint8_t)keys & 0xc) == 0xc)
-        fn_1002799a(pt.x, pt.y);
-    if (R(uint8_t, RT_95FB) || R(uint32_t, RT_MODE) == 3 || R(uint32_t, RT_MODE) == 4 || R(uint32_t, RT_DRAG_SPRITE))
+    /* (here Ctrl+Shift+click with +0x95fe set, as it is from the start, began the rubber band
+     * that made a picture of the screen the Windows wallpaper: dropped in step 3b, and with it
+     * the band's branches below, while +0x95fb was set) */
+    if (R(uint32_t, RT_MODE) == 3 || R(uint32_t, RT_MODE) == 4 || R(uint32_t, RT_DRAG_SPRITE))
         return;
     mouse_to_view(&pt);
     R(uint32_t, RT_BUTTON) = msg == PLAT_WM_LBUTTONDOWN ? 1 : 2;
@@ -301,11 +298,6 @@ void __stdcall mouse_up(uint32_t msg, uint32_t lparam)
         R(uint8_t, RT_RIGHT_DOWN) = 0;
     if (R(uint8_t, RT_PAUSED))
         return;
-    if (R(uint8_t, RT_95FB)) {
-        if (msg == PLAT_WM_LBUTTONUP && R(uint8_t, RT_95FE))
-            fn_10027bbd(0);
-        return;
-    }
     if ((!R(uint32_t, RT_MOUSE_HANDLER) || mouse_handler(2)) && R(uint32_t, RT_DRAG_SPRITE)) {
         POINT pt = {(int16_t)lparam, (int16_t)(lparam >> 16)};
         mouse_to_view(&pt);
@@ -370,11 +362,6 @@ void __stdcall mouse_move(uint32_t lparam)
 {
     if (!R(uint8_t, RT_MOUSE_ON) || (R(uint8_t, RT_MOUSE_FILTER) && mouse_filter(PLAT_WM_MOUSEMOVE, lparam)))
         return;
-    if (R(uint8_t, RT_95FB)) {
-        if (R(uint8_t, RT_95FE))
-            fn_10028012((int16_t)lparam, (int16_t)(lparam >> 16));
-        return;
-    }
     POINT pt = {(int16_t)lparam, (int16_t)(lparam >> 16)};
     mouse_to_view(&pt);
     R(int, RT_MOUSE_X) = pt.x;
@@ -434,11 +421,6 @@ void __stdcall key_down(uint32_t key)
         pause_toggle();
     if (R(uint8_t, RT_PAUSED))
         return;
-    if (R(uint8_t, RT_95FB) && key == PLAT_VK_ESCAPE) {
-        if (R(uint8_t, RT_95FE))
-            fn_10027bbd(1);
-        return;
-    }
     if ((R(uint32_t, RT_KEY_HANDLER) && !key_handler(key)) || R(uint32_t, RT_3E77) || key >= 0x100 || KEY(key)[0x14])
         return;
     int shift = plat_key_state(PLAT_VK_SHIFT) < 0, ctrl = plat_key_state(PLAT_VK_CONTROL) < 0;

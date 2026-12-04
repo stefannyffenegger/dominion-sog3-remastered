@@ -25,7 +25,6 @@
 #define RT_CURSOR_MODE 0x3dd3
 #define RT_STOPPED 0x3ddb
 #define RT_SAVED_CURSOR 0x3e03
-#define RT_RUN_MODE 0x3e5b
 #define RT_ON_ACTIVATE 0x3e5f
 #define RT_ON_RESUME 0x3e63
 #define RT_ON_EXIT 0x3e6f
@@ -336,12 +335,8 @@ intptr_t PLAT_CALL window_proc(PlatWindow hwnd, uint32_t msg, uintptr_t wp, intp
     case 0x5f4:
         plugins_free_dlls();
         break;
-    case 0x5f5:
-        if (watch_poll())
-            plat_msg_post(hwnd, msg, wp, lp);
-        break;
     case PLAT_WM_SYSCOMMAND:
-        handled = wp == PLAT_SC_SCREENSAVE && RU(RT_RUN_MODE) != 1;
+        handled = wp == PLAT_SC_SCREENSAVE; /* (not in run mode 1, which was dropped) */
         if (handled)
             res = 1;
         else if (wp == PLAT_SC_PREVWINDOW) {

@@ -292,7 +292,6 @@ void __stdcall cmd_random(const uint8_t *c)
 #define list_count handler_count
 #define list_run handler_run_at
 #define wave_save res_extract_to_file
-#define file_saved wallpaper_set
 #define AudioStopMidi(a, m) AudioStopMidi(a, AUDIO_PTR(m))
 #define AUDIO R(uint8_t *, RT_AUDIO)
 
@@ -330,15 +329,14 @@ void __stdcall cmd_save_resource(const uint8_t *c)
     MakeFullPath(path, dir, name);
     uint32_t id = F(c, 2);
     uint16_t t = ResGetType(RES, id);
-    int ok = 0;
     if (t == 3)
-        ok = wave_save(path, id);
+        wave_save(path, id);
     else if (t == 1 && obj_is(F(c, 2), 1)) {
-        ok = dib_save_bmp((uint8_t *)(uintptr_t)obj_entry(id)[0], path);
+        dib_save_bmp((uint8_t *)(uintptr_t)obj_entry(id)[0], path);
         obj_release(F(c, 2), 1);
     }
-    if (ok)
-        file_saved(path, c[10]);
+    /* the original then made a saved file the Windows wallpaper (tiled if +10): dropped in
+     * step 3b with the living wallpaper */
 }
 
 /* 0x10019c89 */

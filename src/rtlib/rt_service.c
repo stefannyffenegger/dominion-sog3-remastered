@@ -38,7 +38,7 @@
 #define RT_RES_COUNT 0x3e43
 #define RT_EVENTS 0x3e47
 #define RT_SVC_3E57 0x3e57
-#define RT_RUN_MODE 0x3e5b /* 1 /w, 2 /k, 3 /s (screensaver) from the command line */
+#define RT_RUN_MODE 0x3e5b /* 3 for /s (screensaver) from the command line; /w and /k (1, 2) were dropped */
 #define RT_SVC_3F3F 0x3f3f
 #define RT_SCRIPT_NAME 0x3f43
 #define RT_SCRIPT_INDEX 0x3f47
@@ -86,8 +86,7 @@ char *__stdcall cmdline_switch(char *p)
     if (!*p)
         return p;
     switch (*p++) {
-    case 'k':
-        RU(RT_RUN_MODE) = 2;
+    case 'k': /* run mode 2, the kiosk, and 'w', run mode 1, the living wallpaper: dropped in step 3b */
         break;
     case 's':
         RU(RT_RUN_MODE) = 3;
@@ -96,7 +95,6 @@ char *__stdcall cmdline_switch(char *p)
         p = cmdline_title(p);
         break;
     case 'w':
-        RU(RT_RUN_MODE) = 1;
         break;
     }
     while (*p && *p != ' ')

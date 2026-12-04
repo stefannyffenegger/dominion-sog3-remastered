@@ -399,11 +399,10 @@ void __stdcall builtin_call(U fn, U argc)
         ret(p != NULL);
         break;
     }
-    case 0x55: {
-        ATOM a = AddAtomA(pop_str());
-        plat_msg_post(R(PlatWindow, RT_HWND), 0xf000, 0, a);
+    case 0x55: /* a global atom for the string, posted to the window as message 0xf000 (to
+                * another program watching it): dropped in step 3b */
+        pop();
         break;
-    }
     case 0x56: {
         char *out = string_var(popu());
         if (!out)
@@ -451,20 +450,15 @@ void __stdcall builtin_call(U fn, U argc)
     case 0x6a:
         ret(plat_key_state(pop()) < 0);
         break;
-    case 0x6f: { /* run a program; with a handler, it hears when the program ends */
-        U handler = argc > 2 ? popu() : 0;
-        char *dir = argc > 1 ? pop_str() : NULL;
-        char *cmd = pop_str();
-        int32_t r;
-        if (!cmd)
-            r = 0;
-        else if (handler)
-            r = (int32_t)program_launch(cmd, dir, handler);
-        else
-            r = WinExec(cmd, PLAT_SHOW_NORMAL) >= 32;
-        ret(r);
+    case 0x6f: /* ran a program (with a handler, told when it ended): dropped in step 3b, it
+                * fails as for no command */
+        if (argc > 2)
+            pop();
+        if (argc > 1)
+            pop();
+        pop();
+        ret(0);
         break;
-    }
     case 0x74:
         if (R(char, 0xc8a))
             plat_msg_post(R(PlatWindow, RT_HWND), 0x4c8, 0, 0);
@@ -1198,19 +1192,11 @@ void __stdcall builtin_call(U fn, U argc)
     case 0x103:
         ret((int32_t)(uintptr_t)FileExist(string_var(popu())));
         break;
-    case 0x104: { /* 1 when this is the only copy of the game running */
-        U n = 0;
-        HWND w = NULL;
-        for (;;) {
-            const char *title = R(char, 0x9904) ? (char *)g_rt + 0x9904 : (char *)g_rt + 0x9d56;
-            w = FindWindowExA(NULL, w, "VIEW_CLASS", title);
-            if (!w)
-                break;
-            n++;
-        }
-        ret(n <= 1);
+    case 0x104: /* 1 when this is the only copy of the game running. The original counted the
+                 * windows of its class and title; dropped in step 3b, since the launcher
+                 * already lets only one copy start */
+        ret(1);
         break;
-    }
     case 0x105: {
         U b = popu(), a = popu();
         if (b && !obj_is(b, TYPE_SPRITE))

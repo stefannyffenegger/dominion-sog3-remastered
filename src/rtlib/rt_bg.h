@@ -41,13 +41,7 @@ int __stdcall array_init(RtArray *a, uint32_t elem, uint32_t n, uint32_t grow);
 void __cdecl rt_error(int code, ...);
 void __cdecl rt_debug_str(LPCSTR s);
 
-BITMAPINFO *__stdcall screen_grab(int32_t *r);
-BITMAPINFO *__stdcall bitmap_to_dib(HBITMAP bm, uint32_t unused);
-HBITMAP __stdcall screen_grab_bitmap(int32_t *r);
-HPALETTE __cdecl palette_copy(void);
-int __stdcall bmi_colors_size(const uint8_t *bi);
 int __stdcall dib_save_bmp(uint8_t *bm, LPSTR path);
-int __stdcall bmi_save_bmp(int32_t *bi, LPSTR path);
 
 void __stdcall bg_effect(uint32_t dst, uint32_t src, const uint32_t *params);
 void __stdcall fx_blinds(uint32_t n);

@@ -1,37 +1,19 @@
-/* Engine core, 0x10022e5c-0x100236a0: running one command of a handler, launching an
- * external program (the engine hides its window and comes back once the program's
- * windows are gone), and run mode 2 (/k), whose window logs Windows off when it closes.
- * None of this but the first is used by Dominion. Rewritten from the original. */
+/* Engine core, 0x10022e5c-0x100236a0: running one command of a handler. The rest of the
+ * range, launching an external program (the engine hid its window and came back once the
+ * program's windows were gone) and run mode 2 (/k, whose window logged Windows off when it
+ * closed), was dropped in step 3b: Dominion uses neither (HIDDEN_AND_UNUSED.md).
+ * Rewritten from the original. */
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_launch.h"
-#include <shellapi.h>
 #include "platform.h"
-#include "strfmt.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
 
-#define RT_WNDPROC 0x0c8c
 #define RT_CALL_DEPTH 0x3e07
 #define RT_SCRIPT_INDEX 0x3f47
 #define RT_SCRIPT_DEBUG 0x95d8
-#define RT_LAUNCHED 0x95e9
-
-
-/* the windows seen while a launched program runs; 0x10c bytes each */
-typedef struct Watched {
-    HWND hwnd;
-    U alive;    /* seen in the last scan */
-    U existing; /* was there before the launch */
-    char cls[0x100];
-} Watched;
-
-#define g_watch_next G(U, 0x10086cd0)  /* time of the next scan */
-#define g_watch_grace G(U, 0x10086cd4) /* scans left to wait for the program's first window */
-#define g_watch G(Watched *, 0x10086cd8)
-#define g_watch_count G(U, 0x10086cdc)
-#define g_watch_handler G(U, 0x10086ce0) /* script handler told when it is over */
 
 /* 0x10022e5c: runs command number `index` of handler `id` */
 U __stdcall handler_run_at(U id, int index)
@@ -62,146 +44,4 @@ U __stdcall handler_run_at(U id, int index)
         return 0;
     }
     return rt_script_error(0x6a, 0);
-}
-
-/* 0x10023082 */
-U __stdcall watch_add(HWND hwnd, U existing)
-{
-    Watched *w = winrealloc(g_watch, (g_watch_count + 1) * sizeof(Watched), 0);
-    if (!w)
-        return 0;
-    g_watch = w;
-    w[g_watch_count].hwnd = hwnd;
-    w[g_watch_count].existing = existing;
-    w[g_watch_count].alive = 1;
-    GetClassNameA(hwnd, w[g_watch_count].cls, 0x100);
-    g_watch_count++;
-    return 1;
-}
-
-/* 0x10022fa0: EnumWindows callback: records visible windows (all of them at the start,
- * then marks the ones still there and adds new ones) */
-BOOL __stdcall watch_enum(HWND hwnd, LPARAM first)
-{
-    if (!IsWindowVisible(hwnd) || hwnd == R(HWND, RT_HWND)) /* (other programs' windows: subsystem 9) */
-        return 1;
-    if (first)
-        return (BOOL)watch_add(hwnd, 1);
-    for (U i = 0; i < g_watch_count; i++)
-        if (g_watch[i].hwnd == hwnd)
-            return (BOOL)(g_watch[i].alive = 1);
-    return (BOOL)watch_add(hwnd, 0);
-}
-
-/* 0x100232ad: the program is gone: the engine's window comes back and the handler runs */
-U __cdecl watch_end(void)
-{
-    RB(RT_LAUNCHED) = 0;
-    plat_window_bring_front(R(PlatWindow, RT_HWND));
-    if (g_watch)
-        winfree(g_watch);
-    g_watch = NULL;
-    g_watch_count = 0;
-    if (g_watch_handler)
-        event_send(g_watch_handler, 0, 0);
-    return 0;
-}
-
-/* 0x10023160: once a second while a program runs: still running while one of its own
- * windows is up; before the first one appears it waits up to 60 scans */
-U __cdecl watch_poll(void)
-{
-    if (!RB(RT_LAUNCHED))
-        return 0;
-    U now = plat_time_ms();
-    if (now < g_watch_next)
-        return 1;
-    g_watch_next = now + 1000;
-    for (U i = 0; i < g_watch_count; i++)
-        g_watch[i].alive = 0;
-    if (!EnumWindows(watch_enum, 0))
-        return watch_end();
-    for (U i = 0; i < g_watch_count; i++) {
-        if (!g_watch[i].existing && g_watch[i].alive) {
-            g_watch_grace = 0;
-            return 1;
-        }
-    }
-    if (!g_watch_grace)
-        return watch_end();
-    g_watch_grace--;
-    return 1;
-}
-
-/* 0x1002335d: run mode 2 (/k): subclass the window */
-U __cdecl input_hook_2(void)
-{
-    R(PlatWndProc, RT_WNDPROC) = plat_window_set_proc(R(PlatWindow, RT_HWND), kiosk_wndproc);
-    return RU(RT_WNDPROC) != 0;
-}
-
-/* 0x1002355d: hides the engine and notes the windows already open */
-U __stdcall watch_start(U handler)
-{
-    g_watch_handler = handler;
-    g_watch_next = plat_time_ms() + 1000;
-    g_watch_grace = 60;
-    plat_msg_send(R(PlatWindow, RT_HWND), PLAT_WM_ACTIVATEAPP, 0, 0);
-    plat_window_show(R(PlatWindow, RT_HWND), PLAT_SHOW_HIDE);
-    if (!EnumWindows(watch_enum, 1))
-        return watch_end();
-    plat_msg_post(R(PlatWindow, RT_HWND), 0x5f5, 0, 0);
-    RB(RT_LAUNCHED) = 1;
-    return 1;
-}
-
-/* 0x100233b0: launches `cmdline` (a program, quoted or not, then its arguments) in
- * `dir`; `handler` runs when it is over. 0 when it could not be started. */
-U __stdcall program_launch(LPCSTR cmdline, LPCSTR dir, U handler)
-{
-    if (!watch_start(handler))
-        return 1;
-    char buf[0x204];
-    str_copy(buf, cmdline);
-    char *file = buf, *args;
-    while (*file == ' ')
-        file++;
-    if (*file == '"') {
-        file++;
-        char *q = file;
-        while (*q && *q != '"')
-            q++;
-        args = file;
-        if (*q) {
-            *q = 0;
-            args = q + 1;
-        }
-    } else {
-        args = file;
-    }
-    while (*args && *args != ' ')
-        args++;
-    if (*args == ' ') {
-        *args = 0;
-        do
-            args++;
-        while (*args && *args == ' ');
-    }
-    if (!*args)
-        args = NULL;
-    HINSTANCE r = ShellExecuteA(NULL, (LPCSTR)ORIG_PTR(0x100755fc), file, args, dir, PLAT_SHOW_NORMAL);
-    if ((uintptr_t)r < 32) {
-        plat_msg_send(R(PlatWindow, RT_HWND), PLAT_WM_ACTIVATEAPP, 1, 0);
-        watch_end();
-        return 0;
-    }
-    return 1;
-}
-
-/* 0x10023612: run mode 2's window procedure: closing the window logs Windows off */
-intptr_t PLAT_CALL kiosk_wndproc(PlatWindow hwnd, uint32_t msg, uintptr_t wp, intptr_t lp)
-{
-    if (msg == PLAT_WM_DESTROY)
-        ExitWindowsEx(0, 0);
-    return plat_window_call_proc(R(PlatWndProc, RT_WNDPROC), hwnd, msg, wp, lp);
 }

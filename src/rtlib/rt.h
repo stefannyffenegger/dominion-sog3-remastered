@@ -31,7 +31,6 @@
 #include "rt_transfer.h"
 #include "rt_msg.h"
 #include "rt_wndproc.h"
-#include "rt_wallpaper.h"
 #include "rt_color.h"
 #include "rt_geom.h"
 #include "rt_movie.h"

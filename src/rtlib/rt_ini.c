@@ -415,6 +415,26 @@ void __stdcall reg_set_int(PlatKey root, LPCSTR path, LPCSTR key, LPCSTR name, u
 /* (0x1001bd80-0x1001c0c9, switching the desktop's display mode with ChangeDisplaySettings,
  * were never called; dropped in step 3b) */
 
+/* 0x100278d0: "<name>NNNN.bmp" in the current directory (name cut to 4 characters;
+ * without one the engine's own, string 201). Kept from the dropped rt_wallpaper.c */
+#define g_module G(HMODULE, 0x1007cef0)
+void __stdcall capture_name(char *out, char *name, U unused, U n)
+{
+    (void)unused;
+    char dir[0x100], file[0x100], def[0x100];
+    plat_current_dir(dir, 0x100);
+    if (!name) {
+        plat_image_string((const uint8_t *)g_module, 0xc9, def, 0x100);
+        def[4] = 0;
+        str_printf(file, "%s%04i", def, n);
+    } else {
+        name[4] = 0;
+        str_printf(file, "%s%04i", name, n);
+    }
+    str_cat(file, ".bmp");
+    MakeFullPath(out, dir, file);
+}
+
 /* RtCaptureFrame (0x1001c110): starts saving every frame, to files named after the
  * string resource */
 void __cdecl RtCaptureFrame(uint8_t *rt, char *prefix, uint32_t n)

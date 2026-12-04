@@ -15,7 +15,6 @@ uint8_t *__cdecl RtInit(U unused, U arg);
 U __cdecl RtFree(uint8_t *rt);
 U __cdecl colors_check(void);
 U __cdecl input_hook_3(void);
-U __cdecl input_hook_1(void);
 U __cdecl input_hook(void);
 U __cdecl RtStartup(HMODULE module, U arg, LPCSTR cmdline);
 

@@ -17,6 +17,7 @@ void __stdcall cmd_ini(const uint8_t *c);
 void __stdcall ini_backup(uint32_t unused);
 int __stdcall file_copy_mmio(PlatMmio dst, PlatMmio src);
 void __stdcall backup_name(char *out, char *dir);
+void __stdcall capture_name(char *out, char *name, uint32_t unused, uint32_t n);
 void __stdcall ini_get_string(LPCSTR file, LPCSTR section, LPCSTR key, LPSTR out, int crypt);
 void __stdcall ini_unescape(char *dst, const char *src);
 void __stdcall ini_unscramble(char *s, char key);
