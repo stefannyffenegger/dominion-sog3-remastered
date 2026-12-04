@@ -1,5 +1,7 @@
-/* strcheck.exe: our string and rectangle helpers (src/common/strfmt.c) and the platform
- * layer's text comparison against user32's own. Run under Wine. */
+/* strcheck.exe: our string and rectangle helpers (src/common/strfmt.c), the platform
+ * layer's text comparison, and our own comparison for the POSIX layer
+ * (src/platform/textsort.c, built in as our_text_compare) against user32's own. Run under
+ * Wine. */
 #include <windows.h>
 #include "strfmt.h"
 #include "platform.h"
@@ -176,6 +178,69 @@ static void compares(void)
     }
 }
 
+/* src/platform/textsort.c, renamed for this test */
+int our_text_compare(const char *a, const char *b, int ignore_case);
+int our_char_lower(int c);
+
+static uint32_t g_seed = 1;
+static uint32_t rnd(void) { return g_seed = g_seed * 1103515245u + 12345u, g_seed >> 8; }
+
+static void compare_ours(const char *a, const char *b)
+{
+    g_count += 2;
+    int c1 = our_text_compare(a, b, 0), c2 = lstrcmpA(a, b);
+    int i1 = our_text_compare(a, b, 1), i2 = lstrcmpiA(a, b);
+    if (c1 != c2 || i1 != i2) {
+        char w[160], o[40], t[40], ha[40] = "", hb[40] = "";
+        for (const unsigned char *p = (const unsigned char *)a; *p && p < (const unsigned char *)a + 8; p++)
+            wsprintfA(ha + lstrlenA(ha), "%02x", *p);
+        for (const unsigned char *p = (const unsigned char *)b; *p && p < (const unsigned char *)b + 8; p++)
+            wsprintfA(hb + lstrlenA(hb), "%02x", *p);
+        wsprintfA(w, "textsort [%s] [%s]", ha, hb);
+        wsprintfA(o, "%d %d", c1, i1);
+        wsprintfA(t, "%d %d", c2, i2);
+        bad(w, o, t);
+    }
+}
+
+/* our own comparison (the POSIX layer's) against user32 */
+static void compares_ours(void)
+{
+    char a[8], b[8];
+    for (int x = 1; x < 256; x++) /* every pair of single characters */
+        for (int y = 1; y < 256; y++) {
+            a[0] = (char)x, a[1] = 0, b[0] = (char)y, b[1] = 0;
+            compare_ours(a, b);
+        }
+    static const char abc[] = "aAbBzZ09 _-'.!~\xe4\xc4\xe6\xc6\xdf\x8a\x9a\xad\x01\x7f\xaa\xb2";
+    int n = sizeof abc - 1;
+    for (int i = 0; i < n * n; i++) /* every pair of two-character strings from abc */
+        for (int j = 0; j < n * n; j++) {
+            a[0] = abc[i / n], a[1] = abc[i % n], a[2] = 0;
+            b[0] = abc[j / n], b[1] = abc[j % n], b[2] = 0;
+            compare_ours(a, b);
+        }
+    for (int k = 0; k < 300000; k++) { /* random ones from abc, and from everything */
+        int la = 1 + (int)(rnd() % 6), lb = 1 + (int)(rnd() % 6), all = k & 1;
+        for (int i = 0; i < la; i++)
+            a[i] = all ? (char)(1 + rnd() % 255) : abc[rnd() % (uint32_t)n];
+        for (int i = 0; i < lb; i++)
+            b[i] = all ? (char)(1 + rnd() % 255) : abc[rnd() % (uint32_t)n];
+        a[la] = b[lb] = 0;
+        if (k % 3 == 0) /* often equal but for one character */
+            for (int i = 0; i < 7; i++)
+                b[i] = a[i];
+        if (k % 3 == 0)
+            b[rnd() % (uint32_t)la] = abc[rnd() % (uint32_t)n];
+        compare_ours(a, b);
+    }
+    for (int c = 1; c < 256; c++) {
+        g_count++;
+        if ((uint8_t)our_char_lower(c) != (uint8_t)(uintptr_t)CharLowerA((LPSTR)(uintptr_t)c))
+            bad("our CharLowerA", "", "");
+    }
+}
+
 static void rects(void)
 {
     static const int v[] = {-5, 0, 3, 10};
@@ -209,6 +274,7 @@ void __stdcall check_entry(void)
     formats();
     strings();
     compares();
+    compares_ours();
     rects();
     char b[100];
     wsprintfA(b, "%d checks, %d failed\n", g_count, g_bad);

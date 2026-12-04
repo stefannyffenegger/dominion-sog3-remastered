@@ -8,6 +8,19 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Windows' calling conventions, which the original's functions and data use, as gcc spells
+ * them elsewhere (the i386 System V ABI is cdecl, as Windows') */
+#ifndef _WIN32
+#define __stdcall __attribute__((stdcall))
+#define __cdecl __attribute__((cdecl))
+#endif
+/* a C symbol's name in assembly: Windows' compilers put an underscore before it */
+#ifdef _WIN32
+#define ASM_SYM(name) "_" name
+#else
+#define ASM_SYM(name) name
+#endif
+
 #ifndef _WINDOWS_ /* (the ISO shell has Windows' own) */
 
 #define WINAPI __stdcall

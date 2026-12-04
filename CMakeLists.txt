@@ -1,19 +1,70 @@
 cmake_minimum_required(VERSION 3.20)
 project(dominion_remastered C)
 
-if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
-    message(FATAL_ERROR "Phase 1b modules are 32-bit Windows DLLs that replace the game's own. "
-                        "Configure with -DCMAKE_TOOLCHAIN_FILE=cmake/mingw32.cmake")
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+    message(FATAL_ERROR "The modules are 32-bit. Configure with -DCMAKE_TOOLCHAIN_FILE=cmake/mingw32.cmake "
+                        "(Windows DLLs that replace the game's own) or cmake/linux32.cmake (the native build)")
 endif()
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-# The game folder ships a 1998 msvcrt.dll that Windows loads before the system one,
-# so our modules avoid the C runtime entirely and link only against Win32 DLLs.
-set(DOM_MODULE_FLAGS -Wall -Wextra -O2 -ffreestanding -fno-builtin -fno-stack-protector
-                     -fno-asynchronous-unwind-tables)
-set(DOM_MODULE_LINK -nostdlib -static-libgcc -Wl,--enable-stdcall-fixup -Wl,-e,_DllMain@12)
+if(WIN32)
+    # The game folder ships a 1998 msvcrt.dll that Windows loads before the system one,
+    # so our modules avoid the C runtime entirely and link only against Win32 DLLs.
+    set(DOM_MODULE_FLAGS -Wall -Wextra -O2 -ffreestanding -fno-builtin -fno-stack-protector
+                         -fno-asynchronous-unwind-tables)
+    set(DOM_MODULE_LINK -nostdlib -static-libgcc -Wl,--enable-stdcall-fixup -Wl,-e,_DllMain@12)
+else()
+    # The native build: the same code generation as the Windows build's compiler (x87 floating
+    # point, Pentium Pro, doubles aligned to 8 in structures), on the C library.
+    set(DOM_MODULE_FLAGS -Wall -Wextra -O2 -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables
+                         -march=pentiumpro -mfpmath=387 -malign-double -mms-bitfields -fno-pie
+                         -fno-delete-null-pointer-checks -Wno-nonnull -D_FILE_OFFSET_BITS=64)
+    # the platform layer talks to SDL and the C library: their ABI, not the modules' layout rules
+    set(DOM_PLATFORM_FLAGS -Wall -Wextra -O2 -fno-stack-protector -march=pentiumpro -mfpmath=387 -fno-pie
+                           -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(DOM_IMPORT_DEFS ${PROJECT_SOURCE_DIR}/src/engine/rtlib32.def ${PROJECT_SOURCE_DIR}/src/iso/imports_rtlib32.def
+                        ${PROJECT_SOURCE_DIR}/src/iso/imports_netplay.def ${PROJECT_SOURCE_DIR}/src/iso/imports_bmpfont.def
+                        ${PROJECT_SOURCE_DIR}/src/iso/imports_waveplay.def)
+
+    # A module of the native build: its sources and its name table (tools/mkmodule.py) linked
+    # into one object, in which only the table and the exports other modules call stay global.
+    # The program (src/launcher) links them all.
+    function(dom_native_module id def)
+        cmake_parse_arguments(M "" "" "SOURCES;DEPS;IMPORT_TABLES" ${ARGN})
+        set(gen ${CMAKE_CURRENT_BINARY_DIR}/${id}_module)
+        set(depargs)
+        foreach(d ${M_DEPS})
+            list(APPEND depargs --dep ${d})
+        endforeach()
+        set(impargs)
+        foreach(d ${DOM_IMPORT_DEFS})
+            list(APPEND impargs --imports ${d})
+        endforeach()
+        foreach(d ${M_IMPORT_TABLES})
+            list(APPEND impargs --provide-imports ${d})
+        endforeach()
+        add_custom_command(OUTPUT ${gen}.c ${gen}.keep
+            COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/mkmodule.py ${id} ${def} ${gen} ${depargs} ${impargs}
+            DEPENDS ${PROJECT_SOURCE_DIR}/tools/mkmodule.py ${def} ${DOM_IMPORT_DEFS} ${M_IMPORT_TABLES})
+        add_library(${id}_objs OBJECT ${M_SOURCES} ${gen}.c)
+        target_compile_options(${id}_objs PRIVATE ${DOM_MODULE_FLAGS})
+        target_link_libraries(${id}_objs PRIVATE platform rtlib32)
+        set(out ${CMAKE_CURRENT_BINARY_DIR}/${id}.module.o)
+        add_custom_command(OUTPUT ${out}
+            COMMAND ${CMAKE_LINKER} -m elf_i386 -r -o ${out}.all "$<TARGET_OBJECTS:${id}_objs>"
+            COMMAND ${CMAKE_OBJCOPY} --keep-global-symbols=${gen}.keep ${out}.all ${out}
+            DEPENDS ${id}_objs "$<TARGET_OBJECTS:${id}_objs>" ${gen}.keep
+            COMMAND_EXPAND_LISTS VERBATIM)
+        add_custom_target(${id}_module DEPENDS ${out})
+        set_property(GLOBAL APPEND PROPERTY DOM_NATIVE_MODULES ${out})
+        set_property(GLOBAL APPEND PROPERTY DOM_NATIVE_MODULE_TARGETS ${id}_module)
+    endfunction()
+endif()
 
 add_subdirectory(src/common)
 add_subdirectory(src/platform)

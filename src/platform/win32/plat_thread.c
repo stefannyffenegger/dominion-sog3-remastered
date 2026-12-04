@@ -140,5 +140,6 @@ PlatModule plat_module_load(const char *name)
     SetErrorMode(mode);
     return (PlatModule)m;
 }
+void *plat_program_module(void) { return GetModuleHandleA(NULL); }
 void *plat_module_symbol(PlatModule m, const char *name) { return (void *)GetProcAddress((HMODULE)m, name); }
 void plat_module_free(PlatModule m) { FreeLibrary((HMODULE)m); }

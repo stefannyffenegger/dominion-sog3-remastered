@@ -40,13 +40,13 @@
 uint32_t patrol_stale[2];
 
 __asm__(".text\n"
-        ".globl _patrol_order\n"
-        "_patrol_order:\n"
+        ".globl " ASM_SYM("patrol_order") "\n"
+        ASM_SYM("patrol_order") ":\n"
         "\tmovl -0x3c(%esp), %eax\n"
-        "\tmovl %eax, _patrol_stale\n"
+        "\tmovl %eax, " ASM_SYM("patrol_stale") "\n"
         "\tmovl -0x58(%esp), %eax\n"
-        "\tmovl %eax, _patrol_stale+4\n"
-        "\tjmp _patrol_order_c\n");
+        "\tmovl %eax, " ASM_SYM("patrol_stale") "+4\n"
+        "\tjmp " ASM_SYM("patrol_order_c") "\n");
 
 int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32_t check, int32_t join, int32_t keep,
                                int32_t forced, uint32_t flag);

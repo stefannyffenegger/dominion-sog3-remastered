@@ -6,7 +6,6 @@
 #include "platform.h"
 
 typedef char time_size_check[sizeof(PlatFileTime) == sizeof(FILETIME) ? 1 : -1];
-typedef char chunk_size_check[sizeof(PlatChunk) == sizeof(MMCKINFO) ? 1 : -1];
 
 static HANDLE H(PlatFile f) { return f ? (HANDLE)f : INVALID_HANDLE_VALUE; }
 
@@ -119,16 +118,6 @@ int32_t plat_mmio_write(PlatMmio f, const void *buf, int32_t n) { return mmioWri
 int32_t plat_mmio_seek(PlatMmio f, int32_t offset, int whence) { return mmioSeek((HMMIO)f, offset, whence); }
 uint32_t plat_mmio_close(PlatMmio f) { return mmioClose((HMMIO)f, 0); }
 
-uint32_t plat_mmio_descend(PlatMmio f, PlatChunk *ck, const PlatChunk *parent, uint32_t flags)
-{
-    return mmioDescend((HMMIO)f, (MMCKINFO *)ck, (const MMCKINFO *)parent, flags);
-}
-
-uint32_t plat_mmio_ascend(PlatMmio f, PlatChunk *ck) { return mmioAscend((HMMIO)f, (MMCKINFO *)ck, 0); }
-uint32_t plat_mmio_create_chunk(PlatMmio f, PlatChunk *ck, uint32_t flags)
-{
-    return mmioCreateChunk((HMMIO)f, (MMCKINFO *)ck, flags);
-}
 uint32_t plat_mmio_rename(const char *from, const char *to) { return mmioRenameA(from, to, NULL, 2); }
 
 uint32_t plat_ini_int(const char *section, const char *key, int32_t def, const char *file)

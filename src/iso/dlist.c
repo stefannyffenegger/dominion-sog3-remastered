@@ -22,11 +22,11 @@
 int __cdecl dlist_call1(void *fn, void *a);
 int __cdecl dlist_call3(void *fn, void *a, void *b, void *c);
 __asm__(".text\n"
-        "_dlist_call1:\n"
+        ASM_SYM("dlist_call1") ":\n"
         "\tpushl %ebp\n\tmovl %esp, %ebp\n"
         "\tpushl 12(%ebp)\n\tcall *8(%ebp)\n"
         "\tleave\n\tret\n"
-        "_dlist_call3:\n"
+        ASM_SYM("dlist_call3") ":\n"
         "\tpushl %ebp\n\tmovl %esp, %ebp\n"
         "\tpushl 20(%ebp)\n\tpushl 16(%ebp)\n\tpushl 12(%ebp)\n\tcall *8(%ebp)\n"
         "\tleave\n\tret\n");

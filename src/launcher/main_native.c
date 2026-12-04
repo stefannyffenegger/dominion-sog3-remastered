@@ -1,0 +1,93 @@
+/* The native program's start (step 3b stage 3, docs/STEP3B_NATIVE.md): what our
+ * dominion.exe (main.c) does on Windows, on the platform layer. Every module is linked in;
+ * the engine is "loaded" like a DLL (its DllMain runs), then started, and the message loop
+ * runs with the game's service routine between messages. */
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include "platform.h"
+#include "rtlib32.h"
+
+uint32_t __cdecl RtStartup(void *module, uint32_t arg, const char *cmdline);
+uint32_t __cdecl RtFree(void *app);
+void __cdecl RtService(void *app);
+
+/* the modules linked in (tools/mkmodule.py), which plat_module_load finds by name */
+extern const PlatModuleInfo dom_module_rtlib, dom_module_iso, dom_module_netplay, dom_module_waveplay, dom_module_bmpfont,
+    dom_module_smacker;
+const PlatModuleInfo *const plat_native_modules[] = {&dom_module_rtlib, &dom_module_iso, &dom_module_netplay,
+                                                     &dom_module_waveplay, &dom_module_bmpfont, &dom_module_smacker, NULL};
+
+static void *g_app;
+
+/* the message loop; its result is the PLAT_WM_QUIT's wp */
+static int run(void)
+{
+    PlatMsg msg;
+    for (;;) {
+        if (plat_msg_peek(&msg, NULL, 0, 0, PLAT_PEEK_REMOVE)) {
+            if (msg.msg == PLAT_WM_MOUSEMOVE)
+                while (plat_msg_peek(&msg, NULL, PLAT_WM_MOUSEMOVE, PLAT_WM_MOUSEMOVE, PLAT_PEEK_REMOVE))
+                    ;
+            if (msg.msg == PLAT_WM_QUIT)
+                return (int)msg.wp;
+            plat_msg_dispatch(&msg);
+        } else {
+            RtGameInfo *info = RtGetGameInfo(g_app);
+            if (info && info->hook)
+                info->hook(info->ctx);
+            else
+                RtService(g_app);
+        }
+    }
+}
+
+int main(int argc, char **argv)
+{
+    /* the game folder is the current directory, as a Windows shortcut starts it
+     * ($DOMINION_GAME_DIR, or the program's own folder; plat_file.c finds it the same way) */
+    char dir[4096];
+    const char *game = getenv("DOMINION_GAME_DIR");
+    if (!game || !*game) {
+        ssize_t n = readlink("/proc/self/exe", dir, sizeof dir - 1);
+        dir[n > 0 ? n : 0] = 0;
+        char *slash = strrchr(dir, '/');
+        if (slash)
+            *slash = 0;
+        game = dir;
+    }
+    if (*game && chdir(game)) {
+        fprintf(stderr, "dominion: cannot enter the game folder %s\n", game);
+        return 1;
+    }
+
+    /* Windows' x87 precision, 53 bits (the original's C start-up set it as well); the game
+     * logic's results depend on it. Threads of the layer set it too. */
+    uint16_t cw;
+    __asm__ volatile("fnstcw %0" : "=m"(cw));
+    cw = (uint16_t)((cw & ~0x0300u) | 0x0200u);
+    __asm__ volatile("fldcw %0" : : "m"(cw));
+
+    /* the command line after the program's name, as Windows gives it */
+    static char cmdline[1024];
+    size_t len = 0;
+    for (int i = 1; i < argc; i++) {
+        size_t n = strlen(argv[i]);
+        if (len + n + 2 > sizeof cmdline)
+            break;
+        if (len)
+            cmdline[len++] = ' ';
+        memcpy(cmdline + len, argv[i], n);
+        len += n;
+    }
+    cmdline[len] = 0;
+
+    if (!plat_module_load("Rtlib32.dll"))
+        return 1;
+    g_app = (void *)(uintptr_t)RtStartup(plat_program_module(), 0, cmdline);
+    int result = g_app && run() ? 1 : 0;
+    RtFree(g_app);
+    return result;
+}

@@ -121,6 +121,12 @@ int plat_msg_peek(PlatMsg *m, PlatWindow w, uint32_t first, uint32_t last, uint3
 
 void plat_msg_quit(int code) { PostQuitMessage(code); }
 
+intptr_t plat_msg_dispatch(const PlatMsg *m)
+{
+    TranslateMessage((const MSG *)m);
+    return DispatchMessageA((const MSG *)m);
+}
+
 int16_t plat_key_state(int vk) { return GetKeyState(vk); }
 int16_t plat_key_now(int vk) { return GetAsyncKeyState(vk); }
 

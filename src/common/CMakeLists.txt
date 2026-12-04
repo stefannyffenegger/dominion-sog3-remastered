@@ -3,4 +3,6 @@
 add_library(common STATIC strfmt.c)
 target_compile_options(common PRIVATE ${DOM_MODULE_FLAGS})
 target_include_directories(common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(common PUBLIC gcc) # 64-bit division for %I64
+if(WIN32)
+    target_link_libraries(common PUBLIC gcc) # 64-bit division for %I64
+endif()

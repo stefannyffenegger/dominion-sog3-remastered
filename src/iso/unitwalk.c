@@ -20,13 +20,13 @@
  * hands back and the node of the last test. They are whatever the stack held there. */
 uint32_t walk_stale[2];
 __asm__(".text\n"
-        ".globl _unit_walk\n"
-        "_unit_walk:\n"
+        ".globl " ASM_SYM("unit_walk") "\n"
+        ASM_SYM("unit_walk") ":\n"
         "\tmovl -0x84(%esp), %eax\n"
-        "\tmovl %eax, _walk_stale\n"
+        "\tmovl %eax, " ASM_SYM("walk_stale") "\n"
         "\tmovl -0x68(%esp), %eax\n"
-        "\tmovl %eax, _walk_stale+4\n"
-        "\tjmp _unit_walk_c\n");
+        "\tmovl %eax, " ASM_SYM("walk_stale") "+4\n"
+        "\tjmp " ASM_SYM("unit_walk_c") "\n");
 
 static int32_t iabs(int32_t v)
 {
