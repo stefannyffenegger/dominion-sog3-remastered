@@ -126,6 +126,13 @@ Parts were tested in batches from part 231 on (the round of section 1 grew out o
 At part 223, reached without player input, 240 seconds each (Human 7 for 60), of 1,099 functions not yet rewritten at part 223: Human 7 84, Human 12 102, Scorpion 12 114, Mercenary 12 132, Darken 12 179, together 189 (19% of their bytes). With the scripted interface session on Darken 12: 210 (21%). With a two-player match as well: 262 (28%).
 
 ## 5. What the tests do not reach
+
+**Measured (2026-12-05)** with the native coverage build (`-DDOM_COVERAGE=ON`, `build-cov`): `tests/game/coverage_round.sh` plays the round's scenarios and section 4's, `tests/game/coverage_campaign.sh` all 48 campaign missions for 3 minutes each, and `tools/coverage_report.py build-cov [--unreached]` sums them up. Together they run 2,006 of our 3,792 functions; the game logic 1,314 of 2,160 (the campaign added only 65: missions left alone stay quiet). The 846 game-logic functions no test runs, by cluster, with the scenarios planned for them in this order:
+1. **Aircraft and transports** (about 65: `flight.c`, `aircraft.c`, `vehcargo.c`, `netcargo.c`): a match on the unlocked start that builds and flies aircraft.
+2. **Computer players** (about 90: `terrain.c`, `aihandlers.c`, `aiglue.c`, `aiconds.c`, `aisquads.c`, `aibuild.c`): AI missions played longer against the original's runs; the terrain analysis with skirmish (Phase 2), where it runs.
+3. **Multiplayer extras** (about 150, `net*.c`): pause, chat, a player leaving, selling, cargo; three and four players (two more installs).
+4. **Developer displays** (about 75: `smallexp.c`, `devinfo.c`, `records.c`, `selhandlers.c`): the hidden keys of `HIDDEN_AND_UNUSED.md`.
+* Left to the Phase 2 map editor: its logic (about 80: `pathtable.c`, `editpath.c`, `mapgen.c`, `maptiles.c`, `mapedit.c`). The rest are special units and odd paths (`walls.c`, `effecthit.c`, `aim.c`, `targets.c`, the C library copies in `crt.c`).
 * **The code ported without a test (parts 330-460):** every part in `PHASE1B_MODULES.md` that says "Not reached by a test". These are mostly the map editor (tile tools, path editing, the path table, saving maps), developer and debug displays, network-only functions, AI task types and terrain analysis that the test missions don't use, and the random map generator.
 * **Seen on screen, not only in the state log:** the radar's drawing (the test missions have no radar station), the countdown clock some missions show.
 * **Game modes:** campaign missions other than Human 1 and Darken 12 (and the reach runs of Human 7 and 12, Scorpion 12, Mercenary 12); skirmish-like games, which the original only offers through mission scripts; matches with more than two players; matches over a real network.
