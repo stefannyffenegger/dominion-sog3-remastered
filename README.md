@@ -20,7 +20,7 @@ The original game consisted of `dominion.exe`, an engine (`Rtlib32.dll`, the "7t
 | `WAVEPLAY.R32` | sound effects and music (the CD music from ripped files) |
 | `NETPLAY.R32` | multiplayer (TCP/IP, no DirectPlay needed) |
 
-Under them is a platform layer (`src/platform`): on Windows it calls Windows, on Linux SDL3 and POSIX. The Linux build is one program with every module linked in. Next: 64-bit, then optional extras (see [`docs/ROADMAP.md`](docs/ROADMAP.md)).
+Under them is a platform layer (`src/platform`): SDL3 for the window, display, sound and input (on Windows too), with Windows' or POSIX's own functions for the rest. A Windows-API version (DirectDraw, DirectSound), the original's way, is kept for the comparison tests under Wine. The Linux build is one program with every module linked in. Next: 64-bit, then optional extras (see [`docs/ROADMAP.md`](docs/ROADMAP.md)).
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
 
@@ -35,10 +35,12 @@ You need the original game: the English Windows release, version 1.1, as its dis
   cmake -B build-linux -DCMAKE_TOOLCHAIN_FILE=cmake/linux32.cmake
   cmake --build build-linux        # build-linux/src/launcher/dominion, build-linux/src/setup/dominion-setup
   ```
-* **Windows** (cross-compiled): the MinGW-w64 32-bit compiler (Fedora: `mingw32-gcc`), and `mingw32-SDL3` for the installer.
+* **Windows** (cross-compiled): the MinGW-w64 32-bit compiler (Fedora: `mingw32-gcc`) and `mingw32-SDL3`.
   ```sh
+  cmake -B build-wsdl -DCMAKE_TOOLCHAIN_FILE=cmake/mingw32.cmake -DDOM_WINDOWS_SDL=ON
+  cmake --build build-wsdl         # dominion.exe, platform.dll and the modules: the release's
   cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw32.cmake
-  cmake --build build              # dominion.exe and the modules, dominion-setup.exe
+  cmake --build build              # the Windows-API build (the tests' reference), dominion-setup.exe
   ```
 * `tools/package.sh VERSION` makes both release archives into `dist/`.
 

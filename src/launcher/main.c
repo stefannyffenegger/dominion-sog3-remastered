@@ -70,8 +70,11 @@ static LPSTR after_program_name(LPSTR p)
     return p;
 }
 
+#include "crashlog.h"
+
 void __stdcall launcher_entry(void)
 {
+    crash_log_install();
     /* the original's C start-up sets the x87 precision to 53 bits (__setdefaultprecision) */
     uint16_t cw;
     __asm__ volatile("fnstcw %0" : "=m"(cw));

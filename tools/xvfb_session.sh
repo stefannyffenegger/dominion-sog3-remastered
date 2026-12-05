@@ -42,8 +42,11 @@ click)
     DISPLAY=$DISP xdotool mousemove "${2:?x}" "${3:?y}" sleep 0.2 click 1
     ;;
 stop)
-    if [ -f "$DH/native.pid" ]; then
-        kill -KILL "$(cat "$DH/native.pid")" 2>/dev/null || true
+    if [ -f "$DH/native.pid" ]; then # asked to close first (a coverage build writes its data then)
+        P=$(cat "$DH/native.pid")
+        kill -TERM "$P" 2>/dev/null || true
+        for _ in $(seq 50); do kill -0 "$P" 2>/dev/null || break; sleep 0.1; done
+        kill -KILL "$P" 2>/dev/null || true
         rm -f "$DH/native.pid"
     fi
     wineserver -k 2>/dev/null || true

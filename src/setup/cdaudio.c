@@ -18,7 +18,7 @@
 #define IOCTL_CDROM_RAW_READ 0x2403e
 
 typedef struct {
-    UCHAR reserved, control_adr, number, reserved1, address[4];
+    UCHAR reserved, control_adr, number, reserved1, address[4]; /* control in the low 4 bits (0x04: data) */
 } TrackData;
 typedef struct {
     UCHAR length[2], first, last;
@@ -33,6 +33,7 @@ typedef struct {
 struct Drive {
     HANDLE h;
     Toc toc;
+    char root[4]; /* "D:\\" */
 };
 
 int cd_drives(char names[][64], int max)
@@ -62,7 +63,18 @@ Drive *cd_open(const char *name)
         return NULL;
     }
     d->h = h;
+    SDL_snprintf(d->root, sizeof d->root, "%c:\\", name[0]);
     return d;
+}
+
+/* the disc's label as Windows has it */
+static int windows_label(Drive *d, char *out, size_t n)
+{
+    char label[64];
+    if (!GetVolumeInformationA(d->root, label, sizeof label, NULL, NULL, NULL, NULL, 0) || !label[0])
+        return 0;
+    SDL_strlcpy(out, label, n);
+    return 1;
 }
 
 void cd_close(Drive *d)
@@ -81,7 +93,7 @@ int cd_tracks(Drive *d, CdTrack *out, int max)
     for (int t = d->toc.first; t <= d->toc.last && n < max; t++) {
         const TrackData *e = &d->toc.tracks[t - d->toc.first], *next = e + 1;
         out[n].number = t;
-        out[n].audio = !(e->control_adr & 0x40);
+        out[n].audio = !(e->control_adr & 0x04);
         out[n].start = msf_lba(e->address);
         out[n].sectors = msf_lba(next->address) - out[n].start;
         n++;
@@ -197,6 +209,10 @@ int cd_read_data(Drive *d, uint32_t lba, uint8_t *buf)
 /* the disc's volume label (its data track's ISO 9660 descriptor) */
 int cd_label(Drive *d, char *out, size_t n)
 {
+#ifdef _WIN32
+    if (windows_label(d, out, n))
+        return 1;
+#endif
     uint8_t pvd[2048];
     CdTrack t[100];
     int count = cd_tracks(d, t, 100);

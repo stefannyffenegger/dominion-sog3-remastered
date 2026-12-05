@@ -7,13 +7,13 @@ You need your own copy of the game: the English Windows release of *Dominion: St
 1. Install the 32-bit SDL3 from your distribution (Fedora: `sudo dnf install SDL3.i686`).
 2. Unpack `dominion-sog3-VERSION-linux.tar.gz` and run `dominion-setup` in it.
 3. It asks for disc 1 and disc 2: an image file, or the disc itself (a disc in the drive is found by itself). The game goes to `~/.local/share/dominion-sog3/game`, its settings (`Dominion.ini`) to `~/.local/share/dominion-sog3/windows`.
-4. Start the game from the menu (Dominion: Storm Over Gift 3) or with `~/.local/share/dominion-sog3/game/dominion`.
+4. It offers a menu entry and a desktop icon; or start `~/.local/share/dominion-sog3/game/dominion`. "Choose folder..." installs the game elsewhere.
 
 ## Windows
 
 1. Unpack `dominion-sog3-VERSION-windows.zip` and run `dominion-setup.exe` in it.
 2. It asks for disc 1 and disc 2, as on Linux. The game goes to `%LOCALAPPDATA%\dominion-sog3\game`, its settings to `%LOCALAPPDATA%\dominion-sog3\windows`: no administrator rights are needed.
-3. Start `dominion.exe` in the game folder.
+3. It offers shortcuts in the Start menu and on the desktop; or start `dominion.exe` in the game folder. "Choose folder..." installs the game elsewhere (the settings stay in `%LOCALAPPDATA%`). If the game ever crashes, it leaves `crash.txt` in its folder: please attach it to a bug report.
 
 ## The music
 

@@ -13,7 +13,8 @@
  *   4. copies our program from the folder next to dominion-setup (program/) in;
  *   5. rips the music from the discs if there is a drive and the player wants it, or opens the
  *      folder it goes into, for music ripped before;
- *   6. on Linux, adds a desktop entry with the game's icon.
+ *   6. adds shortcuts, as the player chooses: the Start menu or application menu, the desktop
+ *      (with the original's icon).
  *
  * Folders: Linux ~/.local/share/dominion-sog3/{game,windows}; Windows
  * %LOCALAPPDATA%\dominion-sog3\{game,windows}.
@@ -183,10 +184,16 @@ static Disc *get_disc(int number, const char *given)
 
 /* ---- installing ---- */
 
+#ifdef _WIN32
+#define SEP "\\"
+#else
+#define SEP "/"
+#endif
+
 static int join(char *out, size_t n, const char *a, const char *b)
 {
     size_t la = strlen(a);
-    return SDL_snprintf(out, n, "%s%s%s", a, la && (a[la - 1] == '/' || a[la - 1] == '\\') ? "" : "/", b) < (int)n;
+    return SDL_snprintf(out, n, "%s%s%s", a, !*b || (la && (a[la - 1] == '/' || a[la - 1] == '\\')) ? "" : SEP, b) < (int)n;
 }
 
 /* what the cabinet has that is not the game: the dead Mplayer.com lobby client */
@@ -587,9 +594,6 @@ static int save_icon(const char *png)
 /* a menu entry for the game, with its icon */
 static void desktop_entry(void)
 {
-    char icon[1200];
-    join(icon, sizeof icon, g_game, "dominion.png");
-    save_icon(icon);
     const char *data = SDL_getenv("XDG_DATA_HOME"), *home = SDL_getenv("HOME");
     char apps[1024], file[1200], text[2048];
     if (data && *data)
@@ -605,6 +609,105 @@ static void desktop_entry(void)
                  g_game, g_game, g_game);
     if (SDL_SaveFile(file, text, strlen(text)))
         say("menu entry: %s", file);
+}
+#endif
+
+/* ---- shortcuts ---- */
+
+#ifdef _WIN32
+#define COBJMACROS
+#include <windows.h>
+#include <shlobj.h>
+#include <shobjidl.h>
+#include <objbase.h>
+
+/* a shortcut to the game (folder: CSIDL_PROGRAMS or CSIDL_DESKTOPDIRECTORY), with the
+ * original's icon (the engine's icon 1000) */
+static int shortcut(int folder)
+{
+    char dir[MAX_PATH], lnk[MAX_PATH + 64], exe[1200], icon[1200];
+    WCHAR wlnk[MAX_PATH + 64];
+    if (SHGetFolderPathA(NULL, folder, NULL, 0, dir) != S_OK)
+        return 0;
+    SDL_snprintf(lnk, sizeof lnk, "%s\\Dominion - Storm Over Gift 3.lnk", dir);
+    join(exe, sizeof exe, g_game, "dominion.exe");
+    join(icon, sizeof icon, g_game, "Rtlib32_orig.dll");
+    IShellLinkA *link = NULL;
+    IPersistFile *file = NULL;
+    int ok = 0;
+    if (CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkA, (void **)&link) == S_OK) {
+        IShellLinkA_SetPath(link, exe);
+        IShellLinkA_SetWorkingDirectory(link, g_game);
+        IShellLinkA_SetIconLocation(link, icon, -1000);
+        IShellLinkA_SetDescription(link, "Dominion: Storm Over Gift 3 (remastered)");
+        if (IShellLinkA_QueryInterface(link, &IID_IPersistFile, (void **)&file) == S_OK) {
+            MultiByteToWideChar(CP_ACP, 0, lnk, -1, wlnk, MAX_PATH + 64);
+            ok = IPersistFile_Save(file, wlnk, TRUE) == S_OK;
+            IPersistFile_Release(file);
+        }
+        IShellLinkA_Release(link);
+    }
+    if (ok)
+        say("shortcut: %s", lnk);
+    return ok;
+}
+
+static void shortcuts(int menu, int desktop)
+{
+    CoInitialize(NULL);
+    if (menu)
+        shortcut(CSIDL_PROGRAMS);
+    if (desktop)
+        shortcut(CSIDL_DESKTOPDIRECTORY);
+    CoUninitialize();
+}
+#else
+/* the menu entry, and a copy on the desktop (the user's XDG desktop folder) */
+static void shortcuts(int menu, int desktop)
+{
+    char icon[1200];
+    join(icon, sizeof icon, g_game, "dominion.png");
+    save_icon(icon);
+    if (menu)
+        desktop_entry();
+    if (!desktop)
+        return;
+    const char *home = SDL_getenv("HOME");
+    char dir[1024] = "", path[1200], line[1200];
+    /* ~/.config/user-dirs.dirs: XDG_DESKTOP_DIR="$HOME/Desktop" */
+    SDL_snprintf(path, sizeof path, "%s/.config/user-dirs.dirs", home ? home : ".");
+    char *dirs = SDL_LoadFile(path, NULL);
+    const char *d = dirs ? SDL_strstr(dirs, "XDG_DESKTOP_DIR=\"") : NULL;
+    if (d) {
+        d += 17;
+        size_t n = 0;
+        while (d[n] && d[n] != '"' && n < sizeof line - 1)
+            line[n] = d[n], n++;
+        line[n] = 0;
+        if (!SDL_strncmp(line, "$HOME", 5))
+            SDL_snprintf(dir, sizeof dir, "%s%s", home ? home : "", line + 5);
+        else
+            SDL_strlcpy(dir, line, sizeof dir);
+    }
+    SDL_free(dirs);
+    if (!dir[0])
+        SDL_snprintf(dir, sizeof dir, "%s/Desktop", home ? home : ".");
+    SDL_PathInfo info;
+    if (!SDL_GetPathInfo(dir, &info) || info.type != SDL_PATHTYPE_DIRECTORY)
+        return;
+    char src[1200];
+    const char *data = SDL_getenv("XDG_DATA_HOME");
+    if (data && *data)
+        SDL_snprintf(src, sizeof src, "%s/applications/dominion-sog3.desktop", data);
+    else
+        SDL_snprintf(src, sizeof src, "%s/.local/share/applications/dominion-sog3.desktop", home ? home : ".");
+    join(path, sizeof path, dir, "dominion-sog3.desktop");
+    if (!menu)
+        desktop_entry(); /* (the desktop's copy is the menu entry's file) */
+    if (SDL_CopyFile(src, path) && chmod(path, 0755) == 0)
+        say("desktop: %s", path);
+    if (!menu)
+        SDL_RemovePath(src);
 }
 #endif
 
@@ -647,7 +750,10 @@ int main(int argc, char **argv)
     else
         SDL_snprintf(g_root, sizeof g_root, "%s/.local/share/dominion-sog3", home ? home : ".");
 #endif
-    join(g_game, sizeof g_game, dest ? dest : g_root, dest ? "" : "game");
+    if (dest)
+        SDL_strlcpy(g_game, dest, sizeof g_game);
+    else
+        join(g_game, sizeof g_game, g_root, "game");
     join(g_windows, sizeof g_windows, g_root, "windows");
     SDL_CreateDirectory(g_root);
 
@@ -656,13 +762,21 @@ int main(int argc, char **argv)
         return 0;
     }
     char text[2048];
-    SDL_snprintf(text, sizeof text,
-                 "This installs Dominion: Storm Over Gift 3 (remastered) from your game discs or disc images.\n\n"
-                 "The game goes to:\n%s\n\nThe settings to:\n%s",
-                 g_game, g_windows);
-    static const char *const go[] = {"Install", "Cancel"};
-    if (ask(SDL_MESSAGEBOX_INFORMATION, text, 2, go) != 0)
-        return 1;
+    for (;;) {
+        SDL_snprintf(text, sizeof text,
+                     "This installs Dominion: Storm Over Gift 3 (remastered) from your game discs or disc images.\n\n"
+                     "The game goes to:\n%s\n\nThe settings (and nothing else) to:\n%s",
+                     g_game, g_windows);
+        static const char *const go[] = {"Install", "Choose folder...", "Cancel"};
+        int b = ask(SDL_MESSAGEBOX_INFORMATION, text, 3, go);
+        if (b == 0)
+            break;
+        if (b != 1)
+            return 1;
+        char folder[1024];
+        if (choose(1, g_root, folder, sizeof folder)) /* (the game gets a folder of its own in it) */
+            join(g_game, sizeof g_game, folder, "Dominion");
+    }
     Disc *d1 = get_disc(1, disc1), *d2 = d1 ? get_disc(2, disc2) : NULL;
     if (!d1 || !d2) {
         disc_close(d1);
@@ -676,14 +790,23 @@ int main(int argc, char **argv)
         return 1;
     if (!no_music)
         music();
-#ifndef _WIN32
-    desktop_entry();
+    static const char *const links[] = {
+#ifdef _WIN32
+        "Start menu and desktop", "Start menu only", "None"};
+    int which = ask(SDL_MESSAGEBOX_INFORMATION, "Add shortcuts to the game?", 3, links);
+#else
+        "Menu and desktop", "Menu only", "None"};
+    int which = ask(SDL_MESSAGEBOX_INFORMATION, "Add the game to the application menu, and to the desktop?", 3, links);
 #endif
+    if (g_yes) /* (no questions: the menu entry) */
+        which = 1;
+    if (which == 0 || which == 1)
+        shortcuts(1, which == 0);
     SDL_snprintf(text, sizeof text, "Dominion is installed.\n\nStart it with:\n%s%s", g_game,
 #ifdef _WIN32
                  "\\dominion.exe"
 #else
-                 "/dominion\n(or from the menu)"
+                 "/dominion"
 #endif
     );
     tell(SDL_MESSAGEBOX_INFORMATION, text);

@@ -43,6 +43,14 @@ install_one "$BUILD/src/netplay/NETPLAY.R32" NETPLAY.R32
 # our launcher (the original's resources are not used: the engine takes its own from
 # Rtlib32_orig.dll)
 install_one "$BUILD/src/launcher/dominion.exe" dominion.exe
+# the build on SDL3 (DOM_WINDOWS_SDL) has its platform layer as a DLL; another build's
+# modules don't use them, so they go when it is installed
+if [ -f "$BUILD/src/platform/platform.dll" ]; then
+    cp "$BUILD/src/platform/platform.dll" /usr/i686-w64-mingw32/sys-root/mingw/bin/SDL3.dll "$GAME/"
+    echo "installed platform.dll, SDL3.dll"
+else
+    rm -f "$GAME/platform.dll" "$GAME/SDL3.dll"
+fi
 # The engine: ours wraps the original, which it loads as Rtlib32_orig.dll. The .orig
 # backup is the unpatched original; patch_game.py patches the wrapped copy.
 if [ -f "$BUILD/src/rtlib/Rtlib32.dll" ]; then

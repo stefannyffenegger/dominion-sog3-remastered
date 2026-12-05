@@ -11,8 +11,9 @@ export DOMINION_HOME=$R/work/dh2 DOMINION_HOME2=$R/work/dh3
 unset MP_HOST_ORIGINAL MP_JOIN_ORIGINAL MP_HOST_NATIVE MP_JOIN_NATIVE
 [ "${C:0:1}" = o ] && export MP_HOST_ORIGINAL=all
 [ "${C:1:1}" = o ] && export MP_JOIN_ORIGINAL=all
-[ "${C:0:1}" = n ] && export MP_HOST_NATIVE=$R/build-linux/src/launcher/dominion
-[ "${C:1:1}" = n ] && export MP_JOIN_NATIVE=$R/build-linux/src/launcher/dominion
+N=${DOMINION_NATIVE_BIN:-$R/build-linux/src/launcher/dominion} # (another native build: the coverage one)
+[ "${C:0:1}" = n ] && export MP_HOST_NATIVE=$N
+[ "${C:1:1}" = n ] && export MP_JOIN_NATIVE=$N
 [ -n "${MP_HOST_KEEP:-}" ] && export MP_HOST_ORIGINAL=$MP_HOST_KEEP  # functions the host keeps original (bisecting)
 [ -n "${MP_JOIN_KEEP:-}" ] && export MP_JOIN_ORIGINAL=$MP_JOIN_KEEP  # functions the joiner keeps original (bisecting)
 rm -f "$O/${C}_h.log" "$O/${C}_j.log" "$O/${C}_reached.txt"

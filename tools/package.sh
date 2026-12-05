@@ -3,15 +3,19 @@
 #   dist/dominion-sog3-VERSION-linux.tar.gz   dominion-setup + program/dominion (needs the
 #                                             distribution's 32-bit SDL3: SDL3.i686)
 #   dist/dominion-sog3-VERSION-windows.zip    dominion-setup.exe + SDL3.dll + program/ (our
-#                                             dominion.exe and modules)
+#                                             dominion.exe and modules on SDL3: platform.dll,
+#                                             SDL3.dll; modern Windows has no 8-bit DirectDraw)
 # usage: tools/package.sh VERSION
-# Builds first: build (cmake/mingw32.cmake, with mingw32-SDL3 for the installer) and
-# build-linux (cmake/linux32.cmake). No game data goes into the archives.
+# Uses build (cmake/mingw32.cmake: the installer, with mingw32-SDL3), build-wsdl (the same
+# with -DDOM_WINDOWS_SDL=ON: the Windows game, made here if missing) and build-linux
+# (cmake/linux32.cmake). No game data goes into the archives.
 set -euo pipefail
 V=${1:?usage: package.sh VERSION}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
+[ -d build-wsdl ] || cmake -B build-wsdl -DCMAKE_TOOLCHAIN_FILE=cmake/mingw32.cmake -DDOM_WINDOWS_SDL=ON >/dev/null
 cmake --build build -j8 >/dev/null
+cmake --build build-wsdl -j8 >/dev/null
 cmake --build build-linux -j8 >/dev/null
 OUT=$ROOT/dist
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -48,10 +52,11 @@ tar -C "$T" -czf "$OUT/dominion-sog3-$V-linux.tar.gz" "dominion-sog3-$V-linux"
 W=$T/dominion-sog3-$V-windows
 mkdir -p "$W/program"
 cp build/src/setup/dominion-setup.exe /usr/i686-w64-mingw32/sys-root/mingw/bin/SDL3.dll "$W/"
-for m in launcher/dominion.exe rtlib/Rtlib32.dll iso/ISO.R32 netplay/NETPLAY.R32 waveplay/WAVEPLAY.R32 \
-         bmpfont/BmpFont.r32 smacker/Smacker.r32; do
-    cp "build/src/$m" "$W/program/"
+for m in launcher/dominion.exe platform/platform.dll rtlib/Rtlib32.dll iso/ISO.R32 netplay/NETPLAY.R32 \
+         waveplay/WAVEPLAY.R32 bmpfont/BmpFont.r32 smacker/Smacker.r32; do
+    cp "build-wsdl/src/$m" "$W/program/"
 done
+cp /usr/i686-w64-mingw32/sys-root/mingw/bin/SDL3.dll "$W/program/"
 i686-w64-mingw32-strip "$W/dominion-setup.exe"
 cp LICENSE "$W/LICENSE.txt"
 readme "Windows" | sed 's/$/\r/' >"$W/README.txt"

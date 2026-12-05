@@ -21,6 +21,9 @@ else()
     set(DOM_MODULE_FLAGS -Wall -Wextra -O2 -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables
                          -march=pentiumpro -mfpmath=387 -malign-double -mms-bitfields -fno-pie
                          -fno-delete-null-pointer-checks -Wno-nonnull -D_FILE_OFFSET_BITS=64)
+    if(DOM_COVERAGE)
+        list(APPEND DOM_MODULE_FLAGS --coverage -fprofile-update=atomic)
+    endif()
     # the platform layer talks to SDL and the C library: their ABI, not the modules' layout rules
     set(DOM_PLATFORM_FLAGS -Wall -Wextra -O2 -fno-stack-protector -march=pentiumpro -mfpmath=387 -fno-pie
                            -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE)
@@ -75,6 +78,8 @@ endif()
 option(DOM_PLAT_TRACE "trace the platform layer (tools/plattrace.py)" OFF)
 # Windows with SDL3 instead of the Windows API for the window, display and sound (platform.dll)
 option(DOM_WINDOWS_SDL "Windows build on SDL3 (needs mingw32-SDL3)" OFF)
+# Which of our code runs (the native build with gcc's coverage; tools/coverage_report.py)
+option(DOM_COVERAGE "native build with gcov coverage" OFF)
 if(DOM_PLAT_TRACE)
     set(DOM_TRACE_C ${CMAKE_BINARY_DIR}/plat_trace.c)
     set(DOM_TRACE_RSP ${CMAKE_BINARY_DIR}/plat_trace.rsp)

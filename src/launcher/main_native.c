@@ -9,6 +9,7 @@
 #include <string.h>
 #ifdef _WIN32
 #include <windows.h>
+#include "crashlog.h"
 #else
 #include <fcntl.h>
 #include <sys/file.h>
@@ -57,6 +58,7 @@ int main(int argc, char **argv)
 {
 #ifdef _WIN32
     /* the game folder is the current directory, as a shortcut starts it; one copy runs */
+    crash_log_install();
     CreateMutexA(NULL, FALSE, "dominion-sog3");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
         return 1;
