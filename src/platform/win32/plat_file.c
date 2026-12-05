@@ -139,19 +139,37 @@ uint32_t plat_mmio_close(PlatMmio f) { return mmioClose((HMMIO)f, 0); }
 
 uint32_t plat_mmio_rename(const char *from, const char *to) { return mmioRenameA(from, to, NULL, 2); }
 
+/* a file without a folder is in the game's Windows folder (plat_windows_dir: the per-user
+ * one when it exists); Windows' own functions would always look in C:\Windows */
+static const char *ini_file(const char *file, char *out)
+{
+    for (const char *p = file; *p; p++)
+        if (*p == '\\' || *p == '/' || *p == ':')
+            return file;
+    uint32_t len = plat_windows_dir(out, MAX_PATH);
+    if (!len || len + 1 + (uint32_t)lstrlenA(file) >= MAX_PATH)
+        return file;
+    out[len] = '\\';
+    lstrcpyA(out + len + 1, file);
+    return out;
+}
+
 uint32_t plat_ini_int(const char *section, const char *key, int32_t def, const char *file)
 {
-    return GetPrivateProfileIntA(section, key, def, file);
+    char path[MAX_PATH];
+    return GetPrivateProfileIntA(section, key, def, ini_file(file, path));
 }
 
 uint32_t plat_ini_string(const char *section, const char *key, const char *def, char *buf, uint32_t n, const char *file)
 {
-    return GetPrivateProfileStringA(section, key, def, buf, n, file);
+    char path[MAX_PATH];
+    return GetPrivateProfileStringA(section, key, def, buf, n, ini_file(file, path));
 }
 
 int plat_ini_write(const char *section, const char *key, const char *value, const char *file)
 {
-    return WritePrivateProfileStringA(section, key, value, file) != 0;
+    char path[MAX_PATH];
+    return WritePrivateProfileStringA(section, key, value, ini_file(file, path)) != 0;
 }
 
 int plat_reg_open(PlatKey root, const char *path, PlatKey *out) { return (int)RegOpenKeyA((HKEY)root, path, (HKEY *)out); }
