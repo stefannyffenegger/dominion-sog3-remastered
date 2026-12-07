@@ -16,6 +16,7 @@
 #include "rt_plugin.h"
 #include "platform.h"
 #include "strfmt.h"
+#include "rt_script.h"
 
 #define RT_EXTERN_TABLE 0x324f  /* 8 bytes per extern function: 0 if its name starts with '_', address */
 #define RT_PLUGINS 0x325b
@@ -201,6 +202,7 @@ int __cdecl plugins_bind_functions(void)
             break;
         }
         table[i * 2] = name[0] != '_';
+        rt_extern_trace_name((uint32_t)i, name);
         pos += str_len(name) + 1;
     }
     winfree(names);

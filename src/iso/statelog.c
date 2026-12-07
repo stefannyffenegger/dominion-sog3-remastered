@@ -10,7 +10,8 @@
  * crawl at 120, stand at 200), input that does not depend on timing. With =2 the base test
  * on Darken mission 12 runs instead: start a Power Plant at tick 100, place one at tick 300,
  * then damage, engineer repair, repair button, upgrade and a sale by tick 560;
- * DOMINION_ISO_STATELOG_SAVE=<file> also saves the game at tick 600. For two-player
+ * DOMINION_ISO_STATELOG_SAVE=<file> also saves the game at tick 600. With =3, any mission, the
+ * local player's units attack the nearest enemy structure every 400 ticks. For two-player
  * scenarios: with =5 both games give every player full tech, resources and build prerequisites
  * from tick 60; with =6 the map's walkable cells go into the log at tick 100 ("#" lines) and
  * from tick 600 the view follows one of the local player's units, display only; =7 does both.
@@ -222,6 +223,54 @@ static void give_full_tech(void)
             ((void(__stdcall *)(uint8_t *, uint32_t, int, int))FN(0x100a42bb))(g_iso, p, 9999, 99999);
 }
 
+/* =3, for the computer players (any mission): from tick 100 and every 400 ticks after, all
+ * the local player's units are sent to the enemy structure nearest to them, so the computer
+ * defends, calls for help, rebuilds and counterattacks. Real time: for reach and faults,
+ * not for a tick-by-tick comparison. */
+static void give_attack_orders(void)
+{
+    uint32_t tick = I(uint32_t, 0x17dd);
+    if (tick < 100 || (tick - 100) % 400)
+        return;
+    int local = I(int, ISO_LOCAL_PLAYER), n = 0;
+    int32_t sx = 0, sy = 0;
+    for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
+        int32_t id = I(int32_t *, ISO_UNIT_LIST)[i];
+        uint8_t *u = id > 0 && id < 2000 ? iso_unit(id) : NULL;
+        if (u && P(uint8_t, u, 0x14) == local && P(int32_t, u, 0x0c) < 0x40) {
+            sx += P(int16_t, u, 0x52);
+            sy += P(int16_t, u, 0x54);
+            n++;
+        }
+    }
+    if (!n)
+        return;
+    sx /= n;
+    sy /= n;
+    int64_t best = -1;
+    int tx = 0, ty = 0;
+    for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
+        int32_t id = I(int32_t *, ISO_UNIT_LIST)[i];
+        uint8_t *u = id > 0 && id < 2000 ? iso_unit(id) : NULL;
+        if (!u || P(uint8_t, u, 0x14) == local || P(uint8_t, u, 0x14) >= 8 || P(int32_t, u, 0x0c) < 0x40)
+            continue;
+        int dx = P(int16_t, u, 0x52) - sx, dy = P(int16_t, u, 0x54) - sy;
+        int64_t d = (int64_t)dx * dx + (int64_t)dy * dy;
+        if (best < 0 || d < best) {
+            best = d;
+            tx = P(int16_t, u, 0x52);
+            ty = P(int16_t, u, 0x54);
+        }
+    }
+    if (best < 0)
+        return;
+    char row[80];
+    str_printf(row, "# attack %d %d from %d %d, %d units\r\n", tx, ty, sx, sy, n);
+    out(row);
+    IsoSelectGroup(g_iso, 0xffffffff, 10, 0, 0);
+    order_move(local, tx, (uint32_t)ty, 2, 10, 0, I(int, 0xd797) == 0);
+}
+
 static void give_orders(void)
 {
     if (g_orders == 5 || g_orders == 7)
@@ -267,6 +316,10 @@ static void give_orders(void)
     }
     if (g_orders == 2) {
         give_base_orders();
+        return;
+    }
+    if (g_orders == 3) {
+        give_attack_orders();
         return;
     }
     static const struct { uint32_t tick; int x, y; } orders[] = {{40, -200, -250}, {500, -192, 0}};
@@ -321,7 +374,7 @@ void statelog_install(void)
     }
     units[0] = 0;
     plat_getenv("DOMINION_ISO_STATELOG_ORDERS", units, sizeof units);
-    g_orders = units[0] == '1' ? 1 : units[0] == '2' ? 2 : units[0] == '5' ? 5 : units[0] == '6' ? 6 : units[0] == '7' ? 7 : 0;
+    g_orders = units[0] == '1' ? 1 : units[0] == '2' ? 2 : units[0] == '3' ? 3 : units[0] == '5' ? 5 : units[0] == '6' ? 6 : units[0] == '7' ? 7 : 0;
     statelog_tick = tick_stub;
     statelog_shell_tick(tick_stub); /* the original's own movement loop, in the test shell */
 }

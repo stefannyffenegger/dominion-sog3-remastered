@@ -9,6 +9,8 @@
 #include "rtcore.h"
 #include "rt.h"
 #include "rt_script.h"
+#include "platform.h"
+#include "strfmt.h"
 
 #define RT_EXTERN_TABLE 0x324f /* 8 bytes per extern function: ?, address */
 #define RT_OBJECTS 0x325b
@@ -244,11 +246,36 @@ uint32_t __stdcall ExternalCall(void *fn, uint32_t ctx, const uint32_t *args, ui
     return orig_stdcall_unsafe(fn, argc + 1, a);
 }
 
+/* (ours, for tests) DOMINION_EXTERN_TRACE=<file>: the extern functions' numbers and names
+ * when they are bound, then "call N" the first time the scripts call each one, so a test
+ * can tell which input reaches which exported function */
+static PlatFile g_extern_trace;
+static uint8_t g_extern_called[4096];
+
+void rt_extern_trace_name(uint32_t i, const char *name)
+{
+    static int tried;
+    char path[260], line[300];
+    if (!tried) {
+        tried = 1;
+        if (plat_getenv("DOMINION_EXTERN_TRACE", path, sizeof path))
+            g_extern_trace = plat_file_open(path, PLAT_WRITE | PLAT_SHARE_READ, PLAT_CREATE_ALWAYS);
+    }
+    if (!g_extern_trace)
+        return;
+    int n = name ? str_printf(line, "extern %u %s\n", i, name) : str_printf(line, "call %u\n", i);
+    plat_file_write(g_extern_trace, line, (uint32_t)n, NULL);
+}
+
 /* 0x1000b16f: a function in a plugin DLL. Its arguments are taken off the stack and
  * the result replaces the function number. */
 void __stdcall script_extern_call(uint32_t fn, int argc)
 {
     uint32_t i = fn - R(uint32_t, RT_BUILTINS) - 1;
+    if (g_extern_trace && i < sizeof g_extern_called && !g_extern_called[i]) {
+        g_extern_called[i] = 1;
+        rt_extern_trace_name(i, NULL);
+    }
     SP -= argc;
     uint8_t *plugin = R(uint8_t **, RT_OBJECTS)[R(uint32_t *, RT_EXTERN_OBJECTS)[i]];
     P(int32_t, plugin, 0x28) = argc + 1;
