@@ -7,7 +7,8 @@
 #     original runs (work/cmp/state_o1-4.log);
 #   two players, ours against the original both ways: the build chain, structures, a fight,
 #     the Recon, destroying a structure, boarding, an air strike;
-#   the base test (structures on Darken 12), saved games and the computer players.
+#   the base test (structures on Darken 12), saved games, the computer players and the
+#   developer keys.
 cd "$(dirname "$(readlink -f "$0")")/../.."
 [ -n "$1" ] || { echo "usage: $0 NAME"; exit 1; }
 O=work/cmp/round_$1
@@ -38,3 +39,4 @@ for c in po op; do MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=7 DOMINION_ISO_STAT
 echo "base: $(tests/game/basecheck.sh $O/base 2>&1 | tr "\n" " ")"
 echo "savecheck: $(tests/game/savecheck.sh $O/save 2>&1 | tail -9 | tr "\n" " ")"
 tests/game/aicheck.sh $O/ai 2>&1
+echo "devcheck: $(tests/game/devcheck.sh $O/dev 2>&1 | tr "\n" " ")"

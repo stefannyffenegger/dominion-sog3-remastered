@@ -3,7 +3,7 @@
 # test round and of TESTING.md section 4, played by the native coverage build (build-cov:
 # cmake -B build-cov -DCMAKE_TOOLCHAIN_FILE=cmake/linux32.cmake -DDOM_COVERAGE=ON), both
 # players native in the matches. The counts start from zero; tools/coverage_report.py
-# build-cov sums them up afterwards. About 90 minutes.
+# build-cov sums them up afterwards. About 110 minutes.
 cd "$(dirname "$(readlink -f "$0")")/../.."
 O=${1:-work/cmp/coverage}; R=$PWD; mkdir -p "$O"
 B=$R/build-cov/src/launcher/dominion
@@ -26,6 +26,12 @@ SCENARIO_NOTRACE=1 DOMINION_ISO_STATELOG_CLOCK=15 DOMINION_ISO_STATELOG_ORDERS=2
 cp work/dhs/game/fixed.WSP "$O/cov.WSP" 2>/dev/null
 SCENARIO_NOTRACE=1 SCENARIO_SAVE="$R/$O/cov.WSP" SCENARIO_ACTIONS=$R/tests/game/actions/load.sh \
     tests/game/scenario.sh Darken12 "$O/scn_load" 40 >/dev/null 2>&1
+say "computer players: four missions with attack orders; the developer keys"
+for m in Human04 Scorp07 Merc02 Darken12; do
+    SCENARIO_NOTRACE=1 DOMINION_ISO_STATELOG_ORDERS=3 DOMINION_ISO_STATELOG="Z:${R//\//\\}\\${O//\//\\}\\ai_$m.log" \
+        tests/game/scenario.sh $m "$O/ai_$m" 180 >/dev/null 2>&1
+done
+SCENARIO_NOTRACE=1 SCENARIO_ACTIONS=$R/tests/game/actions/devdisplays.sh tests/game/scenario.sh Darken12 "$O/scn_dev" 30 >/dev/null 2>&1
 say "two players, native on both sides"
 MP_ACTIONS=tests/game/actions/mp_chain.sh tests/game/mpstate.sh "$O/mp" nn 240 >/dev/null 2>&1
 DOMINION_ISO_STATELOG_ORDERS=5 MP_ACTIONS=tests/game/actions/mp_structures.sh tests/game/mpstate.sh "$O/mp_structures" nn 120 >/dev/null 2>&1

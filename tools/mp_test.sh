@@ -13,7 +13,7 @@
 # to test our network messages against the original's. MP_HOST_NATIVE or MP_JOIN_NATIVE (the
 # native program) runs that player natively instead of under Wine. MP_HOST_LOG and MP_JOIN_LOG (Windows
 # paths without spaces) write each player's unit state log.
-# MP_JOIN_TRACE (a path) gives the joiner DOMINION_EXTERN_TRACE (tests/game/actions/devkeys.sh).
+# MP_JOIN_TRACE (a path) gives the joiner DOMINION_EXTERN_TRACE: which exported functions it called.
 #
 # Click positions are for the 640x480 menus. Both games use Wine's GDI renderer while the
 # test runs: with OpenGL on Xvfb (software rendering) the second game froze in a screen

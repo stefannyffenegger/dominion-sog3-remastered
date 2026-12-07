@@ -57,6 +57,12 @@ Multiplayer has an anti-cheat, but it does not look for the codes themselves (`I
 * **code.** Background transitions in the menu script engine: blinds, open from the middle, close from the edges, roll down, slides. Whether Dominion's menus use any is not checked yet.
 * **code.** Tile debugging leftovers: the tile engine can build a tile-shaped test pattern (edges in color 10, the upper half filled with 125, the lower with 115, the middle rows 225 and 230; 0x1005c010), draw any rectangle of a tile (0x1005c99a) and draw a frame in color 9 (0x1005df6e). Nothing calls them.
 
+## Keys
+`tools/iso/keymap.py` lists every key of a game, with Shift, Ctrl and Alt, read from the interface script (`DOMINION.bin`): keys go to one script handler (set with `IsoKeyboardHook`), which picks one of four switches on the Windows key code by the modifiers.
+* **tested.** Developer keys still reachable: **O** marks cells with red hatching (debug drawing, modes 0x800 and 0x4000) and **P** tints part of the map yellow (mode 0x8000), each until pressed again; **Shift+F** makes the view follow the one selected unit; **Print Screen** saves the screen as `DOMInnnn.bmp` in the game folder. The views of O, P and Shift+F are the same as the original's to the pixel (`tests/game/devcheck.sh`).
+* **code.** Other keys the game has: F1 the network player window, Num+ and Num- the game speed, Alt+Num+ and Alt+Num- the display delay, Alt+S a quick save, Shift and Ctrl with F2-F8 the stored map views (`IsoSetRecallMapView`), Ctrl+T a selection mode, A and Y offer and accept an alliance (network games), T or Return the chat line.
+* **code.** The developer boxes can't be reached. The script has a handler for each, but nothing in the script names them: the unit info box (`IsoShowSelectedUnitInfo`), the sector, computer player and men and material boxes, the power and refinery boxes, the obstruction info, an instant virus, killing units automatically, the sprite usage and map info, eight debug drawing modes, a capture mode, and a memory report. A second key table (handler 55106) is never run either; it would have bound Shift+I to the all-player box (`IsoShowAllPlayerInfo`), Ctrl+F to following a unit, Ctrl+L to a selection mode, F3, F4 and Ctrl+F1 to map views, and F9 and F10.
+
 ## The engine's own sound system, unused
 **code.** Its `.wav` reader and writer know a second format besides PCM: RIFF type "WAV7" instead of "WAVE", 7th Level's own compressed wave (a 10-byte header, then 4-bit IMA ADPCM). The engine can save 16-bit sounds in it.
 
