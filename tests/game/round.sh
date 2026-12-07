@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # usage: round.sh NAME - the full regression round (docs/TESTING.md section 1): installs the
 # current build, then runs every whole-game check of ours against the original and prints one
-# line per check. Output in work/cmp/round_NAME/. About 3 to 4 hours; needs an otherwise idle
+# line per check. Output in work/cmp/round_NAME/. About 4 hours; needs an otherwise idle
 # machine (the engine's timers run on real time).
 #   single player: three state checks of ours and one all-original, against the four saved
 #     original runs (work/cmp/state_o1-4.log);
 #   two players, ours against the original both ways: the build chain, structures, a fight,
 #     the Recon, destroying a structure, boarding, an air strike;
-#   the base test (structures on Darken 12) and saved games.
+#   the base test (structures on Darken 12), saved games and the computer players.
 cd "$(dirname "$(readlink -f "$0")")/../.."
 [ -n "$1" ] || { echo "usage: $0 NAME"; exit 1; }
 O=work/cmp/round_$1
@@ -37,3 +37,4 @@ for c in po op; do MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=7 DOMINION_ISO_STAT
 for c in po op; do MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=7 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_air.sh tests/game/mpstate.sh $O/air $c 600 2>&1 | grep -E "faults|beacon destroyed|beacon repair|no beacon|no bomber|no free spot"; m air $c; done
 echo "base: $(tests/game/basecheck.sh $O/base 2>&1 | tr "\n" " ")"
 echo "savecheck: $(tests/game/savecheck.sh $O/save 2>&1 | tail -9 | tr "\n" " ")"
+tests/game/aicheck.sh $O/ai 2>&1
