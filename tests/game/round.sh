@@ -6,7 +6,7 @@
 #   single player: three state checks of ours and one all-original, against the four saved
 #     original runs (work/cmp/state_o1-4.log);
 #   two players, ours against the original both ways: the build chain, structures, a fight,
-#     the Recon, destroying a structure, boarding;
+#     the Recon, destroying a structure, boarding, an air strike;
 #   the base test (structures on Darken 12) and saved games.
 cd "$(dirname "$(readlink -f "$0")")/../.."
 [ -n "$1" ] || { echo "usage: $0 NAME"; exit 1; }
@@ -32,7 +32,8 @@ for c in po op; do
   MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=6 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_fight.sh tests/game/mpstate.sh $O/fight $c 330 2>&1 | grep faults; m fight $c
 done
 MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=6 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_recon.sh tests/game/mpstate.sh $O/recon op 180 2>&1 | grep faults; m recon op
-for c in po op po; do MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=7 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_destroy.sh tests/game/mpstate.sh $O/destroy $c 780 2>&1 | grep -E "faults|beacon destroyed"; m destroy $c; done
-for c in po op; do MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=7 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_board.sh tests/game/mpstate.sh $O/board $c 520 2>&1 | grep faults; m board $c; done
+for c in po op po; do MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=7 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_destroy.sh tests/game/mpstate.sh $O/destroy $c 780 2>&1 | grep -E "faults|beacon destroyed|beacon repair|no beacon|no free spot"; m destroy $c; done
+for c in po op; do MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=7 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_board.sh tests/game/mpstate.sh $O/board $c 520 2>&1 | grep -E "faults|no free spot"; m board $c; done
+for c in po op; do MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=7 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_air.sh tests/game/mpstate.sh $O/air $c 600 2>&1 | grep -E "faults|beacon destroyed|beacon repair|no beacon|no bomber|no free spot"; m air $c; done
 echo "base: $(tests/game/basecheck.sh $O/base 2>&1 | tr "\n" " ")"
 echo "savecheck: $(tests/game/savecheck.sh $O/save 2>&1 | tail -9 | tr "\n" " ")"

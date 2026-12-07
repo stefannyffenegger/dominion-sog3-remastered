@@ -5,7 +5,7 @@
 # item of its right-click menu switches that off first.
 . tests/game/actions/mp_lib.sh
 sleep 45
-build :98 128 590 320 290 25
+ck :98 128 384; sleep 1; ck :98 590 422; sleep 25; ck :98 590 422; sleep 1; place :98 main  # where its outline is green
 ck :98 128 384; sleep 1; ck :98 162 422; sleep 42; ck :98 162 422; sleep 1; place :98 power
 ck :98 158 384; sleep 1; ck :98 210 422; sleep 40; ck :98 210 422; sleep 1
 read -r px py < <(spot :98 128)  # its outline is too small to see, so: beside the Power Plant, until the log has it
@@ -30,7 +30,9 @@ DISPLAY=:98 xdotool mousemove $((ix - 130)) $((iy - 80)) sleep 0.3 mousedown 1 s
 sleep 1; park :98
 read -r x y < <(spot :98 new); y=$((y - 20)); echo "units at $ix,$iy, beacon at $x,$y"
 DISPLAY=:98 xdotool mousemove "$x" "$y" sleep 1 keydown ctrl sleep 0.5; clean :98 "$O/${C}_aim.png"
-DISPLAY=:98 xdotool click 1 sleep 0.3 keyup ctrl; sleep 1; park :98
+DISPLAY=:98 xdotool mousedown 1 sleep 0.1 mouseup 1 sleep 0.3 keyup ctrl; sleep 1; park :98
 sleep 30; clean :98 "$O/${C}_attack.png"
-for _ in $(seq 60); do sleep 10; spot :98 64 >/dev/null 2>&1 || { echo "beacon destroyed"; break; }; done
+if spot :98 64 >/dev/null 2>&1; then  # "beacon destroyed" only for a beacon that stood
+    for _ in $(seq 60); do sleep 10; spot :98 64 >/dev/null 2>&1 || { echo "beacon destroyed"; break; }; done
+else echo "no beacon"; fi
 sleep 20; clean :98 "$O/${C}_gone.png"

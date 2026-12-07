@@ -5,7 +5,7 @@
 sleep 45
 read -r x y < <(spot :98 60)  # the Recon a little aside, so the box below holds soldiers only
 ck :98 "$x" "$y"; sleep 1; ck :98 130 200; sleep 1; park :98
-build :98 128 590 320 290 25
+ck :98 128 384; sleep 1; ck :98 590 422; sleep 25; ck :98 590 422; sleep 1; place :98 main
 ck :98 128 384; sleep 1; ck :98 162 422; sleep 42; ck :98 162 422; sleep 1; place :98 power
 ck :98 158 384; sleep 1; ck :98 542 422; sleep 75; ck :98 542 422; sleep 1; place :98 hoverpad
 sleep 35; ck :98 214 384; sleep 1; ck :98 353 422; sleep 70; park :98  # Hover APC, once the pad stands

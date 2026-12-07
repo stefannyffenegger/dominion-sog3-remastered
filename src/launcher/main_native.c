@@ -54,8 +54,24 @@ static int run(void)
     }
 }
 
+#ifdef DOM_COVERAGE
+/* the coverage build: the test scripts stop a match with SIGTERM, which would end the
+ * program without its exit handlers, and so without gcov writing the counts */
+#include <signal.h>
+void __gcov_dump(void);
+static void coverage_term(int sig)
+{
+    (void)sig;
+    __gcov_dump();
+    _exit(0);
+}
+#endif
+
 int main(int argc, char **argv)
 {
+#ifdef DOM_COVERAGE
+    signal(SIGTERM, coverage_term);
+#endif
 #ifdef _WIN32
     /* the game folder is the current directory, as a shortcut starts it; one copy runs */
     crash_log_install();

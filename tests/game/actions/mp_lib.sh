@@ -11,7 +11,9 @@ clean() { # display file
         sleep 0.4
     done; return 1
 }
-ck() { DISPLAY=$1 xdotool mousemove "$2" "$3" sleep 0.3 click 1; }
+# a click held for a tenth of a second: the game samples the button once a frame, and a busy
+# game (full tech) misses a press and release that fall into one frame
+ck() { DISPLAY=$1 xdotool mousemove "$2" "$3" sleep 0.3 mousedown 1 sleep 0.1 mouseup 1; }
 park() { DISPLAY=$1 xdotool mousemove 320 300; sleep 0.5; }
 # build DISPLAY TABX SLOTX GROUNDX GROUNDY SECONDS: start an item, wait for it, place it
 build() {
@@ -44,7 +46,10 @@ P
 greens() { magick "$1" -crop 640x370+0+0 +repage -fx 'g>0.6&&r<0.3&&b<0.3' -format '%[fx:int(mean*w*h)]' info:; }
 place() {
     local x y g g0
-    park "$1"; clean "$1" "$O/${C}_$2_try.png"; g0=$(greens "$O/${C}_$2_try.png")
+    # the green already there, with the pointer over the message line of the bar: over the
+    # playfield the carried structure's own outline would count, and no spot could beat it
+    DISPLAY=$1 xdotool mousemove 320 455; sleep 0.8
+    clean "$1" "$O/${C}_$2_try.png"; g0=$(greens "$O/${C}_$2_try.png")
     for y in 300 240 180 120 60; do
         for x in 160 260 380 480 560 100; do
             DISPLAY=$1 xdotool mousemove $x $y; sleep 0.8; clean "$1" "$O/${C}_$2_try.png" || continue  # never judge a garbled capture
@@ -56,14 +61,18 @@ place() {
     echo "$2: no free spot"; return 1
 }
 # checkbox FILE: the screen position of the yellow checkbox of an open right-click menu (the
-# densest 8x8 patch of its colour in the playfield; the menu opens on whichever side has room)
+# densest 8x8 patch of its colour in the playfield beside blue text; the menu opens on whichever side has room)
 checkbox() {
     python3 - "$1" <<'P'
 import sys
 from PIL import Image
 px = Image.open(sys.argv[1]).convert('RGB').load()
 hit = [[r > 230 and 150 < g < 220 and b < 90 for r, g, b in (px[x, y] for x in range(640))] for y in range(370)]
-n, x, y = max((sum(hit[y + j][x + i] for j in range(8) for i in range(8)), x, y) for y in range(0, 362, 2) for x in range(0, 632, 2))
+# only patches with the item's blue text to their right: the power bolts on structures are
+# the same yellow
+text = [[b > 180 and r < 150 for r, g, b in (px[x, y] for x in range(640))] for y in range(370)]
+def label(x, y): return sum(text[j][i] for j in range(max(y - 2, 0), min(y + 10, 370)) for i in range(x + 12, min(x + 80, 640)))
+n, x, y = max((sum(hit[y + j][x + i] for j in range(8) for i in range(8)), x, y) for y in range(0, 362, 2) for x in range(0, 632, 2) if label(x, y) >= 20)
 print(x + 4, y + 4)
 P
 }
