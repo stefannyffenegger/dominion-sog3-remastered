@@ -10,13 +10,13 @@
 #include "platform.h"
 #include "strfmt.h"
 
-#define HSL R(uint8_t *, RT_HSL)
+#define HSL RP(uint8_t *, RT_HSL)
 #define F(c, off) P(uint32_t, c, off)
 #define SPRITE(id) ((uint8_t *)(uintptr_t)obj_entry(id)[1])
 #define VAR(c, off) (*script_var(F(c, off)))
 
 #define RT_AUDIO 0x0c90
-#define RES R(ResFile *, RT_RES)
+#define RES RP(ResFile *, RT_RES)
 #define RT_SCENE 0x0b88          /* the scene record being started, 0x104 bytes */
 #define RT_SCENES 0x329b         /* scene records, 0x10c bytes each */
 #define RT_KEYS 0x1947
@@ -72,16 +72,16 @@ void __stdcall cmd_debug_string(const uint8_t *c)
 void __stdcall cmd_new_scene(uint8_t *c)
 {
     if (c[0x103] && R(uint32_t, RT_SCENE_INDEX) == R(uint32_t, RT_CURRENT_SCENE)) {
-        plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 1, 0);
+        plat_msg_post(RP(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 1, 0);
         return;
     }
     memcpy(g_rt + RT_SCENE, c, 0x104);
     if (c[0x103])
-        memcpy(g_rt + RT_SCENE + 2, R(uint8_t *, RT_SCENES) + R(uint32_t, RT_SCENE_INDEX) * 0x10c, 0x100);
+        memcpy(g_rt + RT_SCENE + 2, RP(uint8_t *, RT_SCENES) + R(uint32_t, RT_SCENE_INDEX) * 0x10c, 0x100);
     if (c[0x102])
         compose_reset(R(uint8_t, RT_COMPOSE_OWNS));
-    AudioClearNotifications(R(uint8_t *, RT_AUDIO));
-    plat_msg_post(R(PlatWindow, RT_HWND), 0x4c9, 0, 0);
+    AudioClearNotifications(RP(uint8_t *, RT_AUDIO));
+    plat_msg_post(RP(PlatWindow, RT_HWND), 0x4c9, 0, 0);
     memset(g_rt + RT_KEYS, 0, 0x1900);
     R(uint32_t, RT_3E63) = 0;
     R(uint32_t, RT_3E5F) = 0;
@@ -249,14 +249,14 @@ void __stdcall cmd_offset(const uint8_t *c)
 /* 0x100198c5: plays a CD audio track */
 void __stdcall cmd_cd_track(uint8_t track)
 {
-    R(uint8_t, RT_CD_PLAYING) = (uint8_t)AudioPlayCDTrack(R(uint8_t *, RT_AUDIO), track);
+    R(uint8_t, RT_CD_PLAYING) = (uint8_t)AudioPlayCDTrack(RP(uint8_t *, RT_AUDIO), track);
 }
 
 /* 0x100198f8: plays MIDI resource +2 with the parameters at +8 */
 void __stdcall cmd_play_midi(uint8_t *c)
 {
     if (obj_is(F(c, 2), 6))
-        AudioPlayMidi(R(uint8_t *, RT_AUDIO), obj_entry(F(c, 2))[0], c + 8);
+        AudioPlayMidi(RP(uint8_t *, RT_AUDIO), obj_entry(F(c, 2))[0], c + 8);
 }
 
 /* 0x1001994c: plays wave resource id and tells the wave handler */
@@ -264,7 +264,7 @@ uint32_t __stdcall cmd_play_wave(uint32_t id, int32_t *params)
 {
     if (!obj_is(id, 0xc))
         return 0;
-    AudioPlayWave(R(uint8_t *, RT_AUDIO), obj_entry(id)[0], params);
+    AudioPlayWave(RP(uint8_t *, RT_AUDIO), obj_entry(id)[0], params);
     if (R(uint32_t, RT_WAVE_HANDLER))
         event_send(R(uint32_t, RT_WAVE_HANDLER), id, 0);
     return 1;
@@ -293,7 +293,7 @@ void __stdcall cmd_random(const uint8_t *c)
 #define list_run handler_run_at
 #define wave_save res_extract_to_file
 #define AudioStopMidi(a, m) AudioStopMidi(a, AUDIO_PTR(m))
-#define AUDIO R(uint8_t *, RT_AUDIO)
+#define AUDIO RP(uint8_t *, RT_AUDIO)
 
 /* A random index below n, not the one at *last unless n is 1 */
 static uint32_t pick_other(uint32_t n, uint8_t *last)
@@ -406,7 +406,11 @@ void __stdcall cmd_format(const uint8_t *c)
             args[i] = (uint32_t)(uintptr_t)(s ? s : "<NULL>");
         }
     }
+#if UINTPTR_MAX > 0xffffffffu
+    str_aprintf(buf, fmt, (const uint32_t *)args);
+#else
     str_vprintf(buf, fmt, (va_list)args);
+#endif
     str_copyn(dst, buf, 0x200);
     winfree(buf);
 }

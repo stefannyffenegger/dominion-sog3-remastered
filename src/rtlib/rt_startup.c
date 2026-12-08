@@ -79,16 +79,16 @@ U __stdcall window_create(U arg)
     if (!(uint16_t)(U)window_class_register((U)(arg)))
         return 0;
     PlatWindow w = plat_window_create((const char *)(g_rt + RT_APP_NAME), plat_screen_width(), plat_screen_height());
-    R(PlatWindow, RT_HWND) = w;
+    RP_SET(PlatWindow, RT_HWND, w);
     if (!w)
         return 0;
     /* the original kept the window's DC here (and set its stretch mode); since step 3b
      * nothing draws on it, and the field holds the window */
-    R(PlatWindow, RT_DC) = w;
+    RP_SET(PlatWindow, RT_DC, w);
     for (int i = 0; i < 7; i++)
-        R(PlatCursor, CURSOR_FIELDS[i]) = plat_image_cursor(g_orig, 0x3e9 + (uint32_t)i);
+        RP_SET(PlatCursor, CURSOR_FIELDS[i], plat_image_cursor(g_orig, 0x3e9 + (uint32_t)i));
     for (int i = 0; i < 7; i++)
-        if (!R(PlatCursor, CURSOR_FIELDS[i]))
+        if (!RP(PlatCursor, CURSOR_FIELDS[i]))
             return 0;
     return 1;
 }
@@ -100,7 +100,7 @@ U __cdecl libraries_init(void)
     if (!RU(RT_AUDIO))
         return 0;
     RU(RT_DEPTH) = 8;
-    RU(RT_HSL) = (U)(uintptr_t)SpriteInitLibrary(R(PlatWindow, RT_HWND), R(void *, RT_DC), (int)(RU(RT_DEPTH)));
+    RU(RT_HSL) = (U)(uintptr_t)SpriteInitLibrary(RP(PlatWindow, RT_HWND), RP(void *, RT_DC), (int)(RU(RT_DEPTH)));
     if (!RU(RT_HSL))
         return 0;
     RU(RT_HRL) = (U)(uintptr_t)ResInitLibrary((HMODULE)(uintptr_t)(g_module));
@@ -126,14 +126,14 @@ uint8_t *__cdecl RtInit(U unused, U arg)
         return NULL;
     if (!plat_image_string((const uint8_t *)g_module, 200, (char *)(g_rt + RT_APP_NAME), 0x40) || !window_create(arg) || !libraries_init()) {
         if (RU(RT_HWND))
-            plat_msg_send(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
+            plat_msg_send(RP(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
         g_rt_SET((uint8_t *)(uintptr_t)rt_block_free(g_rt));
         return g_rt;
     }
     LPCSTR app = (LPCSTR)(g_rt + RT_APP_NAME);
     R(uint8_t, RT_ALLOW_DD) = (uint8_t)plat_ini_int("DirectDraw", "AllowDirectDraw", 1, "DOMINION.INI");
     R(uint8_t, RT_ALLOW_DD) = 1; /* the windowed (GDI) mode was dropped in step 3b */
-    plat_window_get_origin(R(PlatWindow, RT_HWND), (PlatPoint *)(g_rt + 0x36c7));
+    plat_window_get_origin(RP(PlatWindow, RT_HWND), (PlatPoint *)(g_rt + 0x36c7));
     R(uint8_t, RT_95CB) = (uint8_t)(U)AudioGetWaveDeviceInfo((uint8_t *)(uintptr_t)(RU(RT_AUDIO)), (uint32_t *)(uintptr_t)(0));
     R(uint8_t, RT_95FE) = 1;
     R(uint8_t, RT_BKG_SCROLLS) = R(uint8_t, RT_95FE);
@@ -164,8 +164,8 @@ uint8_t *__cdecl RtInit(U unused, U arg)
 U __cdecl RtFree(uint8_t *rt)
 {
     g_rt_SET(rt);
-    if (RU(RT_HWND) && plat_window_exists(R(PlatWindow, RT_HWND)))
-        plat_msg_send(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
+    if (RU(RT_HWND) && plat_window_exists(RP(PlatWindow, RT_HWND)))
+        plat_msg_send(RP(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
     if (R(uint8_t, RT_COMPONENT)) {
         if (RU(RT_ON_EXIT)) {
             uint8_t rec[0x22];
@@ -182,8 +182,8 @@ U __cdecl RtFree(uint8_t *rt)
         AudioExitLibrary((uint8_t *)(uintptr_t)(RU(RT_AUDIO)));
         for (int i = 0; i < 7; i++)
             if (RU(CURSOR_FIELDS[i]))
-                plat_cursor_destroy(R(PlatCursor, CURSOR_FIELDS[i]));
-        plat_window_destroy(R(PlatWindow, RT_HWND));
+                plat_cursor_destroy(RP(PlatCursor, CURSOR_FIELDS[i]));
+        plat_window_destroy(RP(PlatWindow, RT_HWND));
         RU(RT_HWND) = 0;
     }
     if (g_rt)
@@ -211,10 +211,10 @@ U __cdecl colors_check(void)
  * are ignored (cmdline_switch) */
 U __cdecl input_hook_3(void)
 {
-    R(PlatWndProc, RT_WNDPROC) = plat_window_set_proc(R(PlatWindow, RT_HWND), saver_wndproc);
+    R(PlatWndProc, RT_WNDPROC) = plat_window_set_proc(RP(PlatWindow, RT_HWND), saver_wndproc);
     if (!RU(RT_WNDPROC))
         return 0;
-    plat_window_topmost(R(PlatWindow, RT_HWND));
+    plat_window_topmost(RP(PlatWindow, RT_HWND));
     return 1;
 }
 
@@ -239,6 +239,6 @@ U __cdecl RtStartup(HMODULE module, U arg, LPCSTR cmdline)
         str_copy(dot, (LPCSTR)ORIG_PTR(0x10075560));
     cmdline_parse((LPCSTR)(uintptr_t)(cmdline), (char *)(uintptr_t)(path));
     if (!colors_check() || !rt_measure_memory() || !input_hook() || !(U)scene_enter((char *)(uintptr_t)(path), (U)(0)))
-        plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
+        plat_msg_post(RP(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
     return (U)(uintptr_t)g_rt;
 }

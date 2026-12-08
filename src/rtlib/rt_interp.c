@@ -129,7 +129,7 @@ void __stdcall script_message(const uint16_t *msg, U arg)
         sprite_extra_release((U)(F32(msg, 2)));
         break;
     case 0x14:
-        plat_msg_post(R(PlatWindow, RT_HWND), 0x4c8, 0, 0);
+        plat_msg_post(RP(PlatWindow, RT_HWND), 0x4c8, 0, 0);
         break;
     case 0x15:
         cmd_exec((const uint8_t *)msg + 6, NULL);
@@ -149,7 +149,7 @@ U __stdcall cmd_exec(const uint8_t *c, int *len)
     uint8_t *cw = (uint8_t *)(uintptr_t)c;
     if (RU(RT_SCRIPT_PROC) && RU(RT_SCRIPT_NAME)) {
         U a[2] = {(U)(uintptr_t)c, RU(RT_PROC_ARG)};
-        orig_stdcall_unsafe(R(void *, RT_SCRIPT_PROC), 2, a);
+        orig_stdcall_unsafe(RP(void *, RT_SCRIPT_PROC), 2, a);
     }
     switch (P(uint16_t, c, 0)) {
     case 1: ok = cmdw_handler_call(c); n = c[9] * 4 + 10; break;
@@ -177,7 +177,7 @@ U __stdcall cmd_exec(const uint8_t *c, int *len)
     case 0x39:
         /* quit, or go to the scene set by command 0x3a */
         if (!R(char, RT_NEXT_SCENE)) {
-            plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 1, 0);
+            plat_msg_post(RP(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 1, 0);
         } else {
             uint8_t rec[0x104];
             memset(rec, 0, sizeof rec);
@@ -215,7 +215,7 @@ U __stdcall cmd_exec(const uint8_t *c, int *len)
     case 0x74: cmdw_set_3f0f(c); n = 8; break;
     case 0x75: case 0xdf: ok = cmdw_load_release(c); n = 8; break;
     case 0x78: cmdw_set_mouse_handler(c); n = 8; break;
-    case 0x7a: AudioMute(R(uint8_t *, 0xc90), (int16_t)(int8_t)c[2]); n = 4; break;
+    case 0x7a: AudioMute(RP(uint8_t *, 0xc90), (int16_t)(int8_t)c[2]); n = 4; break;
     case 0x7c: cmdw_1001744d(c); n = 0x12; break;
     case 0x8a: cmdw_set_pause_handler(c); n = 8; break;
     case 0x8e: cmd_cd_track(c[2]); n = 4; break;

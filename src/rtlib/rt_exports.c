@@ -15,7 +15,7 @@ typedef uint32_t U;
 #define RB(off) ((U)R(uint8_t, off))
 #define RU(off) R(U, off)
 #define HSLU RU(RT_HSL)
-#define HSL R(uint8_t *, RT_HSL)
+#define HSL RP(uint8_t *, RT_HSL)
 
 #define RT_AUDIO 0x0c90
 #define RT_HRL 0x0cc4
@@ -53,7 +53,7 @@ U __cdecl RtDelete(uint8_t *rt, U id)
 {
     SET(rt);
     if (id < RU(RT_FIRST_COPY))
-        return (U)obj_release(id, ResGetType(R(ResFile *, RT_RES), id));
+        return (U)obj_release(id, ResGetType(RP(ResFile *, RT_RES), id));
     return (U)obj_delete(id);
 }
 
@@ -67,7 +67,7 @@ U __cdecl RtDirectDrawRect(uint8_t *rt, U a, U b, U c, U d)
 U __cdecl RtDynamicResource(uint8_t *rt, int8_t type, U data)
 {
     SET(rt);
-    U id = ResDynamicResource(R(ResFile *, RT_RES), (uint8_t)type, 0);
+    U id = ResDynamicResource(RP(ResFile *, RT_RES), (uint8_t)type, 0);
     if (!id)
         return 0;
     obj_entry(id)[0] = data;
@@ -92,7 +92,7 @@ U __cdecl RtGetCurrentScript(uint8_t *rt, LPSTR name, char *text)
         if (name)
             r = (U)(uintptr_t)str_copy(name, string_get(RU(RT_SCRIPT_NAME)));
         if (text) {
-            CopyHugeStr(text, (const char *)(uintptr_t)(R(uint32_t *, RT_SCRIPT_OFFSETS)[RU(RT_SCRIPT_INDEX)] + RU(RT_SCRIPT_TEXT)));
+            CopyHugeStr(text, (const char *)(uintptr_t)(RP(uint32_t *, RT_SCRIPT_OFFSETS)[RU(RT_SCRIPT_INDEX)] + RU(RT_SCRIPT_TEXT)));
             r = 0; /* the original returned what its copy left in EAX */
         }
     }
@@ -176,11 +176,11 @@ U __cdecl RtLevel(uint8_t *rt, U id, int level)
     SET(rt);
     if (!obj_loaded(id, 0x14))
         return 0;
-    SpriteSetLevel(R(uint8_t *, RT_HSL), (uint8_t *)(uintptr_t)obj_entry(id)[1], level);
+    SpriteSetLevel(RP(uint8_t *, RT_HSL), (uint8_t *)(uintptr_t)obj_entry(id)[1], level);
     return 1;
 }
 
-U __cdecl RtLoad(uint8_t *rt, U id) { SET(rt); return (U)obj_is(id, ResGetType(R(ResFile *, RT_RES), id)); }
+U __cdecl RtLoad(uint8_t *rt, U id) { SET(rt); return (U)obj_is(id, ResGetType(RP(ResFile *, RT_RES), id)); }
 
 U __cdecl RtMapPoint(uint8_t *rt, POINT *pt)
 {
@@ -196,7 +196,7 @@ U __cdecl RtOffsetAuxillaryScrollPos(uint8_t *rt, int dx, int dy)
     SpriteOffsetAuxillaryScrollPos(HSL, dx, dy);
     if (RU(RT_CALL_HOOK)) {
         U a[2] = {0xbe, RU(RT_CALL_HOOK_ARG)};
-        r = orig_stdcall_unsafe(R(void *, RT_CALL_HOOK), 2, a);
+        r = orig_stdcall_unsafe(RP(void *, RT_CALL_HOOK), 2, a);
     }
     return r;
 }
@@ -215,7 +215,7 @@ U __cdecl RtRegisterCursorSprite(uint8_t *rt, U s)
     return 0;
 }
 
-U __cdecl RtResLoaded(uint8_t *rt, U id) { SET(rt); return obj_loaded(id, ResGetType(R(ResFile *, RT_RES), id)); }
+U __cdecl RtResLoaded(uint8_t *rt, U id) { SET(rt); return obj_loaded(id, ResGetType(RP(ResFile *, RT_RES), id)); }
 
 /* runs a script handler with two arguments */
 U __cdecl RtRun(uint8_t *rt, U handler, U a, U b)
@@ -294,7 +294,7 @@ U __cdecl RtSetDisplayMode(uint8_t *rt, U w, U h, int depth, int full, int windo
     }
     if (was_dd && !dd)
         R(uint8_t, RT_DIRECTDRAW) = 0;
-    if (!SpriteSetDisplayMode(R(uint8_t *, RT_HSL), w, h, depth, was_dd, dd, change, flags))
+    if (!SpriteSetDisplayMode(RP(uint8_t *, RT_HSL), w, h, depth, was_dd, dd, change, flags))
         return 0;
     if (change) {
         R(uint8_t, RT_SWITCHING) = 0;
@@ -303,11 +303,11 @@ U __cdecl RtSetDisplayMode(uint8_t *rt, U w, U h, int depth, int full, int windo
         RU(RT_SCREEN_H) = plat_screen_caps(PLAT_CAPS_HEIGHT);
         RU(RT_8D7F) = RU(RT_SCREEN_H);
         R(uint8_t, RT_PALETTE_DEVICE) = 1; /* original: (RASTERCAPS & RC_PALETTE) != 0 */
-        screen_size_from_desktop(R(uint8_t *, RT_HSL));
+        screen_size_from_desktop(RP(uint8_t *, RT_HSL));
         R(uint8_t, RT_DIRECTDRAW) = (uint8_t)dd;
         palette_get_b80_2(HSLU, 0); /* (it ignores its arguments) */
         scene_palette_load();
-        plat_window_get_origin(R(PlatWindow, RT_HWND), (PlatPoint *)(rt + RT_VIEW_ORG));
+        plat_window_get_origin(RP(PlatWindow, RT_HWND), (PlatPoint *)(rt + RT_VIEW_ORG));
         R(uint8_t, RT_SMALL_SCREEN) = plat_screen_width() < 0x281;
         R(uint8_t, RT_95DE) = R(uint8_t, RT_PALETTE_DEVICE) == 0;
         RU(RT_8DA7) = RB(RT_95DE);
@@ -315,7 +315,7 @@ U __cdecl RtSetDisplayMode(uint8_t *rt, U w, U h, int depth, int full, int windo
     R(uint8_t, RT_DIRECTDRAW) = (uint8_t)dd;
     R(uint8_t, RT_95EC) = (uint8_t)flags;
     if (!R(uint8_t, RT_DIRECTDRAW))
-        plat_window_show(R(PlatWindow, RT_HWND), PLAT_SHOW_MAXIMIZED);
+        plat_window_show(RP(PlatWindow, RT_HWND), PLAT_SHOW_MAXIMIZED);
     /* (the original then called RedrawWindow with only RDW_NOERASE: neither invalidating
      * nor painting, it does nothing) */
     return 1;
@@ -362,14 +362,14 @@ U __cdecl RtSetSpriteClipBox(uint8_t *rt, U id, int l, int t, int r, int b)
 U __cdecl RtSetSpriteFlip(uint8_t *rt, U s, U fx, U fy)
 {
     SET(rt);
-    SpriteSetFlip(R(uint8_t *, RT_HSL), (uint8_t *)(uintptr_t)s, fx, fy);
+    SpriteSetFlip(RP(uint8_t *, RT_HSL), (uint8_t *)(uintptr_t)s, fx, fy);
     return 0;
 }
 
 U __cdecl RtSetSpriteRedraw(uint8_t *rt, U s, U on, int update)
 {
     SET(rt);
-    SpriteSetRedraw(R(uint8_t *, RT_HSL), (uint8_t *)(uintptr_t)s, on, update);
+    SpriteSetRedraw(RP(uint8_t *, RT_HSL), (uint8_t *)(uintptr_t)s, on, update);
     return 0;
 }
 
@@ -377,7 +377,7 @@ U __cdecl RtSetSpriteRedraw(uint8_t *rt, U s, U on, int update)
 U __cdecl RtSetString(uint8_t *rt, U n, LPCSTR s)
 {
     SET(rt);
-    uint8_t *scene = R(uint8_t *, RT_SCENES) + RU(0x3dcf) * 0x10c;
+    uint8_t *scene = RP(uint8_t *, RT_SCENES) + RU(0x3dcf) * 0x10c;
     if (!n || n > P(U, scene, 0x104))
         return 0;
     return (U)(uintptr_t)str_copyn(PP(char *, scene, 0x108) + (n - 1) * 0x201, s, 0x200);
@@ -408,15 +408,15 @@ U __cdecl RtSetViewPortOrg(uint8_t *rt, const int32_t *pt)
 }
 
 U __cdecl RtSetQueue(uint8_t *rt, U id, U queue, uint8_t hide) { SET(rt); return cmd_set_queue(id, queue, hide); }
-U __cdecl RtShowGDISurface(uint8_t *rt) { SET(rt); display_lost_focus(R(uint8_t *, RT_HSL)); return 0; }
-U __cdecl RtRestoreFromGDISurface(uint8_t *rt) { SET(rt); display_got_focus(R(uint8_t *, RT_HSL)); return 0; }
+U __cdecl RtShowGDISurface(uint8_t *rt) { SET(rt); display_lost_focus(RP(uint8_t *, RT_HSL)); return 0; }
+U __cdecl RtRestoreFromGDISurface(uint8_t *rt) { SET(rt); display_got_focus(RP(uint8_t *, RT_HSL)); return 0; }
 U __cdecl RtSpriteTransfer(uint8_t *rt, U a, U b, U c, uint8_t d) { SET(rt); return sprite_transfer(a, b, c, d); }
 
 U __cdecl RtUnload(uint8_t *rt, U id)
 {
     SET(rt);
     if (id < RU(RT_FIRST_COPY))
-        return (U)obj_release(id, ResGetType(R(ResFile *, RT_RES), id));
+        return (U)obj_release(id, ResGetType(RP(ResFile *, RT_RES), id));
     return (U)obj_delete(id);
 }
 

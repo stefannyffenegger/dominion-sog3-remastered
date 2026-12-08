@@ -49,10 +49,10 @@ static char *pop_str(void) { return string_get(popu()); }
 static int32_t top(void) { return g_stack[RU(RT_SP) - 1]; }
 static void ret(int32_t v) { g_stack[RU(RT_SP) - 1] = v; }
 
-static uint8_t *hsl(void) { return R(uint8_t *, RT_HSL); }
-static uint8_t *audio(void) { return R(uint8_t *, RT_AUDIO); }
+static uint8_t *hsl(void) { return RP(uint8_t *, RT_HSL); }
+static uint8_t *audio(void) { return RP(uint8_t *, RT_AUDIO); }
 static uint8_t *sprite_of(U id) { return (uint8_t *)(uintptr_t)obj_entry(id)[1]; }
-static U res_type(U id) { return ResGetType(R(ResFile *, RT_RES), id); }
+static U res_type(U id) { return ResGetType(RP(ResFile *, RT_RES), id); }
 
 static void put16(uint8_t *p, U v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8); }
 static void put32(uint8_t *p, U v) { put16(p, v), put16(p + 2, v >> 16); }
@@ -223,7 +223,11 @@ void __stdcall builtin_call(U fn, U argc)
         if (!fmt)
             break;
         char buf[1025]; /* the original's 340 bytes could overflow */
+#if UINTPTR_MAX > 0xffffffffu
+        str_aprintf(buf, fmt, (const uint32_t *)(g_stack + RU(RT_SP) + 1));
+#else
         str_vprintf(buf, fmt, (va_list)(g_stack + RU(RT_SP) + 1));
+#endif
         RU(RT_SP)--;
         if (R(uint8_t, RT_SCRIPT_DEBUG))
             DebugStr("%s", buf);
@@ -293,7 +297,7 @@ void __stdcall builtin_call(U fn, U argc)
         if (R(char, 0x9703))
             new_scene((char *)g_rt + 0x9703, 1, 0);
         else
-            plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 1, 0);
+            plat_msg_post(RP(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 1, 0);
         break;
     case 0x3b: /* a file's icon drawn into a bitmap: dropped in step 3b (unused by Dominion) */
         popu();
@@ -461,7 +465,7 @@ void __stdcall builtin_call(U fn, U argc)
         break;
     case 0x74:
         if (R(char, 0xc8a))
-            plat_msg_post(R(PlatWindow, RT_HWND), 0x4c8, 0, 0);
+            plat_msg_post(RP(PlatWindow, RT_HWND), 0x4c8, 0, 0);
         RU(0x3f0f) = popu();
         break;
     case 0x75: {
@@ -1151,11 +1155,11 @@ void __stdcall builtin_call(U fn, U argc)
         break;
     case 0xe8: {
         U unused = popu();
-        res_cache_file(R(ResFile *, RT_RES), pop(), unused);
+        res_cache_file(RP(ResFile *, RT_RES), pop(), unused);
         break;
     }
     case 0xf2:
-        res_drop_cache(R(ResFile *, RT_RES), pop());
+        res_drop_cache(RP(ResFile *, RT_RES), pop());
         break;
     case 0xe9:
         RU(0x3e6f) = popu();
@@ -1174,7 +1178,7 @@ void __stdcall builtin_call(U fn, U argc)
     case 0xf0: { /* the full path of the current resource file */
         char *out = string_var(popu());
         if (out)
-            MakeFullPath(out, (char *)g_rt + 0x9a54, R(char *, 0x329b));
+            MakeFullPath(out, (char *)g_rt + 0x9a54, RP(char *, 0x329b));
         break;
     }
     case 0xf3: { /* move the mouse pointer */
@@ -1216,13 +1220,13 @@ void __stdcall builtin_call(U fn, U argc)
     case 0x107: { /* a message box */
         char *msg = pop_str();
         RtShowGDISurface(g_rt);
-        plat_message_box(R(PlatWindow, RT_HWND), msg, "Studio7", 0);
+        plat_message_box(RP(PlatWindow, RT_HWND), msg, "Studio7", 0);
         RtRestoreFromGDISurface(g_rt);
         break;
     }
     case 0x108: { /* the background's size, or the screen's when there is none */
         int32_t *h = pop_ptr(), *w = pop_ptr();
-        uint8_t *bg = R(uint8_t *, RT_BACKGROUND);
+        uint8_t *bg = RP(uint8_t *, RT_BACKGROUND);
         if (bg) {
             if (w)
                 *w = P(int32_t, bg, 4);

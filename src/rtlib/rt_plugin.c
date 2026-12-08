@@ -37,7 +37,8 @@
 
 #define fn_10025ff9 flush_engine_messages
 
-#define PLUGIN(i) (R(uint8_t **, RT_PLUGINS)[i])
+#define PLUGIN(i) (RPA(uint8_t *, RT_PLUGINS, i))
+#define PLUGIN_SET(i, v_) RPA_SET(uint8_t *, RT_PLUGINS, i, v_)
 
 /* Calls a plugin function (C convention; the original leaves the arguments on the stack) */
 static uint32_t pcall(void *fn, uint32_t n, uint32_t a, uint32_t b, uint32_t c)
@@ -115,9 +116,9 @@ void __cdecl plugins_unload(void)
     for (int i = R(int, RT_N_PLUGINS) - 1; i >= 0; i--)
         plugin_free(PP(HMODULE, PLUGIN(i), 0), P(uint32_t, PLUGIN(i), 4));
     if (R(uint32_t, RT_EXTERN_TABLE))
-        winfree(R(void *, RT_EXTERN_TABLE));
+        winfree(RP(void *, RT_EXTERN_TABLE));
     if (R(uint32_t, RT_EXTERN_PLUGIN))
-        winfree(R(void *, RT_EXTERN_PLUGIN));
+        winfree(RP(void *, RT_EXTERN_PLUGIN));
     R(uint32_t, RT_EXTERN_TABLE) = 0;
     R(uint32_t, RT_EXTERN_PLUGIN) = 0;
     R(uint32_t, RT_OLD_PLUGINS) = R(uint32_t, RT_PLUGINS);
@@ -125,7 +126,7 @@ void __cdecl plugins_unload(void)
     R(uint32_t, RT_N_OLD_PLUGINS) = R(uint32_t, RT_N_PLUGINS);
     R(uint32_t, RT_N_SERVICED) = 0;
     R(uint32_t, RT_N_PLUGINS) = 0;
-    plat_msg_post(R(PlatWindow, RT_HWND), 0x5f4, 0, 0);
+    plat_msg_post(RP(PlatWindow, RT_HWND), 0x5f4, 0, 0);
 }
 
 /* 0x10011842: frees the DLLs of unloaded plugins */
@@ -149,14 +150,14 @@ void __cdecl plugins_free_dlls(void)
  * 0 on failure */
 uint32_t __stdcall plugin_add(HMODULE dll, LPCSTR name)
 {
-    void *list = winrealloc(R(void *, RT_PLUGINS), R(uint32_t, RT_N_PLUGINS) * 4 + 4, 0);
+    void *list = winrealloc(RP(void *, RT_PLUGINS), R(uint32_t, RT_N_PLUGINS) * 4 + 4, 0);
     if (!list)
         return 0;
-    R(void *, RT_PLUGINS) = list;
+    RP_SET(void *, RT_PLUGINS, list);
     uint32_t *p = winmalloc(300, 0);
     if (!p)
         return 0;
-    PLUGIN(R(uint32_t, RT_N_PLUGINS)) = (uint8_t *)p;
+    PLUGIN_SET(R(uint32_t, RT_N_PLUGINS), (uint8_t *)p);
     memset(p, 0, 300);
     p[0] = (uint32_t)(uintptr_t)dll;
     str_copy((LPSTR)(p + 0xb), name);
@@ -181,22 +182,22 @@ uint32_t __stdcall plugin_add(HMODULE dll, LPCSTR name)
 int __cdecl plugins_bind_functions(void)
 {
     uint32_t size = 0;
-    R(uint8_t *, RT_EXTERN_PLUGIN) = ResLoadKeyResource(R(ResFile *, RT_RES), 0xc, &size);
+    RP_SET(uint8_t *, RT_EXTERN_PLUGIN, ResLoadKeyResource(RP(ResFile *, RT_RES), 0xc, &size));
     if (!R(uint32_t, RT_EXTERN_PLUGIN))
         return 0;
-    uint32_t *table = winrealloc(R(void *, RT_EXTERN_TABLE), (size >> 2) << 3, 0);
+    uint32_t *table = winrealloc(RP(void *, RT_EXTERN_TABLE), (size >> 2) << 3, 0);
     if (!table)
         return 0;
-    char *names = (char *)ResLoadKeyResource(R(ResFile *, RT_RES), 0xb, &size);
+    char *names = (char *)ResLoadKeyResource(RP(ResFile *, RT_RES), 0xb, &size);
     if (!names) {
         winfree(table);
         return 0;
     }
-    R(uint32_t *, RT_EXTERN_TABLE) = table;
+    RP_SET(uint32_t *, RT_EXTERN_TABLE, table);
     uint32_t pos = 0;
     for (int i = 0; pos < size; i++) {
         const char *name = names + pos;
-        table[i * 2 + 1] = (uint32_t)(uintptr_t)plat_module_symbol((PlatModule)PP(HMODULE, PLUGIN(R(uint32_t *, RT_EXTERN_PLUGIN)[i]), 0), name);
+        table[i * 2 + 1] = (uint32_t)(uintptr_t)plat_module_symbol((PlatModule)PP(HMODULE, PLUGIN(RP(uint32_t *, RT_EXTERN_PLUGIN)[i]), 0), name);
         if (!table[i * 2 + 1]) {
             rt_error(3);
             break;
@@ -214,7 +215,7 @@ int __cdecl plugins_bind_functions(void)
 uint32_t __cdecl plugins_load(void)
 {
     uint32_t size = 0;
-    char *names = (char *)ResLoadKeyResource(R(ResFile *, RT_RES), 10, &size);
+    char *names = (char *)ResLoadKeyResource(RP(ResFile *, RT_RES), 10, &size);
     if (!names)
         return size == 0;
     uint32_t ok = 1, pos = 0;
@@ -252,11 +253,11 @@ uint32_t __cdecl plugins_load(void)
         ok = plugin_add(dll, name);
         if (!ok) {
             plat_module_free((PlatModule)dll);
-            plat_message_box(R(PlatWindow, RT_HWND), "Error initializing Dominion.\nPlease see the troubleshooting guide.",
+            plat_message_box(RP(PlatWindow, RT_HWND), "Error initializing Dominion.\nPlease see the troubleshooting guide.",
                         "Dominion: Storm Over Gift3", MB_ICONINFORMATION);
             RtSetScreenRes(g_rt, 0, 0, 0);
             fn_10025ff9();
-            plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
+            plat_msg_post(RP(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
             break;
         }
         pos += str_len(name) + 1;

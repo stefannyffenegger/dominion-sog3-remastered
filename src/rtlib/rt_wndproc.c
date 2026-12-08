@@ -9,8 +9,8 @@
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
-#define HSL R(uint8_t *, RT_HSL)
-#define AUDIO R(uint8_t *, RT_AUDIO)
+#define HSL RP(uint8_t *, RT_HSL)
+#define AUDIO RP(uint8_t *, RT_AUDIO)
 
 #define RT_IDLE_DELAY 0x0b7c
 #define RT_IDLE_DUE 0x0b80
@@ -53,7 +53,7 @@ void __stdcall paint_black(PlatWindow w)
     if (RB(RT_NO_PAINT))
         return;
     RECT r;
-    plat_window_client_rect(R(PlatWindow, RT_HWND), (PlatRect *)&r);
+    plat_window_client_rect(RP(PlatWindow, RT_HWND), (PlatRect *)&r);
     rc_offset(&r, -R(int, 0x36c7), -R(int, 0x36cb));
     U i = RU(RT_BKG_INDEX);
     if (!i) {
@@ -149,7 +149,7 @@ static void input_seen(void)
 /* 0x10027604: after a fatal stop (messages 0x590, 0x464) a last message box */
 void __cdecl window_stopped(void)
 {
-    paint_black(R(PlatWindow, RT_HWND));
+    paint_black(RP(PlatWindow, RT_HWND));
     if (RU(RT_STOPPED) == 0x590 || RU(RT_STOPPED) == 0x464)
         rt_message_box(NULL, RU(RT_STOPPED) == 0x590 ? 0x6e : 100, 0);
 }
@@ -189,8 +189,8 @@ void __cdecl window_close(void)
         window_stopped();
     for (int i = 0; i < 7; i++)
         if (RU(cursors[i]))
-            plat_cursor_destroy(R(PlatCursor, cursors[i]));
-    plat_window_destroy(R(PlatWindow, RT_HWND));
+            plat_cursor_destroy(RP(PlatCursor, cursors[i]));
+    plat_window_destroy(RP(PlatWindow, RT_HWND));
     RU(RT_HWND) = 0;
     plat_msg_quit(0);
 }
@@ -214,11 +214,11 @@ void __cdecl window_paint(void)
     /* (the original painted between BeginPaint and EndPaint, giving SpritePaint the paint's
      * DC; in DirectDraw mode it draws without one) */
     if (RB(RT_WINDOW_BOX) && !RB(RT_DIRECTDRAW))
-        paint_black(R(PlatWindow, RT_HWND));
+        paint_black(RP(PlatWindow, RT_HWND));
     if (!RB(RT_PALETTE_REALIZED) && !RB(RT_DIRECTDRAW))
         SpriteRealizePalette(HSL);
-    SpritePaint(HSL, NULL, R(void *, RT_DC));
-    plat_window_painted(R(PlatWindow, RT_HWND));
+    SpritePaint(HSL, NULL, RP(void *, RT_DC));
+    plat_window_painted(RP(PlatWindow, RT_HWND));
 }
 
 /* 0x10027812: Alt+Tab and Alt+F4. Unless AltTab is set, Alt+Tab stops the game first. */
@@ -313,7 +313,7 @@ intptr_t PLAT_CALL window_proc(PlatWindow hwnd, uint32_t msg, uintptr_t wp, intp
         break;
     case 0x52c:
         if (!(lp & 0xffff))
-            obj_release((U)wp, ResGetType(R(ResFile *, RT_RES), (U)wp));
+            obj_release((U)wp, ResGetType(RP(ResFile *, RT_RES), (U)wp));
         else
             event_send((U)lp & 0xffff, (U)wp, 0);
         break;
@@ -367,7 +367,7 @@ intptr_t PLAT_CALL window_proc(PlatWindow hwnd, uint32_t msg, uintptr_t wp, intp
     default:
         if (RU(RT_MSG_HOOK) && msg >= 0x6bc && msg <= 0x71f) {
             U a[4] = {RU(RT_HOOK_ARG), msg, (U)wp, (U)lp};
-            orig_stdcall_unsafe(R(void *, RT_MSG_HOOK), 4, a);
+            orig_stdcall_unsafe(RP(void *, RT_MSG_HOOK), 4, a);
         } else {
             handled = 0;
         }

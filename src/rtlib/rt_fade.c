@@ -5,7 +5,7 @@
 #include "rt.h"
 #include "rt_fade.h"
 
-#define HSL R(uint8_t *, RT_HSL)
+#define HSL RP(uint8_t *, RT_HSL)
 #define RT_FADE_STEP 0x3ddf
 #define RT_3DEF 0x3def
 #define RT_FADE_STEPS 0x3e1f
@@ -49,12 +49,12 @@ void __stdcall scene_show(uint32_t unused)
     if (!R(uint8_t, RT_PALETTE_DEVICE)) {
         SpriteSetBkgTransparent(HSL, !R(uint8_t, RT_BKG_IS_COLOR) || R(uint32_t, RT_BKG_COLOR));
         if (!R(uint32_t, RT_SCROLL_DIB))
-            R(uint8_t *, RT_SCROLL_DIB) = SpriteDibCreate(R(int, RT_BKG_W), R(int, RT_BKG_H), 1, 8);
+            RP_SET(uint8_t *, RT_SCROLL_DIB, SpriteDibCreate(R(int, RT_BKG_W), R(int, RT_BKG_H), 1, 8));
         if (R(uint32_t, RT_SCROLL_DIB)) {
             R(uint8_t, RT_FADING) = 1;
-            wipe_in(HSL, R(uint8_t *, RT_BACKGROUND), (steps * 0x1e + 0x32) / 100, 1);
+            wipe_in(HSL, RP(uint8_t *, RT_BACKGROUND), (steps * 0x1e + 0x32) / 100, 1);
             R(uint8_t, RT_COMPOSE) = 0;
-            R(void *, RT_SCROLL_DIB) = winfree(R(void *, RT_SCROLL_DIB));
+            RP_SET(void *, RT_SCROLL_DIB, winfree(RP(void *, RT_SCROLL_DIB)));
         }
     } else {
         palette_changed(HSL);
@@ -78,10 +78,10 @@ void __stdcall scene_hide(uint32_t unused)
     R(uint8_t, RT_SHOWN) = 0;
     palette_set_painting(HSL, 0, 0);
     if (!R(uint8_t, RT_PALETTE_DEVICE)) {
-        uint8_t *bg = R(uint8_t *, RT_BACKGROUND);
+        uint8_t *bg = RP(uint8_t *, RT_BACKGROUND);
         if (bg) {
             uint8_t *copy = SpriteDibCreate(R(int, RT_BKG_W), R(int, RT_BKG_H), 0, 8);
-            R(uint8_t *, RT_SCROLL_DIB) = copy;
+            RP_SET(uint8_t *, RT_SCROLL_DIB, copy);
             if (copy) {
                 CopyHugeBytes(PP(void *, copy, 0x20), PP(void *, bg, 0x20), P(uint32_t, bg, 8) * P(uint32_t, bg, 0xc));
                 R(uint8_t, RT_FADING) = 1;

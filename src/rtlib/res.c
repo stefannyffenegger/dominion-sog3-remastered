@@ -1011,7 +1011,7 @@ void *__stdcall ResInitLibrary(HMODULE module)
     plat_module_path(module, path, sizeof path);
     GetPathAndFile(path, g_res_dir, file);
     res_delete_cached_files();
-    return &g_res_module;
+    return ORIG_PTR(0x1008f900); /* (the address of g_res_module) */
 }
 
 /* ---- data files copied to the hard disk (when playing from CD) ----

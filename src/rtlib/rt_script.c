@@ -226,7 +226,7 @@ void __stdcall script_call(const int32_t *args)
     uint32_t fn = (uint32_t)g_stack[SP - argc - 1];
     if (R(uint32_t, RT_CALL_HOOK)) {
         uint32_t a[2] = {fn, R(uint32_t, RT_CALL_HOOK_ARG)};
-        orig_stdcall_unsafe(R(void *, RT_CALL_HOOK), 2, a);
+        orig_stdcall_unsafe(RP(void *, RT_CALL_HOOK), 2, a);
     }
     if (R(uint32_t, RT_BUILTINS) < fn)
         script_extern_call(fn, argc);
@@ -277,9 +277,9 @@ void __stdcall script_extern_call(uint32_t fn, int argc)
         rt_extern_trace_name(i, NULL);
     }
     SP -= argc;
-    uint8_t *plugin = R(uint8_t **, RT_OBJECTS)[R(uint32_t *, RT_EXTERN_OBJECTS)[i]];
+    uint8_t *plugin = RPA(uint8_t *, RT_OBJECTS, RP(uint32_t *, RT_EXTERN_OBJECTS)[i]);
     P(int32_t, plugin, 0x28) = argc + 1;
-    TOP = (int32_t)ExternalCall(PP(void *, R(uint8_t *, RT_EXTERN_TABLE), 4 + i * 8), P(uint32_t, plugin, 4),
+    TOP = (int32_t)ExternalCall(PP(void *, RP(uint8_t *, RT_EXTERN_TABLE), 4 + i * 8), P(uint32_t, plugin, 4),
                                 (const uint32_t *)&g_stack[SP], (uint32_t)argc, 0);
 }
 

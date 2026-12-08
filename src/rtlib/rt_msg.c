@@ -8,7 +8,7 @@
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
-#define RES R(ResFile *, RT_RES)
+#define RES RP(ResFile *, RT_RES)
 
 #define RT_CURSOR_MODE 0x3dd3
 #define RT_CURSOR_SHOWN 0x95d7
@@ -41,7 +41,7 @@ char *__stdcall string_var(U n)
     if (!n || (n & 0x80000000u))
         return NULL;
     U i = (n & 0x7fffffff) - 1;
-    uint8_t *scene = R(uint8_t *, RT_SCENES) + RU(RT_SCENE) * 0x10c;
+    uint8_t *scene = RP(uint8_t *, RT_SCENES) + RU(RT_SCENE) * 0x10c;
     if (i >= P(U, scene, 0x104))
         return NULL;
     return PP(char *, scene, 0x108) + i * 0x201;
@@ -77,7 +77,7 @@ U __cdecl cursor_update(void)
     if (mode == 1)
         c = plat_cursor_system(PLAT_CURSOR_ARROW);
     else if (mode < 10 && field[mode])
-        c = R(PlatCursor, field[mode]);
+        c = RP(PlatCursor, field[mode]);
     plat_cursor_set(c);
     if (!RB(RT_CURSOR_SHOWN))
         cursor_show(1);
@@ -100,9 +100,9 @@ void __stdcall cursor_set(U mode)
 void __cdecl load_progress(void)
 {
     if (!RB(RT_DIRECTDRAW))
-        SpriteAnimate(R(uint8_t *, RT_HSL));
+        SpriteAnimate(RP(uint8_t *, RT_HSL));
     if (RB(RT_STOP_CD_ON_LOAD) && RB(RT_CD_PLAYING))
-        RB(RT_CD_PLAYING) = AudioStopCD(R(uint8_t *, 0xc90)) != 0;
+        RB(RT_CD_PLAYING) = AudioStopCD(RP(uint8_t *, 0xc90)) != 0;
 }
 
 /* 0x100258e9: writes resource `id` to the file `path`; a failed write deletes it */
@@ -124,7 +124,7 @@ U __stdcall res_extract_to_file(LPSTR path, U id)
 void __stdcall flush_messages(uint32_t msg)
 {
     PlatMsg m;
-    while (plat_msg_peek(&m, R(PlatWindow, RT_HWND), msg, msg, PLAT_PEEK_REMOVE | PLAT_PEEK_NOYIELD)) {}
+    while (plat_msg_peek(&m, RP(PlatWindow, RT_HWND), msg, msg, PLAT_PEEK_REMOVE | PLAT_PEEK_NOYIELD)) {}
 }
 
 /* 0x10025ff9: drops the engine's own pending messages */
@@ -146,7 +146,7 @@ static LPCSTR msg_title(void)
 /* the running script's name and the file it came from, appended with `fmt` */
 static void append_script(char *out, char *tmp, const char *fmt)
 {
-    CopyHugeStr(tmp, R(char *, RT_SCRIPT_TEXT) + R(U *, RT_SCRIPT_OFFSETS)[RU(RT_SCRIPT_INDEX)]);
+    CopyHugeStr(tmp, RP(char *, RT_SCRIPT_TEXT) + RP(U *, RT_SCRIPT_OFFSETS)[RU(RT_SCRIPT_INDEX)]);
     str_copy((LPSTR)(g_rt + RT_ERR_FILE), string_get(RU(RT_SCRIPT_NAME)));
     str_printf(out + str_len(out), fmt, tmp, g_rt + RT_ERR_FILE);
 }
@@ -156,13 +156,13 @@ static void show_and_quit(const char *text)
 {
     RtShowGDISurface(g_rt);
     if (!RB(RT_COMPONENT))
-        plat_message_box(R(PlatWindow, RT_HWND), text, msg_title(), 0);
+        plat_message_box(RP(PlatWindow, RT_HWND), text, msg_title(), 0);
     else
         plat_message_box(plat_window_foreground(), text, msg_title(), PLAT_MB_SETFOREGROUND);
     RtRestoreFromGDISurface(g_rt);
     RtSetScreenRes(g_rt, 0, 0, 0);
     flush_engine_messages();
-    plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
+    plat_msg_post(RP(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
 }
 
 /* 0x10025b0f: a fatal error with code `code` (the second argument is not used) */

@@ -234,6 +234,7 @@ int32_t __cdecl walls_connect(uint32_t a, uint32_t b, uint32_t unused, int check
 
 /* ---- 0x10079669-0x10079c6c (part 81): wall pieces ---- */
 
+#define PIECES_SET(v_) IP_SET(uint8_t *, 0x1b13, v_)
 #define PIECES IP(uint8_t *, 0x1b13) /* 0xe bytes each: the sprite (+6), flags (+10: bit 0 in use,
                                        bits 1-8 the player, bits 9-11 the direction) */
 
@@ -746,7 +747,7 @@ void __stdcall IsoInitEnergyWalls(uint8_t *iso, uint32_t wall, uint32_t arrow, u
     int32_t size = I(int32_t, 0xe11b) * 0xe;
     str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10147404), size);
     plat_debug_print((const char *)(g_iso + 0xdea));
-    PIECES = winmalloc((SIZE_T)size, 1);
+    PIECES_SET(winmalloc((SIZE_T)size, 1));
     if (!PIECES)
         return;
     load_sprites(PIECES + 2, I(int32_t, 0xe11b), wall, 0x10147430, 1);

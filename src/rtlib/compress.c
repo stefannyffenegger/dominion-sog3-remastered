@@ -182,7 +182,9 @@ struct WaveUnpacker { /* original layout */
     uint32_t avail;    /* unused bytes in buf */
 };
 typedef struct WaveUnpacker WaveUnpacker;
+#if UINTPTR_MAX == 0xffffffffu /* the original's layout (64-bit: our own, by field name; STEP3C_64BIT.md) */
 _Static_assert(sizeof(WaveUnpacker) == 0x30, "WaveUnpacker");
+#endif
 
 struct WavePacker { /* original layout */
     ImaState s;
@@ -192,7 +194,9 @@ struct WavePacker { /* original layout */
     WaveWrite write;
 };
 typedef struct WavePacker WavePacker;
+#if UINTPTR_MAX == 0xffffffffu /* the original's layout (64-bit: our own, by field name; STEP3C_64BIT.md) */
 _Static_assert(sizeof(WavePacker) == 0x1c, "WavePacker");
+#endif
 
 uint32_t __stdcall ima2pcm(ImaState *s, int16_t *out, const uint8_t *in, uint32_t n, int stereo)
 {

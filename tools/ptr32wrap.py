@@ -9,7 +9,7 @@ import re
 import sys
 sys.path.insert(0, 'tools')
 
-DEF = re.compile(r'^([ \t]*#[ \t]*define[ \t]+)(\w+)(\(([^)]*)\))?[ \t]+\(?((IP|PP|GP|IPA|PPA)\((.*)\))\)?[ \t]*(/\*.*\*/)?[ \t]*$', re.M)
+DEF = re.compile(r'^([ \t]*#[ \t]*define[ \t]+)(\w+)(\(([^)]*)\))?[ \t]+\(?((IP|PP|GP|RP|HP|IPA|PPA|RPA|HPA)\((.*)\))\)?[ \t]*(/\*.*\*/)?[ \t]*$', re.M)
 
 
 def split_args(s):

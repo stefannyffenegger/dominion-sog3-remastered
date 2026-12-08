@@ -112,10 +112,12 @@ typedef struct ResFile {
 
 _Static_assert(sizeof(ResEntry) == 10, "ResEntry");
 _Static_assert(sizeof(ResHeader) == RES_HEADER_SIZE, "ResHeader");
+#if UINTPTR_MAX == 0xffffffffu /* the original's layout (64-bit: our own, by field name; STEP3C_64BIT.md) */
 _Static_assert(__builtin_offsetof(ResFile, header) == 0x2a0, "ResFile.header");
 _Static_assert(__builtin_offsetof(ResFile, n_entries) == 0x488, "ResFile.n_entries");
 _Static_assert(__builtin_offsetof(ResFile, cached) == 0x4a4, "ResFile.cached");
 _Static_assert(sizeof(ResFile) == 0x608, "ResFile");
+#endif
 
 /* A bitmap ("DIB") as the engine keeps it in memory */
 typedef struct ResDib {

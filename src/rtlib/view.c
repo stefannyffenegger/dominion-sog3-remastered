@@ -74,7 +74,7 @@
 
 
 #define FOR_SPRITES(s)                                                                             \
-    for (uint8_t *s = S(uint8_t *, H(uint8_t *, HSL_HEAD), SP_NEXT), *end_ = H(uint8_t *, HSL_TAIL); \
+    for (uint8_t *s = S(uint8_t *, HP(uint8_t *, HSL_HEAD), SP_NEXT), *end_ = HP(uint8_t *, HSL_TAIL); \
          s != end_; s = S(uint8_t *, s, SP_NEXT))
 
 /* ---- scrolling ---- */
@@ -121,7 +121,7 @@ static void scroll_by(int32_t *d)
             H(int32_t, HSL_SCROLL_X)--, d[0]--;
     }
     H(int32_t, HSL_SCROLL_Y) += d[1];
-    if (H(uint32_t, HSL_COUNT) && H(uint8_t *, HSL_HEAD)) {
+    if (H(uint32_t, HSL_COUNT) && HP(uint8_t *, HSL_HEAD)) {
         FOR_SPRITES(s) {
             if (S(uint32_t, s, SP_SCROLLS))
                 sprite_offset_rects(s, d[0], d[1]);
@@ -226,8 +226,8 @@ void __stdcall view2_update(const RECT *box)
     } else {
         H(RECT, HSL_VIEW2) = H(RECT, HSL_VIEW);
     }
-    if (H(uint8_t *, HSL_TILE_MAP))
-        intersect_rect(&H(RECT, HSL_VIEW2), &H(RECT, HSL_VIEW2), H(uint8_t *, HSL_TILE_MAP) + 0x5c);
+    if (HP(uint8_t *, HSL_TILE_MAP))
+        intersect_rect(&H(RECT, HSL_VIEW2), &H(RECT, HSL_VIEW2), HP(uint8_t *, HSL_TILE_MAP) + 0x5c);
     else if (H(uint32_t, HSL_BACKGROUND))
         intersect_rect(&H(RECT, HSL_VIEW2), &H(RECT, HSL_VIEW2), &H(RECT, HSL_SCROLL_LIMITS));
 }
@@ -238,12 +238,12 @@ void __cdecl view_reset(void)
     H(int32_t, HSL_SCROLL_X) = H(int32_t, HSL_SCROLL_Y) = 0;
     RECT *sr = &H(RECT, HSL_SCREEN_RECT);
     sr->left = sr->top = 0;
-    if (!H(uint8_t *, HSL_BACKGROUND)) {
+    if (!HP(uint8_t *, HSL_BACKGROUND)) {
         sr->right = H(int32_t, HSL_WIDTH);
         sr->bottom = H(int32_t, HSL_HEIGHT);
     } else {
-        sr->right = S(int32_t, H(uint8_t *, HSL_BACKGROUND), 4);
-        sr->bottom = S(int32_t, H(uint8_t *, HSL_BACKGROUND), 0xc);
+        sr->right = S(int32_t, HP(uint8_t *, HSL_BACKGROUND), 4);
+        sr->bottom = S(int32_t, HP(uint8_t *, HSL_BACKGROUND), 0xc);
     }
     H(int32_t, HSL_ORIGIN_X) = (sr->right - 1) / 2;
     H(int32_t, HSL_ORIGIN_Y) = (sr->bottom - 1) / 2;
@@ -264,7 +264,7 @@ int __stdcall SpriteSetBackground(uint8_t *hsl, uint8_t *bg, RECT *out)
         screen_dib_create(H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT));
     H(uint32_t, HSL_TILE_MAP) = 0;
     if (H(uint32_t, HSL_TILES))
-        winfree(H(void *, HSL_TILES));
+        winfree(HP(void *, HSL_TILES));
     H(uint32_t, HSL_TILES) = 0;
     H(RECT, HSL_VIEW2) = H(RECT, HSL_VIEW);
     sprites_clear_dirty_flag();
@@ -275,7 +275,7 @@ int __stdcall SpriteSetBackground(uint8_t *hsl, uint8_t *bg, RECT *out)
         else if ((uintptr_t)bg >> 16 == 0)
             H(uint32_t, HSL_FILL) = (uintptr_t)bg & 0xff;
         else
-            H(uint8_t *, HSL_BACKGROUND) = bg;
+            HP_SET(uint8_t *, HSL_BACKGROUND, bg);
     } else {
         set_background(bg);
     }
@@ -294,9 +294,9 @@ int __stdcall SpriteSetTileBackground(uint8_t *hsl, uint32_t map, RECT *out)
     H(uint32_t, HSL_FILL) = 0;
     H(uint32_t, HSL_TILE_MAP) = map;
     if (H(uint32_t, HSL_TILES))
-        winfree(H(void *, HSL_TILES));
-    H(uint8_t *, HSL_TILES) = tiles;
-    H(uint8_t *, HSL_BACKGROUND) = tiles;
+        winfree(HP(void *, HSL_TILES));
+    HP_SET(uint8_t *, HSL_TILES, tiles);
+    HP_SET(uint8_t *, HSL_BACKGROUND, tiles);
     view_reset();
     if (out)
         *out = H(RECT, HSL_SCREEN_RECT);
@@ -367,24 +367,24 @@ int __stdcall SpriteSetZoom(uint8_t *hsl, int zoom, int w, int h)
 void __stdcall SpritePaint(uint8_t *hsl, uint8_t *s, void *dc)
 {
     g_hsl_SET(hsl);
-    void *old = H(void *, HSL_DC);
+    void *old = HP(void *, HSL_DC);
     if (dc)
-        H(void *, HSL_DC) = dc;
+        HP_SET(void *, HSL_DC, dc);
     if (H(uint32_t, HSL_DIRECTDRAW))
-        H(void *, HSL_DC) = NULL;
+        HP_SET(void *, HSL_DC, NULL);
     if (s) {
         sprite_reposition(s);
     } else if (!draw_view_sprites(&H(RECT, HSL_SCREEN_RECT), REDRAW_ALL)) {
         if (H(uint32_t, HSL_BACKGROUND))
             background_draw(H(int32_t, HSL_SCROLL_X) - H(int32_t, HSL_ORIGIN_X),
-                            H(int32_t, HSL_SCROLL_Y) - H(int32_t, HSL_ORIGIN_Y), H(uint8_t *, HSL_BACKGROUND));
+                            H(int32_t, HSL_SCROLL_Y) - H(int32_t, HSL_ORIGIN_Y), HP(uint8_t *, HSL_BACKGROUND));
         /* original: reads the next sprite through s (NULL here), which would crash after
          * the first sprite; this path never seems to run */
-        if (H(uint32_t, HSL_COUNT) && H(uint8_t *, HSL_HEAD)) {
+        if (H(uint32_t, HSL_COUNT) && HP(uint8_t *, HSL_HEAD)) {
             FOR_SPRITES(p) { sprite_reposition(p); }
         }
     }
-    H(void *, HSL_DC) = old;
+    HP_SET(void *, HSL_DC, old);
 }
 
 /* screen: r is in window coordinates */
@@ -492,7 +492,7 @@ void __stdcall SpriteCompToSprite(uint8_t *hsl, uint32_t a, uint32_t b)
 uint8_t *__stdcall screen_copy(uint8_t *hsl)
 {
     g_hsl_SET(hsl);
-    uint8_t *src = H(uint8_t *, HSL_SCREEN_DIB);
+    uint8_t *src = HP(uint8_t *, HSL_SCREEN_DIB);
     if (!src)
         return NULL;
     uint8_t *p = winptrcpy(src);
@@ -602,7 +602,7 @@ void __stdcall SpriteSaveScreenShot(uint8_t *p, char *path)
 static uint8_t *dib_header(int w, int h)
 {
     uint8_t *p = SpriteDibCreate(0, 0, 1, 8);
-    H(uint8_t *, HSL_SCREEN_DIB) = p;
+    HP_SET(uint8_t *, HSL_SCREEN_DIB, p);
     if (p) {
         S(int32_t, p, 4) = w;
         S(int32_t, p, 8) = w;
@@ -618,15 +618,15 @@ int __stdcall screen_dib_create(int w, int h)
         w = H(int32_t, HSL_WIDTH);
     if (H(uint32_t, HSL_RESIZED))
         h = H(int32_t, HSL_HEIGHT);
-    if (H(void *, HSL_SCREEN_DIB))
-        H(void *, HSL_SCREEN_DIB) = winfree(H(void *, HSL_SCREEN_DIB));
-    if (H(void *, HSL_IFACE_DIB))
-        H(void *, HSL_IFACE_DIB) = winfree(H(void *, HSL_IFACE_DIB));
+    if (HP(void *, HSL_SCREEN_DIB))
+        HP_SET(void *, HSL_SCREEN_DIB, winfree(HP(void *, HSL_SCREEN_DIB)));
+    if (HP(void *, HSL_IFACE_DIB))
+        HP_SET(void *, HSL_IFACE_DIB, winfree(HP(void *, HSL_IFACE_DIB)));
     if (H(uint32_t, HSL_DIB_SECTION)) {
         if (!dib_header(w, h) || !dib_section_create())
             return 0;
     } else if (!H(uint32_t, HSL_DIRECTDRAW)) {
-        H(uint8_t *, HSL_SCREEN_DIB) = SpriteDibCreate(w, h, 1, H(uint32_t, HSL_DEPTH));
+        HP_SET(uint8_t *, HSL_SCREEN_DIB, SpriteDibCreate(w, h, 1, H(uint32_t, HSL_DEPTH)));
     } else {
         /* the pixels are the locked back buffer */
         uint8_t *p = dib_header(w, h);
@@ -634,7 +634,7 @@ int __stdcall screen_dib_create(int w, int h)
             return 0;
         S(uint32_t, p, 0x10) |= 0x40;
     }
-    uint8_t *p = H(uint8_t *, HSL_SCREEN_DIB);
+    uint8_t *p = HP(uint8_t *, HSL_SCREEN_DIB);
     if (!p)
         return 0;
     if (H(uint32_t, HSL_TOP_DOWN))
@@ -651,17 +651,17 @@ int __cdecl dib_section_create(void)
 {
     int32_t w = 640, h = 480;
     dib_section_delete();
-    if (H(uint8_t *, HSL_SCREEN_DIB)) {
-        w = S(int32_t, H(uint8_t *, HSL_SCREEN_DIB), 8);
-        h = S(int32_t, H(uint8_t *, HSL_SCREEN_DIB), 0xc);
+    if (HP(uint8_t *, HSL_SCREEN_DIB)) {
+        w = S(int32_t, HP(uint8_t *, HSL_SCREEN_DIB), 8);
+        h = S(int32_t, HP(uint8_t *, HSL_SCREEN_DIB), 0xc);
     }
     uint32_t pitch = ((uint32_t)w + 3) & ~3u, rows = (uint32_t)(h < 0 ? -h : h);
     void *bits = winmalloc(pitch * rows, 1);
     if (!bits)
         return 0;
-    H(void *, HSL_DIB_DC) = bits;
+    HP_SET(void *, HSL_DIB_DC, bits);
     /* (the screen bitmap must exist here: the original writes its pixel pointer) */
-    S(void *, H(uint8_t *, HSL_SCREEN_DIB), 0x20) = bits;
+    S(void *, HP(uint8_t *, HSL_SCREEN_DIB), 0x20) = bits;
     return 1;
 }
 
@@ -669,18 +669,18 @@ int __cdecl dib_section_create(void)
  * itself) */
 int __cdecl dib_section_delete(void)
 {
-    if (H(void *, HSL_DIB_DC)) {
-        winfree(H(void *, HSL_DIB_DC));
-        H(void *, HSL_DIB_DC) = NULL;
+    if (HP(void *, HSL_DIB_DC)) {
+        winfree(HP(void *, HSL_DIB_DC));
+        HP_SET(void *, HSL_DIB_DC, NULL);
     }
-    H(void *, HSL_DIB_BITMAP) = NULL;
+    HP_SET(void *, HSL_DIB_BITMAP, NULL);
     return 0;
 }
 
 /* gave the DIB section the palette's colours: 0 without one, else the 256 colours set */
 UINT __cdecl dib_section_colors(void)
 {
-    return H(void *, HSL_DIB_DC) ? 0x100 : 0;
+    return HP(void *, HSL_DIB_DC) ? 0x100 : 0;
 }
 
 uint32_t __stdcall view_false4(uint32_t a, uint32_t b, uint32_t c, uint32_t d)
@@ -715,7 +715,7 @@ void __stdcall wipe_rect(int step, int32_t *r, int steps, int sides)
 /* 0x1005f981: reveals or blanks r in the background and paints it */
 void __stdcall wipe_apply(const int32_t *r)
 {
-    uint8_t *bg = H(uint8_t *, HSL_BACKGROUND);
+    uint8_t *bg = HP(uint8_t *, HSL_BACKGROUND);
     if (!g_wipe.reveal)
         dib_fill8(bg, r[0], r[1], r[2] - r[0], r[3] - r[1], 0);
     else
@@ -801,7 +801,7 @@ void __stdcall wipe_in(uint8_t *hsl, uint8_t *bm, uint32_t steps, int sides)
         wipe_size();
         g_wipe.reveal = 1;
         wipe_reveal_run(steps < 3 ? 2 : (int)steps, sides);
-        H(uint8_t *, HSL_BACKGROUND) = bm;
+        HP_SET(uint8_t *, HSL_BACKGROUND, bm);
     }
 }
 
@@ -811,9 +811,9 @@ void __stdcall wipe_out(uint8_t *hsl, uint8_t *bm, uint32_t steps, int sides)
     g_hsl_SET(hsl);
     if (!bm)
         return;
-    H(uint8_t *, HSL_BACKGROUND) = bm;
+    HP_SET(uint8_t *, HSL_BACKGROUND, bm);
     wipe_size();
     g_wipe.reveal = 0;
     wipe_blank_run(steps < 3 ? 2 : steps, sides);
-    H(uint8_t *, HSL_BACKGROUND) = bm;
+    HP_SET(uint8_t *, HSL_BACKGROUND, bm);
 }

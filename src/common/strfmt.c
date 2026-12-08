@@ -76,146 +76,30 @@ static const char *parse(const char *p, Spec *s)
 /* a wide character as Windows-1252 would get it; only ASCII is expected */
 static char narrow(uint16_t c) { return c < 0x100 ? (char)c : '?'; }
 
+/* (the same body twice, so str_vprintf compiles to the same code as when it was written out) */
+#define ARG_INT() va_arg(ap, int)
+#define ARG_STR() va_arg(ap, const char *)
+#define ARG_WSTR() va_arg(ap, const uint16_t *)
+#define ARG_I64() va_arg(ap, int64_t)
+#define ARG_I32() va_arg(ap, int32_t)
 int str_vprintf(char *out, const char *fmt, va_list ap)
-{
-    char *p = out, number[24];
-    unsigned maxlen = 1024;
-    while (*fmt && maxlen > 1) {
-        if (*fmt != '%' || fmt[1] == '%') {
-            fmt += *fmt == '%';
-            *p++ = *fmt++;
-            maxlen--;
-            continue;
-        }
-        Spec s;
-        fmt = parse(fmt + 1, &s);
-        const char *str = NULL;
-        const uint16_t *wstr = NULL;
-        char ch = 0;
-        uint64_t num = 0;
-        int neg = 0;
-        switch (s.type) {
-        case T_CHAR: ch = (char)va_arg(ap, int); break;
-        case T_WCHAR: ch = narrow((uint16_t)va_arg(ap, int)); break;
-        case T_STRING: str = va_arg(ap, const char *); break;
-        case T_WSTRING: wstr = va_arg(ap, const uint16_t *); break;
-        case T_SIGNED:
-        case T_UNSIGNED:
-        case T_HEX: {
-            int64_t v = s.flags & F_I64 ? va_arg(ap, int64_t) : (int64_t)va_arg(ap, int32_t);
-            if (s.type == T_SIGNED && v < 0)
-                neg = 1, num = (uint64_t)-v;
-            else
-                num = s.flags & F_I64 ? (uint64_t)v : (uint32_t)v;
-            break;
-        }
-        default: break;
-        }
+#include "strfmt_body.h"
+#undef ARG_INT
+#undef ARG_STR
+#undef ARG_WSTR
+#undef ARG_I64
+#undef ARG_I32
 
-        /* the length and the precision, as WPRINTF_GetLen */
-        unsigned room = maxlen - 1, len = 0;
-        if (s.flags & F_LEFT)
-            s.flags &= ~F_ZERO;
-        if (s.width > room)
-            s.width = room;
-        switch (s.type) {
-        case T_CHAR:
-        case T_WCHAR: len = s.precision = 1; break;
-        case T_STRING:
-            if (!str)
-                str = "(null)";
-            for (len = 0; !s.precision || len < s.precision; len++)
-                if (!str[len])
-                    break;
-            if (len > room)
-                len = room;
-            s.precision = len;
-            break;
-        case T_WSTRING: {
-            static const uint16_t null_w[] = {'(', 'n', 'u', 'l', 'l', ')', 0};
-            if (!wstr)
-                wstr = null_w;
-            for (len = 0; !s.precision || len < s.precision; len++)
-                if (!wstr[len])
-                    break;
-            if (len > room)
-                len = room;
-            s.precision = len;
-            break;
-        }
-        case T_SIGNED:
-        case T_UNSIGNED:
-        case T_HEX: {
-            const char *digits = s.flags & F_UPPER ? "0123456789ABCDEF" : "0123456789abcdef";
-            unsigned base = s.type == T_HEX ? 16 : 10;
-            char tmp[24], *t = tmp, *d = number;
-            if (neg)
-                *d++ = '-';
-            do {
-                *t++ = digits[num % base];
-                num /= base;
-            } while (num);
-            while (t > tmp)
-                *d++ = *--t;
-            len = (unsigned)(d - number);
-            if (len > room)
-                len = room;
-            if (s.precision < len)
-                s.precision = len;
-            if (s.precision > room)
-                s.precision = room;
-            if ((s.flags & F_ZERO) && s.width > s.precision)
-                s.precision = s.width;
-            if (s.type == T_HEX && (s.flags & F_HASH))
-                len += 2;
-            break;
-        }
-        default: len = 0; break;
-        }
-
-        if (!(s.flags & F_LEFT))
-            for (unsigned i = s.precision; i < s.width; i++, maxlen--)
-                *p++ = ' ';
-        if (s.type == T_UNKNOWN) /* (after the padding, as in user32) */
-            continue;
-        switch (s.type) {
-        case T_CHAR:
-        case T_WCHAR: *p++ = ch; break;
-        case T_STRING:
-            for (unsigned i = 0; i < len; i++)
-                *p++ = str[i];
-            break;
-        case T_WSTRING:
-            for (unsigned i = 0; i < len; i++)
-                *p++ = narrow(wstr[i]);
-            break;
-        case T_HEX:
-            if ((s.flags & F_HASH) && maxlen > 3) {
-                *p++ = '0';
-                *p++ = s.flags & F_UPPER ? 'X' : 'x';
-                maxlen -= 2;
-                len -= 2;
-            }
-            /* fall through */
-        default: {
-            unsigned sign = 0;
-            if (number[0] == '-')
-                *p++ = '-', sign = 1;
-            for (unsigned i = len; i < s.precision; i++, maxlen--)
-                *p++ = '0';
-            for (unsigned i = sign; i < len; i++)
-                *p++ = number[i];
-            break;
-        }
-        }
-        if (s.flags & F_LEFT)
-            for (unsigned i = s.precision; i < s.width; i++, maxlen--)
-                *p++ = ' ';
-        maxlen -= len;
-    }
-    *p = 0;
-    return maxlen > 1 ? (int)(p - out) : 1024; /* cut at the limit: 1024, as user32 */
-}
+#if UINTPTR_MAX > 0xffffffffu
+/* arguments as 4-byte words, as a 32-bit program passes them (pointers below 4 GB) */
+#define ARG_INT() (int)*ap++
+#define ARG_STR() (const char *)(uintptr_t)*ap++
+#define ARG_WSTR() (const uint16_t *)(uintptr_t)*ap++
+#define ARG_I64() (ap += 2, (int64_t)((uint64_t)ap[-2] | (uint64_t)ap[-1] << 32))
+#define ARG_I32() (int32_t)*ap++
+int str_aprintf(char *out, const char *fmt, const uint32_t *ap)
+#include "strfmt_body.h"
+#endif
 
 int str_printf(char *out, const char *fmt, ...)
 {

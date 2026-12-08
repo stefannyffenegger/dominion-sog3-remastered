@@ -51,7 +51,9 @@ typedef struct Movie {
     MovieBuf *play_buf;
     MovieBuf bufs[10];
 } Movie;
+#if UINTPTR_MAX == 0xffffffffu /* the original's layout (64-bit: our own, by field name; STEP3C_64BIT.md) */
 _Static_assert(sizeof(Movie) == 0x14c, "Movie layout");
+#endif
 
 U __stdcall movie_read_run(Movie *m);
 int __stdcall movie_read_data(Movie *m);

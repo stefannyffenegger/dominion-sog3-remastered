@@ -130,9 +130,9 @@
 void __stdcall SpriteExitLibrary(uint8_t *hsl)
 {
     g_hsl_SET(hsl);
-    if (H(void *, HSL_DC)) {
+    if (HP(void *, HSL_DC)) {
         plat_screen_caps(PLAT_CAPS_COLORS);
-        if (H(void *, HSL_DC))
+        if (HP(void *, HSL_DC))
             palette_false();
         plat_system_palette_static(0);
         plat_system_palette_static(1);
@@ -140,13 +140,13 @@ void __stdcall SpriteExitLibrary(uint8_t *hsl)
     if (H(uint32_t, HSL_DIB_SECTION))
         dib_section_delete();
     SpriteDestroyAll(hsl, 0);
-    H(void *, HSL_SCREEN_DIB) = winfree(H(void *, HSL_SCREEN_DIB));
-    if (H(void *, HSL_IFACE_DIB))
-        H(void *, HSL_IFACE_DIB) = winfree(H(void *, HSL_IFACE_DIB));
+    HP_SET(void *, HSL_SCREEN_DIB, winfree(HP(void *, HSL_SCREEN_DIB)));
+    if (HP(void *, HSL_IFACE_DIB))
+        HP_SET(void *, HSL_IFACE_DIB, winfree(HP(void *, HSL_IFACE_DIB)));
     palette_delete();
     palette_release();
-    if (H(void *, HSL_DC))
-        plat_window_set_origin(H(PlatWindow, HSL_HWND), 0, 0);
+    if (HP(void *, HSL_DC))
+        plat_window_set_origin(HP(PlatWindow, HSL_HWND), 0, 0);
     hsl_free(hsl);
 }
 
@@ -193,12 +193,12 @@ uint8_t *__stdcall SpriteInitLibrary(PlatWindow hwnd, void *dc, int depth)
         plat_debug_print(buf);
         plat_system_palette(0, 0x100, (PlatColor *)(g_hsl + HSL_SYSPAL_LOW));
     }
-    H(PlatWinPalette, HSL_HPALETTE) = NULL;
+    HP_SET(PlatWinPalette, HSL_HPALETTE, NULL);
     H(uint32_t, HSL_DIB_SECTION) = 1;
     H(uint32_t, HSL_RESIZED) = 1;
     H(uint32_t, HSL_TOP_DOWN) = 1;
-    H(PlatWindow, HSL_HWND) = hwnd;
-    H(void *, HSL_DC) = dc;
+    HP_SET(PlatWindow, HSL_HWND, hwnd);
+    HP_SET(void *, HSL_DC, dc);
     H(int32_t, HSL_DEPTH) = depth;
     /* Phase 1a palette fix built in: always a palette device. The original took
      * GetDeviceCaps(RASTERCAPS) & RC_PALETTE; on true-color desktops that leaves the 8-bit
@@ -266,8 +266,8 @@ void __stdcall SpriteResetLibrary(uint8_t *hsl)
     H(uint32_t, HSL_FILL) = 0;
     H(uint32_t, HSL_BACKGROUND) = 0;
     H(uint32_t, HSL_TILE_MAP) = 0;
-    if (H(void *, HSL_TILES))
-        H(void *, HSL_TILES) = winfree(H(void *, HSL_TILES));
+    if (HP(void *, HSL_TILES))
+        HP_SET(void *, HSL_TILES, winfree(HP(void *, HSL_TILES)));
     screen_dib_create(H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT));
 }
 
@@ -278,10 +278,10 @@ void __stdcall set_screen_mode(uint8_t *hsl, uint32_t mode, uint32_t top_down, u
     if (!mode) {
         H(uint32_t, HSL_9F0) = H(uint32_t, HSL_TOP_DOWN) = H(uint32_t, HSL_RESIZED) = 0;
     } else {
-        if (H(void *, HSL_SCREEN_DIB))
-            winfree(H(void *, HSL_SCREEN_DIB)); /* original: the pointer is kept */
-        if (H(void *, HSL_IFACE_DIB))
-            H(void *, HSL_IFACE_DIB) = winfree(H(void *, HSL_IFACE_DIB));
+        if (HP(void *, HSL_SCREEN_DIB))
+            winfree(HP(void *, HSL_SCREEN_DIB)); /* original: the pointer is kept */
+        if (HP(void *, HSL_IFACE_DIB))
+            HP_SET(void *, HSL_IFACE_DIB, winfree(HP(void *, HSL_IFACE_DIB)));
         H(uint32_t, HSL_RESIZED) = 1;
         H(uint32_t, HSL_TOP_DOWN) = top_down;
         H(uint32_t, HSL_9F0) = v9f0;
@@ -300,7 +300,7 @@ void __stdcall screen_size_from_desktop(uint8_t *hsl)
     v->top = -((H(int32_t, HSL_HEIGHT) - 1) / 2);
     v->right = v->left + H(int32_t, HSL_WIDTH);
     v->bottom = v->top + H(int32_t, HSL_HEIGHT);
-    plat_window_set_origin(H(PlatWindow, HSL_HWND), (int32_t)(H(uint32_t, HSL_WIDTH) >> 1),
+    plat_window_set_origin(HP(PlatWindow, HSL_HWND), (int32_t)(H(uint32_t, HSL_WIDTH) >> 1),
                            (int32_t)(H(uint32_t, HSL_HEIGHT) >> 1));
     H(uint32_t, HSL_PALETTE_DEVICE) = 1; /* Phase 1a palette fix built in (see SpriteInitLibrary) */
     SpriteSetBackground(hsl, (uint8_t *)-1, NULL);
@@ -315,10 +315,10 @@ uint32_t __stdcall SpriteSetComposeFlags(uint8_t *hsl, uint32_t top_down, uint32
         resized = 1;
     H(uint32_t, HSL_RESIZED) = resized;
     H(uint32_t, HSL_TOP_DOWN) = top_down;
-    if (H(void *, HSL_SCREEN_DIB))
-        H(void *, HSL_SCREEN_DIB) = winfree(H(void *, HSL_SCREEN_DIB));
-    if (H(void *, HSL_IFACE_DIB))
-        H(void *, HSL_IFACE_DIB) = winfree(H(void *, HSL_IFACE_DIB));
+    if (HP(void *, HSL_SCREEN_DIB))
+        HP_SET(void *, HSL_SCREEN_DIB, winfree(HP(void *, HSL_SCREEN_DIB)));
+    if (HP(void *, HSL_IFACE_DIB))
+        HP_SET(void *, HSL_IFACE_DIB, winfree(HP(void *, HSL_IFACE_DIB)));
     screen_dib_create(H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT));
     return H(uint32_t, HSL_SCREEN_DIB);
 }
@@ -349,7 +349,7 @@ int __stdcall screen_dib_fit(int w, int h)
 {
     uint32_t pitch = (w + 3) & ~3u;
     uint32_t size = (H(uint32_t, HSL_DEPTH) >> 3) * h * pitch + 0x24;
-    uint8_t *p = H(uint8_t *, HSL_SCREEN_DIB);
+    uint8_t *p = HP(uint8_t *, HSL_SCREEN_DIB);
     S(int32_t, p, 4) = w;
     S(uint32_t, p, 8) = pitch;
     S(int32_t, p, 0xc) = h;
@@ -359,7 +359,7 @@ int __stdcall screen_dib_fit(int w, int h)
     if (!p)
         return 0;
     S(uint8_t *, p, 0x20) = p + 0x24;
-    H(uint8_t *, HSL_SCREEN_DIB) = p;
+    HP_SET(uint8_t *, HSL_SCREEN_DIB, p);
     H(uint32_t, HSL_SCREEN_SIZE) = size;
     return 1;
 }
@@ -468,7 +468,7 @@ uint32_t __stdcall cmd_parts(uint8_t *s)
     for (uint32_t i = 0; i < S(uint32_t, c, 6); i++, indexed >>= 1) {
         uint32_t cel = S(uint32_t, c, 0xe + i * 4);
         if (indexed & 1)
-            cel = H(uint32_t *, HSL_INDEX_TABLE)[cel];
+            cel = HP(uint32_t *, HSL_INDEX_TABLE)[cel];
         if (cel == 0xffffffff)
             continue;
         if (S(uint32_t, s, SP_NCELS) <= cel)

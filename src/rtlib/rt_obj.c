@@ -16,8 +16,8 @@
 #include "strfmt.h"
 #include "platform.h"
 
-#define HSL R(uint8_t *, RT_HSL)
-#define RES R(ResFile *, RT_RES)
+#define HSL RP(uint8_t *, RT_HSL)
+#define RES RP(ResFile *, RT_RES)
 
 #define RT_AUDIO 0x0c90
 #define RT_CBC 0x0cbc
@@ -64,7 +64,7 @@
 static uint32_t call4(uint32_t off, uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t n)
 {
     uint32_t args[4] = {a, b, c, d};
-    return orig_stdcall_unsafe(R(void *, off), n, args);
+    return orig_stdcall_unsafe(RP(void *, off), n, args);
 }
 
 /* The original's debug assertion: report, and break when the report asks for it */
@@ -90,7 +90,7 @@ uint32_t __cdecl RtGetLibraryState(uint8_t *rt, LPCSTR name)
     g_rt_SET(rt);
     str_copyn(key, name, 9);
     for (int i = 0; i < R(int, RT_N_PLUGINS); i++) {
-        uint8_t *p = R(uint8_t **, RT_OBJECTS)[i];
+        uint8_t *p = RPA(uint8_t *, RT_OBJECTS, i);
         if (!plat_text_compare((LPCSTR)(p + 0x2c), key, 1))
             return P(uint32_t, p, 4);
     }
@@ -100,7 +100,7 @@ uint32_t __cdecl RtGetLibraryState(uint8_t *rt, LPCSTR name)
 /* 0x10013270 */
 uint32_t *__stdcall obj_entry(uint32_t id)
 {
-    return (uint32_t *)(R(uint8_t *, RT_TABLES + (id / 0x1528) * 4) + (id % 0x1528) * 0xc);
+    return (uint32_t *)(RP(uint8_t *, RT_TABLES + (id / 0x1528) * 4) + (id % 0x1528) * 0xc);
 }
 
 /* 0x10012000: script error 0x6c (or fatal error 1001) unless id has this type */
@@ -330,7 +330,7 @@ int __stdcall rel_tile_map(uint32_t id)
     uint32_t n = map ? P(uint32_t, map, 0x40) : 0;
     if (n)
         members_release((const uint32_t *)(DATA(e) + 0x14), n);
-    if (R(uint8_t *, RT_TILE_MAP) == map) {
+    if (RP(uint8_t *, RT_TILE_MAP) == map) {
         SpriteSetTileBackground(HSL, 0, NULL);
         R(uint32_t, RT_TILE_MAP) = 0;
     }
@@ -453,22 +453,22 @@ void __cdecl obj_release_all(void)
     array_free((RtArray *)(g_rt + 0xb40));
     for (uint32_t i = 0; i < 0xd; i++) {
         if (R(uint32_t, RT_TABLES + i * 4))
-            winfree(R(void *, RT_TABLES + i * 4));
+            winfree(RP(void *, RT_TABLES + i * 4));
         R(uint32_t, RT_TABLES + i * 4) = 0;
     }
     if (R(uint32_t, RT_COPY_SOURCE))
-        R(void *, RT_COPY_SOURCE) = winfree(R(void *, RT_COPY_SOURCE));
+        RP_SET(void *, RT_COPY_SOURCE, winfree(RP(void *, RT_COPY_SOURCE)));
     if (R(uint32_t, RT_329F))
-        R(void *, RT_329F) = winfree(R(void *, RT_329F));
+        RP_SET(void *, RT_329F, winfree(RP(void *, RT_329F)));
     if (R(uint32_t, RT_CBC))
-        R(void *, RT_CBC) = winfree(R(void *, RT_CBC));
+        RP_SET(void *, RT_CBC, winfree(RP(void *, RT_CBC)));
 }
 
 /* 0x10013176: forgets the composed sprite and its sounds; destroy: destroys them too */
 void __stdcall compose_reset(int destroy)
 {
     if (destroy && R(uint32_t, RT_COMPOSE_SPRITE))
-        SpriteDestroy(HSL, R(uint8_t *, RT_COMPOSE_SPRITE), 1, 1);
+        SpriteDestroy(HSL, RP(uint8_t *, RT_COMPOSE_SPRITE), 1, 1);
     if (destroy && R(uint32_t, RT_COMPOSE_WAVE))
         AudioDestroyWave(R(uint32_t, RT_AUDIO), R(uint32_t, RT_COMPOSE_WAVE));
     if (destroy && R(uint32_t, RT_COMPOSE_MIDI))
@@ -638,7 +638,7 @@ int __stdcall load_sprite(uint32_t id)
 static void stop_cd(void)
 {
     if (R(uint8_t, RT_CD_PLAYING))
-        R(uint8_t, RT_CD_PLAYING) = (uint8_t)AudioStopCD(R(uint8_t *, RT_AUDIO));
+        R(uint8_t, RT_CD_PLAYING) = (uint8_t)AudioStopCD(RP(uint8_t *, RT_AUDIO));
 }
 
 int __stdcall load_midi(uint32_t id)
@@ -801,7 +801,7 @@ int __stdcall sprite_members(uint8_t *s, const uint32_t *ids, uint32_t n)
         return 0;
     if (count && !SpriteAppendBitmaps(HSL, s, bitmaps, count))
         return 0;
-    if (R(uint8_t *, RT_COMPOSE_SPRITE) == s) {
+    if (RP(uint8_t *, RT_COMPOSE_SPRITE) == s) {
         R(uint32_t, RT_COMPOSE_WAVE) = wave;
         R(uint32_t, RT_COMPOSE_MIDI) = midi;
     }
@@ -826,7 +826,7 @@ int __stdcall sprite_create(uint32_t id)
     SpriteSetScrollable(HSL, s, d[0x25]);
     if (d[0x23]) {
         compose_palette(d);
-        R(uint8_t *, RT_COMPOSE_SPRITE) = s;
+        RP_SET(uint8_t *, RT_COMPOSE_SPRITE, s);
     }
     if (!sprite_members(s, (const uint32_t *)(d + 0x26), P(uint32_t, d, 0xc))) {
         rel_sprite(id);
@@ -905,7 +905,7 @@ uint32_t __stdcall obj_copy(uint32_t id)
     }
     uint32_t copy = ResCopyResource(RES, id);
     if (R(uint32_t, RT_COPY_SOURCE))
-        R(uint32_t *, RT_COPY_SOURCE)[copy - R(uint32_t, RT_FIRST_COPY)] = id;
+        RP(uint32_t *, RT_COPY_SOURCE)[copy - R(uint32_t, RT_FIRST_COPY)] = id;
     if (!copy) {
         assert_failed(0x370);
         return 0;

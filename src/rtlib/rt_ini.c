@@ -12,8 +12,8 @@
 #include "platform.h"
 #include "strfmt.h"
 
-#define HSL R(uint8_t *, RT_HSL)
-#define AUDIO R(uint8_t *, 0x0c90)
+#define HSL RP(uint8_t *, RT_HSL)
+#define AUDIO RP(uint8_t *, 0x0c90)
 #define RT_ZOOM 0x3c43
 #define RT_ZOOM_X 0x3c53
 #define RT_ZOOM_Y 0x3c57
@@ -40,7 +40,7 @@ void __stdcall cmd_zoom(const uint8_t *c)
                               (R(int32_t, RT_ZOOM) == 1 && !R(int32_t, RT_ZOOM_X) && !R(int32_t, RT_ZOOM_Y)));
     if (SpriteSetZoom(HSL, R(int32_t, RT_ZOOM), R(int32_t, RT_ZOOM_X), R(int32_t, RT_ZOOM_Y))) {
         if (R(uint8_t, RT_BKG_SCROLLS))
-            paint_black(R(PlatWindow, RT_HWND));
+            paint_black(RP(PlatWindow, RT_HWND));
         SpritePaint(HSL, NULL, 0);
     }
 }
@@ -443,5 +443,5 @@ void __cdecl RtCaptureFrame(uint8_t *rt, char *prefix, uint32_t n)
     g_rt_SET(rt);
     capture_name(name, prefix, 0x100, n);
     if (str_len(name))
-        SpriteInitScreenCapture(R(uint8_t *, RT_HSL), name);
+        SpriteInitScreenCapture(RP(uint8_t *, RT_HSL), name);
 }

@@ -10,9 +10,9 @@
 #include "strfmt.h"
 
 #define RU(off) R(U, off)
-#define HSL R(uint8_t *, RT_HSL)
-#define RES R(ResFile *, RT_RES)
-#define AUDIO R(uint8_t *, 0xc90)
+#define HSL RP(uint8_t *, RT_HSL)
+#define RES RP(ResFile *, RT_RES)
+#define AUDIO RP(uint8_t *, 0xc90)
 
 #define RT_MOVIE_COUNT 0x3e37
 #define RT_MOVIES 0x3f1b      /* their object ids */

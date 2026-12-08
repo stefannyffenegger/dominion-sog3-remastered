@@ -161,7 +161,7 @@ U __stdcall pick_find(U id)
     if (!RU(RT_PICK_COUNT))
         return 0xffffffffu;
     for (U i = 0; i < RU(RT_PICK_COUNT); i++)
-        if (R(U *, RT_PICKS)[i * 3] == id)
+        if (RP(U *, RT_PICKS)[i * 3] == id)
             return i;
     return 0xffffffffu;
 }
@@ -174,7 +174,7 @@ U __stdcall pick_get(U id, U which)
     U i = pick_find(id);
     if (i == 0xffffffffu)
         return 0;
-    return R(U *, RT_PICKS)[i * 3 + (which ? 1 : 2)];
+    return RP(U *, RT_PICKS)[i * 3 + (which ? 1 : 2)];
 }
 
 /* 0x1000fd15: remembers the state of `id` (the table grows by 100) */
@@ -183,18 +183,18 @@ void __stdcall pick_set(U id, U value, U which)
     if (!RU(RT_PICK_ROOM)) {
         RU(RT_PICK_COUNT) = 0;
         RU(RT_PICK_ROOM) = 100;
-        R(U *, RT_PICKS) = winmalloc(RU(RT_PICK_ROOM) * 12, 1);
+        RP_SET(U *, RT_PICKS, winmalloc(RU(RT_PICK_ROOM) * 12, 1));
     }
     U i = pick_find(id);
     if (i == 0xffffffffu) {
         if (RU(RT_PICK_COUNT) == RU(RT_PICK_ROOM)) {
             RU(RT_PICK_ROOM) += 100;
-            R(U *, RT_PICKS) = winrealloc(R(U *, RT_PICKS), RU(RT_PICK_ROOM) * 12, 1);
+            RP_SET(U *, RT_PICKS, winrealloc(RP(U *, RT_PICKS), RU(RT_PICK_ROOM) * 12, 1));
         }
-        R(U *, RT_PICKS)[RU(RT_PICK_COUNT) * 3] = id;
+        RP(U *, RT_PICKS)[RU(RT_PICK_COUNT) * 3] = id;
         i = RU(RT_PICK_COUNT)++;
     }
-    R(U *, RT_PICKS)[i * 3 + (which ? 1 : 2)] = value;
+    RP(U *, RT_PICKS)[i * 3 + (which ? 1 : 2)] = value;
 }
 
 /* runs a pick command (0x9a random, 0xa7 sequence) with the state remembered */

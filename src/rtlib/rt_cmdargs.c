@@ -10,7 +10,7 @@
 #include "rt_cmdargs.h"
 #include "platform.h"
 
-#define RES R(ResFile *, RT_RES)
+#define RES RP(ResFile *, RT_RES)
 #define CALL1(f) ((uint32_t(__stdcall *)(uint8_t *))(void *)(f))
 
 /* 0x10016800: v itself, or the value of variable v when flagged */
@@ -122,7 +122,7 @@ void __stdcall cmdw_set_slot(const uint8_t *c)
 void __stdcall cmdw_set_3f0f(const uint8_t *c)
 {
     if (R(uint8_t, 0xc8a))
-        plat_msg_post(R(PlatWindow, RT_HWND), 0x4c8, 0, 0);
+        plat_msg_post(RP(PlatWindow, RT_HWND), 0x4c8, 0, 0);
     R(uint32_t, 0x3f0f) = VAL(2, 6);
 }
 
@@ -144,7 +144,7 @@ void __stdcall cmdw_clip_box(const uint8_t *c)
     RECT_AT(2, 0x12);
     RECT box;
     memcpy(&box, b + 2, 16);
-    SpriteSetClipBox(R(uint8_t *, RT_HSL), &box);
+    SpriteSetClipBox(RP(uint8_t *, RT_HSL), &box);
 }
 
 /* 0x10016c44: moves the pointer */

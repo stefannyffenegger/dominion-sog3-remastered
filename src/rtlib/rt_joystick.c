@@ -106,7 +106,7 @@ void __cdecl joystick_capture(void)
     RU(RT_JOY_COUNT) = 0;
     if (RU(RT_JOY_COUNT) >= RU(RT_JOYSTICKS))
         return;
-    if (plat_joy_capture(R(PlatWindow, RT_HWND), 0, 10, 1) == 0) {
+    if (plat_joy_capture(RP(PlatWindow, RT_HWND), 0, 10, 1) == 0) {
         RB(RT_JOY_CAPTURED) = 1;
         plat_joy_pos(0, &ji);
         RU(RT_JOY_CENTER1) = ji.x;
@@ -115,7 +115,7 @@ void __cdecl joystick_capture(void)
     }
     if (RU(RT_JOY_COUNT) >= RU(RT_JOYSTICKS))
         return;
-    if (plat_joy_capture(R(PlatWindow, RT_HWND), 1, 10, 1) == 0) {
+    if (plat_joy_capture(RP(PlatWindow, RT_HWND), 1, 10, 1) == 0) {
         RB(RT_JOY_CAPTURED) = 1;
         plat_joy_pos(1, &ji);
         RU(RT_JOY_CENTER2) = ji.x;
@@ -244,7 +244,7 @@ void __stdcall joy_message(U msg, U buttons, U pos)
 {
     if (RU(RT_KEY_HOOK)) {
         U a[4] = {RU(RT_KEY_HOOK_ARG), msg, buttons, pos};
-        if (orig_stdcall_unsafe(R(void *, RT_KEY_HOOK), 4, a))
+        if (orig_stdcall_unsafe(RP(void *, RT_KEY_HOOK), 4, a))
             return;
     }
     if (RB(RT_CONTROLLERS)) {

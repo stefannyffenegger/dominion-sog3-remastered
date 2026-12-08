@@ -126,7 +126,7 @@ uint32_t __cdecl dib_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int
 static FxEnv fx_env(void)
 {
     FxEnv e = {{(const uint32_t *)ORIG_PTR(0x1007b7e8), H(uint32_t, 0xb74) && H(uint32_t, HSL_WIDTH) > 0x280, 0},
-               H(const uint8_t *, HSL_FX_BLEND), H(const uint32_t *, HSL_FX_TABLE), H(uint32_t, HSL_FX_DITHER) != 0,
+               HP(const uint8_t *, HSL_FX_BLEND), HP(const uint32_t *, HSL_FX_TABLE), H(uint32_t, HSL_FX_DITHER) != 0,
                0, 0};
     return e;
 }
@@ -274,8 +274,8 @@ uint8_t *__stdcall draw_sprites(const RECT *r, int panel, int pass, uint8_t *fro
     if (!H(uint32_t, HSL_COUNT))
         return NULL;
     RECT v2 = view2_inclusive();
-    uint8_t *s = from ? from : S(uint8_t *, H(uint8_t *, HSL_HEAD), SP_NEXT);
-    for (; s != H(uint8_t *, HSL_TAIL); g_last_drawn_SET(s), s = S(uint8_t *, s, SP_NEXT)) {
+    uint8_t *s = from ? from : S(uint8_t *, HP(uint8_t *, HSL_HEAD), SP_NEXT);
+    for (; s != HP(uint8_t *, HSL_TAIL); g_last_drawn_SET(s), s = S(uint8_t *, s, SP_NEXT)) {
         if (!S(uint32_t, s, SP_VISIBLE))
             continue;
         if (pass == 1 && S(int32_t, s, SP_LEVEL) > TOP_LEVEL)
@@ -395,7 +395,7 @@ int __stdcall draw_view_sprites(const void *r, uint32_t level)
     if (!H(uint32_t, HSL_B5C) && !level)
         return 1;
     if (H(uint32_t, HSL_IFACE_ON) && intersect_rect(&t, &g_draw_rect, &H(RECT, HSL_VIEW2)) &&
-        H(uint8_t *, HSL_TILE_MAP) && S(uint32_t, H(uint8_t *, HSL_TILE_MAP), 0xc))
+        HP(uint8_t *, HSL_TILE_MAP) && S(uint32_t, HP(uint8_t *, HSL_TILE_MAP), 0xc))
         tiles_overlay(&t, H(uint32_t, HSL_SCREEN_DIB));
     if (rest) {
         area = (H(uint32_t, HSL_IFACE_ON) && H(uint32_t, HSL_DIRECTDRAW)) ? &H(RECT, HSL_VIEW2) : &g_draw_rect;
@@ -412,7 +412,7 @@ int __stdcall draw_view_sprites(const void *r, uint32_t level)
         if (shot)
             winfree(shot);
     }
-    screen_blit(H(uint8_t *, HSL_SCREEN_DIB));
+    screen_blit(HP(uint8_t *, HSL_SCREEN_DIB));
     return 1;
 }
 
@@ -437,7 +437,7 @@ void __stdcall draw_background(uint32_t w, uint32_t h)
     if (H(uint32_t, HSL_TILES)) {
         if (H(uint32_t, HSL_IFACE_ON) && H(int32_t, HSL_ORIGIN_Y) + H(int32_t, HSL_VIEW2_BOTTOM) == (int)(y + h))
             h++;
-        dib_copy((void *)(uintptr_t)screen, H(void *, HSL_TILES), w, h, x, y, bx, by, 0xff00);
+        dib_copy((void *)(uintptr_t)screen, HP(void *, HSL_TILES), w, h, x, y, bx, by, 0xff00);
     } else if (!bg) {
         if (H(int32_t, HSL_FILL) == -1)
             return;

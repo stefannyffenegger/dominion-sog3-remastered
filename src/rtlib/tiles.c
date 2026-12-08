@@ -338,7 +338,7 @@ static int pass_rect(const RECT *r)
     if (r && !rect_intersect((int32_t *)&g_rect, (const int32_t *)&g_rect, (const int32_t *)r))
         return 0;
     return rect_intersect((int32_t *)&g_rect, (const int32_t *)&g_rect,
-                          (const int32_t *)(H(uint8_t *, HSL_TILE_MAP) + MAP_CLIP));
+                          (const int32_t *)(HP(uint8_t *, HSL_TILE_MAP) + MAP_CLIP));
 }
 
 static int is_iso(const uint8_t *map)
@@ -354,7 +354,7 @@ void __stdcall tiles_draw(const RECT *r, uint32_t dst, uint32_t clip)
     tables_ready();
     if (!pass_rect(r))
         return;
-    if (is_iso(H(uint8_t *, HSL_TILE_MAP)))
+    if (is_iso(HP(uint8_t *, HSL_TILE_MAP)))
         tiles_draw_iso(dst, 1, clip);
     else
         tiles_draw_grid(dst);
@@ -369,7 +369,7 @@ void __stdcall tiles_overlay(const RECT *r, uint32_t dst)
     tables_ready();
     if (!pass_rect(r))
         return;
-    if (is_iso(H(uint8_t *, HSL_TILE_MAP)))
+    if (is_iso(HP(uint8_t *, HSL_TILE_MAP)))
         tiles_draw_iso(dst, 3, 0);
     else
         tiles_draw_grid(dst);
@@ -384,7 +384,7 @@ void __stdcall tiles_draw_iso(uint32_t dst, uint32_t mode, uint32_t clip)
         g_rect.left--;
         g_rect.right--;
     }
-    uint8_t *map = H(uint8_t *, HSL_TILE_MAP);
+    uint8_t *map = HP(uint8_t *, HSL_TILE_MAP);
     int layers = S(uint32_t, map, MAP_OVERLAY_IDX) && S(uint32_t, map, MAP_OVERLAYS);
     g_dst = dst;
     int mh = S(int, map, MAP_H);
@@ -555,7 +555,7 @@ void __stdcall tiles_row(uint8_t *map, int idx, int col, int y, int cx, int cy, 
 /* 0x1005f2fb: a plain map, one bitmap per cell, flipped by its flags 0x10 / 0x20 */
 void __stdcall tiles_draw_grid(uint32_t dst)
 {
-    uint8_t *map = H(uint8_t *, HSL_TILE_MAP);
+    uint8_t *map = HP(uint8_t *, HSL_TILE_MAP);
     uint32_t mw = S(uint32_t, map, MAP_W);
     uint32_t tw = S(uint32_t, map, MAP_TILE_W), th = S(uint32_t, map, MAP_TILE_H);
     int sx = S(int, map, MAP_CENTER_X) - H(int, HSL_SCROLL_X);

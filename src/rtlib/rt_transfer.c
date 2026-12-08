@@ -6,8 +6,8 @@
 #include "rt_transfer.h"
 
 #define RU(off) R(U, off)
-#define HSL R(uint8_t *, RT_HSL)
-#define RES R(ResFile *, RT_RES)
+#define HSL RP(uint8_t *, RT_HSL)
+#define RES RP(ResFile *, RT_RES)
 #define RT_TOPMOST 0x0cd4
 #define RT_FIRST_COPY 0x3dfb
 
@@ -68,7 +68,7 @@ void __stdcall sprite_free_old(U id, const uint8_t *info)
 {
     U *e = obj_entry(id);
     uint8_t *s = (uint8_t *)(uintptr_t)e[1];
-    if (R(uint8_t *, RT_TOPMOST) == s)
+    if (RP(uint8_t *, RT_TOPMOST) == s)
         RU(RT_TOPMOST) = 0;
     SpriteDestroy(HSL, s, 1, 0);
     ((uint8_t *)e)[8] = 0;
@@ -96,11 +96,11 @@ U __stdcall sprite_images_take(U id, const uint8_t *info)
         obj_entry(ids[i])[1]++;
         if (ResGetType(RES, ids[i]) == 0xd)
             movie_stop_if((Movie *)(uintptr_t)(obj_entry(ids[i])[2]));
-        if (R(uint8_t *, RT_TOPMOST) == s && !SpriteAppendBitmap(HSL, s, (U)(uintptr_t)info_image(info, i)))
+        if (RP(uint8_t *, RT_TOPMOST) == s && !SpriteAppendBitmap(HSL, s, (U)(uintptr_t)info_image(info, i)))
             return 0;
     }
     spr_count(res) = total;
-    if (R(uint8_t *, RT_TOPMOST) != s)
+    if (RP(uint8_t *, RT_TOPMOST) != s)
         SpriteCallBack(s, 1);
     return 1;
 }

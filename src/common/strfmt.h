@@ -13,6 +13,10 @@
  * no floats and no '*'. At most 1024 characters with the terminating 0; the count written */
 int str_printf(char *out, const char *fmt, ...);
 int str_vprintf(char *out, const char *fmt, va_list ap);
+#if UINTPTR_MAX > 0xffffffffu
+/* the same with the arguments as 4-byte words, as a 32-bit program passes them (step 3c) */
+int str_aprintf(char *out, const char *fmt, const uint32_t *args);
+#endif
 
 int str_len(const char *s);                       /* 0 for NULL */
 char *str_copy(char *dst, const char *src);       /* returns dst */

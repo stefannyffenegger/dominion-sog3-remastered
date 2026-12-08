@@ -7,7 +7,7 @@
 #include "rt_input.h"
 #include "platform.h"
 
-#define HSL R(uint8_t *, RT_HSL)
+#define HSL RP(uint8_t *, RT_HSL)
 
 /* state fields */
 #define RT_HOVER_REGIONS 0x0000  /* 0x24 bytes each: rect, enter handler, arg, leave handler, arg, sprite id */
@@ -131,7 +131,7 @@ void __stdcall click_rects_handler(uint32_t handler)
 void __stdcall click_objects_handler(uint32_t handler)
 {
     for (uint32_t id = 0; id < R(uint32_t, RT_N_OBJECTS); id++)
-        if (ResGetType(R(ResFile *, RT_RES), id) == 0x14 && OBJ(id))
+        if (ResGetType(RP(ResFile *, RT_RES), id) == 0x14 && OBJ(id))
             P(uint32_t, OBJ(id), 0) = handler;
 }
 
@@ -149,7 +149,7 @@ void __stdcall click_all_disable(uint32_t off)
     for (uint32_t i = 0; i < CLICKS->count; i++, e += 0x19)
         e[0x18] = (uint8_t)off;
     for (uint32_t id = 0; id < R(uint32_t, RT_N_OBJECTS); id++)
-        if (ResGetType(R(ResFile *, RT_RES), id) == 0x14 && OBJ(id))
+        if (ResGetType(RP(ResFile *, RT_RES), id) == 0x14 && OBJ(id))
             OBJ(id)[0x20] = (uint8_t)off;
 }
 
@@ -208,7 +208,7 @@ uint32_t __stdcall drag_cmd(uint8_t *c)
     if (R(uint32_t, RT_DRAG_SPRITE) == P(uint32_t, c, 2) && c[0xe]) {
         PlatPoint pt;
         plat_mouse_pos(&pt);
-        plat_window_from_screen(R(PlatWindow, RT_HWND), &pt);
+        plat_window_from_screen(RP(PlatWindow, RT_HWND), &pt);
         drag_end(pt.x, pt.y);
     }
     return 1;
@@ -223,7 +223,7 @@ void __stdcall mouse_to_view(POINT *pt)
         pt->x -= R(int, RT_VIEW_X);
         pt->y -= R(int, RT_VIEW_Y);
     } else
-        plat_window_to_logical(R(PlatWindow, RT_HWND), (PlatPoint *)pt);
+        plat_window_to_logical(RP(PlatWindow, RT_HWND), (PlatPoint *)pt);
     if (R(uint8_t, RT_ZOOMED)) {
         int half = R(int, RT_ZOOM) / 2;
         pt->x = R(int, RT_ZOOM_X) + (pt->x + half) / R(int, RT_ZOOM);
@@ -236,7 +236,7 @@ void __stdcall mouse_down(uint32_t msg, uint32_t keys, uint32_t lparam)
 {
     if (R(uint8_t, RT_MOUSE_FILTER) && R(uint8_t, RT_MOUSE_ON) && mouse_filter(msg, lparam))
         return;
-    plat_mouse_capture(R(PlatWindow, RT_HWND));
+    plat_mouse_capture(RP(PlatWindow, RT_HWND));
     if (msg == PLAT_WM_LBUTTONDOWN)
         R(uint8_t, RT_LEFT_DOWN) = 1;
     else if (msg == PLAT_WM_RBUTTONDOWN)
@@ -393,7 +393,7 @@ static int key_hook(uint32_t msg, uint32_t key)
     if (!R(uint32_t, RT_KEY_HOOK))
         return 0;
     uint32_t a[4] = {R(uint32_t, RT_KEY_HOOK_ARG), msg, key, 0};
-    return (int)orig_stdcall_unsafe(R(void *, RT_KEY_HOOK), 4, a);
+    return (int)orig_stdcall_unsafe(RP(void *, RT_KEY_HOOK), 4, a);
 }
 
 /* 0x1000c243: Pause key: the pause handler decides, or the sound is paused; then the
@@ -401,7 +401,7 @@ static int key_hook(uint32_t msg, uint32_t key)
 void __cdecl pause_toggle(void)
 {
     if (!R(uint32_t, RT_PAUSE_HANDLER))
-        AudioPause(R(uint8_t *, RT_AUDIO), R(uint8_t, RT_PAUSED) == 0);
+        AudioPause(RP(uint8_t *, RT_AUDIO), R(uint8_t, RT_PAUSED) == 0);
     else {
         if (handler_run(R(uint32_t, RT_PAUSE_HANDLER), R(uint8_t, RT_PAUSED) == 0))
             return;
@@ -545,7 +545,7 @@ static void hover_at_pointer(int sprites, int regions)
 {
     POINT pt; /* (a POINT for mouse_to_view: the same layout) */
     plat_mouse_pos((PlatPoint *)&pt);
-    plat_window_from_screen(R(PlatWindow, RT_HWND), (PlatPoint *)&pt);
+    plat_window_from_screen(RP(PlatWindow, RT_HWND), (PlatPoint *)&pt);
     mouse_to_view(&pt);
     if (sprites)
         hover_sprite(pt.x, pt.y);
@@ -617,7 +617,7 @@ void __cdecl events_flush(void)
  * resource of type 0x13, or 0 for none) */
 void __stdcall hover_handler_set(uint32_t handler)
 {
-    if (handler && ResGetType(R(ResFile *, RT_RES), handler) != 0x13)
+    if (handler && ResGetType(RP(ResFile *, RT_RES), handler) != 0x13)
         return;
     if (R(uint32_t, RT_HOVER_HANDLER) && R(uint32_t, RT_HOVER_SPRITE))
         hover_sprite_leave();

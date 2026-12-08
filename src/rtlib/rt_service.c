@@ -145,7 +145,7 @@ void __cdecl RtService(uint8_t *rt)
     SET(rt);
     if (!RB(RT_RUNNING))
         return;
-    SpriteAnimate(R(uint8_t *, RT_HSL));
+    SpriteAnimate(RP(uint8_t *, RT_HSL));
     if (RU(RT_SVC_3F3F))
         delayed_event_service();
     if (RU(RT_SVC_3E57))
@@ -169,7 +169,7 @@ void __cdecl RtDominionService(uint8_t *rt)
     if (!RB(RT_RUNNING))
         return;
     if (!RB(RT_DIRECTDRAW))
-        SpriteAnimate(R(uint8_t *, RT_HSL));
+        SpriteAnimate(RP(uint8_t *, RT_HSL));
     if (RU(RT_PLUGINS))
         plugins_service();
     if (RU(RT_SVC_3E57))
@@ -203,7 +203,7 @@ U __cdecl RtGetCopyId(uint8_t *rt, U id)
 {
     SET(rt);
     if (id >= RU(RT_FIRST_COPY) && RU(RT_COPY_MAP))
-        id = R(U *, RT_COPY_MAP)[id - RU(RT_FIRST_COPY)];
+        id = RP(U *, RT_COPY_MAP)[id - RU(RT_FIRST_COPY)];
     return id;
 }
 
@@ -221,13 +221,13 @@ U __cdecl RtGetResName(uint8_t *rt, U id)
 {
     SET(rt);
     if (id < RU(RT_RES_COUNT) && RU(RT_SCRIPT_TEXT) && RU(RT_SCRIPT_OFFSETS))
-        return R(U *, RT_SCRIPT_OFFSETS)[id] + RU(RT_SCRIPT_TEXT);
+        return RP(U *, RT_SCRIPT_OFFSETS)[id] + RU(RT_SCRIPT_TEXT);
     return 0;
 }
 
 U __cdecl RtGetResNames(uint8_t *rt) { SET(rt); return RU(RT_SCRIPT_TEXT); }
 U __cdecl RtGetResOffsets(uint8_t *rt) { SET(rt); return RU(RT_SCRIPT_OFFSETS); }
-U __cdecl RtGetResType(uint8_t *rt, U id) { SET(rt); return (U)ResGetType(R(ResFile *, RT_RES), id); }
+U __cdecl RtGetResType(uint8_t *rt, U id) { SET(rt); return (U)ResGetType(RP(ResFile *, RT_RES), id); }
 U __cdecl RtGetSignonPath(uint8_t *rt) { SET(rt); return (U)(uintptr_t)(rt + RT_SIGNON_PATH); }
 U __cdecl RtGetTitleString(uint8_t *rt) { SET(rt); return (U)(uintptr_t)(rt + RT_TITLE); }
 
@@ -266,11 +266,11 @@ U __cdecl RtSceneRestart(uint8_t *rt)
 {
     SET(rt);
     scene_exit();
-    SpriteResetLibrary(R(uint8_t *, RT_HSL));
+    SpriteResetLibrary(RP(uint8_t *, RT_HSL));
     RB(RT_WINDOW_BOX) = 1;
     RU(RT_BKG_INDEX) = 0;
-    plat_window_invalidate(R(PlatWindow, RT_HWND));
-    plat_window_update(R(PlatWindow, RT_HWND));
+    plat_window_invalidate(RP(PlatWindow, RT_HWND));
+    plat_window_update(RP(PlatWindow, RT_HWND));
     return (U)scene_enter((char *)(uintptr_t)(g_rt + RT_START_SCENE), (U)(1));
 }
 
@@ -311,7 +311,7 @@ U __cdecl saver_may_close(void)
 void __cdecl saver_quit(void)
 {
     if (saver_may_close())
-        plat_msg_post(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
+        plat_msg_post(RP(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
 }
 
 /* 0x1001f45c: the first mouse move only records the position; later ones quit */

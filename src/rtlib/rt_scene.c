@@ -11,9 +11,9 @@
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
-#define HSL R(uint8_t *, RT_HSL)
-#define RES R(ResFile *, RT_RES)
-#define AUDIO R(uint8_t *, RT_AUDIO)
+#define HSL RP(uint8_t *, RT_HSL)
+#define RES RP(ResFile *, RT_RES)
+#define AUDIO RP(uint8_t *, RT_AUDIO)
 
 #define RT_CLICK_RECTS 0x0b40
 #define RT_HOVERS 0x0b54
@@ -63,7 +63,7 @@
 #define VARS_SIZE 0x4e24
 
 
-static uint8_t *scene_entry(U i) { return R(uint8_t *, RT_SCENES) + i * SCENE_SIZE; }
+static uint8_t *scene_entry(U i) { return RP(uint8_t *, RT_SCENES) + i * SCENE_SIZE; }
 
 /* 0x1001f550: sets a variable saved with the current scene */
 U __stdcall scene_var_set(U n, U v)
@@ -103,7 +103,7 @@ void __cdecl scenes_trim(void)
     }
     RU(RT_SCENE) = 0;
     RU(RT_SCENE_COUNT) = 1;
-    void *p = winrealloc(R(void *, RT_SCENES), SCENE_SIZE, 0);
+    void *p = winrealloc(RP(void *, RT_SCENES), SCENE_SIZE, 0);
     if (p)
         memcpy(p, keep, SCENE_SIZE);
 }
@@ -129,7 +129,7 @@ void __stdcall scene_change(char *path)
     RU(RT_PREV_SCENE) = RU(RT_SCENE);
     stop_cd();
     char *name = SkipPath(path);
-    SpriteSetTopMost(HSL, R(uint8_t *, RT_TOPMOST));
+    SpriteSetTopMost(HSL, RP(uint8_t *, RT_TOPMOST));
     SpriteSetClipBox(HSL, NULL);
     SpriteSetScrollBox(HSL, NULL);
     SpriteSetSendMsg(HSL, 0);
@@ -146,17 +146,17 @@ void __stdcall scene_change(char *path)
     AudioResetLibrary(AUDIO);
     SpriteSetSendMsg(HSL, 1);
     if (RU(RT_RES_BUF))
-        RU(RT_RES_BUF) = (U)(uintptr_t)winfree(R(void *, RT_RES_BUF));
+        RU(RT_RES_BUF) = (U)(uintptr_t)winfree(RP(void *, RT_RES_BUF));
     stop_cd();
     if (RU(RT_RES))
         ResCloseFile(RES);
     RU(RT_RES) = 0;
     plugins_unload();
     RB(RT_SCENE_CHANGED) = 1;
-    paint_black(R(PlatWindow, RT_HWND));
+    paint_black(RP(PlatWindow, RT_HWND));
     if (scene_load(name, 1, 0, 0)) {
         if (RU(RT_TOPMOST))
-            SpriteBreakLoops(R(uint8_t *, RT_TOPMOST), 1);
+            SpriteBreakLoops(RP(uint8_t *, RT_TOPMOST), 1);
         if (RB(RT_SHOWN))
             scene_show(RB(RT_NO_FADE) ? 1 : 100);
     }
@@ -220,7 +220,7 @@ U __stdcall scene_load(char *name, U progress, U cb, U arg)
     if (RU(0x3e33) && RU(RT_LOAD_BUF)) {
         RU(0x3e33) = 0;
         RU(0x3e2f) = 0;
-        winfree(R(void *, RT_LOAD_BUF));
+        winfree(RP(void *, RT_LOAD_BUF));
     }
     plat_cursor_set(old);
     RB(RT_LOADING) = 0;
@@ -239,13 +239,13 @@ void __cdecl scene_names_load(void)
         static const uint16_t f[] = {RT_COPY_MAP, RT_SCRIPT_TEXT, RT_SCRIPT_OFFSETS};
         for (int i = 0; i < 3; i++)
             if (RU(f[i]))
-                RU(f[i]) = (U)(uintptr_t)winfree(R(void *, f[i]));
+                RU(f[i]) = (U)(uintptr_t)winfree(RP(void *, f[i]));
         return;
     }
-    const char *p = R(const char *, RT_SCRIPT_TEXT);
+    const char *p = RP(const char *, RT_SCRIPT_TEXT);
     U off = 0;
     for (U i = 0; i < RU(RT_RES_COUNT); i++) {
-        R(U *, RT_SCRIPT_OFFSETS)[i] = off;
+        RP(U *, RT_SCRIPT_OFFSETS)[i] = off;
         int n = HugeStrLen(p);
         off += n + 1;
         p += n + 1;
@@ -266,7 +266,7 @@ U __stdcall scene_open(char *name)
         char root[4] = {path[0], ':', '\\', 0};
         RU(RT_DRIVE_TYPE) = plat_drive_type(root);
     }
-    ResSetNotify(RES, R(HWND, RT_HWND));
+    ResSetNotify(RES, RP(HWND, RT_HWND));
     RU(RT_SCRIPT_START) = res_get_entry_id(RES);
     RU(RT_MAX_SCR_MSG) = ResGetMaxScrMsg(RES);
     RU(RT_RES_COUNT) = ResCountResources(RES, &RU(RT_FIRST_COPY));
@@ -282,10 +282,10 @@ U __stdcall scene_open(char *name)
     char title[0x51] = {0};
     ResGetTitle(RES, title, 0x50);
     if (!title[1]) {
-        plat_window_set_title(R(PlatWindow, RT_HWND), (LPCSTR)(g_rt + RT_TITLE));
+        plat_window_set_title(RP(PlatWindow, RT_HWND), (LPCSTR)(g_rt + RT_TITLE));
     } else {
         str_copy((LPSTR)(g_rt + RT_RES_TITLE), title + 1);
-        plat_window_set_title(R(PlatWindow, RT_HWND), (LPCSTR)(g_rt + RT_RES_TITLE));
+        plat_window_set_title(RP(PlatWindow, RT_HWND), (LPCSTR)(g_rt + RT_RES_TITLE));
     }
     RU(RT_MAX_FADE) = ResGetMaxFadeColors(RES);
     RU(RT_PAL_RESERVED) = ResGetMaxTransColors(RES);
@@ -303,7 +303,7 @@ U __stdcall scene_read(char *path)
     while (RU(RT_SCENE) < RU(RT_SCENE_COUNT) && plat_text_compare(name, (LPCSTR)scene_entry(RU(RT_SCENE)), 1))
         RU(RT_SCENE)++;
     if (RU(RT_SCENE) >= RU(RT_SCENE_COUNT)) {
-        uint8_t *t = winrealloc(R(void *, RT_SCENES), (RU(RT_SCENE_COUNT) + 1) * SCENE_SIZE, 0);
+        uint8_t *t = winrealloc(RP(void *, RT_SCENES), (RU(RT_SCENE_COUNT) + 1) * SCENE_SIZE, 0);
         if (!t)
             return 0;
         RU(RT_SCENES) = (U)(uintptr_t)t;
@@ -385,7 +385,7 @@ U __stdcall scene_find(char *path)
         else
             str_copy(msg, (LPCSTR)ORIG_PTR(0x10075598));
         RtShowGDISurface(g_rt);
-        cancel = plat_message_box(R(PlatWindow, RT_HWND), msg, (LPCSTR)(g_rt + RT_TITLE), PLAT_MB_RETRYCANCEL) == PLAT_ID_CANCEL;
+        cancel = plat_message_box(RP(PlatWindow, RT_HWND), msg, (LPCSTR)(g_rt + RT_TITLE), PLAT_MB_RETRYCANCEL) == PLAT_ID_CANCEL;
         RtRestoreFromGDISurface(g_rt);
     } while (!found && !cancel);
     return found;
@@ -412,14 +412,14 @@ U __stdcall scene_enter_cb(char *path, U check_memory, U cb, U arg)
     if (!RB(RT_PALETTE_DEVICE))
         SpriteSetBkgTransparent(HSL, 1);
     RU(0xb68) = plat_time_ms();
-    paint_black(R(PlatWindow, RT_HWND));
+    paint_black(RP(PlatWindow, RT_HWND));
     if (!scene_load(name, 0, cb, arg))
         return 0;
     plugins_notify_20(1, (U)(uintptr_t)name);
-    SpriteSetTopMost(HSL, R(uint8_t *, RT_TOPMOST));
-    if (!plat_window_visible(R(PlatWindow, RT_HWND)) && !RB(RT_COMPONENT)) {
-        plat_window_show(R(PlatWindow, RT_HWND), PLAT_SHOW);
-        plat_window_update(R(PlatWindow, RT_HWND));
+    SpriteSetTopMost(HSL, RP(uint8_t *, RT_TOPMOST));
+    if (!plat_window_visible(RP(PlatWindow, RT_HWND)) && !RB(RT_COMPONENT)) {
+        plat_window_show(RP(PlatWindow, RT_HWND), PLAT_SHOW);
+        plat_window_update(RP(PlatWindow, RT_HWND));
     }
     if (RB(RT_SHOWN)) {
         scene_show(RB(RT_NO_FADE) ? 1 : 100);
@@ -463,7 +463,7 @@ void __cdecl scene_state_reset(void)
     RU(RT_GAME_INFO + 0x3c) = RU(0x3e2b);
     PlatPoint pt;
     plat_mouse_pos(&pt);
-    plat_window_from_screen(R(PlatWindow, RT_HWND), &pt);
+    plat_window_from_screen(RP(PlatWindow, RT_HWND), &pt);
     R(LONG, RT_GAME_INFO + 0x10) = pt.x - R(int, 0x36c7);
     R(LONG, RT_GAME_INFO + 0x14) = pt.y - R(int, 0x36cb);
     RB(0xc8a) = 1;
@@ -491,7 +491,7 @@ void __cdecl scene_exit(void)
         handler_record_run((const uint8_t *)(uintptr_t)(rec));
     }
     if (!RB(RT_DIRECTDRAW))
-        paint_black(R(PlatWindow, RT_HWND));
+        paint_black(RP(PlatWindow, RT_HWND));
     else
         SpritePaintDirectDrawSurfacesBlack(HSL, RU(0x3de3), RU(0x3e0f));
     plugins_notify_20(3, 0);
@@ -504,9 +504,9 @@ void __cdecl scene_exit(void)
     memset(g_rt + RT_KEYS, 0, 0xbd7);
     stop_cd();
     if (RU(0x324b))
-        RU(0x324b) = (U)(uintptr_t)winfree(R(void *, 0x324b));
+        RU(0x324b) = (U)(uintptr_t)winfree(RP(void *, 0x324b));
     if (RU(RT_RES_BUF))
-        RU(RT_RES_BUF) = (U)(uintptr_t)winfree(R(void *, RT_RES_BUF));
+        RU(RT_RES_BUF) = (U)(uintptr_t)winfree(RP(void *, RT_RES_BUF));
     if (RU(RT_SCENES)) {
         for (U i = 0; i < RU(RT_SCENE_COUNT); i++) {
             if (P(U, scene_entry(i), 0x108))
@@ -514,7 +514,7 @@ void __cdecl scene_exit(void)
             if (P(U, scene_entry(i), 0x100))
                 winfree(PP(void *, scene_entry(i), 0x100));
         }
-        RU(RT_SCENES) = (U)(uintptr_t)winfree(R(void *, RT_SCENES));
+        RU(RT_SCENES) = (U)(uintptr_t)winfree(RP(void *, RT_SCENES));
     }
     if (RU(RT_RES))
         ResCloseFile(RES);

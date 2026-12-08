@@ -98,9 +98,12 @@ typedef struct DisplayDD {
     uint32_t triple;                 /* 0xac */
     uint32_t b0;                     /* 0xb0 */
 } DisplayDD;
+#if UINTPTR_MAX == 0xffffffffu /* the original's layout (64-bit: our own, by field name; STEP3C_64BIT.md) */
 _Static_assert(sizeof(DisplayDD) == 0xb4, "DisplayDD");
+#endif
 
-#define DD() H(DisplayDD *, HSL_DD)
+#define DD() HP(DisplayDD *, HSL_DD)
+#define DD_SET(v_) HP_SET(DisplayDD *, HSL_DD, v_)
 
 /* globals of the original */
 #define g_use_ddraw1 G(uint32_t, 0x1007a95c)  /* Dominion.ini UseDDraw1; -1 = not read yet */
@@ -168,7 +171,7 @@ int __cdecl dd_create(void)
         return 1;
     H(uint32_t, HSL_REDRAW_ALL) = 1;
     d = winmalloc(sizeof *d, 1);
-    DD() = d;
+    DD_SET(d);
     if (!d)
         return 0;
     /* (the original kept DirectDraw's first interface too, for UseDDraw1; both are the
@@ -179,17 +182,17 @@ int __cdecl dd_create(void)
             g_use_ddraw1 = plat_ini_int("Dominion", "UseDDraw1", 0, "Dominion.ini");
         g_use_ddraw1 = g_use_ddraw1 != 0;
         if (!g_use_ddraw1)
-            r = plat_display_cooperate(d->dd2, H(PlatWindow, HSL_WND),
+            r = plat_display_cooperate(d->dd2, HP(PlatWindow, HSL_WND),
                                        PLAT_DD_EXCLUSIVE | PLAT_DD_FULLSCREEN | PLAT_DD_ALLOWREBOOT);
         else
-            r = plat_display_cooperate(d->dd, H(PlatWindow, HSL_WND),
+            r = plat_display_cooperate(d->dd, HP(PlatWindow, HSL_WND),
                                        PLAT_DD_NORMAL | PLAT_DD_ALLOWREBOOT | PLAT_DD_FULLSCREEN); /* original: 0x0b */
         if (r == PLAT_DD_OK)
             return 1;
         plat_display_close(d->dd2);
     }
     winfree(DD());
-    DD() = NULL;
+    DD_SET(NULL);
     return 0;
 }
 
@@ -201,7 +204,7 @@ int __cdecl dd_destroy(void)
     if (d->dd2)
         plat_display_close(d->dd2);
     winfree(d);
-    DD() = NULL;
+    DD_SET(NULL);
     return 1;
 }
 
@@ -225,7 +228,7 @@ int __cdecl dd_set_mode(uint32_t w, uint32_t h)
     H(uint32_t, 0xb44) = 0;
     str_printf(msg, "setres: %d x %d\r\n", w, h);
     plat_debug_print(msg);
-    r = plat_display_cooperate(d->dd2, H(PlatWindow, HSL_WND),
+    r = plat_display_cooperate(d->dd2, HP(PlatWindow, HSL_WND),
                                PLAT_DD_EXCLUSIVE | PLAT_DD_FULLSCREEN | PLAT_DD_ALLOWREBOOT);
     if (r != PLAT_DD_OK && r != PLAT_DD_EXCLUSIVE_SET)
         return 0;
@@ -243,7 +246,7 @@ int __cdecl dd_set_mode(uint32_t w, uint32_t h)
     if (unknown_mode && H(uint32_t, HSL_DESKTOP_W) != w && H(uint32_t, HSL_DESKTOP_H) != h) {
         str_printf(msg, "WARNING: %d x %d is not supported by your video card and/or monitor. "
                        "Please choose another resolution or contact Eidos Tech Support", w, h);
-        plat_message_box(H(PlatWindow, HSL_WND), msg, "Dominion: Storm Over Gift3", PLAT_MB_ICONHAND | PLAT_MB_TASKMODAL);
+        plat_message_box(HP(PlatWindow, HSL_WND), msg, "Dominion: Storm Over Gift3", PLAT_MB_ICONHAND | PLAT_MB_TASKMODAL);
         return 0;
     }
     /* first the size the engine had, then the new one if it differs */
@@ -258,7 +261,7 @@ int __cdecl dd_set_mode(uint32_t w, uint32_t h)
             return 0;
     }
     if (g_use_ddraw1)
-        plat_display_cooperate(d->dd, H(PlatWindow, HSL_WND), /* original: 0x4b */
+        plat_display_cooperate(d->dd, HP(PlatWindow, HSL_WND), /* original: 0x4b */
                                PLAT_DD_ALLOWMODEX | PLAT_DD_NORMAL | PLAT_DD_ALLOWREBOOT | PLAT_DD_FULLSCREEN);
     return 1;
 }
@@ -385,7 +388,7 @@ int __cdecl dd_create_surfaces(int w, int h)
     str_printf(msg, "CREATE FLIP CHAIN: %d x %d, pitch %d,  %d bufs\r\n", w, h, pitch, d->triple ? 3 : 2);
     plat_debug_print(msg);
     if (r == PLAT_DD_NO_EXCLUSIVE) {
-        if (plat_display_cooperate(d->dd2, H(PlatWindow, HSL_WND),
+        if (plat_display_cooperate(d->dd2, HP(PlatWindow, HSL_WND),
                                    PLAT_DD_EXCLUSIVE | PLAT_DD_FULLSCREEN | PLAT_DD_ALLOWREBOOT) != PLAT_DD_OK)
             return 0;
         r = plat_surface_primary(d->dd2, d->triple ? 2 : 1, &d->front, &pitch);
@@ -454,15 +457,15 @@ int __cdecl display_set_size(uint32_t w, uint32_t h, uint32_t depth)
 {
     uint8_t *dib;
     H(uint32_t, HSL_RESIZED) = 1;
-    if (H(void *, HSL_SCREEN_DIB))
-        H(void *, HSL_SCREEN_DIB) = winfree(H(void *, HSL_SCREEN_DIB));
-    if (H(void *, HSL_IFACE_DIB))
-        H(void *, HSL_IFACE_DIB) = winfree(H(void *, HSL_IFACE_DIB));
+    if (HP(void *, HSL_SCREEN_DIB))
+        HP_SET(void *, HSL_SCREEN_DIB, winfree(HP(void *, HSL_SCREEN_DIB)));
+    if (HP(void *, HSL_IFACE_DIB))
+        HP_SET(void *, HSL_IFACE_DIB, winfree(HP(void *, HSL_IFACE_DIB)));
     dib = SpriteDibCreate(w, 0, 0, 8);
-    H(uint8_t *, HSL_SCREEN_DIB) = dib;
+    HP_SET(uint8_t *, HSL_SCREEN_DIB, dib);
     HS(uint32_t, dib, 0xc) = h;
     HS(uint32_t, dib, 0x10) |= 0x40;
-    plat_window_set_origin(H(PlatWindow, HSL_WND), (int)(w >> 1), (int)(h >> 1));
+    plat_window_set_origin(HP(PlatWindow, HSL_WND), (int)(w >> 1), (int)(h >> 1));
     H(int32_t, HSL_SCREEN_RECT + 4) = 0;
     H(int32_t, HSL_SCREEN_RECT) = 0;
     H(uint32_t, HSL_WIDTH) = w;
@@ -670,8 +673,8 @@ void __cdecl display_lost_focus(uint8_t *hsl)
         if (d->dd2)
             plat_display_show_desktop(d->dd2);
     }
-    if (H(PlatWindow, HSL_WND) && plat_window_exists(H(PlatWindow, HSL_WND)))
-        plat_window_redraw_frame(H(PlatWindow, HSL_WND));
+    if (HP(PlatWindow, HSL_WND) && plat_window_exists(HP(PlatWindow, HSL_WND)))
+        plat_window_redraw_frame(HP(PlatWindow, HSL_WND));
 }
 
 void __cdecl display_got_focus(uint8_t *hsl)
@@ -687,8 +690,8 @@ void __cdecl display_got_focus(uint8_t *hsl)
         if (d->palette)
             plat_palette_set(d->palette, 0, 256, (PlatColor *)(hsl + HSL_PALETTE));
     }
-    if (H(PlatWindow, HSL_WND) && plat_window_exists(H(PlatWindow, HSL_WND)))
-        plat_window_redraw_frame(H(PlatWindow, HSL_WND));
+    if (HP(PlatWindow, HSL_WND) && plat_window_exists(HP(PlatWindow, HSL_WND)))
+        plat_window_redraw_frame(HP(PlatWindow, HSL_WND));
 }
 
 /* Out: video memory and the number of buffers (2 or 3); 0 when not full screen */
@@ -727,7 +730,7 @@ static void unlock_back(void)
 
 static void screen_dib_points_at(PlatLock *desc)
 {
-    uint8_t *dib = H(uint8_t *, HSL_SCREEN_DIB);
+    uint8_t *dib = HP(uint8_t *, HSL_SCREEN_DIB);
     H(int32_t, HSL_PITCH) = desc->pitch;
     HS(int32_t, dib, 8) = H(int32_t, HSL_PITCH);
     HS(int32_t, dib, 4) = desc->pitch;
@@ -736,7 +739,7 @@ static void screen_dib_points_at(PlatLock *desc)
 
 static void screen_dib_unlocked(void)
 {
-    uint8_t *dib = H(uint8_t *, HSL_SCREEN_DIB);
+    uint8_t *dib = HP(uint8_t *, HSL_SCREEN_DIB);
     HS(void *, dib, 0x20) = NULL;
     HS(int32_t, dib, 4) = 0;
     HS(int32_t, dib, 8) = 0;
@@ -829,7 +832,7 @@ void __cdecl back_fill(int32_t *pos, int w, int h)
     y = H(int32_t, HSL_ORIGIN_Y) + pos[1];
     sx = x;
     sy = y;
-    if (!H(void *, HSL_BACKGROUND)) {
+    if (!HP(void *, HSL_BACKGROUND)) {
         if (H(int32_t, HSL_FILL) != -1) {
             RECT r;
             PlatDdResult e;
@@ -935,7 +938,7 @@ int __cdecl iface_surface_create(int32_t *rect)
     DisplayDD *d = DD();
     RECT r;
     PlatDdResult e;
-    if (!d || !H(void *, HSL_INTERFACE))
+    if (!d || !HP(void *, HSL_INTERFACE))
         return 0;
     if (d->iface)
         return 1;
@@ -970,9 +973,9 @@ void __cdecl dirty_reset(void)
 {
     H(uint32_t, HSL_DIRTY_N) = 0;
     H(uint32_t, HSL_DIRTY_MAX) = 100;
-    if (H(void *, HSL_DIRTY))
-        winfree(H(void *, HSL_DIRTY));
-    H(void *, HSL_DIRTY) = winmalloc(H(uint32_t, HSL_DIRTY_MAX) << 4, 0);
+    if (HP(void *, HSL_DIRTY))
+        winfree(HP(void *, HSL_DIRTY));
+    HP_SET(void *, HSL_DIRTY, winmalloc(H(uint32_t, HSL_DIRTY_MAX) << 4, 0));
 }
 
 void __cdecl dirty_clear(void)
@@ -982,7 +985,7 @@ void __cdecl dirty_clear(void)
 
 static void dirty_push(const int32_t *r)
 {
-    int32_t *rects = H(int32_t *, HSL_DIRTY);
+    int32_t *rects = HP(int32_t *, HSL_DIRTY);
     uint32_t n = H(uint32_t, HSL_DIRTY_N);
     if (n && !memcmp(rects + (n - 1) * 4, r, 16))
         return; /* the same as the last one */
@@ -1005,7 +1008,7 @@ static void iface_create_and_mark(void)
     view_interface_rect(r);
     iface_surface_create(r);
     dirty_reset();
-    memcpy(H(int32_t *, HSL_DIRTY) + H(uint32_t, HSL_DIRTY_N) * 4, r, 16);
+    memcpy(HP(int32_t *, HSL_DIRTY) + H(uint32_t, HSL_DIRTY_N) * 4, r, 16);
     H(uint32_t, HSL_DIRTY_N)++;
 }
 
@@ -1020,7 +1023,7 @@ void __cdecl dirty_add_sprite(uint8_t *s)
         if (H(uint32_t, HSL_DIRTY_N) > 5999)
             return;
         H(uint32_t, HSL_DIRTY_MAX) += 0x32;
-        H(void *, HSL_DIRTY) = winrealloc(H(void *, HSL_DIRTY), H(uint32_t, HSL_DIRTY_MAX) << 4, 0);
+        HP_SET(void *, HSL_DIRTY, winrealloc(HP(void *, HSL_DIRTY), H(uint32_t, HSL_DIRTY_MAX) << 4, 0));
     }
     if (!HS(uint32_t, s, 0xe0) || !HS(uint32_t, s, 0xc4)) {
         dirty_push((int32_t *)(s + 0x44));
@@ -1034,14 +1037,14 @@ void __cdecl dirty_add_sprite(uint8_t *s)
 
 void __cdecl dirty_add_if_shown(uint8_t *s)
 {
-    if (!plat_window_minimized(H(PlatWindow, HSL_WND)))
+    if (!plat_window_minimized(HP(PlatWindow, HSL_WND)))
         dirty_add_sprite(s);
 }
 
 /* The sprite list: a ring with its head at hsl[0] and end marker hsl[1] */
 #define SPRITES_ON 0x8c4 /* hsl[0x231] */
-#define SPRITE_FIRST() HS(uint8_t *, H(uint8_t *, 0), 4)
-#define SPRITE_END() H(uint8_t *, 4)
+#define SPRITE_FIRST() HS(uint8_t *, HP(uint8_t *, 0), 4)
+#define SPRITE_END() HP(uint8_t *, 4)
 
 void __cdecl dirty_add_interface_sprites(void)
 {
@@ -1081,9 +1084,9 @@ void __cdecl iface_lock(void)
     }
     if (g_iface_desc.bits) {
         uint8_t *dib;
-        if (!H(void *, HSL_IFACE_DIB))
-            H(uint8_t *, HSL_IFACE_DIB) = SpriteDibCreate(H(uint32_t, HSL_WIDTH), 0, 0, 8);
-        dib = H(uint8_t *, HSL_IFACE_DIB);
+        if (!HP(void *, HSL_IFACE_DIB))
+            HP_SET(uint8_t *, HSL_IFACE_DIB, SpriteDibCreate(H(uint32_t, HSL_WIDTH), 0, 0, 8));
+        dib = HP(uint8_t *, HSL_IFACE_DIB);
         H(int32_t, HSL_PITCH) = g_iface_desc.pitch;
         HS(int32_t, dib, 8) = H(int32_t, HSL_PITCH);
         HS(int32_t, dib, 4) = g_iface_desc.pitch;
@@ -1104,7 +1107,7 @@ void __cdecl iface_unlock(void)
             break;
         dirty_add_interface_sprites();
     }
-    HS(void *, H(uint8_t *, HSL_IFACE_DIB), 0x20) = NULL;
+    HS(void *, HP(uint8_t *, HSL_IFACE_DIB), 0x20) = NULL;
 }
 
 /* Copies the interface surface below the play area of the back buffer */
@@ -1180,9 +1183,9 @@ void __cdecl display_draw_sprites(void)
     H(uint32_t, HSL_REDRAW_ALL) = 1;
     if (H(uint32_t, HSL_IFACE_ON) && H(uint32_t, HSL_DIRTY_N)) {
         iface_lock();
-        if (H(void *, HSL_IFACE_DIB) && HS(void *, H(uint8_t *, HSL_IFACE_DIB), 0x20))
+        if (HP(void *, HSL_IFACE_DIB) && HS(void *, HP(uint8_t *, HSL_IFACE_DIB), 0x20))
             for (uint32_t i = 0; i < H(uint32_t, HSL_DIRTY_N); i++)
-                draw_iface_rect(H(int32_t *, HSL_DIRTY) + i * 4);
+                draw_iface_rect(HP(int32_t *, HSL_DIRTY) + i * 4);
         iface_unlock();
     }
 }
@@ -1221,7 +1224,7 @@ int __stdcall SpriteFlipPages(uint8_t *hsl)
                     return 0;
                 e = PLAT_DD_OK;
             } else if (e == PLAT_DD_NO_EXCLUSIVE) {
-                plat_display_cooperate(d->dd2, H(PlatWindow, HSL_WND),
+                plat_display_cooperate(d->dd2, HP(PlatWindow, HSL_WND),
                                        PLAT_DD_EXCLUSIVE | PLAT_DD_FULLSCREEN | PLAT_DD_ALLOWREBOOT);
                 return 0;
             }
@@ -1305,8 +1308,8 @@ int __stdcall display_activate(uint8_t *hsl, int active)
         }
         if (!paint_three_black(H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT)))
             return 0;
-        if (H(void *, HSL_BACKGROUND) != H(void *, HSL_INTERFACE))
-            set_background(H(void *, HSL_BACKGROUND));
+        if (HP(void *, HSL_BACKGROUND) != HP(void *, HSL_INTERFACE))
+            set_background(HP(void *, HSL_BACKGROUND));
         SpriteRealizePalette2(g_hsl, 0);
         plat_palette_set(d->palette, 0, 256, (PlatColor *)(g_hsl + HSL_PALETTE));
     }
@@ -1352,7 +1355,7 @@ void __cdecl set_background(void *bg)
     if (r != PLAT_DD_OK) /* the original went on and wrote through a null pointer */
         return;
     const ResDib *b = bg;
-    H(const void *, HSL_BACKGROUND) = bg;
+    HP_SET(const void *, HSL_BACKGROUND, bg);
     rc_set(&d->bg_rect, 0, 0, (int)b->pitch, (int)b->height);
     H(uint32_t, HSL_BG_X) = (H(uint32_t, HSL_WIDTH) - b->pitch) >> 1;
     H(uint32_t, HSL_BG_Y) = (H(uint32_t, HSL_HEIGHT) - b->height) >> 1;
@@ -1389,11 +1392,11 @@ static void dib_colors_are_indices(void)
 /* Deletes the GDI palette */
 void __cdecl palette_delete(void)
 {
-    if (!H(PlatWinPalette, HSL_HPALETTE))
+    if (!HP(PlatWinPalette, HSL_HPALETTE))
         return;
-    plat_window_realize(H(PlatWindow, HSL_WND), NULL, 0);
-    plat_win_palette_delete(H(PlatWinPalette, HSL_HPALETTE));
-    H(PlatWinPalette, HSL_HPALETTE) = NULL;
+    plat_window_realize(HP(PlatWindow, HSL_WND), NULL, 0);
+    plat_win_palette_delete(HP(PlatWinPalette, HSL_HPALETTE));
+    HP_SET(PlatWinPalette, HSL_HPALETTE, NULL);
 }
 
 /* GDI palette with Windows' 20 static colors at both ends */
@@ -1407,8 +1410,8 @@ int __cdecl palette_create(void)
         PAL_FLAG(i) = 0;
     dib_colors_are_indices();
     palette_delete();
-    H(PlatWinPalette, HSL_HPALETTE) = plat_win_palette_create(g_hsl + HSL_LOGPALETTE);
-    if (!H(PlatWinPalette, HSL_HPALETTE))
+    HP_SET(PlatWinPalette, HSL_HPALETTE, plat_win_palette_create(g_hsl + HSL_LOGPALETTE));
+    if (!HP(PlatWinPalette, HSL_HPALETTE))
         return 0;
     SpriteRealizePalette(g_hsl);
     if (H(uint32_t, HSL_DIRECTDRAW))
@@ -1423,8 +1426,8 @@ int __cdecl palette_create_reserved(void)
         PAL_FLAG(i) = (i < 10 || i > 0xf5) ? 0 : PC_RESERVED;
     dib_colors_are_indices();
     palette_delete();
-    H(PlatWinPalette, HSL_HPALETTE) = plat_win_palette_create(g_hsl + HSL_LOGPALETTE);
-    if (!H(PlatWinPalette, HSL_HPALETTE))
+    HP_SET(PlatWinPalette, HSL_HPALETTE, plat_win_palette_create(g_hsl + HSL_LOGPALETTE));
+    if (!HP(PlatWinPalette, HSL_HPALETTE))
         return 0;
     if (H(uint32_t, HSL_DIRECTDRAW))
         palette_apply();
@@ -1445,12 +1448,12 @@ int __stdcall SpriteChangePalette(uint8_t *hsl, uint32_t first, uint32_t n, cons
     }
     if (!H(uint32_t, HSL_PALETTE_DEVICE)) {
         palette_to_dib(first, first + n, animate);
-    } else if (!H(PlatWinPalette, HSL_HPALETTE) || !animate) {
+    } else if (!HP(PlatWinPalette, HSL_HPALETTE) || !animate) {
         DisplayDD *d = DD();
         if (d && d->palette)
             plat_palette_set(d->palette, 0, 256, (PlatColor *)(g_hsl + HSL_PALETTE));
     } else {
-        plat_win_palette_animate(H(PlatWinPalette, HSL_HPALETTE), first, n, (PlatColor *)(g_hsl + HSL_PALETTE + first * 4));
+        plat_win_palette_animate(HP(PlatWinPalette, HSL_HPALETTE), first, n, (PlatColor *)(g_hsl + HSL_PALETTE + first * 4));
     }
     return 1;
 }
@@ -1479,7 +1482,7 @@ int __stdcall SpriteGetRgbPalette(uint8_t *hsl, void *out, uint32_t first, uint3
 {
     g_hsl_SET(hsl);
     memcpy(out, hsl + HSL_DIB_COLORS + first * 4, n * 4);
-    return H(PlatWinPalette, HSL_HPALETTE) == NULL;
+    return HP(PlatWinPalette, HSL_HPALETTE) == NULL;
 }
 
 /* Shows the palette faded to step/steps (assembly helper of the original) */
@@ -1490,13 +1493,13 @@ int __stdcall SpriteFadePalette(uint8_t *hsl, uint32_t step, uint32_t steps, uin
     g_hsl_SET(hsl);
     if (!steps)
         steps = 1;
-    if (steps < step || steps > 0xff || !H(PlatWinPalette, HSL_HPALETTE))
+    if (steps < step || steps > 0xff || !HP(PlatWinPalette, HSL_HPALETTE))
         return 0;
     uint32_t first = H(uint32_t, HSL_DIRECTDRAW) == 0; /* GDI: leave the static colors alone */
     uint32_t n = first ? 0xfe : 0x100;
 palette_fade((uint8_t *)faded, hsl + HSL_PALETTE + first * 4, step, steps, n);
     if (!H(uint32_t, HSL_DIRECTDRAW)) {
-        plat_win_palette_animate(H(PlatWinPalette, HSL_HPALETTE), first, n, faded);
+        plat_win_palette_animate(HP(PlatWinPalette, HSL_HPALETTE), first, n, faded);
     } else {
         DisplayDD *d = DD();
         if (d && d->palette)
@@ -1508,17 +1511,17 @@ palette_fade((uint8_t *)faded, hsl + HSL_PALETTE + first * 4, step, steps, n);
 UINT __stdcall SpriteRealizePalette(uint8_t *hsl)
 {
     g_hsl_SET(hsl);
-    if (!hsl || !H(PlatWinPalette, HSL_HPALETTE))
+    if (!hsl || !HP(PlatWinPalette, HSL_HPALETTE))
         return 0;
-    return palette_realize(H(PlatWindow, HSL_WND), H(PlatWinPalette, HSL_HPALETTE), 0);
+    return palette_realize(HP(PlatWindow, HSL_WND), HP(PlatWinPalette, HSL_HPALETTE), 0);
 }
 
 UINT __stdcall SpriteRealizePalette2(uint8_t *hsl, int background)
 {
     g_hsl_SET(hsl);
-    if (!hsl || !H(PlatWinPalette, HSL_HPALETTE))
+    if (!hsl || !HP(PlatWinPalette, HSL_HPALETTE))
         return 0;
-    return palette_realize(H(PlatWindow, HSL_WND), H(PlatWinPalette, HSL_HPALETTE), background);
+    return palette_realize(HP(PlatWindow, HSL_WND), HP(PlatWinPalette, HSL_HPALETTE), background);
 }
 
 /* selected the GDI palette into any device context; its only user, drawing icons, was
@@ -1542,9 +1545,9 @@ int __stdcall SpriteSetPalette(uint8_t *hsl, const void *colors)
     H(uint32_t, HSL_LOGPALETTE) = 0x1000300; /* version 0x300, 256 entries */
     if (H(uint32_t, HSL_PALETTE_DEVICE))
         palette_create();
-    if (!H(PlatWinPalette, HSL_HPALETTE))
+    if (!HP(PlatWinPalette, HSL_HPALETTE))
         palette_to_dib(0, 0x100, 1);
-    return H(PlatWinPalette, HSL_HPALETTE) != NULL;
+    return HP(PlatWinPalette, HSL_HPALETTE) != NULL;
 }
 
 uint32_t __stdcall palette_get_b80(uint8_t *hsl)

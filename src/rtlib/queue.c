@@ -78,7 +78,7 @@ static int msg_done(uint8_t *s, uint8_t *hsl)
 /* Tells the game that s finished its animation (message 0x13) */
 void __stdcall sprite_callback(uint8_t *s)
 {
-    if (!H(MsgProc, HSL_MSG_PROC))
+    if (!HP(MsgProc, HSL_MSG_PROC))
         return;
 #pragma pack(push, 1)
     struct {
@@ -90,7 +90,7 @@ void __stdcall sprite_callback(uint8_t *s)
     S(uint32_t, s, SP_CALLBACK) = 0;
     S(uint32_t, s, SP_MSG_PENDING) = 1;
     uint8_t *hsl = g_hsl;
-    H(MsgProc, HSL_MSG_PROC)(&msg, S(uint32_t, s, SP_ID));
+    HP(MsgProc, HSL_MSG_PROC)(&msg, S(uint32_t, s, SP_ID));
     g_hsl_SET(hsl);
     msg_done(s, hsl);
 }
@@ -351,7 +351,7 @@ void __stdcall cmd_jump(uint8_t *s, uint8_t *c)
 /* Commands 0x14-0x16: send the command itself to the game as a message */
 uint32_t __stdcall cmd_send_msg(uint8_t *s, uint32_t size)
 {
-    if (!H(MsgProc, HSL_MSG_PROC))
+    if (!HP(MsgProc, HSL_MSG_PROC))
         return 1;
     if (H(uint32_t, HSL_IN_MSG) || H(uint32_t, HSL_NO_SEND_MSG))
         return 0;
@@ -362,7 +362,7 @@ uint32_t __stdcall cmd_send_msg(uint8_t *s, uint32_t size)
     S(uint32_t, s, SP_MSG_PENDING) = 1;
     S(uint32_t, s, SP_RESTART) = 1;
     uint8_t *hsl = g_hsl;
-    H(MsgProc, HSL_MSG_PROC)(g_hsl + HSL_MSG, S(uint32_t, s, SP_ID));
+    HP(MsgProc, HSL_MSG_PROC)(g_hsl + HSL_MSG, S(uint32_t, s, SP_ID));
     g_hsl_SET(hsl);
     S(uint32_t, hsl, HSL_IN_MSG) = was;
     if (msg_done(s, g_hsl)) {
@@ -915,13 +915,13 @@ void __stdcall SpriteSetMovieProc(uint8_t *hsl, uint32_t proc)
 /* Asks the game's movie procedure about s; 1 when there is none or it handled the frame */
 int __stdcall movie_call(uint8_t *s)
 {
-    if (!H(MovieProc, HSL_MOVIE_PROC))
+    if (!HP(MovieProc, HSL_MOVIE_PROC))
         return 1;
     S(uint32_t, s, SP_ENABLED) = 0;
     S(uint32_t, s, SP_MSG_PENDING) = 1;
-    int r = H(MovieProc, HSL_MOVIE_PROC)(s, S(uint8_t *, s, SP_QUEUE_CUR)) == 0;
+    int r = HP(MovieProc, HSL_MOVIE_PROC)(s, S(uint8_t *, s, SP_QUEUE_CUR)) == 0;
     /* (the original checks the state that is current after the call) */
-    if ((H(uint8_t *, HSL_CURRENT) == s || sprite_check(s) != -1) && S(uint32_t, s, SP_MSG_PENDING)) {
+    if ((HP(uint8_t *, HSL_CURRENT) == s || sprite_check(s) != -1) && S(uint32_t, s, SP_MSG_PENDING)) {
         S(uint32_t, s, SP_ENABLED) = 1;
         S(uint32_t, s, SP_MSG_PENDING) = 0;
         return r;

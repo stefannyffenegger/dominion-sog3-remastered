@@ -7,7 +7,7 @@
 #include "platform.h"
 #include "strfmt.h"
 
-#define HSL R(uint8_t *, RT_HSL)
+#define HSL RP(uint8_t *, RT_HSL)
 
 /* ---- background ---- */
 
@@ -15,12 +15,12 @@
 void __cdecl bg_clear(void)
 {
     if (R(uint32_t, RT_TILE_MAP)) {
-        if (P(uint32_t, R(uint8_t *, RT_TILE_MAP), 0x3c))
-            obj_release(P(uint32_t, R(uint8_t *, RT_TILE_MAP), 0x3c), 0x16);
+        if (P(uint32_t, RP(uint8_t *, RT_TILE_MAP), 0x3c))
+            obj_release(P(uint32_t, RP(uint8_t *, RT_TILE_MAP), 0x3c), 0x16);
         R(uint32_t, RT_TILE_MAP) = 0;
     }
     if (R(uint32_t, RT_BACKGROUND))
-        winfree(R(void *, RT_BACKGROUND));
+        winfree(RP(void *, RT_BACKGROUND));
     R(uint32_t, RT_BACKGROUND) = 0;
     R(uint32_t, RT_BKG_COLOR) = 0;
     SpriteSetBackground(HSL, NULL, NULL);
@@ -46,7 +46,7 @@ uint8_t *__stdcall bg_bitmap(uint32_t id)
 {
     if (!id)
         return NULL;
-    if (ResGetType(R(ResFile *, RT_RES), id) == 0xf) {
+    if (ResGetType(RP(ResFile *, RT_RES), id) == 0xf) {
         uint32_t *ref = (uint32_t *)obj_load(id, NULL);
         if (!ref)
             return NULL;
@@ -65,7 +65,7 @@ uint8_t *__stdcall bg_bitmap(uint32_t id)
 /* 0x10001498: repaints the window; with a composed sprite, without drawing over it */
 void __stdcall bg_repaint(RECT *r)
 {
-    PlatWindow wnd = R(PlatWindow, RT_HWND);
+    PlatWindow wnd = RP(PlatWindow, RT_HWND);
     if (!R(uint32_t, RT_COMPOSE_SPRITE) || !R(uint8_t, RT_COMPOSE)) {
         if (R(uint8_t, RT_PALETTE_DEVICE) || !R(uint8_t, RT_COMPOSE)) {
             plat_window_invalidate(wnd);
@@ -74,7 +74,7 @@ void __stdcall bg_repaint(RECT *r)
         return;
     }
     uint32_t info[24];
-    SpriteGetInfo(R(uint8_t *, RT_COMPOSE_SPRITE), info);
+    SpriteGetInfo(RP(uint8_t *, RT_COMPOSE_SPRITE), info);
     RECT *box = (RECT *)&info[15];
     if (!info[10] || !rc_intersect(box, box, r)) {
         plat_window_invalidate(wnd);
@@ -85,7 +85,7 @@ void __stdcall bg_repaint(RECT *r)
      * only GDI painting in the windowed mode heeded) */
     plat_window_invalidate(wnd);
     plat_msg_send(wnd, PLAT_WM_PAINT, 0, 0);
-    SpritePaint(HSL, R(uint8_t *, RT_COMPOSE_SPRITE), 0);
+    SpritePaint(HSL, RP(uint8_t *, RT_COMPOSE_SPRITE), 0);
 }
 
 /* 0x10001620: hands the background to the sprite engine */
@@ -93,12 +93,12 @@ void __stdcall bg_apply(RECT *out)
 {
     if (!R(uint8_t, RT_PALETTE_DEVICE) && R(uint8_t, RT_COMPOSE) && R(uint32_t, RT_DEPTH) != 0x10) {
         if (R(uint32_t, RT_SCROLL_DIB))
-            R(void *, RT_SCROLL_DIB) = winfree(R(void *, RT_SCROLL_DIB));
-        R(uint8_t *, RT_SCROLL_DIB) = SpriteDibCreate(R(int, RT_BKG_W), R(int, RT_BKG_H), 1, 8);
+            RP_SET(void *, RT_SCROLL_DIB, winfree(RP(void *, RT_SCROLL_DIB)));
+        RP_SET(uint8_t *, RT_SCROLL_DIB, SpriteDibCreate(R(int, RT_BKG_W), R(int, RT_BKG_H), 1, 8));
         if (R(uint32_t, RT_SCROLL_DIB))
-            SpriteSetBackground(HSL, R(uint8_t *, RT_SCROLL_DIB), out);
+            SpriteSetBackground(HSL, RP(uint8_t *, RT_SCROLL_DIB), out);
     } else if (!R(uint32_t, RT_TILE_MAP))
-        SpriteSetBackground(HSL, R(uint8_t *, RT_BACKGROUND), out);
+        SpriteSetBackground(HSL, RP(uint8_t *, RT_BACKGROUND), out);
     else
         SpriteSetTileBackground(HSL, R(uint32_t, RT_TILE_MAP), out);
 }
@@ -114,7 +114,7 @@ void __stdcall bg_load(uint8_t *p)
     if (!bm)
         return;
     bg_clear();
-    R(uint8_t *, RT_BACKGROUND) = bm;
+    RP_SET(uint8_t *, RT_BACKGROUND, bm);
     bg_size(bm);
     bg_apply(&rc);
     bg_repaint(&rc);
@@ -137,7 +137,7 @@ void __stdcall bg_fill(uint32_t color)
     RECT rc;
     bg_size(NULL);
     uint8_t *bm = SpriteDibCreate(R(int, RT_BKG_W), R(int, RT_BKG_H), 0, 8);
-    R(uint8_t *, RT_BACKGROUND) = bm;
+    RP_SET(uint8_t *, RT_BACKGROUND, bm);
     if (!bm)
         return;
     SetHugeBytes(PP(void *, bm, 0x20), (uint8_t)color, P(uint32_t, bm, 8) * R(uint32_t, RT_BKG_H));
@@ -186,7 +186,7 @@ void __stdcall bg_set(uint8_t *c)
     R(uint8_t, RT_BKG_IS_COLOR) = 0;
     switch (P(uint32_t, c, 2)) {
     case 0:
-        if (ResGetType(R(ResFile *, RT_RES), P(uint32_t, c, 6)) == 1) {
+        if (ResGetType(RP(ResFile *, RT_RES), P(uint32_t, c, 6)) == 1) {
             bg_load(c + 2);
             return;
         }
@@ -276,7 +276,7 @@ void __cdecl RtSetBackground(uint8_t *rt, uint32_t bm, int repaint)
     g_rt_SET(rt);
     bg_clear();
     R(uint32_t, RT_BACKGROUND) = bm;
-    bg_size(R(uint8_t *, RT_BACKGROUND));
+    bg_size(RP(uint8_t *, RT_BACKGROUND));
     bg_apply(&rc);
     if (repaint)
         bg_repaint(&rc);
