@@ -41,6 +41,11 @@ enum {
     MSG_DISCONNECT = 7, /* {7, slot}: that player is gone */
 };
 
+/* The menu scripts' match start (see DPLoadReady): the host closes the session
+ * (DPSYS_SETSESSIONDESC), both count down, the host loads and sends MSG_HOST_LOADED */
+#define MSG_HOST_LOADED 0xa28
+#define LOAD_HOLD_MAX 5000 /* ms after the session closed: give it to the script anyway */
+
 typedef struct Slot {
     uint32_t id; /* 0 = free */
     char name[21];
@@ -98,6 +103,10 @@ typedef struct Ctx {
     PlatThread msg_thread;
     uint32_t send_bytes, recv_bytes, send_msgs, recv_msgs;
     uint32_t game_data[4];    /* DPSetGameData; [0] is the game's version check */
+    uint32_t start_at;        /* a player: when the host closed the session (0: not yet) */
+    int load_ready;           /* a player: DPLoadReady since then */
+    uint8_t *held;            /* a player: MSG_HOST_LOADED, kept back until ready */
+    uint32_t held_size, held_from;
 } Ctx;
 
 static Ctx *g_ctx; /* original: DPIsMPlayer and NetTallyMPlayerScores use the last context */
@@ -1181,6 +1190,55 @@ int __cdecl DPSendMsg(Ctx *c, uint32_t slot, uint32_t flags, uint32_t type, cons
     return r == NET_OK;
 }
 
+/* The match start, on a player's side. When the host starts the match, its menu script and
+ * every player's count down for about a second; then the host loads the map and sends
+ * MSG_HOST_LOADED. A player's script that gets it before its own countdown has ended takes
+ * a path that skips setting up the screen, the tiles and the radar, and the game stops
+ * while loading the map. In the original the host's loading took seconds, longer than any
+ * player lagged behind; a native host loads in milliseconds, so network delay or a slower
+ * player loses the race (docs/STEP3C_64BIT.md). So a player keeps the message back until
+ * its script has set up the screen (DPLoadReady, from IsoSetScreenRes), and at most
+ * LOAD_HOLD_MAX. Not with the original's game logic (the tests' reference side), which
+ * doesn't call DPLoadReady. */
+static int load_released(Ctx *c)
+{
+    return c->load_ready || plat_time_ms() - c->start_at >= LOAD_HOLD_MAX;
+}
+
+static int hold_load_msg(Ctx *c, uint32_t from, uint32_t size)
+{
+    static int original = -1;
+    const uint32_t *m = (const uint32_t *)c->recv_buf;
+    if (c->is_host || size < 4)
+        return 0;
+    if (from == 0 && m[0] == DPSYS_SETSESSIONDESC) {
+        c->start_at = plat_time_ms() | 1;
+        c->load_ready = 0;
+        return 0;
+    }
+    if (from == 0 || m[0] != MSG_HOST_LOADED || !c->start_at || load_released(c))
+        return 0;
+    if (original < 0) {
+        char v[8];
+        original = plat_getenv("DOMINION_ISO_ORIGINAL", v, sizeof v) != 0;
+    }
+    if (original)
+        return 0;
+    if (!c->held)
+        c->held = np_alloc(BUF_SIZE);
+    memcpy(c->held, c->recv_buf, size);
+    c->held_size = size;
+    c->held_from = from;
+    return 1;
+}
+
+/* the player's menu script has set up the screen for the match: MSG_HOST_LOADED can come */
+void __cdecl DPLoadReady(Ctx *c)
+{
+    if (c)
+        c->load_ready = 1;
+}
+
 /* For the menu script. Gets the next message into the module's buffer (read it with
  * DPGetTransferBuf / DPCopyTransferBuf). *is_sys: 1 = system message; *slot: sender
  * (in: only from this slot, 0 = any); *type: message type. Returns 1 if there was one.
@@ -1191,10 +1249,22 @@ int __cdecl DPReceiveMsg(Ctx *c, int *is_sys, uint32_t *slot, uint32_t *type, vo
     uint32_t from, size = c->max_buf, *m, t;
     if (!c->my_id)
         return 0;
-    if (receive(c, &from, c->recv_buf, &size, *slot) != NET_OK)
-        return 0;
-    c->recv_bytes += size;
-    c->recv_msgs++;
+    if (c->held_size) {
+        /* (what came after it waits too, so the order stays) */
+        if (!load_released(c) || (*slot && id_slot(c, c->held_from) != *slot))
+            return 0;
+        from = c->held_from;
+        size = c->held_size;
+        memcpy(c->recv_buf, c->held, size);
+        c->held_size = 0;
+    } else {
+        if (receive(c, &from, c->recv_buf, &size, *slot) != NET_OK)
+            return 0;
+        c->recv_bytes += size;
+        c->recv_msgs++;
+        if (hold_load_msg(c, from, size))
+            return 0;
+    }
     m = (uint32_t *)c->recv_buf;
     if (from == 0) {
         if (m[0] == DPSYS_CREATEPLAYERORGROUP) {

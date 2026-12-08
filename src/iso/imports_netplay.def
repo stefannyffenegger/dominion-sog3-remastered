@@ -16,6 +16,7 @@ EXPORTS
     DPGetStartUpInfo
     DPGetTransferBuf
     DPIsMPlayer
+    DPLoadReady
     DPReceiveMsgDirect
     DPSendMsg
     DPSetGameData

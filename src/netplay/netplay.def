@@ -65,3 +65,4 @@ EXPORTS
     NetTallyMPlayerScores @62
     RtLibFree @63
     RtLibInit @64
+    DPLoadReady @65

@@ -1,5 +1,6 @@
 /* The game logic, 0x100ae68b-0x100aed6a: scrolling, scenario and display exports. */
 #include "iso_core.h"
+#include "imports.h"
 #include "debugtime.h"
 #include "dispexp.h"
 
@@ -60,6 +61,8 @@ int32_t __stdcall IsoSetScreenResC(uint8_t *iso, int32_t w, int32_t h, uint32_t 
     I(int32_t, 0xd70e) = w;
     I(int32_t, 0xd722) = h;
     iso_debug_print();
+    if (I(int32_t, 0x175) && I(uint32_t, 0x1816)) /* (ours: a network player is ready for the match) */
+        ((void(__cdecl *)(uint32_t))imp_DPLoadReady)(I(uint32_t, 0x1816));
     if (!set)
         return 1;
     if (!RtSetDisplayMode(IP(void *, ISO_APP), (uint32_t)w, (uint32_t)h, bpp, I(uint32_t, 0xd79f), 0, 0, I(int32_t, 0xd79f)))

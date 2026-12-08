@@ -97,7 +97,7 @@ single-player harness's limit: the AI runs on the displayed-frame clock); two-pl
 with 32-bit joining, 64-bit hosting with the original joining, the original hosting with
 64-bit joining.
 
-**Our 32-bit build hosting with the 64-bit build joining fails, and the cause is the
+**Our 32-bit build hosting with the 64-bit build joining failed, and the cause was the
 original's start-up, not the 64-bit build.** When the host starts the match, both menu scripts
 count down (message 0x104, then about a second); the host then loads and tells the players
 (0xa28). A joiner that gets 0xa28 before its own countdown has ended takes a path that skips
@@ -107,4 +107,13 @@ the time and under Wine, about 30 ms with our native host on one machine. The 64
 countdown ends some 50 ms later than the 32-bit one's, so it loses; the 32-bit joiner loses
 the same way when the host's 0x104 reaches it 80 ms late (tried by delaying it in the netplay
 module). So two of our native builds over a real network (tens of milliseconds) would hit it
-too. Not fixed yet: a fix changes the start-up the original has (to decide).
+too.
+
+Fixed on the player's side (user's decision, 2026-12-08), in the netplay module: after the host
+closes the session, a player keeps 0xa28 back (and what follows it) until its script has set
+up the screen (`IsoSetScreenRes` calls the new export `DPLoadReady`), at most 5 s; the message
+format is unchanged, so the original can still be either side, and with
+`DOMINION_ISO_ORIGINAL` (the tests' reference side) nothing is held. Both failing cases now
+play 2025 ticks equal. It is meant as the first half of a start barrier for later network
+work (saved network games, skirmish, internet play): once both sides are ours, a "ready"
+message to the host can make every player wait until all have loaded.
