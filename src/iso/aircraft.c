@@ -29,6 +29,7 @@
 #define UNITS I(uint8_t **, ISO_UNITS)
 #define UNIT(id) (UNITS[(id) & 0xffff])
 #define REC(u) PP(uint8_t *, u, 0x39d)
+#define REC_SET(u, v_) PP_SET(uint8_t *, u, 0x39d, v_)
 #define HSL IP(void *, ISO_HSL)
 #define TICK I(uint32_t, 0x17dd)
 #define U_FLAGS2 0x10e

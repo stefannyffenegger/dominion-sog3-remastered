@@ -33,7 +33,7 @@
 int __cdecl IsoHostSetStartLocations(void *iso)
 {
     uint8_t *m = winmalloc(0x35, 1);
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x148))
         return 0;
     int32_t tiles[0x800], taken[8] = {0}, found = 0;
@@ -92,7 +92,7 @@ int __cdecl IsoHostSetStartLocations(void *iso)
 int __cdecl IsoPlaceEggStartsRemote(void *iso, void *msg)
 {
     const uint8_t *m = msg;
-    g_iso = iso;
+    g_iso_SET(iso);
     dp_num_players(NET_SESSION); /* not kept */
     DebugStr((const char *)ORIG_PTR(0x1013db6c));                           /* "IsoPlaceEggStartsRemote()" */
     DebugStr((const char *)ORIG_PTR(0x1013db88), I(int32_t, 0x1b1b));       /* "pState->NumPlayers=%d" */

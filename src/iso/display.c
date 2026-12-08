@@ -217,14 +217,14 @@ int32_t __cdecl table_get(uint32_t *t, int x, int y)
 /* 0x100064c8 */
 void __stdcall IsoSetDisplayDelay(uint8_t *iso, uint32_t delay)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, ISO_FRAME_DELAY) = I(int, 0xd79f) ? 0x10 : delay;
 }
 
 /* 0x1000652a */
 int __stdcall IsoInitDisplayProcess(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, ISO_FRAME_DELAY) = 0x28;
     I(uint32_t, 0xd883) = iso_time_ms();
     I(uint32_t, 0xd853) = I(uint32_t, 0xd883);
@@ -235,6 +235,6 @@ int __stdcall IsoInitDisplayProcess(uint8_t *iso)
 /* 0x1000659a */
 void __stdcall IsoStopDisplayProcess(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, ISO_FRAME_DELAY) = 0;
 }

@@ -78,7 +78,7 @@ int32_t __cdecl formation_spot(uint32_t unit, uint32_t how, int32_t a3, uint32_t
     TY = *y;
     WY = TY;
     own = IsoVTilePos(g_iso, &TX, &TY, &WX, &WY);
-    c = &I(uint32_t *, 0x1934)[own];
+    c = &IP(uint32_t *, 0x1934)[own];
     if (!(*c >> 3 & 1) || (*c >> 12 & 1)) {
         if (passable(u, *c)) {
             if (formation) {
@@ -126,7 +126,7 @@ int32_t __cdecl formation_spot(uint32_t unit, uint32_t how, int32_t a3, uint32_t
             if (tx < 0 || I(int32_t, 0x1a9c) <= tx || ty < 0 || I(int32_t, 0x1a98) <= ty)
                 continue;
             *cell = (ty << I(uint8_t, 0x1aa0)) + tx;
-            c = &I(uint32_t *, 0x1934)[*cell];
+            c = &IP(uint32_t *, 0x1934)[*cell];
             if (*c >> 3 & 1)
                 continue;
             if (!passable(u, *c))

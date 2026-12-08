@@ -12,6 +12,7 @@
 
 /* globals of the original */
 #define g_res_module GP(HMODULE, 0x1008f900)
+#define g_res_module_SET(v_) GP_SET(HMODULE, 0x1008f900, v_)
 #define g_res_dir ((char *)ORIG_PTR(0x1008f904)) /* folder of the engine DLL */
 #define g_type_name ((char *)ORIG_PTR(0x1008f8e0)) /* ResEnumResTypes: name, then type */
 
@@ -1006,7 +1007,7 @@ void __stdcall ResExitLibrary(uint32_t unused)
 void *__stdcall ResInitLibrary(HMODULE module)
 {
     char path[256], file[256];
-    g_res_module = module;
+    g_res_module_SET(module);
     plat_module_path(module, path, sizeof path);
     GetPathAndFile(path, g_res_dir, file);
     res_delete_cached_files();

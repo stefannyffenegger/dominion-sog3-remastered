@@ -59,7 +59,7 @@ uint32_t __stdcall IsoBuildFileListIni(uint8_t *iso, uint32_t pattern_id, uint32
                                        uint32_t section_id, uint32_t n)
 {
     PlatFindData fd;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (keep_list())
         return *IP(char *, ISO_FILES) != 0;
     const char *pattern = RtGetString(IP(void *, ISO_APP), pattern_id);
@@ -105,7 +105,7 @@ uint32_t __stdcall IsoBuildFileListIni(uint8_t *iso, uint32_t pattern_id, uint32
 int __stdcall IsoBuildFileList(uint8_t *iso, uint32_t pattern_id)
 {
     PlatFindData fd;
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x101314f0));
     if (keep_list())
         return *IP(char *, ISO_FILES) != 0;
@@ -151,7 +151,7 @@ static void header_info(const uint8_t *h, uint32_t *info)
 int __stdcall IsoGetSDLFilenameIndex(uint8_t *iso, uint32_t var)
 {
     char name[0x104];
-    g_iso = iso;
+    g_iso_SET(iso);
     RtGetVariableString(IP(void *, ISO_APP), var);
     for (int i = 0; i < I(int32_t, ISO_FILE_COUNT); i++) {
         str_copy(name, NAME(i));
@@ -172,7 +172,7 @@ int __stdcall IsoGetWXPInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
     char path[0x104];
     uint8_t h[0x80];
     int rc;
-    g_iso = iso;
+    g_iso_SET(iso);
     char *name = RtGetVariableString(IP(void *, ISO_APP), name_var);
     char *title = RtGetVariableString(IP(void *, ISO_APP), title_var);
     char *dir = RtGetVariableString(IP(void *, ISO_APP), dir_var);
@@ -258,7 +258,7 @@ int __cdecl map_file_info(char *path, uint32_t *info)
 /* 0x10023118 */
 int __stdcall IsoFreeFileList(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10131680));
     if (IP(void *, ISO_FILES)) {
         winfree(IP(void *, ISO_FILES));
@@ -294,6 +294,6 @@ BOOL __cdecl IsoDeleteFile(uint8_t *iso, uint32_t name_id, int in_save_dir)
 /* 0x10023ff9: copies the current scenario's name into string `name_id` */
 void __cdecl IsoGetMapFilename(uint8_t *iso, uint32_t name_id)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     str_copy((char *)RtGetString(IP(void *, ISO_APP), name_id), (const char *)(g_iso + 0x1994));
 }

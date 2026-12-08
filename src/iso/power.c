@@ -252,7 +252,7 @@ void __cdecl power_structure_removed(uint32_t id)
 /* 0x10001eaa */
 void __cdecl IsoResetAllStructurePowerGrids(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
         int16_t id = (int16_t)IP(uint32_t *, ISO_UNIT_LIST)[i];
         if (!id || !iso_unit(id))
@@ -636,7 +636,7 @@ void __cdecl power_mark_all(uint32_t on)
 /* 0x100033fd: a debug box with the selected structure's power figures */
 int __cdecl IsoDisplayPowerInfo(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int sel = -1;
     for (int i = 0; i < 8; i++)
         if (P(int32_t, iso, 0x1b23 + i * 4) == 1) {

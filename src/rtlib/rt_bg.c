@@ -260,20 +260,20 @@ void __stdcall palette_load_cmd(uint8_t *c)
 
 void __cdecl RtGetScrollBox(uint8_t *rt, int32_t *r)
 {
-    g_rt = rt;
+    g_rt_SET(rt);
     SpriteGetScrollBox(PP(uint8_t *, rt, RT_HSL), r);
 }
 
 uint32_t __cdecl RtGetBackground(uint8_t *rt)
 {
-    g_rt = rt;
+    g_rt_SET(rt);
     return P(uint32_t, rt, RT_BACKGROUND);
 }
 
 void __cdecl RtSetBackground(uint8_t *rt, uint32_t bm, int repaint)
 {
     RECT rc;
-    g_rt = rt;
+    g_rt_SET(rt);
     bg_clear();
     R(uint32_t, RT_BACKGROUND) = bm;
     bg_size(R(uint8_t *, RT_BACKGROUND));
@@ -284,7 +284,7 @@ void __cdecl RtSetBackground(uint8_t *rt, uint32_t bm, int repaint)
 
 void __cdecl RtSetComposeBackground(uint8_t *rt, int repaint)
 {
-    g_rt = rt;
+    g_rt_SET(rt);
     uint8_t *bm = screen_copy(PP(uint8_t *, rt, RT_HSL));
     if (bm)
         RtSetBackground(rt, (uint32_t)(uintptr_t)bm, repaint);
@@ -292,7 +292,7 @@ void __cdecl RtSetComposeBackground(uint8_t *rt, int repaint)
 
 void __cdecl RtSetScrollBox(uint8_t *rt, const int32_t *r)
 {
-    g_rt = rt;
+    g_rt_SET(rt);
     SpriteSetScrollBox(PP(uint8_t *, rt, RT_HSL), (const RECT *)r);
     R(uint8_t, RT_SCROLLABLE) = !(!r || (r[2] <= r[0] && r[3] <= r[1]));
     R(uint8_t, RT_BKG_SCROLLS) = R(uint8_t, RT_SCROLLABLE);
@@ -300,7 +300,7 @@ void __cdecl RtSetScrollBox(uint8_t *rt, const int32_t *r)
 
 void __cdecl RtSetTileBackground(uint8_t *rt, uint32_t map, int repaint)
 {
-    g_rt = rt;
+    g_rt_SET(rt);
     bg_tiles(map, repaint);
 }
 
@@ -457,7 +457,9 @@ int __stdcall dib_save_bmp(uint8_t *bm, LPSTR path)
  * piece, with the sprites animating in between. */
 
 #define g_fx_dst GP(uint8_t *, 0x1007c400)
+#define g_fx_dst_SET(v_) GP_SET(uint8_t *, 0x1007c400, v_)
 #define g_fx_src GP(uint8_t *, 0x1007c404)
+#define g_fx_src_SET(v_) GP_SET(uint8_t *, 0x1007c404, v_)
 
 /* 0x10002d33: one piece */
 void __stdcall fx_show(const int32_t *r)
@@ -618,8 +620,8 @@ void __stdcall fx_slide_y(uint32_t n, uint32_t ms, int dir)
  * close with or without sides, 6 roll, 7-10 slides). Sprite messages are off meanwhile. */
 void __stdcall bg_effect(uint32_t dst, uint32_t src, const uint32_t *params)
 {
-    g_fx_dst = (uint8_t *)(uintptr_t)dst;
-    g_fx_src = (uint8_t *)(uintptr_t)src;
+    g_fx_dst_SET((uint8_t *)(uintptr_t)dst);
+    g_fx_src_SET((uint8_t *)(uintptr_t)src);
     int msgs = SpriteSetSendMsg(HSL, 0);
     switch (params[0]) {
     case 1:

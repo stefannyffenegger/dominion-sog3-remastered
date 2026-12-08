@@ -252,7 +252,7 @@ void __cdecl commander_thumper_toggle(uint32_t id)
  * a selection. Not reached by a test. */
 int32_t __stdcall IsoToggleCommanderThumperC(uint8_t *iso, uint32_t player)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (player >= 8 || I(int32_t, 0x1b23 + player * 4) < 1)
         return 0;
     uint32_t n = I(uint32_t, 0x1b23 + player * 4);

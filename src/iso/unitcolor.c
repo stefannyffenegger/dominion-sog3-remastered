@@ -15,7 +15,7 @@
  * for bridges) in look `look`. Marks it for redrawing (+0x2d = 2) */
 void __stdcall unit_color_change(uint8_t *iso, uint32_t id, uint32_t color, int32_t look)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10157fd4), id, color);
     uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u)
@@ -62,7 +62,7 @@ void __cdecl sprite_color_set(uint32_t s, uint32_t color, int32_t kind, int32_t 
  * (Our callers declared it cdecl before part 447; it pops its arguments.) */
 void __stdcall change_colour(uint8_t *iso, uint32_t player, int32_t colour)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10157fb8), player, colour);
     int32_t c = colour;
     if (colour == -1 && I(int32_t, player * ISO_PLAYER_SIZE + 0x1ba2) != 3) {
@@ -92,7 +92,7 @@ void __stdcall change_colour(uint8_t *iso, uint32_t player, int32_t colour)
  * colour (+0x1ba2) is changed in the game, and the radar redrawn. Not reached by a test. */
 void __cdecl IsoTogglePlayerColorModeC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x175))
         return;
     I(uint8_t, 0xe098) = !I(uint8_t, 0xe098);

@@ -19,6 +19,7 @@
 #include "strfmt.h"
 
 #define TABLE IP(uint8_t *, 0xe113)
+#define TABLE_SET(v_) IP_SET(uint8_t *, 0xe113, v_)
 #define SECTOR_SIZE 0x46c
 
 /* 0x100983ee: the open (0xfe) and blocked (0xff) cells: blocked cells (bit 0) count as
@@ -50,7 +51,7 @@ int32_t __cdecl path_table_init(void)
     int ok;
     if (TABLE)
         path_table_free();
-    TABLE = winmalloc(0x20, 0);
+    TABLE_SET(winmalloc(0x20, 0));
     if (!TABLE) {
         ok = 0;
     } else {
@@ -477,7 +478,7 @@ void __cdecl sector_remove_pair(int16_t x1, int16_t y1, int16_t x2, int16_t y2)
  * +0xc) gets mark 1. Not reached by a test. */
 void __cdecl PATH_NextRegionC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *cells = PP(uint8_t *, TABLE, 0x1c);
     int16_t rows = P(int16_t, TABLE, 0x18), cols = P(int16_t, TABLE, 0x1a);
     for (int32_t r = 0; r < rows; r++)

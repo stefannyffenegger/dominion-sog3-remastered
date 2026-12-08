@@ -26,21 +26,21 @@ int32_t __cdecl net_delay(void)
 /* 0x10042b05 */
 void __stdcall IsoSetServerFlag(uint8_t *iso, int32_t server)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0x148) = server;
 }
 
 /* 0x10042b2e: whether this is the host of a network game */
 int32_t __stdcall IsoGetServerFlag(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return I(int32_t, 0x175) && I(int32_t, 0x148) ? 1 : 0;
 }
 
 /* 0x10042b78 */
 void __stdcall IsoSetNetworkPlay(uint8_t *iso, int32_t on, int32_t value)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0x175) = on;
     I(int32_t, 0x1ae1) = -1;
     I(int32_t, 0x1ae5) = -1;
@@ -50,7 +50,7 @@ void __stdcall IsoSetNetworkPlay(uint8_t *iso, int32_t on, int32_t value)
 /* 0x10042bce */
 int32_t __stdcall IsoGetNetworkPlay(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return I(int32_t, 0x175);
 }
 
@@ -64,7 +64,7 @@ int32_t __stdcall IsoGetNetworkPlay(uint8_t *iso)
  * starting or joining failed, says so and leaves the game. 1, or RtRunMsg's result */
 int32_t __stdcall net_pump(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0xd904)) {
         I(int32_t, 0xd904) = 0;
         if (!I(int32_t, 0x148))
@@ -117,7 +117,7 @@ int32_t __stdcall net_pump(uint8_t *iso)
 /* 0x10046342: the resources for the scenario's "show text" */
 void __stdcall IsoInitSDLShowText(uint8_t *iso, uint32_t res1, int32_t a, uint32_t res2, int32_t b, int32_t c)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, 0xd9b2) = res1;
     IP_SET(void *, 0xd9b6, RtGetResource(IP(void *, 0x180e), res1)[1]);
     I(int32_t, 0xd9ba) = a;
@@ -130,7 +130,7 @@ void __stdcall IsoInitSDLShowText(uint8_t *iso, uint32_t res1, int32_t a, uint32
 /* 0x10046953 */
 uint8_t __stdcall IsoGetWXPInvalid(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return I(uint8_t, 0xbfc0);
 }
 
@@ -150,7 +150,7 @@ static uint32_t lib_crc(uint8_t *lib, int three_first)
  * at 0x197c, 0x1990, 0x18ec, 0x1968, 0x18e4 */
 int32_t __stdcall IsoInitCRCCheck(uint8_t *iso, int32_t which)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     switch (which) {
     case 1: I(uint32_t, 0xd8f0) = lib_crc(IP(uint8_t *, 0x197c), 0); break;
     case 2: I(uint32_t, 0xd8f4) = lib_crc(IP(uint8_t *, 0x1990), 0); break;
@@ -164,14 +164,14 @@ int32_t __stdcall IsoInitCRCCheck(uint8_t *iso, int32_t which)
 /* 0x10046cde */
 void __stdcall IsoDebugScriptMessageProc(uint8_t *iso, int32_t starting)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     iso_debug_print(3, (const char *)ORIG_PTR(starting ? 0x10139cec : 0x10139d0c));
 }
 
 /* 0x100472cc */
 void __stdcall IsoInitNetworkSprites(uint8_t *iso, int32_t a, int32_t b)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0xbe75) = a;
     I(int32_t, 0xbe7d) = b;
     I(int32_t, 0xbe71) = 0;

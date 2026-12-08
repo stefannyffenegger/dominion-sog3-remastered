@@ -12,7 +12,7 @@
  * units) */
 void __cdecl IsoResetPlayerRace(uint8_t *iso, uint32_t player, int32_t offset)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     for (int i = 0; i < I(int32_t, 0x1b43); i++) {
         uint8_t *u = iso_unit(IP(int32_t *, 0xd67a)[i]);
         if (u && P(uint8_t, u, U_PLAYER) == player)
@@ -23,7 +23,7 @@ void __cdecl IsoResetPlayerRace(uint8_t *iso, uint32_t player, int32_t offset)
 /* 0x1005c971: text entry on (the status line is then left alone) */
 void __cdecl IsoSetTextEntryFlag(uint8_t *iso, int32_t on)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0x16c) = on;
 }
 
@@ -35,7 +35,7 @@ void __cdecl IsoSetTextEntryFlag(uint8_t *iso, int32_t on)
  * is unset) */
 int32_t __cdecl IsoGetTabsetParms(uint8_t *iso, int32_t set, int32_t *out)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int bank = TAB(0, set, 0x8ea) == -1;
     for (int i = 0; i < 6; i++)
         out[i] = TAB(bank, set, 0x8ee + i * 4);
@@ -46,7 +46,7 @@ int32_t __cdecl IsoGetTabsetParms(uint8_t *iso, int32_t set, int32_t *out)
  * is set); value -0x29a clears both banks */
 void __cdecl IsoSetTabsetParms(uint8_t *iso, int32_t set, int32_t value, int32_t bank, int32_t *params)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (value == -0x29a) {
         for (int b = 0; b < 2; b++) {
             TAB(b, set, 0x8ea) = -1;
@@ -66,7 +66,7 @@ void __cdecl IsoSetTabsetParms(uint8_t *iso, int32_t set, int32_t value, int32_t
 /* 0x1005ced1: 1-3, the engine's two quality switches */
 void __cdecl IsoSetGraphicsQuality(uint8_t *iso, uint32_t q)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!q)
         q = 1;
     if (q > 3)
@@ -87,7 +87,7 @@ void __cdecl IsoSetGraphicsQuality(uint8_t *iso, uint32_t q)
  * 1, checks 200 and 300 pass after a rand() call (kept: it moves the random numbers) */
 int32_t __cdecl IsoCopyProtection(uint8_t *iso, int32_t check)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0x170))
         return 1;
     int32_t rc = 0;

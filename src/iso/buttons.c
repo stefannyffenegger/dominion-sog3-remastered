@@ -173,7 +173,7 @@ int __cdecl unit_show_range(uint16_t id)
 void __stdcall IsoProcessAction(uint8_t *iso, int action)
 {
     int announce = 0;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (action >= 0x30) {
         iso_check_state((uint32_t)action, 1);
         return;

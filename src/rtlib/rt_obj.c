@@ -87,7 +87,7 @@ static int wrong_type(uint32_t id, uint32_t type)
 uint32_t __cdecl RtGetLibraryState(uint8_t *rt, LPCSTR name)
 {
     char key[256];
-    g_rt = rt;
+    g_rt_SET(rt);
     str_copyn(key, name, 9);
     for (int i = 0; i < R(int, RT_N_PLUGINS); i++) {
         uint8_t *p = R(uint8_t **, RT_OBJECTS)[i];

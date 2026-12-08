@@ -20,12 +20,14 @@
 #include "platform.h"
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
+#define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
 #define H(type, off) (*(type *)(g_hsl + (off)))
 #define S(type, s, off) (*(type *)((uint8_t *)(s) + (off)))
 #define INFO(type, s, off) S(type, S(uint8_t *, s, 0x34), off)
 
 #define g_draw_rect G(RECT, 0x10089e58) /* area of the current drawing pass */
 #define g_last_drawn GP(uint8_t *, 0x1007b3b4)
+#define g_last_drawn_SET(v_) GP_SET(uint8_t *, 0x1007b3b4, v_)
 
 /* HSL fields */
 #define HSL_HEAD 0x000
@@ -273,7 +275,7 @@ uint8_t *__stdcall draw_sprites(const RECT *r, int panel, int pass, uint8_t *fro
         return NULL;
     RECT v2 = view2_inclusive();
     uint8_t *s = from ? from : S(uint8_t *, H(uint8_t *, HSL_HEAD), SP_NEXT);
-    for (; s != H(uint8_t *, HSL_TAIL); g_last_drawn = s, s = S(uint8_t *, s, SP_NEXT)) {
+    for (; s != H(uint8_t *, HSL_TAIL); g_last_drawn_SET(s), s = S(uint8_t *, s, SP_NEXT)) {
         if (!S(uint32_t, s, SP_VISIBLE))
             continue;
         if (pass == 1 && S(int32_t, s, SP_LEVEL) > TOP_LEVEL)

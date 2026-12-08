@@ -60,7 +60,7 @@ static int32_t fp_cell(int32_t shape, int32_t r, int32_t c)
             int32_t px = c * 0x40 + ((r & 1) ? 0x20 : 0) - (ax), sx, sy;                        \
             uint32_t py = (uint32_t)(r * 0x10) - (uint32_t)(ay);                                \
             int32_t at = IsoVTilePosC(g_iso, &px, &py, &sx, &sy);                               \
-            uint32_t *cell = &I(uint32_t *, 0x1934)[at];                                        \
+            uint32_t *cell = &IP(uint32_t *, 0x1934)[at];                                        \
             if (*cell >> 14 & 1)                                                                \
                 continue;                                                                       \
             body                                                                                \
@@ -80,7 +80,7 @@ int32_t __stdcall ai_footprints(uint8_t *iso)
 {
     static const int16_t dirs[16] = {0x40, 0, 0x20, 0x10, 0, 0x20, -0x20, 0x10, -0x40, 0, -0x20, -0x10, 0, -0x20, 0x20, -0x10};
     static uint8_t table[0xa200];
-    g_iso = iso;
+    g_iso_SET(iso);
     memset(table, 0, sizeof table);
     for (uint16_t side = 0; side < 4; side++) {
         for (uint16_t type = 0x10; type < 0x22; type++) {

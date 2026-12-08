@@ -30,7 +30,7 @@ static uint32_t *unit_cell(uint8_t *u)
 {
     int x = P(int16_t, u, U_X), y = P(int16_t, u, U_Y), tx, ty;
     IsoVTilePos(g_iso, &x, &y, &tx, &ty);
-    return &I(uint32_t *, 0x1934)[((uint32_t)y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x];
+    return &IP(uint32_t *, 0x1934)[((uint32_t)y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x];
 }
 
 /* 0x10010ca9: a relay put on the map: a slot of its player's, its cell marked */
@@ -203,7 +203,7 @@ uint16_t __cdecl relay_nearest(int16_t x, int16_t y, uint16_t player)
 /* 0x1001180d: the ring on the player's relay nearest to (x, y), for ever; none: hidden */
 void __stdcall IsoShowClosestUmbilical(uint8_t *iso, int16_t x, int16_t y, uint16_t player)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint16_t id = relay_nearest(x, y, player);
     if (id)
         ring_show((int16_t)id, 0xffffffff, -1);

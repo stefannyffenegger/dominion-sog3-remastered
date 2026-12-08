@@ -18,8 +18,10 @@
 #define g_sine ((const uint16_t *)ORIG_PTR(0x100776f0))    /* 0..90 degrees, 901 entries */
 #define g_tangent ((const int32_t *)ORIG_PTR(0x10077e00))  /* 0..180 degrees */
 #define g_debug_wnd GP(HWND, 0x100883d8)
+#define g_debug_wnd_SET(v_) GP_SET(HWND, 0x100883d8, v_)
 typedef void(__stdcall *DebugHook)(char *, uint32_t);
 #define g_debug_hook GP(DebugHook, 0x100883e0)
+#define g_debug_hook_SET(v_) GP_SET(DebugHook, 0x100883e0, v_)
 #define g_debug_hook_arg G(uint32_t, 0x100883e4)
 #define g_pentium G(uint32_t, 0x100883e8)
 #define g_processor G(uint8_t, 0x100883ec)
@@ -298,13 +300,13 @@ void __cdecl DebugStr(LPCSTR fmt, ...)
 
 void __cdecl SetDebugOutputHook(void(__stdcall *hook)(char *, uint32_t), uint32_t arg)
 {
-    g_debug_hook = hook;
+    g_debug_hook_SET(hook);
     g_debug_hook_arg = arg;
 }
 
 void __stdcall UtilsInitDebug(HWND wnd)
 {
-    g_debug_wnd = wnd;
+    g_debug_wnd_SET(wnd);
     utils_reset_pointers();
 }
 

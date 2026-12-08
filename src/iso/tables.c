@@ -55,7 +55,7 @@ void __cdecl map_neighbour_offsets(void)
 /* 0x1004e474: whether the file named by the string resource exists */
 int32_t __cdecl IsoFileExists(uint8_t *iso, uint32_t name)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return orig_access(RtGetString(IP(void *, 0x180e), name), 0) == 0;
 }
 
@@ -63,7 +63,7 @@ int32_t __cdecl IsoFileExists(uint8_t *iso, uint32_t name)
  * 15-character names) into a string resource; its length */
 uint32_t __cdecl IsoGetShortUnitTypeString(uint8_t *iso, int32_t race, int32_t type, uint32_t str)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     char *s = (char *)RtGetString(IP(void *, 0x180e), str);
     if (!s)
         return 0;
@@ -77,7 +77,7 @@ uint32_t __cdecl IsoGetShortUnitTypeString(uint8_t *iso, int32_t race, int32_t t
  * letter are left as they are. 0 on any error. */
 int32_t __stdcall IsoLoadExternalTable(uint8_t *iso, uint32_t res, uint32_t file)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!RtLoad(IP(void *, 0x180e), res)) {
         str_printf(TEXT_BUF, (const char *)ORIG_PTR(0x1013d748), res);
         plat_debug_print(TEXT_BUF);
@@ -150,7 +150,7 @@ int32_t __stdcall IsoLoadExternalTable(uint8_t *iso, uint32_t res, uint32_t file
 void __stdcall IsoSetCelOffset(uint8_t *iso, uint32_t res, int32_t to, int32_t dx, int32_t dy, int32_t from,
                                int32_t dx2, int32_t dy2)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *s = RtGetResource(IP(void *, 0x180e), res)[1];
     if (!s)
         return;

@@ -14,7 +14,7 @@
 /* 0x10020b81: a message box with strings `text_id` and `title_id` */
 void __stdcall IsoMessageBox(uint8_t *iso, uint32_t title_id, uint32_t text_id, uint32_t flags)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     const char *title = RtGetString(IP(void *, ISO_APP), title_id);
     const char *text = RtGetString(IP(void *, ISO_APP), text_id);
     message_box(0, text, title, flags);
@@ -29,14 +29,14 @@ static int on_map(int x, int y)
  * (one column, two rows) and cells whose tile blocks */
 int __stdcall IsoRescanMap(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!IP(void *, ISO_MAP) || !IP(void *, ISO_OBJ_MAP))
         return 0;
     int w = I(int32_t, ISO_MAP_W), h = I(int32_t, ISO_MAP_H);
     for (int row = 0; row < I(int32_t, ISO_MAP_H); row++) {
         int c = row << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f);
         for (int col = 0; col < I(int32_t, ISO_MAP_W); col++, c++) {
-            uint32_t *m = &I(uint32_t *, ISO_MAP)[c], *o = &I(uint32_t *, ISO_OBJ_MAP)[c];
+            uint32_t *m = &IP(uint32_t *, ISO_MAP)[c], *o = &IP(uint32_t *, ISO_OBJ_MAP)[c];
             *m &= 0xffffff;
             if (col < 1 || col > w - 2 || row < 2 || row > h - 2) {
                 *o |= 1;
@@ -64,7 +64,7 @@ void __cdecl map_clear_marks(void)
 /* 0x10021962: tile library slot `slot` (0-9) gets the name of string `name_id` */
 int __stdcall IsoSetTileLib(uint8_t *iso, int slot, uint32_t name_id)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     const char *name = RtGetString(IP(void *, ISO_APP), name_id);
     if (slot < 0 || slot > 9)
         return 0;
@@ -75,7 +75,7 @@ int __stdcall IsoSetTileLib(uint8_t *iso, int slot, uint32_t name_id)
 /* 0x100219df: the tile of cell (x, y), or -1 */
 int32_t __stdcall IsoGetTile(uint8_t *iso, int x, int y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!on_map(x, y))
         return -1;
     return (int32_t)(IP(uint32_t *, ISO_MAP)[(y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + x] & 0x7fff);
@@ -85,7 +85,7 @@ int32_t __stdcall IsoGetTile(uint8_t *iso, int x, int y)
  * debug mode (0x10c, DebuggingOn) or the map editor; otherwise it does nothing and returns 1. */
 int __stdcall IsoSetTile(uint8_t *iso, uint32_t tile, int x, int y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x10c) && I(int32_t, ISO_HAVE_SPRITES))
         return 1;
     if (!on_map(x, y))
@@ -99,7 +99,7 @@ int __stdcall IsoSetTile(uint8_t *iso, uint32_t tile, int x, int y)
 /* 0x10021b8b: the tile background's tile of cell (x, y), as IsoSetTile */
 int __stdcall IsoSetTileSet(uint8_t *iso, int16_t tile, int x, int y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x10c) && I(int32_t, ISO_HAVE_SPRITES))
         return 1;
     if (!on_map(x, y))
@@ -114,7 +114,7 @@ int __stdcall IsoSetTileSet(uint8_t *iso, int16_t tile, int x, int y)
  * sprites) the cells' tiles, with debug colours for marks */
 int __stdcall IsoResetTileSet(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t n = (uint32_t)(I(int32_t, ISO_MAP_H) * I(int32_t, ISO_MAP_W));
     if (!I(int32_t, 0x10c) && I(int32_t, ISO_HAVE_SPRITES)) {
         P(uint32_t, IP(uint8_t *, 0x1960), 0x30) = 0;
@@ -130,7 +130,7 @@ int __stdcall IsoResetTileSet(uint8_t *iso)
         return 1;
     }
     for (uint32_t i = 0; i < n; i++) {
-        int16_t *t = &P(int16_t *, IP(uint8_t *, 0x1960), 8)[i];
+        int16_t *t = &PP(int16_t *, IP(uint8_t *, 0x1960), 8)[i];
         uint32_t m = IP(uint32_t *, ISO_MAP)[i];
         *t = (int16_t)(m & 0x7fff);
         if ((I(uint8_t, 0xeeb) & 0x80) && (uint8_t)(m >> 16))
@@ -163,24 +163,24 @@ int __stdcall IsoResetTileSet(uint8_t *iso)
 uint32_t __stdcall IsoGetObstruction(uint8_t *iso, int x, int y)
 {
     uint32_t v = 0;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(uint8_t, 0xeea) & 1) {
         IsoSetTileSet(iso, 1, x, y);
         IsoRefreshScreen(iso);
     }
     if (!IP(void *, ISO_OBJ_MAP) || x < 0 || x > I(int32_t, ISO_MAP_W) || y < 0 || y > I(int32_t, ISO_MAP_H))
         return 0;
-    memcpy(&v, &I(uint32_t *, ISO_OBJ_MAP)[(y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + x], 4);
+    memcpy(&v, &IP(uint32_t *, ISO_OBJ_MAP)[(y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + x], 4);
     return v;
 }
 
 /* 0x100220ed: cell (x, y) blocks (`on`) or not */
 int __stdcall IsoSetObstruction(uint8_t *iso, int on, int x, int y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!IP(void *, ISO_OBJ_MAP) || x < 0 || x > I(int32_t, ISO_MAP_W) || y < 0 || y > I(int32_t, ISO_MAP_H))
         return 0;
-    uint32_t *o = &I(uint32_t *, ISO_OBJ_MAP)[(y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + x];
+    uint32_t *o = &IP(uint32_t *, ISO_OBJ_MAP)[(y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + x];
     if (!on) {
         *o &= ~1u;
         *o &= ~2u;

@@ -25,7 +25,7 @@
 /* 0x1004527f */
 void __stdcall IsoSetNetDelay(uint8_t *iso, uint32_t delay)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, 0xd867) = delay;
 }
 
@@ -37,7 +37,7 @@ void __stdcall IsoSetNetDelay(uint8_t *iso, uint32_t delay)
  * A player other than the host then sends its first turn. Returns 1 */
 uint32_t __stdcall IsoInitNetProcess(uint8_t *iso, uint32_t arg)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     dp_max_buf_len(I(uint32_t, 0x1816)); /* not kept */
     I(int32_t, 0x160) = 0;
     READY = 0;
@@ -106,7 +106,7 @@ uint32_t __stdcall IsoInitNetProcess(uint8_t *iso, uint32_t arg)
  * `font` (its first dword) and `value` are kept too */
 void __stdcall IsoInitChat(uint8_t *iso, uint32_t windows, uint32_t value, uint32_t font)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!RtLoad(IP(void *, ISO_APP), windows))
         return;
     uint32_t *t = *(uint32_t **)RtGetResource(IP(void *, ISO_APP), windows);
@@ -129,7 +129,7 @@ void __stdcall IsoInitChat(uint8_t *iso, uint32_t windows, uint32_t value, uint3
 /* 0x100463f5 */
 void __stdcall IsoSetHostOptions(uint8_t *iso, uint32_t a, uint32_t b, uint32_t c)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, 0xd9ca) = a;
     I(uint32_t, 0xd9ce) = b;
     I(uint32_t, 0xd9d6) = c;
@@ -140,7 +140,7 @@ void __stdcall IsoSetHostOptions(uint8_t *iso, uint32_t a, uint32_t b, uint32_t 
  * The host starts the game when all players are ready */
 void __stdcall IsoSendReadyToStart(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     struct {
         uint32_t time, sums[5];
     } m;
@@ -163,7 +163,7 @@ void __stdcall IsoSendReadyToStart(uint8_t *iso)
 /* 0x10047f2d: a new network timer (iso+0xd936) starts with its value, now */
 void __stdcall IsoSetNetworkTimer(uint8_t *iso, int32_t timer, uint32_t value)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0xd936) == timer)
         return;
     I(int32_t, 0xd936) = timer;

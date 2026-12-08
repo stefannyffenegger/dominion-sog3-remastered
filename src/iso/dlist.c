@@ -10,9 +10,13 @@
 
 #define NODE(data) ((uint8_t *)(data) - 0xc)
 #define NEXT(n) PP(uint8_t *, n, 0)
+#define NEXT_SET(n, v_) PP_SET(uint8_t *, n, 0, v_)
 #define PREV(n) PP(uint8_t *, n, 4)
+#define PREV_SET(n, v_) PP_SET(uint8_t *, n, 4, v_)
 #define FIRST(l) PP(uint8_t *, l, 4)
+#define FIRST_SET(l, v_) PP_SET(uint8_t *, l, 4, v_)
 #define LAST(l) PP(uint8_t *, l, 8)
+#define LAST_SET(l, v_) PP_SET(uint8_t *, l, 8, v_)
 #define COUNT(l) P(int32_t, l, 0)
 #define orig_memcpy memcpy
 
@@ -36,28 +40,28 @@ __asm__(".text\n"
 void __cdecl dlist_link(uint8_t *l, uint8_t *n, uintptr_t where)
 {
     if (!FIRST(l)) {
-        PREV(n) = 0;
-        FIRST(l) = n;
-        LAST(l) = n;
+        PREV_SET(n, 0);
+        FIRST_SET(l, n);
+        LAST_SET(l, n);
     } else if (where == 0) {
-        NEXT(n) = FIRST(l);
-        PREV(n) = 0;
-        PREV(FIRST(l)) = n;
-        FIRST(l) = n;
+        NEXT_SET(n, FIRST(l));
+        PREV_SET(n, 0);
+        PREV_SET(FIRST(l), n);
+        FIRST_SET(l, n);
     } else if (where == 1) {
-        NEXT(n) = 0;
-        PREV(n) = LAST(l);
-        NEXT(LAST(l)) = n;
-        LAST(l) = n;
+        NEXT_SET(n, 0);
+        PREV_SET(n, LAST(l));
+        NEXT_SET(LAST(l), n);
+        LAST_SET(l, n);
     } else {
         uint8_t *after = NODE(where);
-        NEXT(n) = NEXT(after);
-        PREV(n) = after;
-        NEXT(after) = n;
+        NEXT_SET(n, NEXT(after));
+        PREV_SET(n, after);
+        NEXT_SET(after, n);
         if (NEXT(n))
-            PREV(NEXT(n)) = n;
+            PREV_SET(NEXT(n), n);
         else
-            LAST(l) = n;
+            LAST_SET(l, n);
     }
 }
 
@@ -86,9 +90,9 @@ void __cdecl dlist_clear(uint8_t *l)
     while ((n = FIRST(l))) {
         if (PP(void *, n, 8))
             dlist_call1(PP(void *, n, 8), n + 0xc);
-        FIRST(l) = NEXT(n);
+        FIRST_SET(l, NEXT(n));
         if (FIRST(l))
-            PREV(FIRST(l)) = 0;
+            PREV_SET(FIRST(l), 0);
         plat_heap_free(n);
         COUNT(l)--;
     }
@@ -99,16 +103,16 @@ void __cdecl dlist_unlink(uint8_t *l, uint8_t *n)
 {
     if (FIRST(l) == n) {
         if (NEXT(n))
-            PREV(NEXT(n)) = 0;
+            PREV_SET(NEXT(n), 0);
         else
-            LAST(l) = 0;
-        FIRST(l) = NEXT(n);
+            LAST_SET(l, 0);
+        FIRST_SET(l, NEXT(n));
     } else if (LAST(l) == n) {
-        NEXT(PREV(n)) = 0;
-        LAST(l) = PREV(n);
+        NEXT_SET(PREV(n), 0);
+        LAST_SET(l, PREV(n));
     } else {
-        PREV(NEXT(n)) = PREV(n);
-        NEXT(PREV(n)) = NEXT(n);
+        PREV_SET(NEXT(n), PREV(n));
+        NEXT_SET(PREV(n), NEXT(n));
     }
 }
 
@@ -207,8 +211,8 @@ void *__cdecl dlist_new(void)
     if (!l)
         return 0;
     COUNT(l) = 0;
-    FIRST(l) = 0;
-    LAST(l) = 0;
+    FIRST_SET(l, 0);
+    LAST_SET(l, 0);
     return l;
 }
 
@@ -227,7 +231,7 @@ void __cdecl dlist_free(uint8_t *l)
 /* 0x100ca340: the AI runs every 30 ticks from now on */
 int32_t __stdcall IsoInitAIProcessC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0xd837) = 0x1e;
     I(uint32_t, 0xd83b) = iso_time_ms();
     return 1;
@@ -236,14 +240,14 @@ int32_t __stdcall IsoInitAIProcessC(uint8_t *iso)
 /* 0x100ca380 */
 void __stdcall IsoStopAIProcessC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0xd837) = 0;
 }
 
 /* 0x100ca3a9: one AI turn, unless the game is paused (+0x17e) or minimised (+0x180) */
 void __stdcall IsoAILoopC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(uint8_t, 0x17e) && !I(uint8_t, 0x180))
         ai_tick();
 }
@@ -251,6 +255,6 @@ void __stdcall IsoAILoopC(uint8_t *iso)
 /* 0x100ca3f7 */
 void __stdcall IsoSetAIDelayC(uint8_t *iso, int32_t delay)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0xd837) = delay;
 }

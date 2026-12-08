@@ -14,6 +14,7 @@
 #include "platform.h"
 
 #define TABLE IP(uint8_t *, 0xe113)
+#define TABLE_SET(v_) IP_SET(uint8_t *, 0xe113, v_)
 #define SEG(k) (PP(uint8_t *, TABLE, 8) + (k) * 0x46c)
 #define EDITING G(int32_t, 0x1017c9e8)
 #define PICKED G(int32_t, 0x1017c9ec)
@@ -333,7 +334,7 @@ void __cdecl editpath_redraw(void)
 /* 0x1009ae32 (exported): every selected key segment deleted; the view redrawn */
 int32_t __cdecl EDITPATH_DeleteAllSelectedKeySegmentsC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!EDITING)
         return 0;
     for (;;) {
@@ -358,7 +359,7 @@ int32_t __cdecl EDITPATH_DeleteAllSelectedKeySegmentsC(uint8_t *iso)
  * missing, the paint hook set (the old one kept in +0xd7db/+0xd7d7), the view redrawn */
 void __cdecl EDITPATH_BeginEditModeC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0x154))
         return;
     if (!TABLE)

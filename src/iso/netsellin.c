@@ -34,7 +34,7 @@ static uint8_t *live_unit(uint16_t id)
 uint32_t __cdecl net_receive_upgrade(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint16_t id = P(uint16_t, m, 4);
     if (!id)
         return 1;
@@ -56,7 +56,7 @@ uint32_t __cdecl net_receive_upgrade(uint8_t *iso, int32_t from, const uint8_t *
 uint32_t __cdecl net_receive_sell_request(uint8_t *iso, int32_t from, SellMsg *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x148))
         return 0;
     if (!live_unit(m->id))
@@ -73,7 +73,7 @@ uint32_t __cdecl net_receive_sell_request(uint8_t *iso, int32_t from, SellMsg *m
 uint32_t __cdecl net_receive_sell(uint8_t *iso, int32_t from, const SellMsg *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!live_unit(m->id))
         return 0;
     IsoSellUnit(iso, m->id);

@@ -176,7 +176,7 @@ static void net_timeouts(uint32_t steps)
 
 void __stdcall main_loop(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!iso)
         return;
     RtDominionService(IP(void *, ISO_APP));

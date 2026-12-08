@@ -13,6 +13,7 @@
 #include "unitinfo.h"
 
 #define AI GP(uint8_t *, 0x1018b604)
+#define AI_SET(v_) GP_SET(uint8_t *, 0x1018b604, v_)
 #define PLAYER(k) (AI + (k) * 0x143 + 0xc)
 #define TARGET_ORDER(t) P(int32_t, GP(uint8_t *, 0x1018b610) + (t) * 0x120, 0x18)
 #define TASK_STATE(t) P(int32_t, GP(uint8_t *, 0x1018b600) + (t) * 0x74, 0x2c)

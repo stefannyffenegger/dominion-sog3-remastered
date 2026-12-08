@@ -23,14 +23,14 @@ static int32_t cell_at(int32_t a, int32_t b, int *x, uint32_t *y, int *sx, int *
 /* IsoVTilePos: for a point on the view */
 int32_t __stdcall IsoVTilePosC(uint8_t *iso, int *x, uint32_t *y, int *sx, int *sy)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return cell_at(*x - 0x20 + I(int32_t, 0xd709), (int32_t)(*y - 0x10) + I(int32_t, 0xd71e), x, y, sx, sy, 0, 0);
 }
 
 /* IsoSnapTilePos: for a point given as a cell corner */
 int32_t __stdcall IsoSnapTilePosC(uint8_t *iso, int *x, uint32_t *y, int *sx, int *sy)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return cell_at(*x + I(int32_t, 0xd709), (int32_t)*y + I(int32_t, 0xd71e), x, y, sx, sy, 0, 0);
 }
 
@@ -38,7 +38,7 @@ int32_t __stdcall IsoSnapTilePosC(uint8_t *iso, int *x, uint32_t *y, int *sx, in
  * as the cell's centre */
 int32_t __stdcall IsoTilePosC(uint8_t *iso, int *x, uint32_t *y, int *sx, int *sy)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return cell_at(*x - 0x20 + I(int32_t, 0xcd82) + I(int32_t, 0xd709),
                    (int32_t)(*y - 0x10) + I(int32_t, 0xcd86) + I(int32_t, 0xd71e), x, y, sx, sy, 0x20, 0x10);
 }

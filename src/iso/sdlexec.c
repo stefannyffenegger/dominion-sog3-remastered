@@ -55,7 +55,7 @@ static const char *designer(uint32_t fallback)
  * map point (x, y) (+0x52/+0x54), or -1 */
 int32_t __stdcall unit_by_place(uint8_t *iso, int32_t x, int32_t y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
         int32_t id = IP(int32_t *, 0xd67a)[i];
         uint8_t *u;

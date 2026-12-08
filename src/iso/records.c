@@ -6,16 +6,18 @@
 #include "platform.h"
 
 #define RECORDS GP(uint8_t *, 0x1017bb08)
+#define RECORDS_SET(v_) GP_SET(uint8_t *, 0x1017bb08, v_)
 #define RECORD(i) (RECORDS + (i) * 0x4c)
 #define RECORDS_SIZE 0x3b60
 typedef int(__cdecl *RecordTest)(uint8_t *);
 #define g_find_test GP(RecordTest, 0x1017bb00)
+#define g_find_test_SET(v_) GP_SET(RecordTest, 0x1017bb00, v_)
 #define g_find_next G(int32_t, 0x1017bb04)
 
 /* 0x10016430 */
 int __cdecl records_init(void)
 {
-    RECORDS = winmalloc(RECORDS_SIZE, 1);
+    RECORDS_SET(winmalloc(RECORDS_SIZE, 1));
     if (!RECORDS)
         return 0;
     for (int i = 0; i < 200; i++) {
@@ -77,7 +79,7 @@ static uint8_t *find_from_next(void)
 /* 0x10016675: the first used record `test` accepts */
 uint8_t *__cdecl record_find_first(RecordTest test)
 {
-    g_find_test = test;
+    g_find_test_SET(test);
     g_find_next = 0;
     return find_from_next();
 }

@@ -26,7 +26,7 @@ static char *var(uint32_t v) { return RtGetVariableString(IP(void *, ISO_APP), v
 /* 0x1002c74e: briefing line n (0-29) into variable `v` */
 int __cdecl IsoGetBriefTextLine(uint8_t *iso, uint32_t n, uint32_t v)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (n >= 0x1e)
         return 0;
     char *s = var(v);
@@ -39,7 +39,7 @@ int __cdecl IsoGetBriefTextLine(uint8_t *iso, uint32_t n, uint32_t v)
 /* 0x1002c7eb: the briefing's wave into variable `v` */
 int __cdecl IsoGetBriefWav(uint8_t *iso, uint32_t v)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     char *s = var(v);
     if (!s || !IP(char *, 0x18d8))
         return 0;
@@ -50,7 +50,7 @@ int __cdecl IsoGetBriefWav(uint8_t *iso, uint32_t v)
 /* 0x1002c86d: cinematic n (0-2) appended to variable `v` */
 int __cdecl IsoGetMissionCine(uint8_t *iso, int n, uint32_t v)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!IP(void *, 0xc2e5))
         return 0;
     char *s = var(v);
@@ -63,7 +63,7 @@ int __cdecl IsoGetMissionCine(uint8_t *iso, int n, uint32_t v)
 /* 0x1002c95c: the next scenario's name into variable `v` */
 int __cdecl IsoGetNextSDLFilename(uint8_t *iso, uint32_t v)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     char *s = var(v);
     if (!s || !IP(char *, 0x1928))
         return 0;
@@ -172,7 +172,7 @@ int32_t __cdecl sdc_save(char *file, int32_t keep)
  * resource); -0xc4 when there is no such string. Not reached by a test. */
 int32_t __cdecl IsoSaveSDCFile(uint8_t *iso, uint32_t file_id, int32_t keep)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     char *file = (char *)RtGetString(IP(void *, ISO_APP), file_id);
     return file ? sdc_save(file, keep) : -0xc4;
 }
@@ -261,7 +261,7 @@ int __cdecl sdc_load(char *file, char *dir, int run)
  * string `dir_id` */
 int __cdecl IsoLoadSDCFile(uint8_t *iso, uint32_t file_id, uint32_t dir_id, int run)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     char *file = (char *)RtGetString(IP(void *, ISO_APP), file_id);
     if (!file)
         return 0;
@@ -280,7 +280,7 @@ int32_t __cdecl IsoProcessSDCRecord(uint8_t *iso, int32_t type, int32_t want)
 {
     int32_t race = -1;
     int done = 0;
-    g_iso = iso;
+    g_iso_SET(iso);
     for (int i = 0; i < (int)I(uint16_t, 0xc2e9) && !done; i++) {
         uint8_t *r = IP(uint8_t *, 0xc2e5) + i * 0x5a;
         int32_t sub = P(int32_t, r, 4);

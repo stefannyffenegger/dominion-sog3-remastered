@@ -21,6 +21,7 @@
 
 #define TASKS GP(uint8_t *, 0x1018b600)
 #define AI GP(uint8_t *, 0x1018b604)
+#define AI_SET(v_) GP_SET(uint8_t *, 0x1018b604, v_)
 #define SQUADS GP(uint8_t *, 0x1018b608)
 #define TARGETS GP(uint8_t *, 0x1018b610)
 #define TASK(i, off) P(int32_t, TASKS, (i) * 0x74 + (off))

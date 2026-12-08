@@ -43,7 +43,7 @@ void __cdecl unit_place_out(uint32_t id, uint32_t dir, int32_t rings, int32_t a9
  * (types 8-0xb, 0x18-0x1f, 0x24-0x2f) gets +0x3e bit 23 and action 0x14 */
 void __cdecl IsoDetonateSelectionC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int32_t me = I(int32_t, 0x1b65);
     for (int32_t i = 0; i < I(int32_t, 0x1b23 + me * 4); i++) {
         uint16_t id = IP(uint16_t *, 0x193c + me * 4)[i];
@@ -207,7 +207,7 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
 uint32_t __cdecl IsoAddReinforcementC(uint8_t *iso, uint32_t player, uint32_t kind, uint32_t a4, int32_t x, int32_t y,
                                       uint32_t facing, int32_t inside, uint16_t plant, int16_t a10, int16_t a11)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t id = IsoAddUnitC(iso, player, kind, a4, x, (uint32_t)y, facing, 0, 0, 0);
     if (inside) {
         unit_set_order_lock(id, 0x4d);

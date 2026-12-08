@@ -18,7 +18,7 @@
 /* 0x10055def: the engine's default merge mode (always on with I(0xd79f)) */
 void __cdecl IsoSetSpriteMerge(uint8_t *iso, int32_t merge)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0xd79f))
         merge = 1;
     SpriteSetMergeDefault(IP(void *, 0x181e), merge);
@@ -27,7 +27,7 @@ void __cdecl IsoSetSpriteMerge(uint8_t *iso, int32_t merge)
 /* 0x1005624f */
 void __cdecl IsoSetMissionEndCallback(uint8_t *iso, int32_t handler)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0x1aba) = handler;
 }
 
@@ -75,14 +75,14 @@ void __cdecl ground_mark(int32_t x, int32_t y, uint32_t seed, int32_t big)
 /* 0x100569c3: 0-2, anything else is 1 */
 void __cdecl IsoSetDifficulty(uint8_t *iso, uint32_t d)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint8_t, 0x106a) = d < 3 ? (uint8_t)d : 1;
 }
 
 /* 0x10056e4d */
 void __cdecl IsoSetNumPlayers(uint8_t *iso, int32_t n)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0x1b1f) = n;
     I(int32_t, 0x1b1b) = I(int32_t, 0x1b1f);
 }
@@ -90,7 +90,7 @@ void __cdecl IsoSetNumPlayers(uint8_t *iso, int32_t n)
 /* 0x10056e8b */
 int32_t __cdecl IsoGetNumPlayers(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return I(int32_t, 0x1b1b);
 }
 
@@ -98,7 +98,7 @@ int32_t __cdecl IsoGetNumPlayers(uint8_t *iso)
  * itself only */
 void __cdecl IsoEnableAlliances(uint8_t *iso, int32_t on, int32_t value)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0x118) = on;
     I(int32_t, 0xd9d2) = value;
     str_printf(TEXT_BUF, (const char *)ORIG_PTR(0x1013e954), (const char *)ORIG_PTR(on ? 0x1013e940 : 0x1013e948));

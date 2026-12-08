@@ -13,7 +13,7 @@
  * chat sprites) */
 void __cdecl IsoHideTextSprites(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (IP(void *, 0xd9b6)) {
         SpriteEmptyQueue(IP(void *, 0x181e), IP(void *, 0xd9b6));
         SpriteHide(IP(void *, 0x181e), IP(void *, 0xd9b6), 1);
@@ -92,7 +92,7 @@ void __cdecl player_replace_d6f9(uint32_t id, uint32_t player)
 /* 0x1005b404: a random number from lo to hi */
 int32_t __cdecl IsoRand(uint8_t *iso, int32_t lo, int32_t hi)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t r = (uint32_t)orig_rand();
     return lo + (int32_t)(r % ((uint32_t)(hi - lo) + 1u));
 }
@@ -100,7 +100,7 @@ int32_t __cdecl IsoRand(uint8_t *iso, int32_t lo, int32_t hi)
 /* 0x1005b438 */
 void __cdecl IsoBriefingScreen(uint8_t *iso, int32_t on)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint8_t, 0xd90c) = (uint8_t)on;
     I(uint8_t, 0x181) = (uint8_t)on;
     RtSetBriefingScreenStatus(IP(void *, 0x180e), on);
@@ -109,7 +109,7 @@ void __cdecl IsoBriefingScreen(uint8_t *iso, int32_t on)
 /* 0x1005b486 */
 uint8_t __cdecl IsoInBriefingScreen(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return I(uint8_t, 0xd90c);
 }
 

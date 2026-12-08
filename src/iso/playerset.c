@@ -73,7 +73,7 @@ int __cdecl game_over(uint32_t won, uint8_t out)
  * 0 when there is no such string */
 int __cdecl IsoSetPlayerName(void *iso, int32_t player, uint32_t id)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     const char *s = RtGetString(IP(void *, ISO_APP), id);
     if (!s)
         return 0;
@@ -95,7 +95,7 @@ int __cdecl IsoSetPlayerName(void *iso, int32_t player, uint32_t id)
  * always true). Returns 1, or 0 when nothing was done */
 int __cdecl IsoSetAlliance(void *iso, uint32_t a, uint32_t b, int32_t allied, int32_t share)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x118))
         return 0;
     if (!IN_MATCH(a) || !IN_MATCH(b))
@@ -138,7 +138,7 @@ void __cdecl set_fog(uint32_t player, uint32_t mode)
             memset(IP(void *, 0x17a7), 0, shade);
         }
         for (uint32_t i = 0; i < cells; i++) {
-            uint32_t *c = &I(uint32_t *, 0x1904)[i];
+            uint32_t *c = &IP(uint32_t *, 0x1904)[i];
             *c = (*c >> 24 | bit) << 24 | (*c & 0xffffff);
         }
     } else if (mode > 2) {
@@ -151,7 +151,7 @@ void __cdecl set_fog(uint32_t player, uint32_t mode)
             memset(PP(void *, rf, 0x20), 10, (size_t)(P(int32_t, rf, 8) * P(int32_t, rf, 0xc)));
         }
         for (uint32_t i = 0; i < cells; i++) {
-            uint32_t *c = &I(uint32_t *, 0x1904)[i];
+            uint32_t *c = &IP(uint32_t *, 0x1904)[i];
             *c = (*c >> 24 & ~bit) << 24 | (*c & 0xffffff);
         }
         for (int32_t k = 0; k < I(int32_t, 0x1b43); k++) {
@@ -194,7 +194,7 @@ void __cdecl ally_fog_uncover(uint32_t player)
  * test. */
 void __cdecl IsoUncoverSectorGridC(uint8_t *iso, int32_t s)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x154))
         return;
     int x, y, a, b;

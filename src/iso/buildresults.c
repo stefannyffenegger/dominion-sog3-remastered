@@ -23,7 +23,7 @@ int __cdecl IsoGetUnitStringAndBuildResults(void *iso, int32_t type, uint32_t va
 {
     int written = 0;
     DebugStr((const char *)ORIG_PTR(0x1013f010), type, var, player); /* "IsoGetUnitStringAndBuildResults(%d,%d,%d)" */
-    g_iso = iso;
+    g_iso_SET(iso);
     char *out = RtGetVariableString(IP(void *, ISO_APP), var);
     g_strcpy(out, (const char *)ORIG_PTR(0x1013f03c));
     for (int pass = 0; pass < 2; pass++) {
@@ -85,7 +85,7 @@ int __cdecl IsoGetUnitStringAndBuildResults(void *iso, int32_t type, uint32_t va
 /* 0x1005bdfe: 1 when this player has an ally other than itself */
 int __cdecl IsoIsAllied(void *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x1013f4d0)); /* "IsoIsAllied()" */
     int32_t me = I(int32_t, 0x1b65);
     for (uint8_t p = 0; p < 8; p++) {
@@ -102,7 +102,7 @@ int __cdecl IsoIsAllied(void *iso)
  * from the left with colour 0xdd, the rest 0 */
 void __cdecl IsoFillProgressBar(void *iso, uint32_t res, int32_t frame, int32_t part, int32_t whole)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *pic = ((uint8_t **)RtGetResource(IP(void *, ISO_APP), res))[1];
     if (!pic)
         return;

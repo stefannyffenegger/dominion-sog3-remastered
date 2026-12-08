@@ -114,7 +114,7 @@ int32_t __cdecl build_slots_tick(void)
  * first, and afterwards the interface is redrawn and the "cancelled" wave (0x2a) plays */
 void __stdcall IsoCancelBuildC(uint8_t *iso, int32_t slot, int32_t player)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     iso_debug_print();
     uint8_t *rec = g_iso + 0x2ca + slot * 0x31 + player * 0xc4;
     I(int32_t, player * ISO_PLAYER_SIZE + 0x1b97) += P(int32_t, rec, 0x14);
@@ -133,7 +133,7 @@ void __stdcall IsoCancelBuildC(uint8_t *iso, int32_t slot, int32_t player)
 /* IsoSetTabset: the interface's open tab (iso+0xc33f) */
 void __stdcall IsoSetTabsetC(uint8_t *iso, uint8_t tab)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint8_t, 0xc33f) = tab;
 }
 
@@ -200,7 +200,7 @@ static int load_table(uint32_t res, uint32_t off)
  * the interface's script (iso+0x182e) */
 int32_t __stdcall IsoInitIntfOptionsC(uint8_t *iso, uint32_t table, uint32_t states, uint32_t script)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     iso_debug_print();
     if (!RtLoad(IP(void *, ISO_APP), table)) {
         iso_debug_print();
@@ -216,7 +216,7 @@ int32_t __stdcall IsoInitIntfOptionsC(uint8_t *iso, uint32_t table, uint32_t sta
  * the units on the map, then updates the player's buttons */
 void __stdcall IsoRecalcBuildInfoC(uint8_t *iso, uint32_t player)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x1015404c), player);
     memset(g_iso + 0x182, 0, 0x148);
     for (int32_t k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
@@ -236,7 +236,7 @@ void __stdcall IsoRecalcBuildInfoC(uint8_t *iso, uint32_t player)
 /* IsoInitEconomyTable: the unit types' economy table (iso+0x18ec) */
 int32_t __stdcall IsoInitEconomyTableC(uint8_t *iso, uint32_t table)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return load_table(table, 0x18ec);
 }
 
@@ -244,7 +244,7 @@ int32_t __stdcall IsoInitEconomyTableC(uint8_t *iso, uint32_t table)
  * kind needs (iso+0x18e4) and a third (iso+0x1980); then all build levels are cleared */
 int32_t __stdcall IsoInitTechDependTablesC(uint8_t *iso, uint32_t sides, uint32_t needs, uint32_t third)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!load_table(sides, 0x1968) || !load_table(needs, 0x18e4) || !load_table(third, 0x1980))
         return 0;
     memset(g_iso + 0x182, 0, 0x148);
@@ -254,21 +254,21 @@ int32_t __stdcall IsoInitTechDependTablesC(uint8_t *iso, uint32_t sides, uint32_
 /* IsoSetTechLevel: the player's tech tier (+0x1baa) */
 void __stdcall IsoSetTechLevelC(uint8_t *iso, int32_t player, uint8_t level)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint8_t, player * ISO_PLAYER_SIZE + 0x1baa) = level;
 }
 
 /* IsoUnitIsBuilt: whether the player has a unit of `kind` (build level at least 1) */
 int32_t __cdecl IsoUnitIsBuiltC(uint8_t *iso, uint32_t kind, int32_t player)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return I(uint8_t, (kind >> 2) + player * 0x29 + 0x182) >= 1;
 }
 
 /* IsoBuildingOnTabset: the kind in the player's build slot, or -1 when the slot is idle */
 int32_t __cdecl IsoBuildingOnTabsetC(uint8_t *iso, int32_t player, int32_t slot)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *rec = g_iso + 0x2ca + slot * 0x31 + player * 0xc4;
     return P(int32_t, rec, 4) ? P(int32_t, rec, 0) : -1;
 }

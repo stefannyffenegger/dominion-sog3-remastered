@@ -68,7 +68,7 @@ static void build_error(uint8_t kind, uint8_t error, const uint32_t *texts)
 uint32_t __cdecl net_receive_face(uint8_t *iso, int32_t from, const FaceInMsg *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t id = m->id;
     uint8_t *u = iso_unit(m->id);
     if (!u || (P(uint8_t, u, 0x112) >> 1 & 1))
@@ -114,7 +114,7 @@ static const uint32_t request_texts[18] = {
  * new unit (0 or less when it failed), or what the send returns */
 uint32_t __cdecl net_receive_build_request(uint8_t *iso, int32_t from, BuildRequestMsg *m)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x148) && I(int32_t, 0x175))
         return 0;
     m->time = I(uint32_t, 0x17dd) + (I(uint32_t, 0x17dd) ? (uint32_t)net_delay() : 0);
@@ -146,7 +146,7 @@ static const uint32_t answer_texts[18] = {
 uint32_t __cdecl net_receive_build_answer(uint8_t *iso, int32_t from, const BuildAnswerMsg *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (m->asked)
         build_error(m->kind, m->error, answer_texts);
     return 1;

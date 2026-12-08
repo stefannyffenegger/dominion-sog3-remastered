@@ -315,7 +315,7 @@ static void free_fx_sprites(void)
  * (copies of the template 0xc33b). Returns `count`, or 0 */
 uint32_t __stdcall IsoInitWeaponTable(uint8_t *iso, uint32_t res, uint32_t count)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     RtLoad(PP(void *, iso, ISO_APP), res);
     IP_SET(void *, 0x1822, RtGetResource(IP(void *, ISO_APP), res)[1]);
     if (!res || !IP(void *, 0x1822))
@@ -341,7 +341,7 @@ uint32_t __stdcall IsoInitWeaponTable(uint8_t *iso, uint32_t res, uint32_t count
 /* IsoFreeWeaponTable */
 void __stdcall IsoFreeWeaponTable(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     free_fx_sprites();
 }
 
@@ -366,7 +366,7 @@ static int fire(uint8_t *u, uint32_t attacker, uint32_t target, uint32_t x, uint
  * the target's player is warned if it cannot see the attacker. Nonzero if it fired */
 int32_t __stdcall weapon_fire_at_unit(uint8_t *iso, int32_t attacker, int32_t target, uint32_t x, uint32_t y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *a = PPA(uint8_t *, iso, ISO_UNITS, attacker);
     uint8_t *t = PPA(uint8_t *, iso, ISO_UNITS, target);
     if (!a || !t)
@@ -387,7 +387,7 @@ int32_t __stdcall weapon_fire_at_unit(uint8_t *iso, int32_t attacker, int32_t ta
 /* 0x1006c375: `attacker` fires at the point (x, y). Always 0 */
 int32_t __stdcall weapon_fire_at_point(uint8_t *iso, int32_t attacker, uint32_t x, uint32_t y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *a = PPA(uint8_t *, iso, ISO_UNITS, attacker);
     P(uint32_t, a, 0x10e) &= 0xffff7fff;
     unit_buildup_set(((uint32_t)(uintptr_t)a & 0xffff0000) | P(uint16_t, a, 0x1cb), 2);
@@ -402,13 +402,13 @@ int32_t __stdcall weapon_fire_at_point(uint8_t *iso, int32_t attacker, uint32_t 
 void __stdcall IsoSetWeaponDelay(uint8_t *iso, uint32_t delay)
 {
     (void)delay;
-    g_iso = iso;
+    g_iso_SET(iso);
 }
 
 /* IsoInitWeaponProcess: trail sprites last 30 frames */
 int32_t __stdcall IsoInitWeaponProcess(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     P(int32_t, iso, 0xd897) = 0x1e;
     return 1;
 }
@@ -416,7 +416,7 @@ int32_t __stdcall IsoInitWeaponProcess(uint8_t *iso)
 /* IsoStopWeaponProcess */
 void __stdcall IsoStopWeaponProcess(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     P(int32_t, iso, 0xd897) = 0;
 }
 
@@ -426,7 +426,7 @@ void __stdcall IsoStopWeaponProcess(uint8_t *iso)
 void __stdcall IsoWeaponMovementLoop(uint8_t *iso, uint32_t unused)
 {
     (void)unused;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (P(uint8_t, iso, 0x17e) || P(uint8_t, iso, 0x180))
         return;
     if (P(int32_t, iso, 0xe020))

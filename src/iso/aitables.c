@@ -11,9 +11,13 @@
 #include "platform.h"
 
 #define AI GP(uint8_t *, 0x1018b604)
+#define AI_SET(v_) GP_SET(uint8_t *, 0x1018b604, v_)
 #define TABLE_A GP(uint8_t *, 0x1018b610)
+#define TABLE_A_SET(v_) GP_SET(uint8_t *, 0x1018b610, v_)
 #define TABLE_B GP(uint8_t *, 0x1018b608)
+#define TABLE_B_SET(v_) GP_SET(uint8_t *, 0x1018b608, v_)
 #define TABLE_C GP(uint8_t *, 0x1018b600)
+#define TABLE_C_SET(v_) GP_SET(uint8_t *, 0x1018b600, v_)
 #define COUNT 2000
 #define orig_malloc ((uint8_t *(__stdcall *)(uint32_t, int32_t))imp_winmalloc)
 
@@ -22,7 +26,7 @@
  * original: after allocating table B it tests table A again, so a failed B is not caught. */
 int32_t __cdecl ai_tables_init(void)
 {
-    TABLE_A = orig_malloc(0x8ca00, 1);
+    TABLE_A_SET(orig_malloc(0x8ca00, 1));
     if (!TABLE_A)
         return 0;
     for (int32_t i = 0; i < COUNT; i++) {
@@ -42,7 +46,7 @@ int32_t __cdecl ai_tables_init(void)
     P(int32_t, TABLE_A + (COUNT - 1) * 0x120, 4) = -1;
     ai_set_head(0);
 
-    TABLE_B = orig_malloc(0x94700, 1);
+    TABLE_B_SET(orig_malloc(0x94700, 1));
     if (!TABLE_A)
         return 0;
     for (int32_t i = 0; i < COUNT; i++) {
@@ -62,7 +66,7 @@ int32_t __cdecl ai_tables_init(void)
     P(int32_t, TABLE_B + (COUNT - 1) * 0x130, 4) = -1;
     squad_set_first(0);
 
-    TABLE_C = orig_malloc(0x38a40, 1);
+    TABLE_C_SET(orig_malloc(0x38a40, 1));
     if (!TABLE_C)
         return 0;
     for (int32_t i = 0; i < COUNT; i++) {

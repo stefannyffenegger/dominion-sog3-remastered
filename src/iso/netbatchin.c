@@ -18,7 +18,7 @@
 uint32_t __cdecl net_receive_health(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0x148))
         return 0;
     for (int i = 0; i < COUNT(m); i++) {
@@ -39,7 +39,7 @@ uint32_t __cdecl net_receive_health(uint8_t *iso, int32_t from, const uint8_t *m
 uint32_t __cdecl net_receive_kills(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0x148))
         return 0;
     for (int i = 0; i < COUNT(m); i++) {

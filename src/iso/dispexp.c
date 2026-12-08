@@ -7,7 +7,7 @@
  * the previous one returned) */
 uint32_t __stdcall IsoSetScrollRateC(uint8_t *iso, uint32_t dx, uint32_t dy, uint32_t delay)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t was = I(uint32_t, 0x130);
     I(uint32_t, 0xd712) = dx;
     I(uint32_t, 0xd726) = dy;
@@ -19,7 +19,7 @@ uint32_t __stdcall IsoSetScrollRateC(uint8_t *iso, uint32_t dx, uint32_t dy, uin
  * the numbers of units and objects */
 int32_t __stdcall IsoGetScenarioInfoC(uint8_t *iso, uint32_t *out)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     out[0] = I(uint32_t, ISO_MAP_W);
     out[1] = I(uint32_t, ISO_MAP_H);
     out[2] = (uint32_t)(I(int32_t, 0xcd7e) * I(int32_t, ISO_MAP_W));
@@ -35,7 +35,7 @@ int32_t __stdcall IsoGetScenarioInfoC(uint8_t *iso, uint32_t *out)
 /* IsoGetDisplayMode */
 void __stdcall IsoGetDisplayModeC(uint8_t *iso, uint32_t *w, uint32_t *h, uint32_t *bpp, uint32_t *refresh)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t r;
     RtGetDisplayMode(IP(void *, ISO_APP), w, h, bpp, &r);
     *refresh = r;
@@ -54,7 +54,7 @@ static void view_size(int32_t w, int32_t h, int32_t ox, int32_t oy)
 int32_t __stdcall IsoSetScreenResC(uint8_t *iso, int32_t w, int32_t h, uint32_t bpp, int32_t ox, int32_t oy,
                                    int32_t set, uint32_t v128)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     view_size(w, h, ox, oy);
     I(uint32_t, 0x128) = v128;
     I(int32_t, 0xd70e) = w;
@@ -74,7 +74,7 @@ int32_t __stdcall IsoSetDisplayModeC(uint8_t *iso, int32_t w, int32_t h, uint32_
                                      int32_t set, int32_t flags, uint32_t unused)
 {
     (void)unused;
-    g_iso = iso;
+    g_iso_SET(iso);
     view_size(w, h, ox, oy);
     int32_t change = set || flags;
     if (!flags)
@@ -93,7 +93,7 @@ int32_t __stdcall IsoSetDisplayModeC(uint8_t *iso, int32_t w, int32_t h, uint32_
 /* IsoGetScreenPos: the view's position on the map */
 void __stdcall IsoGetScreenPosC(uint8_t *iso, int32_t *x, int32_t *y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     *x = I(int32_t, 0xcd82);
     *y = I(int32_t, 0xcd86);
 }

@@ -154,7 +154,7 @@ int __cdecl general_sound(int kind, int16_t x, int16_t y, int unused, int center
 /* 0x1001bce0: the pixel position of sector `s`'s middle */
 void __stdcall IsoGetSectorCoordinates(uint8_t *iso, int s, int *x, int *y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (s < 0 || s > I(int32_t, 0xc2f1))
         return;
     uint16_t per_row = I(uint16_t, 0xc2fd);

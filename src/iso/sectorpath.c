@@ -19,12 +19,16 @@
 #define TO ((int16_t *)ORIG_PTR(0x1017c7f8))
 #define POOL GP(PathNode *, 0x1014946c)
 #define FREE GP(PathNode *, 0x10149470)
+#define FREE_SET(v_) GP_SET(PathNode *, 0x10149470, v_)
 #define FREE_COUNT G(int32_t, 0x10149474)
 #define OPEN GP(PathNode *, 0x10149478)   /* list heads (dummy nodes) */
+#define OPEN_SET(v_) GP_SET(PathNode *, 0x10149478, v_)
 #define CLOSED GP(PathNode *, 0x1014947c)
+#define CLOSED_SET(v_) GP_SET(PathNode *, 0x1014947c, v_)
 #define OPEN_COUNT G(int32_t, 0x10149480)
 #define CLOSED_COUNT G(int32_t, 0x10149484)
 #define CURRENT GP(PathNode *, 0x10149488)
+#define CURRENT_SET(v_) GP_SET(PathNode *, 0x10149488, v_)
 
 static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 
@@ -145,9 +149,9 @@ int32_t __cdecl sector_path_find(int32_t x1, int32_t y1, int32_t x2, int32_t y2,
 PathNode *__cdecl spath_search(void)
 {
     spath_pool_reset();
-    OPEN = spath_pool_take();
+    OPEN_SET(spath_pool_take());
     OPEN->parent = OPEN->prev = OPEN->next = 0;
-    CLOSED = spath_pool_take();
+    CLOSED_SET(spath_pool_take());
     CLOSED->parent = CLOSED->prev = CLOSED->next = 0;
     PathNode *s = spath_pool_take();
     s->x = TO[0];
@@ -159,7 +163,7 @@ PathNode *__cdecl spath_search(void)
     s->parent = s->prev = s->next = 0;
     spath_open_insert(s);
     while (OPEN->next) {
-        CURRENT = spath_open_pop();
+        CURRENT_SET(spath_open_pop());
         if (spath_at_goal(CURRENT) == 1) {
             spath_closed_push(CURRENT);
             return CURRENT;
@@ -176,7 +180,7 @@ PathNode *__cdecl spath_search(void)
 /* 0x1008e771: all 100 pool nodes free, both lists empty */
 void __cdecl spath_pool_reset(void)
 {
-    FREE = POOL;
+    FREE_SET(POOL);
     PathNode *last = POOL;
     for (int k = 1; k < 100; k++) {
         PathNode *n = (PathNode *)((uint8_t *)FREE + k * 0x28);
@@ -193,7 +197,7 @@ void __cdecl spath_pool_reset(void)
 PathNode *__cdecl spath_pool_take(void)
 {
     PathNode *n = FREE;
-    FREE = n->pool;
+    FREE_SET(n->pool);
     FREE_COUNT--;
     return n;
 }

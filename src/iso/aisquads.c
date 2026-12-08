@@ -24,6 +24,7 @@
 #define SQ(i, type, off) P(type, GP(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
 #define TG(i, type, off) P(type, GP(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
 #define AI GP(uint8_t *, 0x1018b604)
+#define AI_SET(v_) GP_SET(uint8_t *, 0x1018b604, v_)
 
 static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 

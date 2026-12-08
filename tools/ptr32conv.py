@@ -82,7 +82,9 @@ def convert(s, fname):
         rest = [convert(p, fname) for p in parts[1:]]
         line = s.count('\n', 0, start) + 1
         before = s[:start].rstrip()
-        if before.endswith('&') and not before.endswith('&&'):
+        nxt = s[end + 1:].lstrip(' \t')[:1]
+        if before.endswith('&') and not before.endswith('&&') and not (nxt == '[' and depth(typ) == 1):
+            # (&I(T *, off)[i] is the address of an element: the field is only read)
             report.append(f'{fname}:{line}: address taken: {s[start:end + 1]}')
             out.append(s[i:start] + f'{kind}(' + parts[0] + ',' + ','.join(rest) + ')')
             i = end + 1

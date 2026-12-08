@@ -114,7 +114,7 @@ void __cdecl radar_set_scale(void)
  * then the objects of kind 2 and 3 are drawn. 1, or 0 on an error */
 int32_t __stdcall IsoCreateRadarBgndBitmap(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x1013d7a0));
     if (!RADAR_OK)
         return 0;
@@ -186,7 +186,7 @@ int32_t __stdcall IsoCreateRadarBgndBitmap(uint8_t *iso)
 /* 0x10051b1d: the radar's sprite and DIBs from four resources; 1 when all are there */
 int32_t __stdcall IsoSetRadarBitmap(uint8_t *iso, uint32_t sprite, uint32_t fog, uint32_t radar, uint32_t bg)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!RtLoad(IP(void *, 0x180e), sprite))
         return 0;
     IP_SET(void *, 0xbf1e, RtGetResource(IP(void *, 0x180e), sprite)[1]);
@@ -206,7 +206,7 @@ int32_t __stdcall IsoSetRadarBitmap(uint8_t *iso, uint32_t sprite, uint32_t fog,
 int32_t __stdcall IsoUpdateRadarFogBitmap(uint8_t *iso, uint32_t x0, uint32_t y0, int32_t x1, int32_t y1,
                                           uint8_t mask)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!RADAR_OK)
         return 0;
     uint32_t sx = I(uint8_t, 0xd70d), sy = I(uint8_t, 0xd732);
@@ -248,7 +248,7 @@ static double fabs_d(double v)
  * to the radar sprite. 1, or 0 when it exists already or the map has no size */
 int32_t __stdcall IsoCreateRadarScreenArea(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (IP(void *, 0xbf0a))
         return 0;
     if (!I(int32_t, 0xd6f1) || !I(int32_t, 0xd6f5))

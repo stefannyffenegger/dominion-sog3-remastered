@@ -20,6 +20,7 @@
 #include "strfmt.h"
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
+#define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
 #define H(type, off) (*(type *)(g_hsl + (off)))
 #define HS(type, hsl, off) (*(type *)((uint8_t *)(hsl) + (off)))
 
@@ -206,7 +207,7 @@ int __cdecl dd_destroy(void)
 
 PlatDisplay __stdcall SpriteGetDDraw(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     g_dd_borrowed = 1;
     return DD() ? DD()->dd2 : NULL;
 }
@@ -268,7 +269,7 @@ int __cdecl SpritePaintDirectDrawSurfacesBlack(uint8_t *hsl, uint32_t w, uint32_
     DisplayDD *d;
     RECT r;
     PlatDdResult e;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!w)
         w = H(uint32_t, HSL_WIDTH);
     if (!h)
@@ -316,7 +317,7 @@ int __cdecl SpritePaintDirectDrawSurfacesBlack1(uint8_t *hsl, uint32_t w, uint32
     DisplayDD *d;
     RECT r;
     PlatDdResult e;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!w)
         w = H(uint32_t, HSL_WIDTH);
     if (!h)
@@ -483,7 +484,7 @@ int __cdecl display_set_size(uint32_t w, uint32_t h, uint32_t depth)
 int __cdecl SpriteSetDisplayMode(uint8_t *hsl, uint32_t w, uint32_t h, uint32_t depth, int was_full,
                                  int full_screen, int change, uint32_t flip)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_REDRAW_ALL) = 1;
     if (!dd_create())
         return 0;
@@ -515,7 +516,7 @@ int __cdecl SpriteSetDisplayMode(uint8_t *hsl, uint32_t w, uint32_t h, uint32_t 
 
 int __stdcall SpriteCreateDirectDrawSurfaces(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!H(uint32_t, HSL_DIRECTDRAW))
         return 1;
     g_dd_borrowed = 0;
@@ -524,13 +525,13 @@ int __stdcall SpriteCreateDirectDrawSurfaces(uint8_t *hsl)
 
 int __stdcall SpriteReleaseDirectDrawSurfaces(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     return H(uint32_t, HSL_DIRECTDRAW) ? dd_release_surfaces() : 1;
 }
 
 int __stdcall SpriteCreateDirectDrawObject(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (H(uint32_t, HSL_DIRECTDRAW))
         dd_create();
     return 1;
@@ -538,7 +539,7 @@ int __stdcall SpriteCreateDirectDrawObject(uint8_t *hsl)
 
 int __stdcall SpriteDestroyDirectDrawObject(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (H(uint32_t, HSL_DIRECTDRAW))
         dd_destroy();
     return 1;
@@ -554,7 +555,7 @@ int __cdecl surface_restore(PlatSurface s)
 int __cdecl surfaces_restore_all(uint8_t *hsl)
 {
     DisplayDD *d;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (H(uint32_t, HSL_DIRECTDRAW) && (d = DD()) != NULL) {
         surface_restore(d->front);
         surface_restore(d->third);
@@ -604,12 +605,12 @@ void __cdecl ClearVideoMem(PlatDisplay dd)
 
 void __stdcall SpriteCreateDirectDrawPalette(uint8_t *hsl)
 {
-    g_hsl = hsl; /* original: does nothing else */
+    g_hsl_SET(hsl); /* original: does nothing else */
 }
 
 void __stdcall SpriteReleaseDirectDrawPalette(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
 }
 
 void __cdecl palette_attach(void)
@@ -655,7 +656,7 @@ void __cdecl palette_apply(void)
 void __cdecl display_lost_focus(uint8_t *hsl)
 {
     DisplayDD *d;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!H(uint32_t, HSL_DIRECTDRAW)) {
         SpriteRealizePalette2(hsl, 1);
     } else {
@@ -676,7 +677,7 @@ void __cdecl display_lost_focus(uint8_t *hsl)
 void __cdecl display_got_focus(uint8_t *hsl)
 {
     DisplayDD *d;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!H(uint32_t, HSL_DIRECTDRAW)) {
         SpriteRealizePalette2(hsl, 0);
     } else {
@@ -693,7 +694,7 @@ void __cdecl display_got_focus(uint8_t *hsl)
 /* Out: video memory and the number of buffers (2 or 3); 0 when not full screen */
 int __stdcall display_get_memory(uint8_t *hsl, uint32_t *total, uint32_t *free, uint32_t *buffers)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     *buffers = *free = *total = 0;
     if (!H(uint32_t, HSL_DIRECTDRAW) || !DD())
         return 0;
@@ -908,7 +909,7 @@ void __cdecl border_paint(int32_t *rect)
 /* A border appears when the view (vw x vh) is smaller than the screen (w x h) */
 int __stdcall display_set_border(uint8_t *hsl, int w, int h, int vw, int vh)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (vw == w && vh == h) {
         H(uint32_t, HSL_BORDER) = 0;
         return 0;
@@ -923,7 +924,7 @@ int __stdcall display_set_border(uint8_t *hsl, int w, int h, int vw, int vh)
 
 uint32_t __stdcall display_get_b5c(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     return H(uint32_t, HSL_B5C);
 }
 
@@ -1153,7 +1154,7 @@ void __stdcall display_nop4(uint32_t a, uint32_t b, uint32_t c, uint32_t d)
 
 void __stdcall SpriteRefreshInterfaceArea(uint8_t *hsl, uint8_t *sprite)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!sprite)
         dirty_add_interface_sprites();
     else
@@ -1193,7 +1194,7 @@ int __stdcall SpriteFlipPages(uint8_t *hsl)
     DWORD start = 0;
     int took;
     PlatDdResult e;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!H(uint32_t, HSL_PAINTING) || H(uint32_t, HSL_INACTIVE))
         return 0;
     d = DD();
@@ -1256,7 +1257,7 @@ int __stdcall SpriteFlipPages(uint8_t *hsl)
 void __stdcall display_flip_now(uint8_t *hsl)
 {
     DisplayDD *d;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     d = DD();
     if (!d || !d->front)
         return;
@@ -1288,7 +1289,7 @@ int __stdcall display_activate(uint8_t *hsl, int active)
 {
     DisplayDD *d;
     char msg[80];
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     d = DD();
     if (g_dd_borrowed)
         return 1;
@@ -1433,7 +1434,7 @@ int __cdecl palette_create_reserved(void)
 int __stdcall SpriteChangePalette(uint8_t *hsl, uint32_t first, uint32_t n, const uint32_t *colors, int animate,
                                   int same)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (first + n - 1 > 0x100)
         return 0;
     for (uint32_t i = first; i < first + n; i++) {
@@ -1469,14 +1470,14 @@ void __stdcall palette_to_dib(uint32_t first, uint32_t end, uint32_t unused)
 
 void __stdcall SpriteGetPalette(uint8_t *hsl, void *out, uint32_t first, uint32_t n)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     memcpy(out, hsl + HSL_PALETTE + first * 4, n * 4);
 }
 
 /* returns 1 when there is no GDI palette (the colors are the real ones) */
 int __stdcall SpriteGetRgbPalette(uint8_t *hsl, void *out, uint32_t first, uint32_t n)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     memcpy(out, hsl + HSL_DIB_COLORS + first * 4, n * 4);
     return H(PlatWinPalette, HSL_HPALETTE) == NULL;
 }
@@ -1486,7 +1487,7 @@ int __stdcall SpriteFadePalette(uint8_t *hsl, uint32_t step, uint32_t steps, uin
 {
     PlatColor faded[256];
     (void)unused1, (void)unused2;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!steps)
         steps = 1;
     if (steps < step || steps > 0xff || !H(PlatWinPalette, HSL_HPALETTE))
@@ -1506,7 +1507,7 @@ palette_fade((uint8_t *)faded, hsl + HSL_PALETTE + first * 4, step, steps, n);
 
 UINT __stdcall SpriteRealizePalette(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!hsl || !H(PlatWinPalette, HSL_HPALETTE))
         return 0;
     return palette_realize(H(PlatWindow, HSL_WND), H(PlatWinPalette, HSL_HPALETTE), 0);
@@ -1514,7 +1515,7 @@ UINT __stdcall SpriteRealizePalette(uint8_t *hsl)
 
 UINT __stdcall SpriteRealizePalette2(uint8_t *hsl, int background)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!hsl || !H(PlatWinPalette, HSL_HPALETTE))
         return 0;
     return palette_realize(H(PlatWindow, HSL_WND), H(PlatWinPalette, HSL_HPALETTE), background);
@@ -1525,13 +1526,13 @@ UINT __stdcall SpriteRealizePalette2(uint8_t *hsl, int background)
 void *__stdcall SpriteSelectPalette(uint8_t *hsl, void *dc)
 {
     (void)dc;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     return NULL;
 }
 
 int __stdcall SpriteSetPalette(uint8_t *hsl, const void *colors)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     palette_delete();
     if (!colors)
         return 0;
@@ -1548,7 +1549,7 @@ int __stdcall SpriteSetPalette(uint8_t *hsl, const void *colors)
 
 uint32_t __stdcall palette_get_b80(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     return H(uint32_t, HSL_B80);
 }
 
@@ -1573,7 +1574,7 @@ UINT __cdecl palette_realize(PlatWindow w, PlatWinPalette pal, int background)
 void __stdcall palette_changed(uint8_t *hsl)
 {
     uint8_t black[0x400];
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     DisplayDD *d = DD();
     if (!d || !d->palette)
         return;
@@ -1586,7 +1587,7 @@ void __stdcall palette_changed(uint8_t *hsl)
 
 void __stdcall palette_set_painting(uint8_t *hsl, int painting, int apply)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_PAINTING) = painting;
     DisplayDD *d = DD();
     if (painting && apply && d && d->palette)

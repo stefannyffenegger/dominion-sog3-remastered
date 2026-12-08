@@ -12,7 +12,7 @@
 /* IsoInitReconnectAndPauseWindow */
 void __stdcall IsoInitReconnectAndPauseWindowC(uint8_t *iso, uint32_t a, uint32_t b, uint32_t c)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, 0x1af5) = a;
     I(uint32_t, 0x1af9) = b;
     I(uint32_t, 0x1af1) = 0;
@@ -23,7 +23,7 @@ void __stdcall IsoInitReconnectAndPauseWindowC(uint8_t *iso, uint32_t a, uint32_
  * unit's bounds are kept at +0xc6 */
 int32_t __stdcall IsoFindUnitC(uint8_t *iso, LONG x, LONG y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     for (int32_t k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
         int32_t id = IP(int32_t *, ISO_UNIT_LIST)[k];
         if (id <= 0 || !IPA(uint8_t *, ISO_UNITS, id))
@@ -40,7 +40,7 @@ int32_t __stdcall IsoFindUnitC(uint8_t *iso, LONG x, LONG y)
 /* IsoSetPlayerId: sets the local player; the previous one */
 uint32_t __stdcall IsoSetPlayerIdC(uint8_t *iso, uint32_t player)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10157840), player);
     uint32_t was = I(uint32_t, 0x1b65);
     I(uint32_t, 0x1b65) = player;
@@ -51,7 +51,7 @@ uint32_t __stdcall IsoSetPlayerIdC(uint8_t *iso, uint32_t player)
  * toggles iso+0x174 bit 5, which shows or hides the map markers of the buildings */
 int32_t __stdcall IsoSetDebugModeC(uint8_t *iso, int32_t mode)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (mode == 0x29a) {
         I(uint8_t, 0x174) = (uint8_t)(((I(uint8_t, 0x174) >> 5 & 1) ^ 1) << 5 | (I(uint8_t, 0x174) & 0xdf));
         markers_show(I(uint8_t, 0x174) >> 5 & 1);
@@ -66,7 +66,7 @@ int32_t __stdcall IsoSetDebugModeC(uint8_t *iso, int32_t mode)
 void __stdcall IsoEnableAmbientsC(uint8_t *iso, uint32_t unused, uint32_t on)
 {
     (void)unused;
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, 0x11c) = on;
     if (I(int32_t, ISO_HAVE_SPRITES))
         wall_pieces_refresh();
@@ -78,7 +78,7 @@ void __stdcall IsoEnableAmbientsC(uint8_t *iso, uint32_t unused, uint32_t on)
 uint32_t __stdcall IsoAddUnitC(uint8_t *iso, uint32_t player, uint32_t kind, uint32_t a4, int32_t a5, uint32_t a6,
                                uint32_t a7, int32_t a8, uint32_t a9, uint32_t flags)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10157854), player, kind);
     uint16_t id = (uint16_t)I(uint32_t, 0x1ad1);
     if (!id || id > 2000) {

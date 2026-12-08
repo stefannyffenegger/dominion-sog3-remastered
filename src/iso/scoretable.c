@@ -67,7 +67,7 @@ static void add_type(int p, int32_t t, uint32_t v[5], int lost_otherwise, int su
  * otherwise" (and type 0x23 adding the type at +0x2e53) */
 void __stdcall IsoUpdateScoreTableC(uint8_t *iso, uint32_t what, uint32_t res)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t kind = what >> 16, a = what >> 8 & 0xff, b = what & 0xff;
     if (!RtLoad(IP(void *, ISO_APP), res))
         return;

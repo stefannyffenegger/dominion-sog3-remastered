@@ -4,6 +4,7 @@
 #include "aiplayer.h"
 
 #define AI GP(uint8_t *, 0x1018b604)
+#define AI_SET(v_) GP_SET(uint8_t *, 0x1018b604, v_)
 
 /* 0x100e25ba: the AI block's +0xa28 */
 int32_t __cdecl ai_current_value(void)

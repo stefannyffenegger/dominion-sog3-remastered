@@ -26,7 +26,7 @@ typedef void(__stdcall *paint_hook_fn)(uint32_t, void *, RECT *, int);
 /* RubberBand: sets the script's handler for a finished drag; 0 cancels the drag going on */
 void __stdcall RubberBand(uint8_t *iso, uint32_t handler)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!handler) {
         P(uint32_t, iso, DRAG_HANDLER) = 0;
         drag_end(1);
@@ -38,7 +38,7 @@ void __stdcall RubberBand(uint8_t *iso, uint32_t handler)
 /* RubberSetActiveBox: the part of the screen a drag is kept to */
 void __stdcall RubberSetActiveBox(uint8_t *iso, int32_t left, int32_t top, int32_t right, int32_t bottom)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     P(int32_t, iso, MAP_RECT) = left;
     I(int32_t, MAP_RECT + 4) = top;
     I(int32_t, MAP_RECT + 8) = right;
@@ -48,7 +48,7 @@ void __stdcall RubberSetActiveBox(uint8_t *iso, int32_t left, int32_t top, int32
 /* 0x10060166: an engine hook (stdcall, 2 arguments): when switched off, the drag ends */
 void __stdcall rubber_hook_off(uint8_t *iso, int on)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!on)
         drag_end(1);
 }
@@ -58,7 +58,7 @@ void __stdcall rubber_hook_off(uint8_t *iso, int on)
  * the windowed mode, and both were dropped in step 3b.) */
 void __stdcall rubber_paint_hook(uint8_t *iso, void *dc, RECT *area, int pass)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (IP(paint_hook_fn, OLD_PAINT_HOOK))
         IP(paint_hook_fn, OLD_PAINT_HOOK)(I(uint32_t, OLD_PAINT_DATA), dc, area, pass);
 }
@@ -68,7 +68,7 @@ void __stdcall editpath_paint_hook(uint8_t *iso, uint32_t a, uint32_t b, int pas
 {
     (void)a;
     (void)b;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (pass == 1)
         editpath_redraw();
 }
@@ -76,7 +76,7 @@ void __stdcall editpath_paint_hook(uint8_t *iso, uint32_t a, uint32_t b, int pas
 /* IsoRubberBand: sets the drag handler and whether the map takes mouse input */
 void __stdcall IsoRubberBand(uint8_t *iso, uint32_t handler, int on)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     P(uint32_t, iso, DRAG_HANDLER) = handler ? handler : 0;
     if (!on) {
         I(int, HANDLE_MOUSE) = 0;
@@ -92,7 +92,7 @@ void __stdcall IsoRubberBand(uint8_t *iso, uint32_t handler, int on)
 /* IsoEditTextHook: the script's handler for typed characters (0: none) */
 int __stdcall IsoEditTextHook(uint8_t *iso, uint32_t handler)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     P(uint32_t, iso, 0xa1a) = handler ? handler : 0;
     I(int, 0x124) = I(uint32_t, 0xa1a) != 0;
     return I(uint32_t, 0xa1a) != 0;
@@ -101,7 +101,7 @@ int __stdcall IsoEditTextHook(uint8_t *iso, uint32_t handler)
 /* IsoKeyboardHook: the script's handler for keys */
 int __stdcall IsoKeyboardHook(uint8_t *iso, uint32_t handler)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     P(uint32_t, iso, 0xa1e) = handler ? handler : 0;
     return I(uint32_t, 0xa1e) != 0;
 }
@@ -109,27 +109,27 @@ int __stdcall IsoKeyboardHook(uint8_t *iso, uint32_t handler)
 /* IsoExitGameHook: the script's handler for Alt+F4 */
 int __stdcall IsoExitGameHook(uint8_t *iso, uint32_t handler)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     P(uint32_t, iso, 0xe094) = handler ? handler : 0;
     return I(uint32_t, 0xe094) != 0;
 }
 
 uint32_t __stdcall IsoCtrlPressed(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return P(uint32_t, iso, 0xd797);
 }
 
 uint32_t __stdcall IsoShiftPressed(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return P(uint32_t, iso, 0xd7af);
 }
 
 /* IsoSetIgnoreInputFlag: while set, the window handler drops typed characters */
 void __stdcall IsoSetIgnoreInputFlag(uint8_t *iso, uint32_t flag)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     iso_debug_print(0x1a, (const char *)ORIG_PTR(0x1013f838), flag);
     I(uint32_t, 0x14c) = flag;
 }

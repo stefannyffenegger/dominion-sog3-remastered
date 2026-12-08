@@ -79,7 +79,7 @@ int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int1
         P(uint32_t, u, U_FLAGS2) &= 0xffffff7f;
     } else {
         /* one of four places on the cell */
-        uint32_t *cell = &I(uint32_t *, 0x1934)[P(int32_t, u, U_CELL)];
+        uint32_t *cell = &IP(uint32_t *, 0x1934)[P(int32_t, u, U_CELL)];
         for (uint32_t c = 0; (int)c < 4; c++)
             if (!(*cell >> 4 & (1u << c) & 0xf) && !(*cell >> 8 & (1u << c) & 0xf)) {
                 P(uint32_t, u, U_FLAGS2) = (c & 3) << 10 | (P(uint32_t, u, U_FLAGS2) & 0xfffff3ff);

@@ -32,7 +32,7 @@ static void debug_text(const char *fmt, ...)
 int __cdecl IsoLoadMaskLibrary(uint8_t *iso, uint32_t name_id)
 {
     struct __attribute__((packed)) { char magic[6]; int32_t count; char rest[8]; } h;
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10131694));
     char *name = (char *)RtGetString(IP(void *, ISO_APP), name_id);
     if (IP(void *, ISO_MASKS) || IP(void *, ISO_MASK_DATA))
@@ -197,7 +197,7 @@ int __stdcall tilelib_load(char *name, int32_t *used, int32_t unused, uint32_t n
 int __stdcall tilelib_background(uint8_t *iso, uint32_t w, uint32_t h, int32_t unused)
 {
     (void)unused;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t cells = (h & 0xffff) * (w & 0xffff);
     uint8_t *bg = winmalloc(cells * 2 + 0x7c, 1);
     IP_SET(uint8_t *, 0x1960, bg);

@@ -47,7 +47,7 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
 {
     (void)res4;
     (void)res7;
-    g_iso = iso;
+    g_iso_SET(iso);
     iso_debug_print();
     G(uint32_t, 0x1013d6ec) = 0;
     G(uint32_t, 0x10153bd0) = 0;

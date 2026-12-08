@@ -23,6 +23,7 @@
 #define player_materials ((int32_t(__cdecl *)(int32_t))(void *)&player_count_1b97)
 
 #define AI GP(uint8_t *, 0x1018b604)
+#define AI_SET(v_) GP_SET(uint8_t *, 0x1018b604, v_)
 #define TASK_PRIO(t) P(uint32_t, GP(uint8_t *, 0x1018b600), (t) * 0x74 + 0x28)
 #define TABLE_ROW_18EC(r) (*I(int32_t **, 0x18ec) + IP(int32_t *, 0x18ec)[0xb] * (r))
 #define TASK(t, off) P(int32_t, GP(uint8_t *, 0x1018b600), (t) * 0x74 + (off))

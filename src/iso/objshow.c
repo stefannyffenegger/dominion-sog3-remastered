@@ -10,7 +10,7 @@
 /* IsoInitObjectDestructionInfo: the objects' destruction table (iso+0xd9e2) */
 void __stdcall IsoInitObjectDestructionInfoC(uint8_t *iso, uint32_t res)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (RtLoad(IP(void *, ISO_APP), res))
         I(uint32_t, 0xd9e2) = *(uint32_t *)RtGetResource(IP(void *, ISO_APP), res);
 }
@@ -19,7 +19,7 @@ void __stdcall IsoInitObjectDestructionInfoC(uint8_t *iso, uint32_t res)
  * animated ones), and the appearing wells and their glows */
 int32_t __stdcall IsoShowObjectsC(uint8_t *iso, int32_t show)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (IP(uint8_t *, 0x192c))
         for (int k = 0; k < 0x800; k++) {
             int32_t res = P(int32_t, OBJ(k), 0);

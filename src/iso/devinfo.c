@@ -90,7 +90,7 @@ const char *__cdecl unit_flag_name(uint32_t id, uint8_t which)
  * afterwards. 0 without a unit, else 1 */
 int32_t __cdecl IsoShowSelectedUnitInfoC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int32_t sel = -1;
     for (int32_t i = 0; i < 8; i++)
         if (I(int32_t, 0x1b23 + i * 4) == 1) {
@@ -145,7 +145,7 @@ static void dev_box(uint8_t *iso, const char *text, const char *title)
  * (+0x1b8b, +0x1b8f, +0x1b93), men, material and tech level */
 void __cdecl IsoShowComputerPlayerInfoC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t p = 0xffffffff;
     for (uint8_t i = 0; i < 8; i++)
         if (I(int32_t, i * ISO_PLAYER_SIZE + 0x1b69) == 2) {
@@ -164,7 +164,7 @@ void __cdecl IsoShowComputerPlayerInfoC(uint8_t *iso)
 /* 0x10055a3c (exported): a box with every player's men and material */
 void __cdecl IsoShowAllMenMaterialC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     IsoPauseGame(iso, 1, 1);
     static char title[0x80], text[0x800];
     char line[80];
@@ -181,7 +181,7 @@ void __cdecl IsoShowAllMenMaterialC(uint8_t *iso)
  * (+0x2eab) and kills (+0x2eff); at the host also +0x2fc0 */
 void __cdecl IsoShowAllPlayerInfoC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     IsoPauseGame(iso, 1, 1);
     static char title[0x80], text[0x800];
     char line[80];
@@ -211,7 +211,7 @@ void __cdecl IsoShowAllPlayerInfoC(uint8_t *iso)
 int32_t __cdecl IsoShiftChars(uint8_t *iso, uint32_t str_id, int32_t width, uint32_t a, uint32_t b, int32_t extra, char c,
                               uint32_t *len)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     char *s = (char *)RtGetString(IP(void *, ISO_APP), str_id);
     char buf[0x100];
     g_strcpy(buf, s);
@@ -239,7 +239,7 @@ int32_t __cdecl IsoShiftChars(uint8_t *iso, uint32_t str_id, int32_t width, uint
  * shows. 1 when following, else 0 (and following stops) */
 int32_t __cdecl IsoSetFollowUnitC(uint8_t *iso, int32_t on)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!on || I(int32_t, 0x144)) {
         I(int32_t, 0x144) = 0;
         return 0;
@@ -271,7 +271,7 @@ int32_t __cdecl IsoSetFollowUnitC(uint8_t *iso, int32_t on)
  * number (+0xa18) starts its count (+0xa16) again */
 void __cdecl IsoEnableCaptureModeC(uint8_t *iso, int32_t on, uint32_t set)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (on && I(uint16_t, 0xa18) != set) {
         I(uint16_t, 0xa16) = 0;
         I(uint16_t, 0xa18) = (uint16_t)set;
@@ -283,7 +283,7 @@ void __cdecl IsoEnableCaptureModeC(uint8_t *iso, int32_t on, uint32_t set)
  * the display is drawn, and "Screen captured to ..." shows */
 void __cdecl IsoCaptureScreenC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int32_t n = I(uint16_t, 0xa16) + I(uint16_t, 0xa18) * 1000;
     char text[0x100];
     capture_frame(IP(void *, ISO_APP), S(0x1013e6e8), n);
@@ -298,7 +298,7 @@ void __cdecl IsoCaptureScreenC(uint8_t *iso)
  * into string `str_id` and gives its length; -1 otherwise */
 int32_t __cdecl IsoGetPlayerInfoC(uint8_t *iso, int32_t p, uint32_t what, uint32_t str_id)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     switch (what) {
     case 0:
         return PL(p, int32_t, 0x1b8b);
@@ -336,7 +336,7 @@ int32_t __cdecl IsoGetPlayerInfoC(uint8_t *iso, int32_t p, uint32_t what, uint32
  * those (see HIDDEN_AND_UNUSED.md). 0 outside the sector grid, else 1 */
 int32_t __cdecl IsoShowSelectedSectorInfoC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t me = I(uint8_t, 0x1b65);
     int32_t mx = I(int32_t, 0xcd82) + I(int32_t, 0xd76d) + I(int32_t, 0xd709);
     int32_t my = I(int32_t, 0xd71e) + I(int32_t, 0xcd86) + I(int32_t, 0xd771);
@@ -367,7 +367,7 @@ int32_t __cdecl IsoShowSelectedSectorInfoC(uint8_t *iso)
  * buffer into `full_id`; ours an empty string. 0 when a string is missing, else 1 */
 int32_t __cdecl IsoParseSessionNameC(uint8_t *iso, uint32_t full_id, uint32_t first_id)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     char *full = (char *)RtGetString(IP(void *, ISO_APP), full_id), *first, *tok, rest[0x80];
     if (!full || !(first = (char *)RtGetString(IP(void *, ISO_APP), first_id)))
         return 0;
@@ -389,7 +389,7 @@ int32_t __cdecl IsoParseSessionNameC(uint8_t *iso, uint32_t full_id, uint32_t fi
 /* 0x100584f3 (exported): "BUILD VERSION: Thu Jul  9 12:46:14 1998" on the status line */
 void __cdecl IsoDisplayMapInfoC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     char text[0x80];
     str_printf(text, S(0x1013eae4), S(0x1013eac8));
     status_text(text, 0);
@@ -406,7 +406,7 @@ void __cdecl IsoDisplayMapInfoC(uint8_t *iso)
  * clocks, pauses, network bytes and roles */
 void __cdecl IsoDisplaySpriteUsageC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t paused = I(uint8_t, 0x17e);
     int32_t n = num_sprites(IP(void *, 0x181e)), msg = num_msg_sprites(IP(void *, 0x181e));
     int32_t ufo = n - I(int32_t, 0x1b43) - I(int32_t, 0x1b4d) - I(uint16_t, 0xd6e7);
@@ -422,7 +422,7 @@ void __cdecl IsoDisplaySpriteUsageC(uint8_t *iso)
 void __cdecl IsoSetSpriteColorMapC(uint8_t *iso, uint32_t res, int32_t map)
 {
     static const uint32_t maps[5] = {0x10141cd8, 0x101418d8, 0x10142cd8, 0x101428d8, 0x101420d8};
-    g_iso = iso;
+    g_iso_SET(iso);
     void *spr = RtGetResource(IP(void *, ISO_APP), res)[1];
     if (!spr)
         return;
@@ -433,7 +433,7 @@ void __cdecl IsoSetSpriteColorMapC(uint8_t *iso, uint32_t res, int32_t map)
  * soldier, ..., the object, the top bits). 1 */
 int32_t __cdecl IsoDisplayObstructInfoC(uint8_t *iso, int32_t x, uint32_t y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     IsoPauseGame(iso, 1, 1);
     int a, b;
     int32_t at = IsoTilePosC(iso, &x, &y, &a, &b);
@@ -463,7 +463,7 @@ static void unit_repatrol(uint16_t id)
  * every selected unit. 0 without a first unit, else 1 */
 int32_t __cdecl IsoSendUnitCommandC(uint8_t *iso, uint32_t cmd)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int32_t me = I(int32_t, 0x1b65);
     uint16_t first = *IP(uint16_t *, 0x193c + me * 4);
     if (!first || !IPA(uint8_t *, ISO_UNITS, first))

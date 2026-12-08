@@ -93,7 +93,7 @@ int __stdcall unit_command(uint32_t id, uint32_t cmd, uint32_t value)
  * vehicle behaviour, command 4); returns how many took it */
 int __stdcall IsoSetSelectedUnitState(uint8_t *iso, uint32_t state)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     /* original: the value's upper 24 bits are left over on the stack; only the low byte
      * (the behaviour) is meant */
     uint32_t value = 0;

@@ -64,7 +64,7 @@ void __cdecl player_announce(uint32_t player, uint32_t wave, int32_t queued)
 void __cdecl IsoAddIntfWaveToQueue(uint8_t *iso, uint32_t player, uint32_t wave, int32_t value, int32_t direct)
 {
     char name[0x80];
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0x17f5) == 1 && !direct)
         return;
     if (wave == 0xffffffffu || !direct) {
@@ -81,7 +81,7 @@ void __cdecl IsoAddIntfWaveToQueue(uint8_t *iso, uint32_t player, uint32_t wave,
 /* 0x10057eda: a wave named by a string resource, at once */
 void __cdecl IsoJustPlayTheDamnWaveFile(uint8_t *iso, uint32_t str)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     const char *name = RtGetString(IP(void *, 0x180e), str);
     if (name)
         sound_at(name, VIEW_X, VIEW_Y, 0, 0, 0, 0);
@@ -100,7 +100,7 @@ void __cdecl intf_wave_queue_clear(void)
 void __cdecl IsoIntfWaveQueueDone(uint8_t *iso, int32_t wave)
 {
     char name[0x80];
-    g_iso = iso;
+    g_iso_SET(iso);
     for (int i = 0; i < 4; i++)
         if (Q_PLAYING(i) == wave) {
             Q_WAVE(i) = -1;

@@ -13,7 +13,7 @@
  * fall on the isometric view's (steps of 1.5 and 0.75) */
 int32_t __stdcall iso_angle(uint8_t *iso, int32_t dx, int32_t dy)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int32_t a = (int32_t)(int64_t)(crt_atan2((double)dx, (double)dy) * (long double)G(double, 0x101130c0));
     if (a < 0)
         a += 0xe10;
@@ -45,7 +45,7 @@ int32_t __stdcall iso_angle(uint8_t *iso, int32_t dx, int32_t dy)
 /* 0x10070380: cosine * 10000 */
 int32_t __stdcall iso_cos(uint8_t *iso, int32_t a)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     a = NormalizeAngle(a - 900);
     int32_t k = a % 900;
     int upper = a > 0x707;
@@ -60,7 +60,7 @@ int32_t __stdcall iso_cos(uint8_t *iso, int32_t a)
 /* 0x10070757: sine * 10000 */
 int32_t __stdcall iso_sin(uint8_t *iso, int32_t a)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     a = NormalizeAngle(a);
     int upper = a > 0x707;
     if (upper)

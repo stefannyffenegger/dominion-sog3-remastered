@@ -159,7 +159,7 @@ int32_t __cdecl unit_enter_building(uint32_t by, uint32_t id)
  * virus. Not reached by a test. */
 void __cdecl IsoInstantVirusC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0x175))
         return;
     int32_t p = -1;

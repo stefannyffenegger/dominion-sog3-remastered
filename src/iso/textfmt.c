@@ -20,7 +20,7 @@ void __cdecl time_split(uint32_t ms, uint32_t *h, uint32_t *m, uint32_t *s)
  * `seconds` "hh:mm.ss", into script variable `var` */
 void __cdecl IsoGetElapsedTimeStringC(uint8_t *iso, uint32_t var, int32_t seconds)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     char *out = RtGetVariableString(IP(void *, ISO_APP), var);
     uint32_t h = 0, m = 0, s = 0;
     char t[9];
@@ -49,7 +49,7 @@ void __cdecl IsoGetElapsedTimeStringC(uint8_t *iso, uint32_t var, int32_t second
  * depends on what was on the stack; ours zeroes that byte, giving an empty text. */
 void __cdecl IsoFormatCommaNumberStringC(uint8_t *iso, uint32_t var, int32_t n)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     char *out = RtGetVariableString(IP(void *, ISO_APP), var);
     if (!out)
         return;

@@ -18,7 +18,7 @@
 /* IsoInitFlipProcess */
 int32_t __stdcall IsoInitFlipProcessC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, 0xd83f) = 5;
     I(uint32_t, 0xd843) = iso_time_ms();
     return 1;

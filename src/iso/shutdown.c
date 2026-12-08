@@ -43,7 +43,7 @@ static void unload_table(uint32_t off, int32_t rows)
 /* 0x100a91b5 (exported) */
 int32_t __stdcall IsoShutdownEngineC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     void *app = IP(void *, ISO_APP);
     SpriteSetBkgTransparent(IP(void *, ISO_HSL), 0);
     I(uint32_t, 0xd863) = 0;

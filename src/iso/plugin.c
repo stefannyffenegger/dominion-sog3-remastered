@@ -48,7 +48,7 @@ uint32_t __cdecl plugin_free(void)
             IsoStopNetProcess(g_iso);
         IsoStopMoveProcess(g_iso);
         plat_heap_free(g_iso);
-        g_iso = 0;
+        g_iso_SET(0);
     }
     return 0;
 }
@@ -56,7 +56,7 @@ uint32_t __cdecl plugin_free(void)
 /* RtLibFree */
 void __cdecl lib_free(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     plugin_free();
 }
 
@@ -116,7 +116,7 @@ uint8_t *__cdecl lib_init(void *app, uint8_t *info)
     uint8_t *iso = plat_heap_alloc(0xe12f, 1);
     if (!iso)
         return 0;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!plugin_setup(app, info))
         return (uint8_t *)(uintptr_t)plugin_free();
     IP_SET(void *, ISO_HSL, RtGetHSL(IP(void *, ISO_APP)));

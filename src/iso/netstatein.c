@@ -27,7 +27,7 @@
 uint32_t __cdecl net_receive_unit_state(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint16_t id = P(uint16_t, m, 4);
     uint8_t on = P(uint8_t, m, 6);
     uint8_t *u = iso_unit(id);
@@ -105,7 +105,7 @@ void __cdecl net_send_release(uint16_t id)
 uint32_t __cdecl net_receive_release(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint16_t id = P(uint16_t, m, 4);
     uint8_t *u = iso_unit(id);
     if (!u || (P(uint8_t, u, 0x112) >> 1 & 1))

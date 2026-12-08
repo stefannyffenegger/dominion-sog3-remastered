@@ -22,6 +22,7 @@
 
 #define NET_SESSION I(uint32_t, 0x1816)
 #define MAP_NAME IP(char *, 0x18f0)     /* the chosen map's name, 260 bytes */
+#define MAP_NAME_SET(v_) IP_SET(char *, 0x18f0, v_)
 #define MAP_NAME_OWN I(int32_t, 0x179f) /* that buffer is ours */
 #define SDL_OVERRIDE I(uint32_t, 0xd9da) /* scenarios as text (.sdl), not compiled (.sdc) */
 #define MAP_HEADER 0xbf40               /* the host's first 128 bytes of the .wxp */
@@ -59,10 +60,10 @@ static void name_buffer(void)
 {
     if (!MAP_NAME_OWN) {
         g_free(MAP_NAME);
-        MAP_NAME = NULL;
+        MAP_NAME_SET(NULL);
     }
     if (!MAP_NAME) {
-        MAP_NAME = g_malloc(0x104, 1);
+        MAP_NAME_SET(g_malloc(0x104, 1));
         MAP_NAME_OWN = 1;
     }
 }
@@ -72,7 +73,7 @@ uint32_t __cdecl map_receive_name(uint8_t *iso, uint32_t player, const char *nam
 {
     char path[0x104];
     uint32_t exists[2];
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!name || !*name)
         return 1;
     map_path(name, path, 1);
@@ -103,7 +104,7 @@ void __cdecl map_receive_info(uint8_t *iso, uint32_t player, const uint8_t *info
     PlatFileTime created, accessed, written;
     uint32_t size, got;
     PlatFile f;
-    g_iso = iso;
+    g_iso_SET(iso);
     name_buffer();
     SDL_OVERRIDE = m->sdl_override;
     memcpy(g_iso + MAP_HEADER, info, 0x80);
@@ -150,7 +151,7 @@ uint32_t __cdecl map_send_info(uint8_t *iso, uint32_t player, const char *name)
     MapInfo m;
     uint32_t got;
     PlatFile f;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x148))
         return 1;
     m.sdl_override = plat_ini_int((const char *)ORIG_PTR(0x10136de4), (const char *)ORIG_PTR(0x10136dd8), 0, (const char *)ORIG_PTR(0x10136dc8));
@@ -191,14 +192,14 @@ uint32_t __cdecl map_send_info(uint8_t *iso, uint32_t player, const char *name)
 /* 0x100324ba, 0x10032503: a player's answers, only noted in the debug output */
 uint32_t __cdecl map_note_exists(uint8_t *iso, uint32_t player, uint32_t exists)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10136ebc), player, exists);
     return 1;
 }
 
 uint32_t __cdecl map_note_valid(uint8_t *iso, uint32_t player, uint32_t valid)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10136eec), player, valid);
     return 1;
 }

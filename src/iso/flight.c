@@ -28,6 +28,7 @@
 
 #define UNIT(id) (IPA(uint8_t *, ISO_UNITS, (id) & 0xffff))
 #define REC(u) PP(uint8_t *, u, 0x39d)
+#define REC_SET(u, v_) PP_SET(uint8_t *, u, 0x39d, v_)
 #define F(r, o) P(float, r, o)
 #define N(r, o) P(int32_t, r, o)
 #define TENTH 0x3dcccccd
@@ -43,7 +44,7 @@ uint8_t *__cdecl flight_alloc(uint32_t unit)
 {
     uint8_t *r = winmalloc(0x124, 0);
     if (r) {
-        REC(UNIT(unit)) = r;
+        REC_SET(UNIT(unit), r);
         flight_reset(unit);
     }
     return r;
@@ -554,7 +555,7 @@ void __cdecl flight_altitude_step(uint32_t unit)
     } else if (N(r, 0xc4) == 5 && I(uint32_t, 0x17dd) % 5 == 0) {
         int x = ftol(F(r, 0x108)), y = ftol(F(r, 0x10c)), tx, ty;
         int32_t c = IsoVTilePos(g_iso, &x, &y, &tx, &ty);
-        if (*(uint8_t *)&I(uint32_t *, 0x1934)[c] & 1) {
+        if (*(uint8_t *)&IP(uint32_t *, 0x1934)[c] & 1) {
             int32_t px = ftol(F(r, 0x108)), py = ftol(F(r, 0x10c)), cell;
             int32_t dir = direction_between((int16_t)px, (int16_t)py, P(int16_t, u, 0x52), P(int16_t, u, 0x54));
             formation_spot(unit, 3, 1, G(uint32_t, 0x10157350 + dir * 4), &px, &py, &cell, 1, 0);

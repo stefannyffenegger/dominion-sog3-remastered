@@ -10,7 +10,7 @@
 int32_t __cdecl IsoLoadClutC(uint8_t *iso, uint32_t n)
 {
     char name[0x40];
-    g_iso = iso;
+    g_iso_SET(iso);
     str_printf(name, (const char *)ORIG_PTR(0x10152a70), n);
     if (IP(void *, 0x18e0))
         winfree(IP(void *, 0x18e0));
@@ -41,7 +41,7 @@ int32_t __cdecl IsoLoadClutC(uint8_t *iso, uint32_t n)
 int32_t __cdecl IsoLoadBlutC(uint8_t *iso)
 {
     char name[0x40];
-    g_iso = iso;
+    g_iso_SET(iso);
     str_printf(name, (const char *)ORIG_PTR(0x10152aa8));
     if (IP(void *, 0x185c))
         winfree(IP(void *, 0x185c));
@@ -78,7 +78,7 @@ int32_t __cdecl IsoLoadBlutC(uint8_t *iso)
  * three only with +0x120 set; 0x1f9 effect 1 with +0x13c set */
 void __cdecl IsoSetBlitProc(uint8_t *iso, void *sprite, uint32_t kind)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!sprite)
         return;
     switch (kind) {
@@ -108,7 +108,7 @@ void __cdecl IsoSetBlitProc(uint8_t *iso, void *sprite, uint32_t kind)
  * engine's blit tables 1 and 2 cleared. Not reached by a test. */
 void __cdecl IsoFreeColorLookUpTablesC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (IP(void *, 0x18e0)) {
         winfree(IP(void *, 0x18e0));
         IP_SET(void *, 0x18e0, 0);

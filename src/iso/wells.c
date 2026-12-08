@@ -52,7 +52,7 @@ void __cdecl wells_appear_tick(void)
  * (iso+0x17f5 == 1) any well, else only placed ones (state not 0). -1 if none */
 int32_t __cdecl IsoFindActiveEnergyWellC(uint8_t *iso, int32_t x, int32_t y, uint32_t *state)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10154268), x, y, state);
     for (int32_t k = 0; k < 0x28; k++) {
         uint8_t *w = g_iso + k * 0x2b + 0x1097;
@@ -93,6 +93,6 @@ void __cdecl well_info_update(uint8_t *u, uint8_t *w)
 /* IsoGetPlayerId: the local player */
 uint32_t __stdcall IsoGetPlayerIdC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return I(uint32_t, ISO_LOCAL_PLAYER);
 }

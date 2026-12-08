@@ -19,7 +19,7 @@
  * tile instead of the tile it looked up (see HIDDEN_AND_UNUSED.md); ours a zeroed one. */
 int32_t __stdcall IsoBuildSuperTileC(uint8_t *iso, uint32_t res, int32_t tile, int32_t x, int32_t y, int32_t clear)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!RtLoad(IP(void *, ISO_APP), res) || !IP(void *, 0xd755))
         return 0;
     RtDib *dib = *(RtDib **)RtGetResource(IP(void *, ISO_APP), res);
@@ -43,7 +43,7 @@ int32_t __stdcall IsoBuildSuperTileC(uint8_t *iso, uint32_t res, int32_t tile, i
  * the file). The copy of the name is never freed, as in the original. */
 int32_t __stdcall IsoBuildTileHistogramFileC(uint8_t *iso, uint32_t name_id, uint32_t unused, int32_t shade)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (shade != -1 && !IsoSetShadeLevel(iso, unused, 1, shade))
         return 0;
     char *name = (char *)RtGetString(IP(void *, ISO_APP), name_id);

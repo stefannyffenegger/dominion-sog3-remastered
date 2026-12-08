@@ -53,7 +53,7 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
                                    const int32_t *races, int32_t unused, int32_t is_wxm)
 {
     (void)unused;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *h = iso + 0xbf40;
     const char *path = RtGetString(IP(void *, ISO_APP), name_id);
     const char *title = RtGetString(IP(void *, ISO_APP), title_id);

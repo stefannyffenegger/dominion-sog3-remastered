@@ -29,7 +29,9 @@
 #define ta_min G(int32_t, 0x10139e78)
 #define ta_done G(int32_t, 0x10139e7c)
 #define ta_aoas GP(void *, 0x10139e80)     /* list of AOAs (0x24 bytes) */
+#define ta_aoas_SET(v_) GP_SET(void *, 0x10139e80, v_)
 #define ta_kts GP(void *, 0x10139e84)      /* list of key terrains (0xc bytes) */
+#define ta_kts_SET(v_) GP_SET(void *, 0x10139e84, v_)
 
 #define SECTOR_ROW(s) ((uint32_t)(s) >> (I(uint8_t, 0xc2f5) & 0x1f))
 #define SECTOR_COL(s) ((I(uint16_t, 0xc2fd) - 1u) & (uint32_t)(s))
@@ -61,11 +63,11 @@ void __cdecl ta_free(void)
             a = next;
         }
         dlist_free(ta_aoas);
-        ta_aoas = NULL;
+        ta_aoas_SET(NULL);
     }
     if (ta_kts) {
         dlist_free(ta_kts);
-        ta_kts = NULL;
+        ta_kts_SET(NULL);
     }
     ta_done = 0;
     ta_given = 0;
@@ -99,8 +101,8 @@ void __cdecl ta_init(void)
     if (ta_min <= 4)
         ta_min = 4;
     ta_area = (int32_t)(ta_corridor * 0x700) / 10;
-    ta_aoas = list_new();
-    ta_kts = list_new();
+    ta_aoas_SET(list_new());
+    ta_kts_SET(list_new());
     ta_clear_table();
     ta_given = 0;
     ta_near = (ta_cols >> 4) > 1 ? (int32_t)(ta_cols >> 4) : 1;
@@ -660,7 +662,7 @@ void __cdecl kts_log(void)
  * Without a sector grid it stops at once. */
 void __stdcall ta_run(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10139ea8));
     DebugStr((const char *)ORIG_PTR(0x10139ed0), I(uint16_t, 0xc2fd));
     ta_init();
@@ -736,14 +738,14 @@ void __cdecl sector_threats_log(void)
 /* 0x1004acb9 (exported) */
 void __stdcall IsoPrintSectorThreatsC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     sector_threats_log();
 }
 
 /* 0x1004acd8 (exported): the type of the key terrain at sector `sector`, or -1 */
 int32_t __stdcall IsoGetTerrainTypeC(uint8_t *iso, int32_t sector)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!ta_kts) {
         DebugStr((const char *)ORIG_PTR(0x1013a3b0));
         return -1;

@@ -19,7 +19,7 @@ uint32_t __stdcall IsoAddUnitTypeC(uint8_t *iso, int32_t fresh, uint32_t id, uin
 {
     (void)a10;
     (void)a12;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return 0x20;

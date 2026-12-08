@@ -10,6 +10,7 @@
 #include "squadlist.h"
 
 #define AI GP(uint8_t *, 0x1018b604)
+#define AI_SET(v_) GP_SET(uint8_t *, 0x1018b604, v_)
 #define TASK_KIND(t) P(int32_t, GP(uint8_t *, 0x1018b600) + (t) * 0x74, 0x4c)
 #define STR(a) ((const char *)ORIG_PTR(a))
 #define LOG(...) iso_debug_print(0x10, __VA_ARGS__)

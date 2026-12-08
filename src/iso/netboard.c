@@ -55,7 +55,7 @@ uint32_t __cdecl net_send_board(uint32_t id, uint16_t target, uint8_t arg, uint8
 uint32_t __cdecl net_receive_board_request(uint8_t *iso, int32_t from, BoardMsg *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x175) || !I(int32_t, 0x148))
         return 0;
     uint8_t *u = iso_unit(m->id);
@@ -77,7 +77,7 @@ uint32_t __cdecl net_receive_board_request(uint8_t *iso, int32_t from, BoardMsg 
 uint32_t __cdecl net_receive_board(uint8_t *iso, int32_t from, const BoardMsg *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x175) || I(int32_t, 0x148))
         return 0;
     uint8_t *u = iso_unit(m->id), *t = iso_unit(m->target);

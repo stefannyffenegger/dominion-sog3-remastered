@@ -212,7 +212,7 @@ uint32_t __cdecl bridge_add(uint32_t player, uint32_t kind, uint32_t a3, int32_t
 uint32_t __stdcall IsoCheckBridgeFootprint(uint8_t *iso, uint32_t type, int32_t x, uint32_t y, int32_t power,
                                            uint32_t player, int32_t *dir, int32_t placing)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int32_t no_dir;
     if (!dir)
         dir = &no_dir; /* (the AI's site test passes none; the original then writes to address 0) */

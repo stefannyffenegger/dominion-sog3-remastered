@@ -50,7 +50,7 @@ static void link_rest(int32_t k, int16_t next)
 uint32_t __cdecl net_receive_path(uint8_t *iso, int32_t from, const PathMsg *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u = remote_unit(m->id);
     if (!u)
         return 0;
@@ -97,7 +97,7 @@ uint32_t __cdecl net_receive_path(uint8_t *iso, int32_t from, const PathMsg *m)
 uint32_t __cdecl net_receive_waypoint(uint8_t *iso, int32_t from, const WaypointMsg *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u = remote_unit(m->id);
     if (!u)
         return 0;
@@ -147,7 +147,7 @@ static void free_from(int32_t k, int32_t mark)
 uint32_t __cdecl net_receive_waypoint_at(uint8_t *iso, int32_t from, const WaypointAtMsg *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t id = m->id;
     uint8_t *u = remote_unit(m->id);
     if (!u || P(int16_t, u, 0x113) < 1)

@@ -17,17 +17,17 @@
 #define STATS_IN G(uint8_t, 0x1017bcbc) /* players whose statistics came */
 
 /* 0x10042bf3: the host's .ini settings were never loaded here; does nothing */
-void __stdcall IsoLoadHostIniSettingsC(uint8_t *iso) { g_iso = iso; }
+void __stdcall IsoLoadHostIniSettingsC(uint8_t *iso) { g_iso_SET(iso); }
 
 /* 0x10042c0d: puts the host's settings (+0x138, +0xd8ec, +0xd89b: what message 0xbbe
  * carries) together and never sends them; does nothing */
-void __stdcall IsoSendHostIniSettingsC(uint8_t *iso) { g_iso = iso; }
+void __stdcall IsoSendHostIniSettingsC(uint8_t *iso) { g_iso_SET(iso); }
 
 /* 0x10042e7e: a player who is not the host asks for everything (0xc23, empty), keeping
  * `handler` (+0x1add) for the answer; 0 at the host or outside a network game */
 uint32_t __stdcall IsoRequestAllC(uint8_t *iso, uint32_t handler)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0x148) || !I(int32_t, 0x175))
         return 0;
     I(uint32_t, 0x1add) = handler;
@@ -37,7 +37,7 @@ uint32_t __stdcall IsoRequestAllC(uint8_t *iso, uint32_t handler)
 /* 0x100452bb: does nothing; 0 */
 int32_t __stdcall IsoSetClockDelayC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return 0;
 }
 
@@ -45,7 +45,7 @@ int32_t __stdcall IsoSetClockDelayC(uint8_t *iso)
 int32_t __stdcall IsoRequestHostStatsC(uint8_t *iso, int32_t unused)
 {
     (void)unused;
-    g_iso = iso;
+    g_iso_SET(iso);
     net_send_host_stats(iso);
     return 1;
 }
@@ -54,14 +54,14 @@ int32_t __stdcall IsoRequestHostStatsC(uint8_t *iso, int32_t unused)
  * through a null pointer) */
 void __stdcall IsoKaboomC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0xe020) = 1;
 }
 
 /* 0x10047f9f: whether the local player is out (flag bit 8 or 3 at +0x2fc7) */
 int32_t __stdcall IsoPlayerIsDeadC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint16_t f = I(uint16_t, I(int32_t, 0x1b65) * ISO_PLAYER_SIZE + 0x2fc7);
     return (f >> 8 & 1) || (f >> 3 & 1);
 }
@@ -78,7 +78,7 @@ static void stats_copy(uint8_t *to, const uint8_t *from)
  * player's block (0xcee, 0x1bc bytes: 0, the player, the block). 1 */
 uint32_t __cdecl net_send_host_stats(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x148))
         return 1;
     stats_update(0);
@@ -95,7 +95,7 @@ uint32_t __cdecl net_send_host_stats(uint8_t *iso)
 uint32_t __cdecl net_in_host_stats(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     STATS_IN++;
     stats_copy(g_iso + (int8_t)m[4] * ISO_PLAYER_SIZE + 0x2e05, m + 5);
     return STATS_IN == 8;
@@ -124,7 +124,7 @@ uint32_t __cdecl net_send_player_out(uint8_t player, uint8_t a, uint8_t b)
  * and the five network locks are deleted; +0xd867 clears */
 void __stdcall IsoStopNetProcessC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t code;
     I(int32_t, 0xd867) = 0;
     if (!I(int32_t, 0xd813))
@@ -152,7 +152,7 @@ void __stdcall IsoStopNetProcessC(uint8_t *iso)
  * to the local player's allies (+0x1ba0), with the sender's name */
 void __stdcall IsoSendChatC(uint8_t *iso, int32_t allies, uint32_t text_id)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint16_t me = I(uint16_t, I(int32_t, 0x1b65) * ISO_PLAYER_SIZE + 0x2fc7);
     if ((me >> 8 & 1) || (me >> 3 & 1))
         return;
@@ -182,7 +182,7 @@ static void window_msg(uint32_t open)
  * player's name, the seconds and, at the host, "(Press [ESC] to disconnect player)" */
 void __stdcall IsoNetWindowC(uint8_t *iso, int32_t how, int32_t player, int32_t seconds)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(uint32_t, 0x1af5) || !I(uint32_t, 0x1af9))
         return;
     if (!I(int32_t, 0x1af1)) {
@@ -309,7 +309,7 @@ void __cdecl net_info_draw(int32_t full)
  * the copies, hides the window and unloads both. */
 void __stdcall IsoActivateNetPlayerInfoWindowC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0xbe71)) {
         I(int32_t, 0xbe71) = 0;
         I(int32_t, 0xbec1) = 0;
@@ -368,7 +368,7 @@ void __stdcall IsoResetElapsedClockC(uint8_t *iso)
  * argument too few; harmless there, and the argument is not read.) */
 void __stdcall IsoTaskSwitchC(uint8_t *iso, uint32_t away)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x175)) {
         if (I(uint8_t, 0xd90c))
             return;

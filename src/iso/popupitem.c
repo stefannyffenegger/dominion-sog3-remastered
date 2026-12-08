@@ -67,7 +67,7 @@ static void item_redraw(int32_t i, int32_t hi)
  * -1. When +0xd79f is set a pointer over no item also clears the highlight. */
 int32_t __stdcall IsoBrowsePopupMenuC(uint8_t *iso, int32_t x, int32_t y, int32_t click)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int32_t leaving = 0;
     for (int32_t i = 0; i < 0x40 || leaving; i++) {
         if (!leaving) {
@@ -103,7 +103,7 @@ int32_t __stdcall IsoBrowsePopupMenuC(uint8_t *iso, int32_t x, int32_t y, int32_
 /* 0x100d4263: hides the menu */
 void __stdcall IsoHidePopupMenuC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0xdaf0) = 0;
     I(int32_t, 0xdaf4) = -1;
     overlay_register(I(uint32_t, 0x181e), 0);

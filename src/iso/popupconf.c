@@ -9,7 +9,7 @@
  * 1) and PopupClickLength (+0xdac8, default 400, kept within 200-800) */
 void __cdecl popup_read_settings(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0xdacc) = plat_ini_int(STR(0x10159150), STR(0x10159140), 1, STR(0x10159130));
     I(int32_t, 0xdac2) = plat_ini_int(STR(0x10159180), STR(0x1015916c), 1, STR(0x1015915c));
     I(int32_t, 0xdac8) = plat_ini_int(STR(0x101591b0), STR(0x1015919c), 0x190, STR(0x1015918c));

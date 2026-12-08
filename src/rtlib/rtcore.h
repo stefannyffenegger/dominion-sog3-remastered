@@ -9,6 +9,7 @@
 #include "orig.h"
 
 #define g_rt GP(uint8_t *, 0x1007cee8)
+#define g_rt_SET(v_) GP_SET(uint8_t *, 0x1007cee8, v_)
 #define R(type, off) (*(type *)(g_rt + (off)))
 #define P(type, p, off) (*(type *)((uint8_t *)(p) + (off)))
 

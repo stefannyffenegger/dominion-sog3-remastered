@@ -72,7 +72,7 @@ uint32_t __cdecl net_receive_ready(uint8_t *iso, int32_t player, const uint32_t 
 {
     uint32_t start[2];
     (void)msg;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!IS_HOST)
         return 1;
     READY_COUNT++;
@@ -92,7 +92,7 @@ uint32_t __cdecl net_started(uint8_t *iso, int32_t from, const uint32_t *msg)
 {
     (void)from;
     (void)msg;
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint8_t, 0xd90f) = 1;
     I(uint32_t, 0xd88b) = dp_num_players(NET_SESSION);
     READY_COUNT = (int32_t)I(uint32_t, 0xd88b);
@@ -124,7 +124,7 @@ uint32_t __cdecl net_start(uint8_t *iso, int32_t from, const uint32_t *msg)
     uint8_t rec[0x22];
     (void)from;
     (void)msg;
-    g_iso = iso;
+    g_iso_SET(iso);
     dp_num_players(NET_SESSION);  /* only for the debug print */
     fade_out(IP(void *, ISO_APP), 0);
     if (IS_HOST) {

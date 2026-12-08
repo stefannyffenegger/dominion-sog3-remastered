@@ -9,6 +9,7 @@
 #include "platform.h"
 
 #define AI GP(uint8_t *, 0x1018b604)
+#define AI_SET(v_) GP_SET(uint8_t *, 0x1018b604, v_)
 #define AI_TIMING G(int32_t, 0x1017c9e0)
 #define STR(a) ((char *)ORIG_PTR(a))
 #define orig_malloc ((uint8_t *(__stdcall *)(uint32_t, int32_t))imp_winmalloc)
@@ -36,7 +37,7 @@ int32_t __cdecl ai_map_loaded(void)
         return 0;
     }
     plat_mmio_close(h);
-    AI = orig_malloc(0xa4c, 1);
+    AI_SET(orig_malloc(0xa4c, 1));
     if (!AI)
         return 0;
     P(uint32_t, AI, 0xa30) = I(uint32_t, 0xc2eb);

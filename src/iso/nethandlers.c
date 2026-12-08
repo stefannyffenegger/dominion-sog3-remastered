@@ -75,7 +75,7 @@ uint32_t __cdecl net_in_c26(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
     (void)m;
-    g_iso = iso;
+    g_iso_SET(iso);
     return 0;
 }
 
@@ -84,7 +84,7 @@ uint32_t __cdecl net_in_c26(uint8_t *iso, int32_t from, const uint8_t *m)
 uint32_t __cdecl net_in_speed(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x148)) {
         I(uint32_t, 0xd863) = P(uint32_t, m, 4);
         I(uint32_t, 0xd897) = P(uint32_t, m, 4) >> 1;
@@ -118,7 +118,7 @@ static int alive(const uint8_t *u) { return u && !(P(uint8_t, u, 0x112) >> 1 & 1
  * through a null pointer (a crash); ours refuses a missing one (0). */
 uint32_t __cdecl net_in_c3d(uint8_t *iso, int32_t from, const uint8_t *m)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!unit_of(m))
         return 0;
     I(uint16_t, 0xd6f7 + from * 2) = P(uint16_t, m, 4);
@@ -129,7 +129,7 @@ uint32_t __cdecl net_in_c3d(uint8_t *iso, int32_t from, const uint8_t *m)
  * plant (+0xd6c9 entry), when it exists and is not dying; else 0 */
 uint32_t __cdecl net_in_main_plant(uint8_t *iso, int32_t from, const uint8_t *m)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!alive(unit_of(m)))
         return 0;
     I(uint16_t, 0xd6c9 + from * 2) = P(uint16_t, m, 4);
@@ -140,7 +140,7 @@ uint32_t __cdecl net_in_main_plant(uint8_t *iso, int32_t from, const uint8_t *m)
 uint32_t __cdecl net_in_c5f(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u = unit_of(m);
     if (!alive(u))
         return 0;
@@ -152,7 +152,7 @@ uint32_t __cdecl net_in_c5f(uint8_t *iso, int32_t from, const uint8_t *m)
 uint32_t __cdecl net_in_c42(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!alive(unit_of(m)))
         return 0;
     unit_emp_hit(HI_ID(m, 4));
@@ -163,7 +163,7 @@ uint32_t __cdecl net_in_c42(uint8_t *iso, int32_t from, const uint8_t *m)
 uint32_t __cdecl net_in_c43(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!alive(unit_of(m)))
         return 0;
     unit_convert(HI_ID(m, 4), HI_ID(m, 6), (int16_t)P(uint32_t, m, 8), P(int16_t, m, 0xc));
@@ -198,7 +198,7 @@ uint32_t __cdecl net_in_change_player(uint8_t *iso, int32_t from, const uint8_t 
 uint32_t __cdecl net_in_object_kill(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!IP(uint8_t *, 0x192c) || I(int32_t, 0x148))
         return 0;
     object_kill(g_iso, P(uint16_t, m, 4), 0, 0);
@@ -330,7 +330,7 @@ uint32_t __cdecl net_in_c2d(int32_t from, uint8_t *m)
 uint32_t __cdecl net_in_c40(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u = unit_of(m);
     if (!alive(u))
         return 0;
@@ -348,7 +348,7 @@ uint32_t __cdecl net_in_c40(uint8_t *iso, int32_t from, const uint8_t *m)
 uint32_t __cdecl net_in_leave_host(uint8_t *iso, int32_t from, uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x175) || !I(int32_t, 0x148))
         return 0;
     uint8_t *u = unit_of(m);
@@ -365,7 +365,7 @@ uint32_t __cdecl net_in_leave_host(uint8_t *iso, int32_t from, uint8_t *m)
 uint32_t __cdecl net_in_leave(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x175) || I(int32_t, 0x148))
         return 0;
     uint8_t *u = unit_of(m);
@@ -472,7 +472,7 @@ uint32_t __cdecl net_in_c4e(uint8_t *iso, int32_t from, const uint8_t *m)
 uint32_t __cdecl net_in_resources(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     int32_t p = P(int32_t, m, 4);
     uint32_t *men = &I(uint32_t, p * ISO_PLAYER_SIZE + 0x1b97), *mat = &I(uint32_t, p * ISO_PLAYER_SIZE + 0x1b9b);
     int8_t how = (int8_t)m[0x10];
@@ -607,7 +607,7 @@ uint32_t __cdecl net_in_cheat(uint8_t *iso, int32_t from, const uint8_t *m)
 uint32_t __cdecl net_in_defeat(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t p = P(uint32_t, m, 5);
     I(uint16_t, p * ISO_PLAYER_SIZE + 0x2fc7) |= 0x100;
     for (int32_t i = 0; i < I(int32_t, 0x1b43);) {
@@ -647,7 +647,7 @@ uint32_t __cdecl net_in_defeat(uint8_t *iso, int32_t from, const uint8_t *m)
 uint32_t __cdecl net_in_path_point(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u = unit_of(m);
     if (!alive(u))
         return 0;
@@ -738,7 +738,7 @@ static void tell_all(const char *text)
  * the ally colour, units stop attacking each other, "formed alliance", 0x3e). */
 void __cdecl IsoToggleAlliedC(uint8_t *iso, int32_t reply)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!I(int32_t, 0x175))
         return;
     uint32_t me = I(uint32_t, 0x1b65), other = me;

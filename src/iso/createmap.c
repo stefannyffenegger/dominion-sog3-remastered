@@ -33,7 +33,7 @@ int __stdcall IsoCreateMap(uint8_t *iso, uint32_t w, uint32_t h, int scenario, i
 {
     int rc = 0, found_w = 0, found_h = 0;
     uint8_t wi = 0, hi = 0;
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10131188));
     switch (w) {
     case 0x20: wi = 0; break;

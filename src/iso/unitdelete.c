@@ -43,7 +43,7 @@ static uint8_t *U(uint32_t id) { return IPA(uint8_t *, ISO_UNITS, id); }
 
 int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x101579cc), id, mark);
     iso_debug_print();
     unit_free_links(id);
@@ -263,7 +263,7 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
  * message and deleted */
 int32_t __stdcall IsoDeleteAllUnitsC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     for (int p = 0; p < 8; p++) {
         I(uint32_t, 0xd65a + p * 4) = 0;
         selection_clear(p);

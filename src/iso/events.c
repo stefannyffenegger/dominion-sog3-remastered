@@ -77,7 +77,7 @@ int __stdcall IsoGetSDCInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
     char path[0x104];
     uint8_t h[0x18];
     int rc;
-    g_iso = iso;
+    g_iso_SET(iso);
     char *name = RtGetVariableString(IP(void *, ISO_APP), name_var);
     char *dir = RtGetVariableString(IP(void *, ISO_APP), dir_var);
     if (!IP(void *, 0x18f0))

@@ -20,7 +20,7 @@
 
 static void mark_seen(uint32_t cell, uint32_t player, int shared)
 {
-    uint32_t *m = &I(uint32_t *, ISO_MAP)[cell];
+    uint32_t *m = &IP(uint32_t *, ISO_MAP)[cell];
     *m = (*m >> 24 | 1u << (player & 0x1f)) << 24 | (*m & 0xffffff);
     if (shared)
         *m = (*m >> 24 | 1u << (I(uint8_t, ISO_LOCAL_PLAYER) & 0x1f)) << 24 | (*m & 0xffffff);

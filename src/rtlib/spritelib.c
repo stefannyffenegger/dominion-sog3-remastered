@@ -17,6 +17,7 @@
 #include "strfmt.h"
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
+#define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
 #define H(type, off) (*(type *)(g_hsl + (off)))
 #define S(type, s, off) (*(type *)((uint8_t *)(s) + (off)))
 
@@ -128,7 +129,7 @@
 
 void __stdcall SpriteExitLibrary(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (H(void *, HSL_DC)) {
         plat_screen_caps(PLAT_CAPS_COLORS);
         if (H(void *, HSL_DC))
@@ -179,7 +180,7 @@ uint8_t *__stdcall SpriteInitLibrary(PlatWindow hwnd, void *dc, int depth)
     uint8_t *hsl = hsl_alloc();
     if (!hsl)
         return NULL;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     int n = plat_screen_caps(PLAT_CAPS_COLORS);
     if (n == -1) {
         /* original: both halves get the first 10 colors of the default palette */
@@ -249,7 +250,7 @@ uint8_t *__stdcall SpriteInitLibrary(PlatWindow hwnd, void *dc, int depth)
 
 void __stdcall SpriteResetLibrary(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_PAINT_HOOK) = 0;
     H(uint32_t, HSL_ZOOMED) = 0;
     H(uint32_t, HSL_REDRAW_ALL) = 0;
@@ -272,7 +273,7 @@ void __stdcall SpriteResetLibrary(uint8_t *hsl)
 
 void __stdcall set_screen_mode(uint8_t *hsl, uint32_t mode, uint32_t top_down, uint32_t v9f0, int a, int b, int c)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_SCREEN_MODE) = mode;
     if (!mode) {
         H(uint32_t, HSL_9F0) = H(uint32_t, HSL_TOP_DOWN) = H(uint32_t, HSL_RESIZED) = 0;
@@ -291,7 +292,7 @@ void __stdcall set_screen_mode(uint8_t *hsl, uint32_t mode, uint32_t top_down, u
 /* Takes the screen size from the desktop and clears to no background */
 void __stdcall screen_size_from_desktop(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(int32_t, HSL_WIDTH) = plat_screen_width();
     H(int32_t, HSL_HEIGHT) = plat_screen_height();
     RECT *v = &H(RECT, HSL_VIEW);
@@ -308,7 +309,7 @@ void __stdcall screen_size_from_desktop(uint8_t *hsl)
 /* returns the new screen bitmap */
 uint32_t __stdcall SpriteSetComposeFlags(uint8_t *hsl, uint32_t top_down, uint32_t resized, uint32_t dib_section)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_DIB_SECTION) = dib_section;
     if (dib_section)
         resized = 1;
@@ -324,7 +325,7 @@ uint32_t __stdcall SpriteSetComposeFlags(uint8_t *hsl, uint32_t top_down, uint32
 
 void __stdcall set_8c0(uint8_t *hsl, int a, int b, int c)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (a == 5 && b == 5 && c == 5)
         H(uint32_t, HSL_8C0) = 0;
     else if (a == 5 && b == 6 && c == 5)
@@ -333,13 +334,13 @@ void __stdcall set_8c0(uint8_t *hsl, int a, int b, int c)
 
 void __stdcall set_b60(uint8_t *hsl, uint32_t v)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_B60) = v;
 }
 
 void __stdcall SpriteRegisterOverlaySprite(uint8_t *hsl, uint32_t s)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_OVERLAY) = s;
 }
 
@@ -681,7 +682,7 @@ void __stdcall sprite_move(uint8_t *s, int x, int y, int relative, int redraw)
 
 void __stdcall SpriteHide(uint8_t *hsl, uint8_t *s, int erase)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (S(uint32_t, s, SP_VISIBLE) && erase && !S(uint32_t, s, SP_EXTERNAL_DRAW))
         sprite_erase(s, 0);
     S(uint32_t, s, SP_DRAWN) = 0;
@@ -692,7 +693,7 @@ void __stdcall SpriteHide(uint8_t *hsl, uint8_t *s, int erase)
 /* Replaces bitmap old by new in the cels and parts of s */
 void __stdcall SpriteReplaceBitmap(uint8_t *hsl, uint8_t *s, uint32_t old, uint32_t new)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     uint32_t *cel = S(uint32_t *, s, SP_CELS);
     if (!cel)
         return;
@@ -728,7 +729,7 @@ void __stdcall SpriteReplaceBitmap(uint8_t *hsl, uint8_t *s, uint32_t old, uint3
 /* Shows cel `cel` of s (or keeps the current one); redraw: update the screen now */
 void __stdcall SpriteShow(uint8_t *hsl, uint8_t *s, uint32_t cel, int redraw)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (S(uint32_t, s, SP_VISIBLE) && S(uint32_t, s, SP_SHOWN_CEL) == cel)
         return;
     sprite_set_positioned(s, 1, 0);
@@ -748,7 +749,7 @@ void __stdcall SpriteShow(uint8_t *hsl, uint8_t *s, uint32_t cel, int redraw)
 /* Shows s and redraws its bounds, passing its level to the drawing pass */
 void __stdcall SpriteShowOpaque(uint8_t *hsl, uint8_t *s)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     sprite_set_positioned(s, 1, 0);
     S(uint32_t, s, SP_VISIBLE) = S(uint32_t, s, SP_NCELS) != 0;
     S(uint32_t, s, SP_CC) = 0;

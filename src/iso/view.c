@@ -60,7 +60,7 @@ void __cdecl power_bar_set(int uses, uint32_t gives)
 /* 0x10003fd4 */
 void __cdecl IsoInitIntfPowerBar(uint8_t *iso, uint32_t res, uint16_t player)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!res)
         return;
     RtLoad(IP(void *, ISO_APP), res);
@@ -73,7 +73,7 @@ void __cdecl IsoInitIntfPowerBar(uint8_t *iso, uint32_t res, uint16_t player)
 void __cdecl IsoPowerBarBrowse(uint8_t *iso)
 {
     char text[32];
-    g_iso = iso;
+    g_iso_SET(iso);
     str_printf(text, (const char *)ORIG_PTR(0x10118a48), I(uint8_t, ISO_POWER_LEFT));
     status_text(text, 0);
 }
@@ -114,7 +114,7 @@ static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 /* 0x100043c3: moves the radar's view box with the view; 1 if it moved */
 int __cdecl IsoCheckRadarScreenAreaUpdate(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *radar = IP(uint8_t *, 0xbefe);
     int32_t vx = I(int32_t, ISO_SCROLL_X) + I(int32_t, 0xd71a) / 2;
     int32_t vy = I(int32_t, ISO_SCROLL_Y) + I(int32_t, 0xd72e) / 2;

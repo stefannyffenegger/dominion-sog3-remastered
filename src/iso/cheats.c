@@ -42,7 +42,7 @@ static void redraw_if_mine(uint32_t player)
  * sends the player's men and material. 1 when it worked, else 0. */
 int32_t __stdcall IsoCheckCheatCodesC(uint8_t *iso, uint32_t var, uint32_t player)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0x175)) {
         uint16_t f = I(uint16_t, I(int32_t, 0x1b65) * ISO_PLAYER_SIZE + 0x2fc7);
         if ((f >> 8 & 1) || (f >> 3 & 1))

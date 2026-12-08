@@ -47,7 +47,7 @@ static void set_rect(int32_t i, uint8_t *src, int32_t x, int32_t py, int32_t y)
 void __stdcall IsoShowPopupMenuC(uint8_t *iso, uint64_t mask, uint64_t enabled, uint64_t checked, int32_t px,
                                  int32_t py, uint32_t id)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u = id & 0xffff ? IPA(uint8_t *, ISO_UNITS, id & 0xffff) : 0;
     int32_t y = 0, items = 0, toggles = 0, divided = 0;
     char buf[0x40], hp[0x44];

@@ -54,7 +54,7 @@ int32_t __cdecl IsoCheckForCDC(uint8_t *iso, int32_t net, int32_t side, int32_t 
     (void)net;
     (void)side;
     (void)unused;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t m[0x22] = {0};
     if (!I(int32_t, 0x170))
         g_rand();
@@ -90,7 +90,7 @@ int32_t __cdecl cd_check_schedule(uint32_t a)
 /* 0x1005a631 (exported): every player's unit sprites are loaded (`player_preload_units`). 1 */
 int32_t __cdecl IsoPreloadUnitsC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     for (int32_t p = 0; p < 8; p++)
         player_preload_units(p);
     return 1;

@@ -11,6 +11,7 @@
 #include "platform.h"
 
 #define AI GP(uint8_t *, 0x1018b604)
+#define AI_SET(v_) GP_SET(uint8_t *, 0x1018b604, v_)
 #define PLAYER(k) (AI + (k) * 0x143 + 0xc)
 #define STR(a) ((const char *)ORIG_PTR(a))
 #define player_first_state ((void(__cdecl *)(int32_t))(void *)&ai_log_player)

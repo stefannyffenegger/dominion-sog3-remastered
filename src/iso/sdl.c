@@ -287,7 +287,7 @@ int __cdecl sdl_load(char *file, char *dir, int check)
  * of string `dir_id` */
 int __cdecl IsoLoadSDLFile(uint8_t *iso, uint32_t file_id, uint32_t dir_id, int check)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     char *file = (char *)RtGetString(IP(void *, ISO_APP), file_id);
     if (!file)
         return 0;

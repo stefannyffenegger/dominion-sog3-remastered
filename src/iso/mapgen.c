@@ -36,7 +36,7 @@ typedef struct { int32_t kind, unused, group; } Block;
  * 8 the right button */
 uint8_t __stdcall IsoGetKeyModifiers(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return (uint8_t)((I(int32_t, 0xd79b) ? 4 : 0) | (I(int32_t, 0xd7a7) ? 8 : 0) | (I(int32_t, 0xd797) ? 2 : 0) |
                      (I(int32_t, 0xd7af) != 0));
 }
@@ -130,7 +130,7 @@ int __stdcall mapgen_fill_block(int terrain, int kind, uint32_t group, int x0, i
             cell_pixels(col, row, &px, &py);
             IsoAddObjectC(g_iso, (int)(group - 1) % 4 + 0x78, px, py, 1, -1, -1);
             int32_t cell = IsoVTilePos(g_iso, &px, &py, &a, &b);
-            uint32_t *m = &I(uint32_t *, ISO_OBJECT_MAP)[cell];
+            uint32_t *m = &IP(uint32_t *, ISO_OBJECT_MAP)[cell];
             *m = (*m & 0xf000ffff) | (group & 0xfff) << 16;
         }
     return 1;
@@ -260,7 +260,7 @@ int __stdcall mapgen_generate(int w, int h, int seed, int terrain, int density, 
 /* 0x1001b334 */
 void __cdecl IsoGenerateMap(uint8_t *iso, int w, int h, int seed, int terrain, int density, int ring, int unused)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10130ccc));
     mapgen_generate(w, h, seed, terrain, density, ring, unused);
 }
@@ -268,5 +268,5 @@ void __cdecl IsoGenerateMap(uint8_t *iso, int w, int h, int seed, int terrain, i
 /* 0x1001b315 */
 void __cdecl IsoAPIGetRandomMapInfo(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
 }

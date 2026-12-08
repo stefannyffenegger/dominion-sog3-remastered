@@ -8,7 +8,7 @@
 #include "platform.h"
 #include "strfmt.h"
 
-#define SET(rt) (g_rt = (uint8_t *)(rt))
+#define SET(rt) (g_rt_SET((uint8_t *)(rt)))
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
 /* a byte setter leaves the state block pointer in EAX with the byte in AL */

@@ -18,6 +18,7 @@
 #define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define GRID GP(uint16_t *, 0x1017e414)
 #define OPEN GP(int16_t *, 0x1017e3f8) /* 10 bytes each: +0/+2 the cell, +4/+6 rotated, +8 dir */
+#define OPEN_SET(v_) GP_SET(int16_t *, 0x1017e3f8, v_)
 #define OPEN_COST GP(uint16_t *, 0x1017e3fc)
 #define STEPS GP(uint8_t *, 0x1017e400) /* 0x12 bytes each: +4/+6 the point, +9 the direction */
 #define CX G(int32_t, 0x1017e408)

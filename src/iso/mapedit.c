@@ -56,7 +56,7 @@ int __cdecl tiles_free(void)
 int __stdcall tiles_background(uint8_t *iso, uint32_t w, uint32_t h, int unused)
 {
     (void)unused;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t cells = (h & 0xffff) * (w & 0xffff);
     int32_t size = (int32_t)(cells * 4 + 0x7c);
     debug_text((const char *)ORIG_PTR(0x10130f60), size);
@@ -203,7 +203,7 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
 /* 0x1001d1a4 */
 int __cdecl IsoUnloadMaskSubSystem(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (IP(void *, 0x18f4))
         winfree(IP(void *, 0x18f4));
     IP_SET(void *, 0x18f4, NULL);
@@ -222,7 +222,7 @@ int __stdcall IsoCompileTileLibrary(uint8_t *iso, uint32_t list, uint16_t tag, u
         uint16_t tag;
         int32_t count, bytes, header;
     } h;
-    g_iso = iso;
+    g_iso_SET(iso);
     LPSTR name = (LPSTR)RtGetString(IP(void *, ISO_APP), name_id);
     int loaded = 0;
     int32_t **res = (int32_t **)RtGetResource(IP(void *, ISO_APP), list);
@@ -287,7 +287,7 @@ int __stdcall IsoCompileTileLibrary(uint8_t *iso, uint32_t list, uint16_t tag, u
 void __stdcall IsoAutofillMap(uint8_t *iso, int w, int h, int unused, uint32_t first, int n, int only_range)
 {
     (void)unused;
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10131174));
     uint32_t t = 0;
     uint32_t last = (uint32_t)(n + (int)first - 1);
@@ -310,7 +310,7 @@ void __stdcall IsoAutofillMap(uint8_t *iso, int w, int h, int unused, uint32_t f
                 map[c] = (map[c] & 0xffff8000) | (t & 0x7fff);
                 break;
             }
-            uint32_t *o = &I(uint32_t *, ISO_OBJ_MAP)[c];
+            uint32_t *o = &IP(uint32_t *, ISO_OBJ_MAP)[c];
             if (col == 0 || col == w - 1 || row < 2 || row >= h - 2) {
                 *o |= 1;
                 *o |= 2;

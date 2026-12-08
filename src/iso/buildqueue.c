@@ -38,14 +38,14 @@ void __cdecl build_slot_cancel(uint8_t player, int32_t kind)
 /* IsoUpdateMMString */
 void __stdcall IsoUpdateMMStringC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     counters_update();
 }
 
 /* IsoSetMenMat: sets the player's men (+0x1b97) and materials (+0x1b9b) */
 void __stdcall IsoSetMenMatC(uint8_t *iso, int32_t player, int32_t men, int32_t mat)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, player * ISO_PLAYER_SIZE + 0x1b97) = men;
     I(int32_t, player * ISO_PLAYER_SIZE + 0x1b9b) = mat;
 }
@@ -55,7 +55,7 @@ void __stdcall IsoInitMenMatStringsC(uint8_t *iso, uint32_t men_var, uint32_t ma
                                      uint32_t men_pos, uint32_t mat_sprite, uint32_t mat_pos, uint32_t font,
                                      uint32_t c34a, uint32_t c346, uint32_t c342)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, 0x1ab6) = men_var;
     I(uint32_t, 0x1aaa) = mat_var;
     I(uint32_t, 0x1ab2) = men_sprite;
@@ -76,7 +76,7 @@ void __stdcall IsoInitMenMatStringsC(uint8_t *iso, uint32_t men_var, uint32_t ma
 void __stdcall IsoInitBuildStartC(uint8_t *iso, int32_t player, uint32_t kind, int32_t script, int32_t a5,
                                   int32_t a6, int32_t arg1, int32_t arg2, int32_t cost0, int32_t cost1, int32_t time)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     iso_debug_print();
     uint8_t *rt = IP(uint8_t *, 0x197c), *econ = IP(uint8_t *, 0x18ec);
     uint8_t slot = (uint8_t)PP(int32_t *, rt, 0)[P(int32_t, rt, 0x2c) * (int32_t)kind + 0x33];

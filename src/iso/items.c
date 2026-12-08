@@ -12,7 +12,7 @@
  * (reports failure). 1 when set. */
 int __stdcall IsoSetUnitItem(uint8_t *iso, uint32_t value, uint32_t id, int item)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u = PPA(uint8_t *, iso, ISO_UNITS, id);
     if (!u)
         return 0;
@@ -38,7 +38,7 @@ int __stdcall IsoSetUnitItem(uint8_t *iso, uint32_t value, uint32_t id, int item
  * 0x3f1-0x3f2 its facings; -2 no unit, -3 unknown item */
 uint32_t __stdcall IsoGetUnitItem(uint8_t *iso, int id, int item)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u = PPA(uint8_t *, iso, ISO_UNITS, id);
     if (!u)
         return 0xfffffffe;
@@ -61,7 +61,7 @@ uint32_t __stdcall IsoGetUnitItem(uint8_t *iso, int id, int item)
 /* 0x1000d116: 3000 the object's value, 0xbb9-0xbbc its four 16-bit fields */
 int __stdcall IsoSetObjectItem(uint8_t *iso, uint32_t value, int i, int item)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *o = PP(uint8_t *, iso, ISO_OBJECTS);
     if (!o)
         return 0;
@@ -80,7 +80,7 @@ int __stdcall IsoSetObjectItem(uint8_t *iso, uint32_t value, int i, int item)
 /* 0x1000d23a */
 uint32_t __stdcall IsoGetObjectItem(uint8_t *iso, int i, int item)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *o = PP(uint8_t *, iso, ISO_OBJECTS);
     if (!o)
         return 0;

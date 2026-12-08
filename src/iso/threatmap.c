@@ -9,6 +9,7 @@
 #define OCC 0xe117 /* the map: {int cells; short h, w; uint8_t *v} */
 #define OCC_N (*IP(int32_t *, OCC))
 #define OCC_V PP(uint8_t *, IP(uint8_t *, OCC), 8)
+#define OCC_V_SET(v_) PP_SET(uint8_t *, IP(uint8_t *, OCC), 8, v_)
 #define ISO_CELL_FLAGS 0x1934
 #define ISO_CELL_LIST 0x1984 /* 0x12-byte records: x (+4), y (+6), next (+0xe) */
 #define ISO_EFFECTS 0xd6db   /* 0x44 bytes each */
@@ -26,7 +27,7 @@ int32_t __cdecl occ_free(void)
 {
     if (IP(uint8_t *, OCC)) {
         winfree(OCC_V);
-        OCC_V = 0;
+        OCC_V_SET(0);
         winfree(IP(uint8_t *, OCC));
         IP_SET(uint8_t *, OCC, 0);
     }

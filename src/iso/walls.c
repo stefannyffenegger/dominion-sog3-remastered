@@ -19,6 +19,7 @@
 
 #define STEP ((const int8_t *)ORIG_PTR(0x1013b468))
 #define SEGS IP(uint8_t *, 0xe123)
+#define SEGS_SET(v_) IP_SET(uint8_t *, 0xe123, v_)
 #define SEG_N I(int32_t, 0xe11f)
 
 
@@ -123,7 +124,7 @@ int16_t __cdecl wall_segment_alloc(void)
             return k;
     int32_t old = SEG_N;
     SEG_N += 0x32;
-    SEGS = winrealloc(SEGS, (SIZE_T)(SEG_N * 0x86), 1);
+    SEGS_SET(winrealloc(SEGS, (SIZE_T)(SEG_N * 0x86), 1));
     return SEGS ? (int16_t)old : -1;
 }
 
@@ -254,7 +255,7 @@ int16_t __cdecl wall_piece_alloc(void)
 void __cdecl wall_cell_set(int32_t x, int32_t y)
 {
     line_visit(x, y);
-    uint32_t *c = &I(uint32_t *, 0x1934)[(y << (I(uint8_t, 0x1aa0) & 0x1f)) + x];
+    uint32_t *c = &IP(uint32_t *, 0x1934)[(y << (I(uint8_t, 0x1aa0) & 0x1f)) + x];
     *c |= 1;
     *c &= 0xfffffffd;
     *c |= 0x4000;
@@ -265,7 +266,7 @@ void __cdecl wall_cell_set(int32_t x, int32_t y)
 void __cdecl wall_side_cell_set(int32_t x, int32_t y)
 {
     line_visit(x, y);
-    uint32_t *c = &I(uint32_t *, 0x1934)[(y << (I(uint8_t, 0x1aa0) & 0x1f)) + x];
+    uint32_t *c = &IP(uint32_t *, 0x1934)[(y << (I(uint8_t, 0x1aa0) & 0x1f)) + x];
     if (!(*c & 1) && !(*c >> 14 & 1)) {
         *c |= 1;
         *c &= 0xfffffffd;
@@ -674,7 +675,7 @@ int32_t __cdecl beacon_directions(int32_t x, uint32_t y, uint16_t player)
 /* IsoHideBeaconDirections: hides the 16 beacon direction sprites (0x2e, 0xe bytes each) */
 void __cdecl IsoHideBeaconDirections(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     for (int16_t k = 0; k < 0x10; k++)
         if (I(int32_t, 0x2e + k * 0xe) && IP(void *, 0x32 + k * 0xe)) {
             SpriteEmptyQueue(IP(void *, ISO_HSL), IP(void *, 0x32 + k * 0xe));
@@ -736,7 +737,7 @@ static void load_sprites(uint8_t *base, int32_t n, uint32_t res, uint32_t err, i
  * shown (not in the map editor) */
 void __stdcall IsoInitEnergyWalls(uint8_t *iso, uint32_t wall, uint32_t arrow, uint32_t diamond, uint32_t nop)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!P(int32_t, iso, ISO_HAVE_SPRITES))
         return;
     I(int32_t, 0xe11b) = 100;
@@ -749,7 +750,7 @@ void __stdcall IsoInitEnergyWalls(uint8_t *iso, uint32_t wall, uint32_t arrow, u
     if (!PIECES)
         return;
     load_sprites(PIECES + 2, I(int32_t, 0xe11b), wall, 0x10147430, 1);
-    SEGS = winmalloc((SIZE_T)(SEG_N * 0x86), 1);
+    SEGS_SET(winmalloc((SIZE_T)(SEG_N * 0x86), 1));
     if (!SEGS)
         return;
     for (int32_t k = 0; k < SEG_N; k++)

@@ -319,7 +319,7 @@ uint32_t __stdcall IsoSellUnit(uint8_t *iso, uint32_t id)
 {
     if (!id || !IPA(uint8_t *, ISO_UNITS, id))
         return 0;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u || P(uint8_t, u, 0x147) == 0x14 || P(uint8_t, u, 0x148) == 0x14 || P(uint8_t, u, 0x147) == 'O' ||
         P(uint8_t, u, 0x148) == 'O')

@@ -13,7 +13,7 @@
 int32_t __stdcall IsoSetShadeLevel(uint8_t *iso, uint32_t unused, int32_t which, int32_t level)
 {
     (void)unused;
-    g_iso = iso;
+    g_iso_SET(iso);
     IP_SET(uint32_t *, 0xc31b, RtGetShadowTable(PP(void *, iso, ISO_APP)));
     IP_SET(uint8_t *, 0x1802, RtGetHiliteTable(IP(void *, ISO_APP)));
     if (which < 0 || which > 1 || level < 0 || level > 0xd)

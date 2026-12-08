@@ -12,6 +12,7 @@
 uint32_t iso_time_ms(void);
 
 #define g_iso GP(uint8_t *, 0x1017c584)
+#define g_iso_SET(v_) GP_SET(uint8_t *, 0x1017c584, v_)
 #define I(type, off) (*(type *)(g_iso + (off)))
 #define P(type, p, off) (*(type *)((uint8_t *)(p) + (off)))
 
@@ -47,7 +48,7 @@ uint32_t iso_time_ms(void);
 static inline uint8_t *iso_unit(int id) { return IPA(uint8_t *, ISO_UNITS, id); }
 static inline uint32_t *iso_cell(int x, int y)
 {
-    return &I(uint32_t *, ISO_MAP)[((uint32_t)y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x];
+    return &IP(uint32_t *, ISO_MAP)[((uint32_t)y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x];
 }
 static inline int iso_on_map(int x, int y)
 {

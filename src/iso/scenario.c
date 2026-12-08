@@ -229,7 +229,7 @@ static void forget_scenario(void)
 int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int ai)
 {
     char path[260];
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *h = g_iso + 0xbf40; /* the header */
     memset(h, 0, 0x80);
     str_copy((char *)(g_iso + 0x1994), name);
@@ -357,7 +357,7 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
 /* 0x1001e25a: loads the scenario named by string `name_id` */
 int __stdcall IsoLoadScenario(uint8_t *iso, uint32_t name_id, int no_embedded, int ai)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     RtGetString(IP(void *, ISO_APP), name_id); /* for the original's (silent) debug log */
     return scenario_load(iso, RtGetString(IP(void *, ISO_APP), name_id), no_embedded, ai);
 }

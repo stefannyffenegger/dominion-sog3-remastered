@@ -64,7 +64,7 @@ int __cdecl status_text(const char *text, int ms)
 /* 0x10053e3b: whether the point is inside the scroll region */
 int32_t __stdcall IsoMouseInScrollRegion(uint8_t *iso, int32_t x, int32_t y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (x < I(int32_t, 0xd787) || I(int32_t, 0xd78f) <= x || y < I(int32_t, 0xd78b) || I(int32_t, 0xd793) <= y)
         return 0;
     return 1;
@@ -73,14 +73,14 @@ int32_t __stdcall IsoMouseInScrollRegion(uint8_t *iso, int32_t x, int32_t y)
 /* 0x10053eb1: a string resource on the status line */
 void __cdecl IsoDebugStrIntf(uint8_t *iso, uint32_t str)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     status_text(RtGetString(IP(void *, 0x180e), str), 0);
 }
 
 /* 0x1005419f: the memory in use; with `log`, written to the debug log under a label */
 uint32_t __cdecl IsoMemUsed(uint8_t *iso, uint32_t label, int32_t log)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t n = MemMgrSize();
     if (log) {
         if (!label)
@@ -95,7 +95,7 @@ uint32_t __cdecl IsoMemUsed(uint8_t *iso, uint32_t label, int32_t log)
 /* 0x1005424b */
 void __cdecl IsoSetGameState(uint8_t *iso, int32_t state)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x1013dae4), I(int32_t, 0x17f5), state);
     I(int32_t, 0x17f5) = state;
 }

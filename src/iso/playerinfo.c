@@ -140,7 +140,7 @@ void __cdecl unit_set_flag_2a(uint8_t *u, uint8_t v)
  * 1 or 2 (0x101460f8, 0x101450f8; anything else none) */
 int32_t __cdecl IsoBlastTextC(uint8_t *iso, uint32_t font, uint32_t dib, int32_t colours, uint32_t text, int x, int y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     const char *s = RtGetString(IP(void *, ISO_APP), text);
     if (!s)
         return 0;

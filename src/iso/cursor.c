@@ -20,7 +20,7 @@
  * `sprite_ptr` (a pointer to the current cursor's id) and an event to run */
 int __stdcall IsoLoadMouseCursor(uint8_t *iso, uint32_t table, uint32_t sprite, uint32_t sprite_ptr, uint32_t event)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (P(int, iso, CUR_TABLE) || P(int, iso, CUR_TABLE_RES)) {
         RtUnload(PP(void *, iso, ISO_APP), P(uint32_t, iso, CUR_TABLE_RES));
         I(uint32_t, CUR_TABLE) = 0;
@@ -50,7 +50,7 @@ int __stdcall IsoLoadMouseCursor(uint8_t *iso, uint32_t table, uint32_t sprite, 
 /* 0x100122db */
 void __stdcall IsoUnloadMouseCursor(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!P(int, iso, CUR_TABLE) && !P(int, iso, CUR_TABLE_RES))
         return;
     SpriteEmptyQueue(PP(void *, iso, ISO_HSL), PP(void *, iso, CUR_SPRITE));
@@ -67,7 +67,7 @@ void __stdcall IsoUnloadMouseCursor(uint8_t *iso)
 /* 0x100123e7: our cursor on (the system's hidden) or off */
 void __stdcall IsoEnableMouseCursor(uint8_t *iso, int on)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!P(int, iso, CUR_SPRITE_RES) || !P(int, iso, CUR_SPRITE)) {
         P(uint32_t, iso, CUR_ENABLED) = 0;
         return;
@@ -83,7 +83,7 @@ void __stdcall IsoEnableMouseCursor(uint8_t *iso, int on)
  * not (state 99: hidden); returns the previous state */
 uint32_t __stdcall IsoSetMouseCursorState(uint8_t *iso, uint32_t state, int shown)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t was = P(uint32_t, iso, CUR_STATE);
     if (!P(int, iso, CUR_SPRITE_RES) || !P(int, iso, CUR_SPRITE)) {
         P(uint32_t, iso, CUR_ENABLED) = 0;
@@ -122,14 +122,14 @@ uint32_t __stdcall IsoSetMouseCursorState(uint8_t *iso, uint32_t state, int show
 /* 0x1001275f */
 uint32_t __stdcall IsoGetMouseCursorState(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return P(uint32_t, iso, CUR_STATE);
 }
 
 /* 0x10012784: the cursor state for the current operation */
 int __stdcall IsoSetMouseCursorOp(uint8_t *iso, uint32_t op)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     P(uint32_t, iso, CUR_OP) = op;
     IsoSetMouseCursorState(iso, op, 1);
     return 1;
@@ -138,14 +138,14 @@ int __stdcall IsoSetMouseCursorOp(uint8_t *iso, uint32_t op)
 /* 0x100127c1 */
 uint32_t __stdcall IsoGetMouseCursorOp(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return P(uint32_t, iso, CUR_OP);
 }
 
 /* 0x100127e6: the fonts for the game's text and the unit name popup */
 void __cdecl IsoInitInGameFont(uint8_t *iso, uint32_t font, uint32_t font2, uint32_t popup, uint32_t popup_dib)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     P(uint32_t, iso, 0x17c1) = font;
     I(uint32_t, 0x17c5) = font2;
     I(uint32_t, 0xd686) = popup;

@@ -25,7 +25,7 @@
  * them (state 10, action 10). */
 void __cdecl IsoCreateDroneC(uint8_t *iso, int32_t path)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t n = (uint32_t)(path - 1);
     if (n >= 8) {
         status_text((const char *)ORIG_PTR(0x10146ad8), 0);
@@ -70,7 +70,7 @@ void __cdecl IsoCreateDroneC(uint8_t *iso, int32_t path)
 /* 0x10073a24 (exported): the drone is deleted */
 void __cdecl IsoDestroyDroneC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (IPA(uint8_t *, ISO_UNITS, I(uint16_t, 0x1856)))
         IsoDeleteUnitC(iso, I(uint16_t, 0x1856), 0);
     I(uint16_t, 0x1856) = 0;
@@ -79,7 +79,7 @@ void __cdecl IsoDestroyDroneC(uint8_t *iso)
 /* 0x10073a87 (exported): the drone's kind and place */
 void __cdecl IsoSetDroneTypeC(uint8_t *iso, uint32_t kind, int32_t x, uint32_t y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, 0x106b) = kind;
     I(int32_t, 0x106f) = x;
     I(uint32_t, 0x1073) = y;

@@ -17,7 +17,7 @@ int32_t __cdecl on_map_px(int32_t x, int32_t y)
 void __stdcall IsoInitPopupMenuC(uint8_t *iso, uint32_t res, uint32_t r0, uint32_t r1, uint32_t r2, uint32_t r3,
                                  uint32_t r4, uint32_t r5, uint32_t r6, uint32_t value)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     RtLoad(IP(void *, ISO_APP), res);
     I(uint32_t, 0xdaec) = value;
     I(uint32_t, 0xdaba) = res;

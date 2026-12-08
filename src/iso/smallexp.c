@@ -19,7 +19,7 @@
  * (0 without the string) */
 uint32_t __cdecl IsoGetUnitTypeStringC(uint8_t *iso, int32_t type, uint32_t res)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     char *s = (char *)RtGetString(IP(void *, ISO_APP), res);
     if (!s)
         return 0;
@@ -33,14 +33,14 @@ int32_t __stdcall IsoRepairUnitC(uint8_t *iso, int32_t id, int32_t unused)
 {
     (void)unused;
     if (id && IPA(uint8_t *, ISO_UNITS, id))
-        g_iso = iso;
+        g_iso_SET(iso);
     return 0;
 }
 
 /* 0x100a51cf: the build bar's tab set (+0xc33f) */
 uint8_t __cdecl IsoGetTabsetC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return I(uint8_t, 0xc33f);
 }
 
@@ -48,21 +48,21 @@ uint8_t __cdecl IsoGetTabsetC(uint8_t *iso)
  * tab) */
 uint8_t __stdcall IsoGetTabsetBuildCelC(uint8_t *iso, int32_t tab, int32_t slot)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return I(uint8_t, slot * 0x31 + tab * 0xc4 + 0x2f2);
 }
 
 /* 0x100a56e4: whether `side` may build `type` (+0x182, 0x29 per side, one byte per kind) */
 uint8_t __stdcall IsoGetBuildInfoC(uint8_t *iso, uint32_t type, int32_t side)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return I(uint8_t, (type >> 2) + side * 0x29 + 0x182);
 }
 
 /* 0x100ae604: the fog of war switched (+0x17a3); the old setting */
 uint32_t __stdcall IsoFogOfWarC(uint8_t *iso, uint32_t on)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t old = I(uint32_t, 0x17a3);
     I(uint32_t, 0x17a3) = on;
     return old;
@@ -71,19 +71,19 @@ uint32_t __stdcall IsoFogOfWarC(uint8_t *iso, uint32_t on)
 /* 0x100ae641, 0x100ae666: the game clock (+0x17dd), the version (+0x184e) */
 uint32_t __stdcall IsoGetGameClockC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return I(uint32_t, 0x17dd);
 }
 uint32_t __stdcall IsoGetVersionC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return I(uint32_t, 0x184e);
 }
 
 /* 0x100ae6e6: the scroll steps (+0xd712, +0xd726); the scroll rate (+0x130) */
 uint32_t __stdcall IsoGetScrollRateC(uint8_t *iso, uint32_t *x, uint32_t *y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     *x = I(uint32_t, 0xd712);
     *y = I(uint32_t, 0xd726);
     return I(uint32_t, 0x130);
@@ -92,7 +92,7 @@ uint32_t __stdcall IsoGetScrollRateC(uint8_t *iso, uint32_t *x, uint32_t *y)
 /* 0x100a1838: unit `id`'s record, 0 without one */
 void *__cdecl IsoAPIGetUnitC(uint8_t *iso, uint16_t id)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return id ? IPA(uint8_t *, ISO_UNITS, id) : 0;
 }
 
@@ -100,7 +100,7 @@ void *__cdecl IsoAPIGetUnitC(uint8_t *iso, uint16_t id)
  * holds the point (x, y): its index (its +10 in `*info`); -1 (and 0) for none */
 int32_t __stdcall IsoFindObjectC(uint8_t *iso, LONG x, LONG y, uint32_t *info)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     for (int32_t i = 0; i < 0x800; i++) {
         int32_t res = P(int32_t, IP(uint8_t *, 0x192c), i * 0x12);
         if (res <= 0)
@@ -123,7 +123,7 @@ int32_t __stdcall IsoFindObjectC(uint8_t *iso, LONG x, LONG y, uint32_t *info)
  * 0x10157324: 1 */
 int32_t __stdcall IsoShowUnitsC(uint8_t *iso, int32_t show)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
         uint32_t id = IP(uint32_t *, 0xd67a)[i];
         uint8_t *u = (uint16_t)id ? IPA(uint8_t *, ISO_UNITS, id & 0xffff) : NULL;
@@ -142,7 +142,7 @@ int32_t __stdcall IsoShowUnitsC(uint8_t *iso, int32_t show)
  * whether it loaded */
 int32_t __stdcall IsoInitIntfFXTableC(uint8_t *iso, uint32_t res)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int ok = RtLoad(IP(void *, ISO_APP), res) != 0;
     if (ok) {
         I(uint32_t, 0x18fc) = *(uint32_t *)RtGetResource(IP(void *, ISO_APP), res);
@@ -154,7 +154,7 @@ int32_t __stdcall IsoInitIntfFXTableC(uint8_t *iso, uint32_t res)
 /* 0x100a5c7a: build button `slot` of tab `tab` gets its two light values (+0x2ea, +0x2ee) */
 void __cdecl IsoInsureBuildLightsC(uint8_t *iso, int32_t tab, int32_t slot, uint32_t a, uint32_t b)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, slot * 0x31 + tab * 0xc4 + 0x2ea) = a;
     I(uint32_t, slot * 0x31 + tab * 0xc4 + 0x2ee) = b;
 }
@@ -163,7 +163,7 @@ void __cdecl IsoInsureBuildLightsC(uint8_t *iso, int32_t tab, int32_t slot, uint
  * place kept, else the view scrolled back to a kept one; 0 for a bad or empty bookmark */
 int32_t __stdcall IsoSetRecallMapViewC(uint8_t *iso, uint32_t k, int32_t store)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (k >= 8 || (!store && !I(int32_t, 0xe03c + k * 0xc)))
         return 0;
     if (!store) {
@@ -184,7 +184,7 @@ int32_t __stdcall IsoSetRecallMapViewC(uint8_t *iso, uint32_t k, int32_t store)
  * withdrawal: +0x2dab/+0x2daf, set +0x2db3); +0x17bb and +0x144 cleared. 0 for none */
 int32_t __stdcall IsoGotoCommandPointC(uint8_t *iso, uint32_t player, uint32_t k)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (player >= 8 || k >= 2 || !CPOINT(player, k, 0x2db3))
         return 0;
     view_scroll_to(CPOINT(player, k, 0x2dab), CPOINT(player, k, 0x2daf));
@@ -197,7 +197,7 @@ int32_t __stdcall IsoGotoCommandPointC(uint8_t *iso, uint32_t player, uint32_t k
  * no point or no selection */
 int32_t __stdcall IsoSendToCommandPointC(uint8_t *iso, uint32_t player, uint32_t k)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (player >= 8 || k >= 2 || !CPOINT(player, k, 0x2db3) || I(int32_t, 0x1b23 + player * 4) < 1)
         return 0;
     group_move((int32_t)player, CPOINT(player, k, 0x2dab), (uint32_t)CPOINT(player, k, 0x2daf), 2, 10, 1, 1);
@@ -224,7 +224,7 @@ static void cpoint_anim(void *spr, uint32_t first, uint32_t last, int send)
  * 0x10157338 */
 void __stdcall IsoSetCommandPointC(uint8_t *iso, uint32_t player, uint32_t k, int32_t x, int32_t y)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (player >= 8 || k >= 2)
         return;
     int32_t wx = x + I(int32_t, 0xcd82), wy = y + I(int32_t, 0xcd86);
@@ -253,7 +253,7 @@ void __stdcall IsoSetCommandPointC(uint8_t *iso, uint32_t player, uint32_t k, in
  * bad point */
 int32_t __stdcall IsoDeleteCommandPointC(uint8_t *iso, uint32_t player, uint32_t k)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10153b84), player, k);
     if (player >= 8 || k >= 2)
         return 0;
@@ -285,7 +285,7 @@ uint16_t __cdecl main_plant_of(int32_t player) { return I(uint16_t, 0xd6cb + pla
  * selection */
 int32_t __stdcall IsoAutoRetreatC(uint8_t *iso, uint32_t player)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (player > 7 || I(int32_t, 0x1b23 + player * 4) < 1)
         return 0;
     if (I(uint32_t, 0x1b65) == player) {
@@ -323,7 +323,7 @@ int32_t __stdcall IsoAutoRetreatC(uint8_t *iso, uint32_t player)
  * written, when the well is in use. Not reached by a test. */
 void __cdecl IsoAPIGetEnergyWellInfoC(uint8_t *iso, int32_t set, uint32_t w, uint32_t *oil, uint32_t *total, uint32_t *interval)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *e = iso + 0x1097 + (w & 0xffff) * 0x2b;
     if (!P(uint8_t, e, 0x14))
         return;
@@ -344,7 +344,7 @@ void __cdecl IsoAPIGetEnergyWellInfoC(uint8_t *iso, int32_t set, uint32_t w, uin
  * kept. Not reached by a test. */
 uint32_t __cdecl IsoDeleteBridgeC(uint8_t *iso, uint16_t id)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u;
     if (!id)
         return (uint32_t)(uintptr_t)iso & 0xffffff00;
@@ -372,7 +372,7 @@ uint32_t __cdecl IsoDeleteBridgeC(uint8_t *iso, uint16_t id)
 int32_t __stdcall IsoColonySpaceAvailC(uint8_t *iso, uint32_t player, uint32_t type)
 {
     (void)player, (void)type;
-    g_iso = iso;
+    g_iso_SET(iso);
     return 1;
 }
 
@@ -381,7 +381,7 @@ int32_t __stdcall IsoColonySpaceAvailC(uint8_t *iso, uint32_t player, uint32_t t
  * at +0x1b61 that are 0x1e (slot entry / 10 gets entry % 10): -1. Not reached by a test. */
 int32_t __cdecl IsoIntfPlacementC(uint8_t *iso, int32_t k, int32_t scan)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!scan) {
         int32_t v = I(int32_t, 0x1832 + k * 4);
         I(int32_t, 0x1832 + k * 4) = -1;
@@ -401,7 +401,7 @@ int32_t __cdecl IsoIntfPlacementC(uint8_t *iso, int32_t k, int32_t scan)
  * last entry above 0 among the first 10 of each of its two rows). Not reached by a test. */
 void __cdecl IsoIntfScanBuildQueueC(uint8_t *iso, uint32_t res, int32_t scan, uint32_t *out)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!scan) {
         for (int i = 0; i < 4; i++)
             out[i] = I(uint32_t, 0x183a + i * 4);
@@ -429,7 +429,7 @@ void __cdecl IsoIntfScanBuildQueueC(uint8_t *iso, uint32_t res, int32_t scan, ui
  * paused meanwhile): 1; else 0. Not reached by a test. */
 int32_t __cdecl IsoDisplayRefineryInfoC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int32_t p = -1;
     for (int32_t k = 0; k < 8; k++)
         if (I(int32_t, 0x1b23 + k * 4) == 1) {
@@ -466,7 +466,7 @@ void __cdecl IsoAPIGetMissionInfoC(uint8_t *iso, int32_t set, uint32_t *a, uint3
                                    int32_t *t1908, uint32_t *e, int32_t *t1860, int32_t *s1, int32_t *s2, int32_t *s3,
                                    int32_t *s4, int32_t *s5, int32_t *s6, int32_t *s7, uint8_t *bytes, uint8_t *sides)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!set) {
         *a = I(uint32_t, 0x1914);
         *b = I(uint32_t, 0x1918);
@@ -513,7 +513,7 @@ int32_t __cdecl IsoAPIGetUnitInfoC(uint8_t *iso, int32_t set, uint16_t id, uint3
                                    uint8_t *group, uint8_t *player, uint8_t *facing, uint8_t *b0, uint8_t *level,
                                    uint8_t *f2b, uint8_t *b5, uint32_t *flag, uint16_t *pad, uint8_t *side)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u = id ? IPA(uint8_t *, ISO_UNITS, id) : NULL;
     if (!u)
         return 0;
@@ -576,13 +576,13 @@ int32_t __cdecl IsoAPIGetUnitInfoC(uint8_t *iso, int32_t set, uint16_t id, uint3
 }
 
 /* 0x100e1059: the AI's interface set up: only takes the state */
-void __stdcall AIAPIInitArnoldC(uint8_t *iso) { g_iso = iso; }
+void __stdcall AIAPIInitArnoldC(uint8_t *iso) { g_iso_SET(iso); }
 
 /* 0x100d2ca0: the popup menu taken down: its state (+0xdad0-+0xdaec, +0xdab6, +0xdaf0)
  * cleared and its resource (+0xdaba) unloaded. Not reached by a test. */
 void __stdcall IsoDeInitPopupMenuC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     for (int off = 0xdad0; off <= 0xdae8; off += 4)
         I(uint32_t, off) = 0;
     I(uint32_t, 0xdab6) = 0;

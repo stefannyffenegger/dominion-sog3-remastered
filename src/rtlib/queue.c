@@ -16,6 +16,7 @@
 #include "strfmt.h"
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
+#define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
 #define H(type, off) (*(type *)(g_hsl + (off)))
 #define S(type, s, off) (*(type *)((uint8_t *)(s) + (off)))
 #define C(type, c, off) (*(type *)((uint8_t *)(c) + (off)))
@@ -90,7 +91,7 @@ void __stdcall sprite_callback(uint8_t *s)
     S(uint32_t, s, SP_MSG_PENDING) = 1;
     uint8_t *hsl = g_hsl;
     H(MsgProc, HSL_MSG_PROC)(&msg, S(uint32_t, s, SP_ID));
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     msg_done(s, hsl);
 }
 
@@ -362,7 +363,7 @@ uint32_t __stdcall cmd_send_msg(uint8_t *s, uint32_t size)
     S(uint32_t, s, SP_RESTART) = 1;
     uint8_t *hsl = g_hsl;
     H(MsgProc, HSL_MSG_PROC)(g_hsl + HSL_MSG, S(uint32_t, s, SP_ID));
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     S(uint32_t, hsl, HSL_IN_MSG) = was;
     if (msg_done(s, g_hsl)) {
         if (S(uint32_t, s, SP_RESTART))
@@ -374,7 +375,7 @@ uint32_t __stdcall cmd_send_msg(uint8_t *s, uint32_t size)
 
 void __stdcall SpriteEmptyQueue(uint8_t *hsl, uint8_t *s)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (S(void *, s, SP_QUEUE))
         winfree(S(void *, s, SP_QUEUE));
     S(uint32_t, s, SP_POSITIONED) = 1;
@@ -386,14 +387,14 @@ void __stdcall SpriteEmptyQueue(uint8_t *hsl, uint8_t *s)
 
 void __stdcall SpriteSetMessageProc(uint8_t *hsl, uint32_t proc)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_MSG_PROC) = proc;
 }
 
 /* Gives s a copy of the command list and starts it */
 int __stdcall SpriteSetQueue(uint8_t *hsl, uint8_t *s, const void *cmds, SIZE_T size)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!cmds || !size)
         return 0;
     uint8_t *q = winmalloc(size, 1);
@@ -863,13 +864,13 @@ int __stdcall msg_dispatch(uint8_t *s, const uint32_t *msg, uint32_t count, int 
 
 void __stdcall SpritePostMessage(uint8_t *hsl, uint8_t *s, uint32_t count, const uint32_t *msg)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     msg_dispatch(s, msg, count, 0);
 }
 
 void __stdcall SpriteSendMessage(uint8_t *hsl, uint8_t *s, uint32_t count, const uint32_t *msg)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     msg_dispatch(s, msg, count, 1);
 }
 
@@ -892,7 +893,7 @@ typedef uint32_t(__stdcall *MovieProc)(uint8_t *, uint8_t *);
 
 void __stdcall set_fx_table(uint8_t *hsl, int which, uint32_t table)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (which == 1)
         H(uint32_t, HSL_FX_TABLE1) = table;
     else if (which == 2)
@@ -907,7 +908,7 @@ void __stdcall SpriteSetBlitFX(uint8_t *s, uint32_t fx, uint32_t arg)
 
 void __stdcall SpriteSetMovieProc(uint8_t *hsl, uint32_t proc)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_MOVIE_PROC) = proc;
 }
 

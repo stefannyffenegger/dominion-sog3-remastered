@@ -21,6 +21,7 @@
 #include "strfmt.h"
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
+#define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
 #define H(type, off) (*(type *)(g_hsl + (off)))
 #define S(type, s, off) (*(type *)((uint8_t *)(s) + (off)))
 
@@ -80,7 +81,7 @@
 
 void __stdcall SpriteSetScrollable(uint8_t *hsl, uint8_t *s, int on)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     uint32_t b = on != 0;
     if (b == S(uint32_t, s, SP_SCROLLS))
         return;
@@ -94,7 +95,7 @@ void __stdcall SpriteSetScrollable(uint8_t *hsl, uint8_t *s, int on)
 void __stdcall SpriteSetScrollBox(uint8_t *hsl, const RECT *r)
 {
     RECT old;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     old = H(RECT, HSL_VIEW2);
     if (r)
         H(RECT, HSL_SCROLL_BOX) = *r;
@@ -131,7 +132,7 @@ static void scroll_by(int32_t *d)
 void __stdcall SpriteSetScrollPos(uint8_t *hsl, int x, int y)
 {
     RECT r;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     int32_t d[2] = {x - H(int32_t, HSL_SCROLL_X), y - H(int32_t, HSL_SCROLL_Y)};
     if (!sprite_scroll_box((int32_t *)&r, d))
         return;
@@ -148,7 +149,7 @@ void __stdcall SpriteScroll(uint8_t *hsl, int dx, int dy, int blit)
 {
     RECT r;
     (void)blit;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     int32_t d[2] = {dx, dy};
     if (!sprite_scroll_box((int32_t *)&r, d))
         return;
@@ -257,7 +258,7 @@ void __cdecl view_reset(void)
 /* bg: a bitmap, a fill color (0-255), -1 for none, or 0 */
 int __stdcall SpriteSetBackground(uint8_t *hsl, uint8_t *bg, RECT *out)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_BACKGROUND) = 0;
     if (!H(uint32_t, HSL_DIRECTDRAW))
         screen_dib_create(H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT));
@@ -287,7 +288,7 @@ int __stdcall SpriteSetBackground(uint8_t *hsl, uint8_t *bg, RECT *out)
 int __stdcall SpriteSetTileBackground(uint8_t *hsl, uint32_t map, RECT *out)
 {
     uint8_t *tiles;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!map || !(tiles = tiles_create((uint8_t *)(uintptr_t)map)))
         return SpriteSetBackground(hsl, NULL, out);
     H(uint32_t, HSL_FILL) = 0;
@@ -306,14 +307,14 @@ int __stdcall SpriteSetTileBackground(uint8_t *hsl, uint32_t map, RECT *out)
 
 void __stdcall SpriteSetBkgTransparent(uint8_t *hsl, uint32_t on)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_BKG_TRANSPARENT) = on;
 }
 
 /* r is inclusive */
 void __stdcall SpriteSetClipBox(uint8_t *hsl, const RECT *r)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     RECT *c = &H(RECT, HSL_CLIP_BOX);
     if (!r) {
         memset(c, 0, 16);
@@ -327,26 +328,26 @@ void __stdcall SpriteSetClipBox(uint8_t *hsl, const RECT *r)
 
 void __stdcall SpriteGetClipBox(uint8_t *hsl, RECT *r)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     *r = H(RECT, HSL_SCREEN_RECT);
 }
 
 void __stdcall SpriteSetStretch(uint8_t *hsl, uint32_t on)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_STRETCH) = on;
 }
 
 uint32_t __stdcall SpriteGetStretch(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     return H(uint32_t, HSL_STRETCH);
 }
 
 /* returns whether zooming was switched on or off */
 int __stdcall SpriteSetZoom(uint8_t *hsl, int zoom, int w, int h)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     uint32_t was = H(uint32_t, HSL_ZOOMED);
     H(int32_t, HSL_ZOOM_W) = w * zoom - 1;
     H(int32_t, HSL_ZOOM_H) = h * zoom - 1;
@@ -365,7 +366,7 @@ int __stdcall SpriteSetZoom(uint8_t *hsl, int zoom, int w, int h)
  * the windowed mode (dropped in step 3b) */
 void __stdcall SpritePaint(uint8_t *hsl, uint8_t *s, void *dc)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     void *old = H(void *, HSL_DC);
     if (dc)
         H(void *, HSL_DC) = dc;
@@ -389,7 +390,7 @@ void __stdcall SpritePaint(uint8_t *hsl, uint8_t *s, void *dc)
 /* screen: r is in window coordinates */
 void __stdcall SpritePaintRect(uint8_t *hsl, const RECT *r, int screen)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     RECT rc = *r;
     if (screen)
         rc_offset(&rc, -H(int32_t, HSL_ORIGIN_X), -H(int32_t, HSL_ORIGIN_Y));
@@ -398,7 +399,7 @@ void __stdcall SpritePaintRect(uint8_t *hsl, const RECT *r, int screen)
 
 void __stdcall SpriteRefreshRect(uint8_t *hsl, const RECT *r)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (H(uint32_t, HSL_DIRECTDRAW))
         return;
     RECT rc = r ? *r : H(RECT, HSL_VIEW2);
@@ -472,7 +473,7 @@ void __stdcall comp_parts_to_sprite(uint8_t *dst, uint8_t *src, const RECT *r)
 /* original: with a sprite given, it still goes on to compose every sprite */
 void __stdcall SpriteCompToBackground(uint8_t *hsl, uint8_t *s, int keep)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (s)
         comp_to_background(s, keep);
     else if (!H(uint32_t, HSL_COUNT))
@@ -483,14 +484,14 @@ void __stdcall SpriteCompToBackground(uint8_t *hsl, uint8_t *s, int keep)
 void __stdcall SpriteCompToSprite(uint8_t *hsl, uint32_t a, uint32_t b)
 {
     (void)a, (void)b;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     plat_debug_print("*** SpriteCompToSprite UNIMPLEMENTED ***\r\n"); /* original */
 }
 
 /* A copy of the screen bitmap, bottom-up */
 uint8_t *__stdcall screen_copy(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     uint8_t *src = H(uint8_t *, HSL_SCREEN_DIB);
     if (!src)
         return NULL;
@@ -540,7 +541,7 @@ void __stdcall SpriteDibGetBox(uint8_t *p, int32_t *r)
 
 void __stdcall SpriteInitScreenCapture(uint8_t *hsl, const char *name)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_CAPTURE) = 1;
     char *d = &H(char, HSL_CAPTURE_NAME);
     while ((*d++ = *name++))
@@ -789,7 +790,7 @@ static void wipe_size(void)
  * bits) it only repaints the screen. */
 void __stdcall wipe_in(uint8_t *hsl, uint8_t *bm, uint32_t steps, int sides)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if ((!H(uint32_t, HSL_9FC) && !H(uint32_t, HSL_BACKGROUND)) || H(uint32_t, 0x8bc) == 0x10) {
         uint32_t saved = H(uint32_t, HSL_BKG_TRANSPARENT);
         H(uint32_t, HSL_BKG_TRANSPARENT) = 0;
@@ -807,7 +808,7 @@ void __stdcall wipe_in(uint8_t *hsl, uint8_t *bm, uint32_t steps, int sides)
 /* 0x1005fb80: makes bm the background and wipes it out to color 0 */
 void __stdcall wipe_out(uint8_t *hsl, uint8_t *bm, uint32_t steps, int sides)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!bm)
         return;
     H(uint8_t *, HSL_BACKGROUND) = bm;

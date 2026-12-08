@@ -37,7 +37,9 @@
 #include "strfmt.h"
 
 #define FILE_H IP(PlatMmio, 0xe028)
+#define FILE_H_SET(v_) IP_SET(PlatMmio, 0xe028, v_)
 #define BUF IP(uint8_t *, 0xe024)
+#define BUF_SET(v_) IP_SET(uint8_t *, 0xe024, v_)
 #define MSG ((char *)(g_iso + 0xdea))
 #define S(a) ((const char *)ORIG_PTR(a))
 #define orig_strstr crt_strstr
@@ -80,7 +82,7 @@ int32_t __cdecl save_create(const char *name)
 {
     if (!save_slot_valid(name))
         return 0;
-    FILE_H = plat_mmio_open((char *)name, 0x1002);
+    FILE_H_SET(plat_mmio_open((char *)name, 0x1002));
     if (!FILE_H) {
         DebugStr(S(0x10147604));
         return 0;
@@ -91,7 +93,7 @@ int32_t __cdecl save_open(const char *name)
 {
     if (!save_slot_valid(name))
         return 0;
-    FILE_H = plat_mmio_open((char *)name, 0);
+    FILE_H_SET(plat_mmio_open((char *)name, 0));
     if (!FILE_H) {
         DebugStr(S(0x10147640));
         return 0;
@@ -105,7 +107,7 @@ int32_t __cdecl save_close(void)
     int open = FILE_H != 0;
     if (open) {
         plat_mmio_close(FILE_H);
-        FILE_H = 0;
+        FILE_H_SET(0);
     }
     return open;
 }
@@ -113,13 +115,13 @@ int32_t __cdecl save_close(void)
 /* 0x1007fa78, 0x1007faaa: the chunk buffer */
 void *__cdecl save_buf_alloc(uint32_t size)
 {
-    BUF = winmalloc(size, 1);
+    BUF_SET(winmalloc(size, 1));
     return BUF;
 }
 int32_t __cdecl save_buf_free(void)
 {
     winfree(BUF);
-    BUF = 0;
+    BUF_SET(0);
     return 1;
 }
 
@@ -177,7 +179,7 @@ int32_t __cdecl save_chunk_read(void)
     int32_t size = save_chunk_peek(&type);
     if (!size)
         return type;
-    BUF = save_buf_alloc((uint32_t)size);
+    BUF_SET(save_buf_alloc((uint32_t)size));
     if (!BUF) {
         str_printf(MSG, S(0x10147750), size);
         return 0;
@@ -1236,7 +1238,7 @@ int32_t __cdecl save_load_chunks(void)
             break;
         }
         save_buf_free();
-        BUF = 0;
+        BUF_SET(0);
     }
     if (failed) {
         message_box(0, MSG, S(0x10148ec0), 0);
@@ -1269,7 +1271,7 @@ int32_t __cdecl save_load_chunks(void)
  * cannot be opened ("open SaveGame File %s returned") */
 int32_t __cdecl IsoLoadSavedGameC(uint8_t *iso, uint32_t name, uint32_t file, int32_t flag)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     const char *n = RtGetString(IP(void *, ISO_APP), name);
     const char *f = RtGetString(IP(void *, ISO_APP), file);
     orig_strcpy((char *)(g_iso + 0xc1e1), n);
@@ -1289,7 +1291,7 @@ int32_t __cdecl IsoLoadSavedGameC(uint8_t *iso, uint32_t name, uint32_t file, in
 /* 0x10085a0c (exported): the game saved as the file named by string `name`; the result */
 int32_t __cdecl IsoSaveGameC(uint8_t *iso, uint32_t name)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int32_t r = save_game(RtGetString(IP(void *, ISO_APP), name), 0);
     save_close();
     return r;
@@ -1302,7 +1304,7 @@ int32_t __cdecl IsoSaveGameC(uint8_t *iso, uint32_t name)
  * IsoCompleteQuickSave); without one it is dropped */
 void __cdecl IsoQuickSaveGameC(uint8_t *iso, int32_t autosave)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     char *path = (char *)ORIG_PTR(0x1017c600);
     if (G(int32_t, 0x101475e0))
         return;
@@ -1335,7 +1337,7 @@ void __cdecl IsoQuickSaveGameC(uint8_t *iso, int32_t autosave)
  * player hears 0x4f */
 void __cdecl IsoCompleteQuickSaveC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     save_game((const char *)ORIG_PTR(0x1017c600), 1);
     save_close();
     player_announce(I(uint32_t, 0x1b65), 0x4f, 1);
@@ -1345,6 +1347,6 @@ void __cdecl IsoCompleteQuickSaveC(uint8_t *iso)
 /* 0x10085d6a (exported): whether the game was saved before (the length of +0xc0dd) */
 uint32_t __cdecl IsoIsSaveGamePresentC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     return orig_strlen((const char *)(iso + 0xc0dd));
 }

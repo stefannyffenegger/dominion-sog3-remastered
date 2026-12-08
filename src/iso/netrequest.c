@@ -25,7 +25,7 @@
  * to player `to`. Returns what the send returns, or 0 */
 uint32_t __stdcall IsoSendWXPInfoChange(uint8_t *iso, uint32_t to, int32_t index)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!IP(uint8_t *, 0x18f0) || !I(int32_t, 0x148) || !((uintptr_t)IP(uint8_t *, 0x18f0) + (uint32_t)index * 0x104))
         return 0;
     return dp_send(I(uint32_t, 0x1816), to, 1, MSG_WXP_INFO, WXP(index), (size_t)str_len(WXP(index)) + 1);
@@ -37,7 +37,7 @@ uint32_t __stdcall IsoSendWXPInfoChange(uint8_t *iso, uint32_t to, int32_t index
 uint32_t __stdcall IsoRequestAddUnit(uint8_t *iso, uint32_t player, uint8_t kind, uint8_t a4, uint32_t x,
                                      uint32_t y, uint32_t a7, uint8_t level, uint32_t asked, uint32_t flags)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     BuildRequestMsg m = {0}; /* the original leaves the id unset */
     m.time = I(uint32_t, 0x17dd);
     m.asked = asked;
@@ -80,7 +80,7 @@ int __cdecl net_sale_pending(uint32_t id)
  * request from itself (its id, not plus 1). The sale is for now plus the network delay */
 uint32_t __stdcall IsoSendSellUnitRequest(uint8_t *iso, uint32_t id)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     id &= 0xffff;
     uint8_t *u = iso_unit(id);
     selection_remove(id, P(uint8_t, u, 0x14), 1);
@@ -104,7 +104,7 @@ uint32_t __stdcall IsoSendSellUnitRequest(uint8_t *iso, uint32_t id)
  * a time while iso+0xd94a is set). Returns 0 when it is not a structure */
 uint32_t __stdcall mark_for_sale(uint8_t *iso, uint32_t id)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u = iso_unit(id);
     if (!u || P(int32_t, u, 0xc) < 0x40 || P(int32_t, u, 0xc) > 0x9f)
         return 0;

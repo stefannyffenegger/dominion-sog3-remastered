@@ -134,7 +134,7 @@ int32_t __cdecl building_produce_men(uint32_t unit)
 int32_t __stdcall IsoUpdateIntfOptionsC(uint8_t *iso, uint32_t player)
 {
     int full = I(uint32_t, player * ISO_PLAYER_SIZE + 0x1b8b) >= 0xfa; /* read before g_iso is set */
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10153c7c), player);
     int new_building = 0, new_unit = 0;
     for (int32_t b = 0; b < 0x28; b++) {

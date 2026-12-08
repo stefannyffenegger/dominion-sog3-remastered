@@ -31,7 +31,7 @@ void __stdcall object_cells_mark(uint8_t *iso, uint32_t k);
 int32_t __stdcall IsoAddObjectC(uint8_t *iso, int32_t type, int32_t x, int32_t y, uint32_t flags, int32_t kind,
                                 int32_t level)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int32_t px = x + 0x20, py = y + 0x10;
     uint32_t k;
     if (type == 0x123 || type == 0x122)
@@ -126,7 +126,7 @@ int32_t __stdcall IsoAddObjectC(uint8_t *iso, int32_t type, int32_t x, int32_t y
  * (iso+0xeea bit 0) the cells are coloured */
 void __stdcall object_cells_mark(uint8_t *iso, uint32_t k)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *o = OBJ(k);
     int x = P(int16_t, o, 4) - 0x20, a, b;
     uint32_t y = (uint32_t)(P(int16_t, o, 6) - 0x10);
@@ -173,7 +173,7 @@ void __stdcall object_cells_mark(uint8_t *iso, uint32_t k)
 int32_t __stdcall IsoAddEnergyWellC(uint8_t *iso, int32_t x, int32_t y, uint32_t left, int32_t total,
                                     int32_t interval, int32_t look, int32_t quiet)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int32_t k = IsoAddObjectC(iso, look + 0x104, x, y, 0xb, -1, -1);
     if (k < 0)
         return -1;
@@ -238,7 +238,7 @@ int32_t __stdcall IsoAddEnergyWellC(uint8_t *iso, int32_t x, int32_t y, uint32_t
  * `quiet`; then it is deleted */
 void __stdcall object_kill(uint8_t *iso, uint32_t k, int32_t quiet, int32_t notify)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     DebugStr((const char *)ORIG_PTR(0x10157b60), k, quiet);
     if (notify && I(int32_t, 0x175) && I(int32_t, 0x148))
         net_object_kill(k, IP(uint32_t *, 0xd9e2) && !quiet);
@@ -260,7 +260,7 @@ void __stdcall object_kill(uint8_t *iso, uint32_t k, int32_t quiet, int32_t noti
  * bit 0 where the tile itself blocks. 1 when it was there */
 int32_t __stdcall IsoDeleteObjectC(uint8_t *iso, uint32_t k)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     object_sector(k, 2);
     if (!IP(uint8_t *, 0x192c))
         return 0;

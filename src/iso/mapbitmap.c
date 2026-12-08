@@ -7,5 +7,5 @@
 /* 0x100eacd0 (exported): does nothing */
 void __cdecl IsoMap2BitmapC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
 }

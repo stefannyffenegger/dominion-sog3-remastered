@@ -98,6 +98,7 @@ uint32_t __cdecl net_send_order(uint32_t id, uint8_t order, uint32_t a, uint32_t
 }
 
 #define BUILD GP(uint8_t *, 0x10136ad8) /* the building message being put together */
+#define BUILD_SET(v_) GP_SET(uint8_t *, 0x10136ad8, v_)
 
 /* 0x100333ad: in a network game, the other players hear of a new structure or bridge
  * made of several units (0xc4b): stage 0 starts the message (the time, player, kind,
@@ -114,7 +115,7 @@ int32_t __cdecl net_send_build(uint32_t id, uint32_t player, uint32_t kind, uint
         if (BUILD)
             winfree(BUILD);
         uint8_t *m = winmalloc(0x48, 0);
-        BUILD = m;
+        BUILD_SET(m);
         P(int32_t, m, 0) = time;
         P(uint32_t, m, 8) = player;
         m[0xc] = (uint8_t)kind;
@@ -134,7 +135,7 @@ int32_t __cdecl net_send_build(uint32_t id, uint32_t player, uint32_t kind, uint
     if (stage == 2) {
         dp_send(I(uint32_t, 0x1816), 0, 1, 0xc4b, m, (size_t)m[0x13] * 2 + 0x18);
         winfree(m);
-        BUILD = 0;
+        BUILD_SET(0);
     }
     return 1;
 }

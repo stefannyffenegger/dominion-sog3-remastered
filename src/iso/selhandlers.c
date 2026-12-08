@@ -581,7 +581,7 @@ void __cdecl unit_convoy(uint32_t id, const int32_t *points, int32_t n)
  * 0x20; each counted once in the score, +0x3e bit 30) */
 void __stdcall IsoAutoKillUnitsC(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0x175))
         return;
     for (int p = 0; p < 8; p++)

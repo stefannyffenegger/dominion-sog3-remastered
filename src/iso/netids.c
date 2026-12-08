@@ -35,7 +35,7 @@ void __cdecl net_take_ids(uint16_t *ids, uint8_t *count, int32_t take)
  * the send returns. (Bytes 0-7 and 0x15-0x1b were stack contents; 0 here.) */
 uint32_t __cdecl net_send_unit_info(uint8_t *iso, int32_t to, uint32_t after)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint16_t id = (uint16_t)after;
     uint8_t *u;
     do {
@@ -59,7 +59,7 @@ uint32_t __cdecl net_unit_info_none(uint8_t *iso, int32_t to, uint32_t after)
 {
     (void)to;
     (void)after;
-    g_iso = iso;
+    g_iso_SET(iso);
     return 0;
 }
 
@@ -79,7 +79,7 @@ uint32_t __cdecl net_send_units_done(uint8_t *iso, int32_t to)
  * test for that unreachable), or when making it failed. */
 uint32_t __cdecl net_in_unit_info(uint8_t *iso, int32_t from, const uint8_t *m)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *u = IPA(uint8_t *, ISO_UNITS, P(uint16_t, m, 0xc));
     if (!u)
         return 0;

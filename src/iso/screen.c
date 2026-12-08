@@ -25,14 +25,14 @@ static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 uint32_t __stdcall IsoGetProfilerValue(uint8_t *iso, uint32_t unused)
 {
     (void)unused;
-    g_iso = iso;
+    g_iso_SET(iso);
     return P(uint32_t, iso, 0xbeda);
 }
 
 /* 0x10008797: redraws the screen (inside the interface's frame when there is one) */
 void __stdcall IsoRefreshScreen(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t *frame = PP(uint8_t *, iso, 0x1960);
     SpriteRefreshRect(PP(void *, iso, ISO_HSL), frame ? (const RECT *)(frame + 0x5c) : NULL);
 }
@@ -40,7 +40,7 @@ void __stdcall IsoRefreshScreen(uint8_t *iso)
 /* 0x100087fb */
 void __stdcall IsoRefreshRect(uint8_t *iso, int32_t left, int32_t top, int32_t right, int32_t bottom)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     RECT r = {left, top, right, bottom};
     SpritePaintRect(PP(void *, iso, ISO_HSL), &r, 0);
 }
@@ -49,7 +49,7 @@ void __stdcall IsoRefreshRect(uint8_t *iso, int32_t left, int32_t top, int32_t r
  * the local player's selected units there */
 void __stdcall IsoRadarClickPos(uint8_t *iso, int x, int y, int jump)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!P(int, iso, ISO_RADAR_ON))
         return;
     if (P(uint32_t, iso, 0x107b) < P(uint32_t, iso, 0x1077))
@@ -97,7 +97,7 @@ void __stdcall IsoRadarClickPos(uint8_t *iso, int x, int y, int jump)
 /* 0x10008c12: DirectDraw (full screen) on or off */
 int __cdecl IsoSetDirectDrawMode(uint8_t *iso, int full)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(int32_t, 0xd79f) = RtSetDisplayMode(PP(void *, iso, ISO_APP), P(uint32_t, iso, 0xd70e),
                                           P(uint32_t, iso, 0xd722), 8, full != 0, 0, 0, 1);
     return I(int32_t, 0xd79f);
@@ -106,7 +106,7 @@ int __cdecl IsoSetDirectDrawMode(uint8_t *iso, int full)
 /* 0x10008c7d */
 void __cdecl IsoHideUnitNamePopup(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (P(int, iso, 0xd692)) {
         void *s = RtGetResource(PP(void *, iso, ISO_APP), P(uint32_t, iso, 0xd686))[1];
         if (s)

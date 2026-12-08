@@ -11,7 +11,7 @@
 #include "strfmt.h"
 
 typedef uint32_t U;
-#define SET(rt) (g_rt = (uint8_t *)(rt))
+#define SET(rt) (g_rt_SET((uint8_t *)(rt)))
 #define RB(off) ((U)R(uint8_t, off))
 #define RU(off) R(U, off)
 #define HSLU RU(RT_HSL)

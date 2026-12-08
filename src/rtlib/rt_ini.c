@@ -440,7 +440,7 @@ void __stdcall capture_name(char *out, char *name, U unused, U n)
 void __cdecl RtCaptureFrame(uint8_t *rt, char *prefix, uint32_t n)
 {
     char name[256];
-    g_rt = rt;
+    g_rt_SET(rt);
     capture_name(name, prefix, 0x100, n);
     if (str_len(name))
         SpriteInitScreenCapture(R(uint8_t *, RT_HSL), name);

@@ -90,14 +90,14 @@ static void turn_to_path(uint8_t *u, uint32_t id)
 /* the cell's bits for the unit's place: taken (place at 10e bits 10-11, kept in 21-22) */
 static void cell_take(uint8_t *u)
 {
-    uint32_t *c = &I(uint32_t *, 0x1934)[P(int32_t, u, U_CELL)];
+    uint32_t *c = &IP(uint32_t *, 0x1934)[P(int32_t, u, U_CELL)];
     *c = ((*c >> 8 | 1u << (P(uint32_t, u, U_FLAGS2) >> 10 & 3)) & 0xf) << 8 | (*c & 0xfffff0ff);
 }
 static void cell2_free(uint8_t *u)
 {
     if (!P(int32_t, u, U_CELL2))
         return;
-    uint32_t *c = &I(uint32_t *, 0x1934)[P(int32_t, u, U_CELL2)];
+    uint32_t *c = &IP(uint32_t *, 0x1934)[P(int32_t, u, U_CELL2)];
     *c = (*c >> 4 & ~(1u << (P(uint32_t, u, U_FLAGS2) >> 0x1c & 3)) & 0xf) << 4 | (*c & 0xffffff0f);
     P(int32_t, u, U_CELL2) = 0;
     P(uint32_t, u, U_FLAGS2) &= 0xcfffffff;
@@ -217,7 +217,7 @@ void __cdecl unit_action_tick(uint32_t id)
         }
         if (P(int16_t, u, 0x113) > 0 && (P(uint32_t, u, U_FLAGS2) >> 7 & 1)) {
             /* leaves its place on the cell */
-            uint32_t *c = &I(uint32_t *, 0x1934)[P(int32_t, u, U_CELL)];
+            uint32_t *c = &IP(uint32_t *, 0x1934)[P(int32_t, u, U_CELL)];
             *c = (*c >> 8 & ~(1u << (P(uint32_t, u, U_FLAGS2) >> 0x15 & 3)) & 0xf) << 8 | (*c & 0xfffff0ff);
             cell2_free(u);
             P(uint32_t, u, U_FLAGS2) = (P(uint32_t, u, U_FLAGS2) >> 10 & 3) << 0x15 | (P(uint32_t, u, U_FLAGS2) & 0xff9fffff);

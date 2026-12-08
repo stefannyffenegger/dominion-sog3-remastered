@@ -8,6 +8,7 @@
 #include "crt.h"
 
 #define ta_kts GP(void *, 0x10139e84) /* list of key terrains: type, sector, value */
+#define ta_kts_SET(v_) GP_SET(void *, 0x10139e84, v_)
 #define SECTOR(s) (IP(uint8_t *, 0xc2eb) + (s) * 0x1e) /* the sector records */
 #define UNIT(id) (IPA(uint8_t *, 0xd656, id))
 #define KT_TYPE_SKIPPED 2

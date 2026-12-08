@@ -15,6 +15,7 @@
 #include "platform.h"
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
+#define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
 #define H(type, off) (*(type *)(g_hsl + (off)))
 #define S(type, p, off) (*(type *)((uint8_t *)(p) + (off)))
 

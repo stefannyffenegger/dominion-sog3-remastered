@@ -37,7 +37,7 @@ static void mark_gone(int32_t p)
  * this player gone. Returns 0 outside a network game, otherwise 1 */
 uint32_t __stdcall IsoReceiveSysMsg(uint8_t *iso, int32_t from, int32_t type)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!iso || !I(int32_t, 0x175))
         return 0;
     if (type == 5)
@@ -135,7 +135,7 @@ static uint32_t deliver(uint8_t *iso, int32_t from, uint32_t type, uint8_t *msg)
  * transfer buffer, to its handler. Returns 0 outside a network game */
 uint32_t __stdcall IsoReceiveMsg(uint8_t *iso, int32_t from, uint32_t type)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!iso || !I(int32_t, 0x175))
         return 0;
     return deliver(iso, from, type, NULL);
@@ -147,7 +147,7 @@ uint32_t __stdcall IsoReceiveMsg(uint8_t *iso, int32_t from, uint32_t type)
  * game or when it waits */
 uint32_t __stdcall net_deliver(uint8_t *iso, int32_t from, uint32_t type, uint8_t *msg, uint32_t *done)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     *done = 1;
     if (!iso || !I(int32_t, 0x175))
         return 0;
@@ -168,7 +168,7 @@ uint32_t __stdcall net_deliver(uint8_t *iso, int32_t from, uint32_t type, uint8_
  * net_started. Returns what a handler returns, otherwise 1 (0 without the game state) */
 uint32_t __stdcall net_queue_receive(uint8_t *iso, int32_t from, int32_t system, uint32_t type, int16_t len)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!iso)
         return 0;
     if (type == 0xc30)
@@ -218,7 +218,7 @@ uint32_t __stdcall net_queue_receive(uint8_t *iso, int32_t from, int32_t system,
  * When the game state is gone or iso+0xd803 is set, it closes the events and ends */
 uint32_t __stdcall IsoNetworkLoop(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     for (;;) {
         if (!g_iso || (plat_event_wait_any(3, &I(PlatEvent, 0xd807), PLAT_FOREVER), !g_iso) ||
             I(int32_t, 0xd803)) {

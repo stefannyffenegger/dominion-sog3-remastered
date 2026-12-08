@@ -39,7 +39,7 @@ void __cdecl soldiers_patrol_update(void)
             int32_t cell = P(int32_t, u, 0x56);
             if (P(int32_t, u, 0x368) != cell) {
                 P(int32_t, u, 0x368) = cell;
-                patrol_cell_taken(u, &I(uint32_t *, 0x1934)[cell]);
+                patrol_cell_taken(u, &IP(uint32_t *, 0x1934)[cell]);
             }
         } else {
             S(u) &= 0xfffe;

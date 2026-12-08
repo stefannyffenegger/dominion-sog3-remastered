@@ -121,13 +121,13 @@ U __cdecl libraries_init(void)
 uint8_t *__cdecl RtInit(U unused, U arg)
 {
     (void)unused;
-    g_rt = rt_alloc();
+    g_rt_SET(rt_alloc());
     if (!g_rt)
         return NULL;
     if (!plat_image_string((const uint8_t *)g_module, 200, (char *)(g_rt + RT_APP_NAME), 0x40) || !window_create(arg) || !libraries_init()) {
         if (RU(RT_HWND))
             plat_msg_send(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
-        g_rt = (uint8_t *)(uintptr_t)rt_block_free(g_rt);
+        g_rt_SET((uint8_t *)(uintptr_t)rt_block_free(g_rt));
         return g_rt;
     }
     LPCSTR app = (LPCSTR)(g_rt + RT_APP_NAME);
@@ -163,7 +163,7 @@ uint8_t *__cdecl RtInit(U unused, U arg)
  * cursors and the window, and frees the state block */
 U __cdecl RtFree(uint8_t *rt)
 {
-    g_rt = rt;
+    g_rt_SET(rt);
     if (RU(RT_HWND) && plat_window_exists(R(PlatWindow, RT_HWND)))
         plat_msg_send(R(PlatWindow, RT_HWND), PLAT_WM_CLOSE, 0, 0);
     if (R(uint8_t, RT_COMPONENT)) {
@@ -188,7 +188,7 @@ U __cdecl RtFree(uint8_t *rt)
     }
     if (g_rt)
         plugins_free_dlls();
-    g_rt = (uint8_t *)(uintptr_t)rt_block_free(g_rt);
+    g_rt_SET((uint8_t *)(uintptr_t)rt_block_free(g_rt));
     return (U)(uintptr_t)g_rt;
 }
 

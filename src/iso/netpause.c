@@ -68,7 +68,7 @@ uint32_t __cdecl net_pause_request(uint8_t *iso, int32_t from, const uint8_t *m)
 uint32_t __cdecl net_pause_reply(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     uint8_t pause = m[4];
     int ok_pause = !pause || (!I(uint8_t, 0x17e) && !I(int32_t, 0xd8b7)) || I(int32_t, 0xd8bb);
     int ok_resume = pause || (I(uint8_t, 0x17e) && !I(int32_t, 0xd8bb)) || I(int32_t, 0xd8b7);
@@ -90,7 +90,7 @@ uint32_t __cdecl net_pause_reply(uint8_t *iso, int32_t from, const uint8_t *m)
 uint32_t __cdecl net_pause_peer(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     (void)from;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0x148))
         return 0;
     uint8_t pause = m[4];

@@ -55,7 +55,7 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
     int selected_any = 0, unused = 0, over_map = 0, fixed = 0;
     uint32_t cursor = 0, over = 0, over_unit = 0;
     uint8_t *last = NULL;
-    g_iso = iso;
+    g_iso_SET(iso);
     statelog_frame();
     if ((I(int, 0x175) && !I(int, 0x17cd) && !I(uint8_t, 0xd90f)) ||
         ((I(uint8_t, 0x181) || I(uint8_t, 0x17e)) && I(uint32_t, 0x17cd) > 1))
@@ -264,7 +264,7 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
 /* 0x10007668: one frame of the map editor */
 int __stdcall IsoMapEditDisplayLoop(uint8_t *iso, int sync)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, 0xd76d) = RtGetVar(APP, 0x138d);
     I(uint32_t, 0xd771) = RtGetVar(APP, 0x138e);
     view_scroll(0, 0, 0);
@@ -292,7 +292,7 @@ int __stdcall IsoMapEditDisplayLoop(uint8_t *iso, int sync)
 /* 0x1000788d: the two debug sprites (resource, value), 0 for none */
 int __stdcall IsoSetDebugSprite(uint8_t *iso, uint32_t res1, uint32_t v1, uint32_t res2, uint32_t v2)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (!res1) {
         I(uint32_t, 0xeee) = 0;
         I(uint32_t, 0xefe) = 0;
@@ -330,7 +330,7 @@ static void select_one(uint32_t player, uint8_t *u, uint16_t id)
  * follows it; returns the entry after it */
 int __stdcall IsoFindNextUnit(uint8_t *iso, uint32_t start, uint32_t player, int kind)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t end = I(uint32_t, ISO_UNIT_COUNT) & 0xffff, i;
     int pass = 1, match = 0;
     if (kind == 10) {
@@ -398,7 +398,7 @@ int __stdcall IsoFindNextUnit(uint8_t *iso, uint32_t start, uint32_t player, int
  * Returns how many are selected. */
 int __stdcall IsoSelectGroup(uint8_t *iso, uint32_t player, uint32_t kind, int make, int add)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (player == 0xffffffff) {
         uint32_t p = I(uint32_t, ISO_LOCAL_PLAYER);
         int32_t cls = -1;

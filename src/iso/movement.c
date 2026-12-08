@@ -34,7 +34,7 @@ typedef void(__cdecl *unit_fn)(uint32_t);
  * the game speeds up (`dir` 1) or down (0). 0 if refused */
 int32_t __stdcall IsoSetMoveDelay(uint8_t *iso, uint32_t delay, int dir)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0x175) && !I(int32_t, 0x148))
         return 1;
     if (!I(int32_t, 0x175)) {
@@ -63,7 +63,7 @@ int32_t __stdcall IsoSetMoveDelay(uint8_t *iso, uint32_t delay, int dir)
 /* IsoInitMoveProcess: 60 ms per tick, the tick counters reset */
 int32_t __stdcall IsoInitMoveProcess(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     I(uint32_t, 0xd863) = 0x3c;
     I(uint32_t, 0xd897) = I(uint32_t, 0xd863) >> 1;
     static const uint32_t zero[] = { 0x17dd, 0x1093, 0xd877, 0xd8c3, 0xd87b, 0x17e5, 0x17e1, 0xd87f, 0x17f1, 0x17ed };
@@ -76,7 +76,7 @@ int32_t __stdcall IsoInitMoveProcess(uint8_t *iso)
 /* IsoStopMoveProcess */
 void __stdcall IsoStopMoveProcess(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     P(uint32_t, iso, 0xd863) = 0;
 }
 
@@ -84,7 +84,7 @@ void __stdcall IsoStopMoveProcess(uint8_t *iso)
 void __stdcall IsoPauseGame(uint8_t *iso, uint32_t paused, uint32_t unused)
 {
     (void)unused;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (P(uint8_t, iso, 0x17e) == paused) {
         int quiet = paused == 0 ? P(int32_t, iso, 0xd8b7) == 0 : P(int32_t, iso, 0xd8bb) == 0;
         if (quiet && P(uint8_t, iso, 0x181) == paused)
@@ -177,7 +177,7 @@ static void unit_tick(uint32_t id, uint8_t *u)
  * `IsoKaboom` flag (0xe020) crashes the game here on purpose, as in the original */
 void __stdcall IsoMovementLoop(uint8_t *iso)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     if (P(uint8_t, iso, 0x17e) || P(uint8_t, iso, 0x180))
         return;
     if (P(int32_t, iso, 0xe020))

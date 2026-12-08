@@ -22,6 +22,7 @@
 #include "strfmt.h"
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
+#define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
 #define H(type, off) (*(type *)(g_hsl + (off)))
 #define S(type, s, off) (*(type *)((uint8_t *)(s) + (off)))
 
@@ -304,7 +305,7 @@ int __stdcall sprite_bounds_from_first_cel(uint8_t *s)
 uint8_t *__stdcall SpriteCreate(uint8_t *hsl, int32_t level, uint32_t bitmap)
 {
     uint8_t *s;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     s = sprite_new(level);
     if (!s) {
         DebugStr("SpriteCreate: out of memory");
@@ -331,7 +332,7 @@ uint8_t *__stdcall SpriteCreate(uint8_t *hsl, int32_t level, uint32_t bitmap)
 /* hide: hide it first if shown; free_bitmaps: free its allocated cels */
 int __stdcall SpriteDestroy(uint8_t *hsl, uint8_t *s, int hide, int free_bitmaps)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (sprite_check(s) < 0) {
         plat_debug_print("trying to delete an invalid sprite\n");
         return 0;
@@ -362,7 +363,7 @@ int __stdcall SpriteDestroy(uint8_t *hsl, uint8_t *s, int hide, int free_bitmaps
 void __stdcall SpriteDestroyAll(uint8_t *hsl, int hide)
 {
     uint8_t *s;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     for (s = H(uint8_t *, HSL_HEAD); s;) {
         uint8_t *next;
         if (hide && S(uint32_t, s, SP_VISIBLE))
@@ -383,7 +384,7 @@ uint8_t *__stdcall SpriteCopy(uint8_t *hsl, uint8_t *src)
 {
     uint8_t *s;
     HLOCAL cels;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     s = sprite_new(S(int32_t, src, SP_LEVEL));
     if (!s)
         return NULL;
@@ -416,7 +417,7 @@ static void cels_added(uint8_t *s, uint32_t n)
 int __stdcall SpriteAppendBitmap(uint8_t *hsl, uint8_t *s, uint32_t bitmap)
 {
     uint32_t *cels;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     cels = S(void *, s, SP_CELS)
                ? plat_heap_realloc(S(HLOCAL, s, SP_CELS), S(uint32_t, s, SP_NCELS) * 4 + 4, 1)
                : plat_heap_alloc(4, 1);
@@ -443,7 +444,7 @@ int __stdcall SpriteAppendBitmap(uint8_t *hsl, uint8_t *s, uint32_t bitmap)
 int __stdcall SpriteAppendBitmaps(uint8_t *hsl, uint8_t *s, const uint32_t *bitmaps, uint32_t n)
 {
     uint32_t *cels;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     cels = S(void *, s, SP_CELS)
                ? plat_heap_realloc(S(HLOCAL, s, SP_CELS), (S(uint32_t, s, SP_NCELS) + n) * 4, 1)
                : plat_heap_alloc(n << 2, 1);
@@ -587,7 +588,7 @@ void __cdecl sprite_service(void)
 {
     uint8_t *hsl = g_hsl;
     H(SpriteServiceFn, HSL_SERVICE)(H(uint32_t, HSL_SERVICE_ARG));
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
 }
 
 uint32_t __stdcall sprite_done(uint8_t *s)
@@ -596,7 +597,7 @@ uint32_t __stdcall sprite_done(uint8_t *s)
     uint32_t r = 0;
     if (H(DoneProc, HSL_DONE_PROC))
         r = H(DoneProc, HSL_DONE_PROC)(s, H(uint32_t, HSL_DONE_ARG));
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     return r;
 }
 
@@ -605,7 +606,7 @@ uint32_t __stdcall sprite_done(uint8_t *s)
 void __stdcall SpriteAnimate(uint8_t *hsl)
 {
     int stop = 0, n = 0;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (H(void *, HSL_SERVICE))
         sprite_service();
     H(uint32_t, HSL_ANIMATING)++;
@@ -660,7 +661,7 @@ void __stdcall sprite_set_paused(uint8_t *s, uint8_t pause)
 /* s = NULL: all sprites */
 void __stdcall SpritePause(uint8_t *hsl, uint8_t *s, int pause)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     pause = pause != 0;
     if (s) {
         sprite_set_paused(s, (uint8_t)pause);
@@ -677,7 +678,7 @@ void __stdcall SpritePause(uint8_t *hsl, uint8_t *s, int pause)
 
 int __stdcall SpriteGetBounds(uint8_t *hsl, uint8_t *s, RECT *r)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!s)
         return 0;
     memcpy(r, s + SP_RECT, sizeof *r);
@@ -699,7 +700,7 @@ int __stdcall SpriteGetPosition(uint8_t *s, int32_t *pos)
 void __stdcall SpriteOffset(uint8_t *hsl, uint8_t *s, int dx, int dy)
 {
     int16_t *q;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     sprite_move(s, dx, dy, 1, 1);
     q = S(int16_t *, s, SP_QUEUE_CUR);
     if (!q)
@@ -717,7 +718,7 @@ void __stdcall SpriteOffset(uint8_t *hsl, uint8_t *s, int dx, int dy)
 
 void __stdcall SpriteSetPosition(uint8_t *hsl, uint8_t *s, int x, int y, int redraw)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     sprite_move(s, x, y, redraw, 1);
 }
 
@@ -741,7 +742,7 @@ void __stdcall SpriteSetSpeed(uint8_t *s, int32_t ms)
 
 void __stdcall SpriteSetServiceProc(uint8_t *hsl, SpriteServiceFn proc, uint32_t arg)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(SpriteServiceFn, HSL_SERVICE) = proc;
     H(uint32_t, HSL_SERVICE_ARG) = arg;
 }
@@ -763,26 +764,26 @@ int __stdcall SpriteIsValid(uint8_t *s) { return sprite_check(s) >= 0; }
 
 void *__stdcall SpriteGetDC(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     return H(void *, HSL_DC);
 }
 
 uint32_t __stdcall SpriteGetNumSprites(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     return H(uint32_t, HSL_COUNT);
 }
 
 uint32_t __stdcall SpriteGetNumMsgSprites(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     return H(uint32_t, HSL_ANIMATED);
 }
 
 uint32_t __stdcall SpriteGetSprite(uint8_t *hsl, uint32_t unused)
 {
     (void)unused;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     plat_debug_print("**** SpriteGetSprite UNIMPLEMENTED ****\r\n"); /* original */
     return 0;
 }
@@ -863,7 +864,7 @@ static int pickable(uint8_t *s)
 
 int __stdcall SpriteIsPicked(uint8_t *hsl, uint8_t *s, int x, int y)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!pickable(s) || !in_rect((int32_t *)(s + SP_RECT), x, y))
         return 0;
     if (S(uint32_t, s, SP_PICK_BOUNDS))
@@ -882,7 +883,7 @@ int __stdcall SpriteIsPicked(uint8_t *hsl, uint8_t *s, int x, int y)
 /* The topmost sprite with a pixel at x, y (any pixel, unlike SpriteIsPicked) */
 uint8_t *__stdcall SpritePicked(uint8_t *hsl, int x, int y)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     uint8_t *head = H(uint8_t *, HSL_HEAD);
     if (!in_rect(&H(int32_t, HSL_VIEW), x, y) || !H(uint32_t, HSL_COUNT) || !head)
         return NULL;
@@ -909,7 +910,7 @@ uint8_t *__stdcall SpritePicked(uint8_t *hsl, int x, int y)
 /* The cel (bitmap) of s with a pixel at x, y; parts are searched from the top */
 uint32_t __stdcall SpriteCelPicked(uint8_t *hsl, uint8_t *s, int x, int y)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!pickable(s) || !in_rect((int32_t *)(s + SP_RECT), x, y))
         return 0;
     if (!S(uint32_t, s, SP_NPARTS))
@@ -933,7 +934,7 @@ uint32_t __stdcall SpriteCelPicked(uint8_t *hsl, uint8_t *s, int x, int y)
 int __stdcall SpriteReplaceCell(uint8_t *hsl, uint8_t *s, int x, int y, int redraw, uint32_t bitmap)
 {
     int ok = 1;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     S(uint32_t, s, SP_VISIBLE) = 0;
     sprite_move(s, x, y, redraw, 0);
     if (S(uint32_t, s, SP_BITMAP) != bitmap) {
@@ -968,7 +969,7 @@ int __stdcall sprite_copy_cel(uint8_t *src, uint8_t *dst, uint32_t from, uint32_
 int __stdcall SpriteReplaceCellRange(uint8_t *hsl, uint8_t *src, uint8_t *dst, uint32_t from, uint32_t to,
                                      uint32_t n)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     for (uint32_t i = 0; i < n; i++)
         if (!sprite_copy_cel(src, dst, from + i, to + i))
             return 0;
@@ -977,7 +978,7 @@ int __stdcall SpriteReplaceCellRange(uint8_t *hsl, uint8_t *src, uint8_t *dst, u
 
 void __stdcall SpriteSetCell(uint8_t *hsl, uint8_t *s, uint32_t cel)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (S(uint32_t, s, SP_VISIBLE) && S(uint32_t, s, SP_SHOWN_CEL) <= S(uint32_t, s, SP_NCELS))
         SpriteShow(hsl, s, cel, 1);
     if (S(uint32_t, s, SP_SHOWN_CEL) == cel)
@@ -999,7 +1000,7 @@ void __stdcall SpriteSetCell(uint8_t *hsl, uint8_t *s, uint32_t cel)
 
 void __stdcall SpriteSetLevel(uint8_t *hsl, uint8_t *s, int32_t level)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (sprite_check(s) < 0)
         return;
     /* (debug assertions of the original left out) */
@@ -1043,13 +1044,13 @@ void __stdcall SpriteSetLevel(uint8_t *hsl, uint8_t *s, int32_t level)
 void __stdcall sprite_set_level_relative(uint8_t *hsl, uint32_t a, uint32_t b, uint32_t c)
 {
     (void)a, (void)b, (void)c;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     plat_debug_print("**** SpriteSetLevelRelative UNIMPLEMENTED ****\r\n"); /* original */
 }
 
 void __stdcall SpriteSetTopMost(uint8_t *hsl, uint8_t *s)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!s)
         H(uint8_t *, HSL_TOPMOST) = NULL;
     if (sprite_check(s) >= 0)
@@ -1059,7 +1060,7 @@ void __stdcall SpriteSetTopMost(uint8_t *hsl, uint8_t *s)
 uint32_t __stdcall SpriteSwapOrder(uint8_t *hsl, uint32_t a, uint32_t b, uint32_t c, uint32_t d)
 {
     (void)a, (void)b, (void)c, (void)d;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     plat_debug_print("*** SpriteSwapOrder UNIMPLEMENTED ***\r\n"); /* original */
     return 0;
 }
@@ -1067,7 +1068,7 @@ uint32_t __stdcall SpriteSwapOrder(uint8_t *hsl, uint32_t a, uint32_t b, uint32_
 /* Adds s to the animation list (on) or removes it */
 void __cdecl SpriteSetProcessMsgs(uint8_t *hsl, uint8_t *s, int on)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (S(int, s, SP_NO_MSGS) != on)
         return;
     if (!on) {
@@ -1095,13 +1096,13 @@ void __cdecl SpriteSetProcessMsgs(uint8_t *hsl, uint8_t *s, int on)
 
 void __stdcall SpriteSetColorMap(uint8_t *hsl, uint8_t *s, uint32_t map)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     INFO(uint32_t, s, INFO_COLOR_MAP) = map;
 }
 
 void __stdcall SpriteSetDebugProc(uint8_t *hsl, uint32_t proc, uint32_t arg)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_DONE_PROC) = proc;
     H(uint32_t, HSL_DONE_ARG) = arg;
 }
@@ -1117,7 +1118,7 @@ void __stdcall SpriteSetExternalDraw(uint8_t *s, uint32_t v) { S(uint32_t, s, SP
 
 void __stdcall SpriteSetExtOffsets(uint8_t *hsl, uint8_t *s, uint32_t offsets)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     INFO(uint32_t, s, INFO_EXT_OFFSETS) = offsets;
 }
 
@@ -1125,7 +1126,7 @@ void __stdcall SpriteSetExtraId(uint8_t *s, uint32_t id) { INFO(uint32_t, s, INF
 
 void __cdecl SpriteSetFlip(uint8_t *hsl, uint8_t *s, uint32_t fx, uint32_t fy)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     uint32_t old = S(uint32_t, s, SP_FLIP_X);
     /* an unpositioned sprite keeps it in its info block, still compared with the current flip */
     uint32_t *flip = S(uint32_t, s, SP_POSITIONED) ? &S(uint32_t, s, SP_FLIP_X) : &INFO(uint32_t, s, INFO_FLIP);
@@ -1142,13 +1143,13 @@ void __stdcall SpriteSetMerge(uint8_t *s, uint32_t v) { S(uint32_t, s, SP_MERGE)
 
 void __stdcall SpriteSetMergeDefault(uint8_t *hsl, uint32_t v)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_DEFAULT_MERGE) = v;
 }
 
 uint32_t __stdcall SpriteSetPaintHook(uint8_t *hsl, uint32_t proc, uint32_t arg, uint32_t *old_arg)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     uint32_t old = H(uint32_t, HSL_PAINT_HOOK);
     if (old_arg)
         *old_arg = H(uint32_t, HSL_PAINT_HOOK_ARG);
@@ -1165,14 +1166,14 @@ void __stdcall SpriteSetPickMode(uint8_t *s, uint32_t bounds, uint32_t mode)
 
 void __cdecl SpriteSetRedraw(uint8_t *hsl, uint8_t *s, uint32_t on, int update)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     sprite_set_positioned(s, on, update);
 }
 
 /* returns whether messages were being sent */
 int __stdcall SpriteSetSendMsg(uint8_t *hsl, int on)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     int was = H(uint32_t, HSL_NO_SEND_MSG) == 0;
     H(uint32_t, HSL_NO_SEND_MSG) = on == 0;
     return was;
@@ -1189,7 +1190,7 @@ void __stdcall SpriteSetSpriteClipBox(uint8_t *s, const int32_t *r)
 
 void __stdcall SpriteSetVarTable(uint8_t *hsl, uint32_t table)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_DELAYS) = table;
 }
 
@@ -1208,7 +1209,7 @@ void __stdcall SpriteSetSpotColor(uint8_t *hsl, uint8_t color)
 
 void __stdcall SpriteSetSync(uint8_t *hsl, uint32_t on)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     if (!on && !H(uint32_t, HSL_SYNC))
         return;
     H(uint32_t, HSL_SYNC) = on;
@@ -1225,7 +1226,7 @@ uint32_t __stdcall SpriteSetUserData(uint8_t *s, uint32_t v)
 
 uint32_t __stdcall SpriteGetComposeBuffer(uint8_t *hsl)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     return H(uint32_t, HSL_COMPOSE);
 }
 
@@ -1233,7 +1234,7 @@ void __stdcall SpriteSetGraphicsQuality(uint8_t *hsl, const uint32_t *a, const u
                                          uint32_t unused2)
 {
     (void)unused1, (void)unused2;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_QUALITY_B7C) = *a;
     H(uint32_t, HSL_QUALITY_B74) = *b;
 }
@@ -1241,7 +1242,7 @@ void __stdcall SpriteSetGraphicsQuality(uint8_t *hsl, const uint32_t *a, const u
 /* The interface layer is on when there is one and off is 0 */
 void __stdcall sprite_set_interface(uint8_t *hsl, int off)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(uint32_t, HSL_IFACE_ON) = H(uint32_t, HSL_IFACE) && !off;
     if (H(uint32_t, HSL_DIRECTDRAW)) {
         SpritePaintDirectDrawSurfacesBlack(hsl, H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT));
@@ -1276,7 +1277,7 @@ void __stdcall SpriteTransfer(uint8_t *src, uint8_t *dst)
 void __stdcall SpriteScreenShake(uint8_t *hsl, int dx, int dy)
 {
     RECT r, band;
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     plat_window_client_rect(H(PlatWindow, HSL_HWND), (PlatRect *)&r);
     int32_t *view = &H(int32_t, HSL_VIEW);
     int mx = r.right - (view[2] - view[0] + 1), my = r.bottom - (view[3] - view[1] + 1);
@@ -1336,52 +1337,52 @@ uint32_t __stdcall sprite_scroll_box(int32_t *r, int32_t *pos)
 
 void __stdcall SpriteCalculateScrollBox(uint8_t *hsl, int32_t *r, int32_t *pos)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     sprite_scroll_box(r, pos);
 }
 
 void __stdcall SpriteGetAuxillaryScrollPos(uint8_t *hsl, int32_t *pos)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     memcpy(pos, &H(int32_t, HSL_AUX_SCROLL), 8);
 }
 
 void __stdcall SpriteGetScrollBox(uint8_t *hsl, int32_t *r)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     memcpy(r, &H(int32_t, HSL_SCROLL_BOX), 16);
 }
 
 void __stdcall SpriteGetScrollableClipBox(uint8_t *hsl, int32_t *r)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     memcpy(r, &H(int32_t, HSL_SCROLL_CLIP), 16);
 }
 
 void __stdcall SpriteGetScrollPos(uint8_t *hsl, int32_t *pos)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     pos[0] = H(int32_t, HSL_SCROLL_X);
     pos[1] = H(int32_t, HSL_SCROLL_Y);
 }
 
 void __stdcall SpriteOffsetAuxillaryScrollPos(uint8_t *hsl, int dx, int dy)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(int32_t, HSL_AUX_SCROLL) += dx;
     H(int32_t, HSL_AUX_SCROLL + 4) += dy;
 }
 
 void __stdcall SpriteOffsetScrollPos(uint8_t *hsl, int dx, int dy)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     H(int32_t, HSL_SCROLL_X) += dx;
     H(int32_t, HSL_SCROLL_Y) += dy;
 }
 
 void __stdcall SpriteSetAuxillaryScrollPos(uint8_t *hsl, const int32_t *pos)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     memcpy(&H(int32_t, HSL_AUX_SCROLL), pos, 8);
 }
 
@@ -1407,7 +1408,7 @@ void __stdcall sprite_offset_rects(uint8_t *s, int dx, int dy)
 
 void __stdcall SpriteScrollOffset(uint8_t *hsl, uint8_t *s, int dx, int dy)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     sprite_offset_rects(s, dx, dy);
     S(int32_t, s, SP_X) += dx;
     S(int32_t, s, SP_Y) += dy;
@@ -1418,7 +1419,7 @@ void __stdcall SpriteScrollOffset(uint8_t *hsl, uint8_t *s, int dx, int dy)
 /* Sets the position and recomputes the bounds from the current cel, without redrawing */
 void __stdcall SpriteScrollPosition(uint8_t *hsl, uint8_t *s, int x, int y)
 {
-    g_hsl = hsl;
+    g_hsl_SET(hsl);
     S(int32_t, s, SP_X) = x;
     S(int32_t, s, SP_Y) = y;
     INFO(int32_t, s, 0) = x;

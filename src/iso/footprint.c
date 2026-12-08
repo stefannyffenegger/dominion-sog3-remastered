@@ -92,7 +92,7 @@ static void cell_remove(uint32_t *cell, uint8_t *u, uint32_t id, int32_t idx, in
  * value; the random numbers are seeded from the type, so the marks repeat */
 int32_t __stdcall IsoUpdateFootprintC(uint8_t *iso, uint32_t id, int32_t place, int32_t burn)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     uint32_t *cells = IP(uint32_t *, 0x1934);
     uint8_t *marks = PP(uint8_t *, IP(uint8_t *, 0x1960), 0x10);
     uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
@@ -168,7 +168,7 @@ int32_t __stdcall IsoCheckFootprintC(uint8_t *iso, uint32_t type, int32_t x, uin
                                      uint32_t player, int32_t unused, int32_t placing)
 {
     (void)unused;
-    g_iso = iso;
+    g_iso_SET(iso);
     if (I(int32_t, 0x154) && *IP(int32_t *, 0x182a) != -1) {
         uint32_t res = *IP(uint32_t *, 0x182a);
         if (I(uint8_t, 0x17d) && !placing && !(I(uint8_t, 0x174) >> 7 & 1)) {
@@ -323,7 +323,7 @@ void __cdecl wall_unlink_at(int32_t x, uint32_t y)
  * reservation bits (1, 2, 8-11, 12-14). Not reached by a test. */
 int32_t __stdcall IsoUnitCanEnter(uint8_t *iso, uint32_t id)
 {
-    g_iso = iso;
+    g_iso_SET(iso);
     int32_t x0 = 0x20 - I(int32_t, 0xd709), y0 = 0x10 - I(int32_t, 0xd71e), x1 = I(int32_t, 0xd709) - 0x20, y1 = I(int32_t, 0xd71e) - 0x10;
     uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     int32_t ux = P(int16_t, u, 0x52), uy = P(int16_t, u, 0x54);

@@ -8,8 +8,10 @@
 #include "platform.h"
 
 #define AI GP(uint8_t *, 0x1018b604)
+#define AI_SET(v_) GP_SET(uint8_t *, 0x1018b604, v_)
 #define CONDS 0x101534f0
 #define RECORDS GP(uint8_t *, 0x1017df44)
+#define RECORDS_SET(v_) GP_SET(uint8_t *, 0x1017df44, v_)
 #define USED G(int32_t, 0x1017df40)
 
 /* EDITPATH_GetEditMode */
@@ -23,7 +25,7 @@ int32_t __cdecl ai_records_init(void)
         if (G(int32_t, CONDS + 4 + k * 0x18) == 2)
             ai_condition_update(0, (uint8_t *)ORIG_PTR(CONDS + k * 0x18));
     USED = 0;
-    RECORDS = winmalloc(24000, 1);
+    RECORDS_SET(winmalloc(24000, 1));
     if (!RECORDS)
         return 0;
     for (int k = 0; k < 0x3c; k++) {
