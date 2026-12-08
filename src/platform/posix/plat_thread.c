@@ -12,7 +12,12 @@
 #include <time.h>
 #include <unistd.h>
 
-_Static_assert(sizeof(pthread_mutex_t) <= sizeof(PlatMutex), "a PlatMutex holds a pthread mutex");
+/* A PlatMutex holds a pthread mutex in place where it fits (32-bit: 24 bytes, a Windows
+ * critical section's size, in the original's data); on 64-bit (a 40-byte mutex) it holds a
+ * pointer to one of its own. */
+#define MUTEX_IN_PLACE (sizeof(pthread_mutex_t) <= sizeof(PlatMutex))
+_Static_assert(sizeof(pthread_mutex_t *) <= sizeof(PlatMutex), "a PlatMutex holds a mutex pointer");
+static pthread_mutex_t *mutex_of(PlatMutex *m) { return MUTEX_IN_PLACE ? (pthread_mutex_t *)m : *(pthread_mutex_t **)m; }
 
 /* ---- time ---- */
 
@@ -319,12 +324,21 @@ void plat_mutex_init(PlatMutex *m)
     pthread_mutexattr_t a;
     pthread_mutexattr_init(&a);
     pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);
-    pthread_mutex_init((pthread_mutex_t *)m, &a);
+    if (!MUTEX_IN_PLACE)
+        *(pthread_mutex_t **)m = malloc(sizeof(pthread_mutex_t));
+    pthread_mutex_init(mutex_of(m), &a);
     pthread_mutexattr_destroy(&a);
 }
-void plat_mutex_lock(PlatMutex *m) { pthread_mutex_lock((pthread_mutex_t *)m); }
-void plat_mutex_unlock(PlatMutex *m) { pthread_mutex_unlock((pthread_mutex_t *)m); }
-void plat_mutex_destroy(PlatMutex *m) { pthread_mutex_destroy((pthread_mutex_t *)m); }
+void plat_mutex_lock(PlatMutex *m) { pthread_mutex_lock(mutex_of(m)); }
+void plat_mutex_unlock(PlatMutex *m) { pthread_mutex_unlock(mutex_of(m)); }
+void plat_mutex_destroy(PlatMutex *m)
+{
+    pthread_mutex_destroy(mutex_of(m));
+    if (!MUTEX_IN_PLACE) {
+        free(*(pthread_mutex_t **)m);
+        *(pthread_mutex_t **)m = NULL;
+    }
+}
 
 /* ---- events: one lock and condition for all of them, so a wait can watch several ---- */
 

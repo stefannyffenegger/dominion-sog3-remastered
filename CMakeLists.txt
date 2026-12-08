@@ -1,9 +1,13 @@
 cmake_minimum_required(VERSION 3.20)
 project(dominion_remastered C)
 
-if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+# 64-bit: the native build only (step 3c, docs/STEP3C_64BIT.md)
+if(CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT WIN32)
+    set(DOM_64 ON)
+elseif(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
     message(FATAL_ERROR "The modules are 32-bit. Configure with -DCMAKE_TOOLCHAIN_FILE=cmake/mingw32.cmake "
-                        "(Windows DLLs that replace the game's own) or cmake/linux32.cmake (the native build)")
+                        "(Windows DLLs that replace the game's own), cmake/linux32.cmake (the native build) "
+                        "or cmake/linux64.cmake (the native 64-bit build, step 3c)")
 endif()
 
 set(CMAKE_C_STANDARD 99)
@@ -17,15 +21,25 @@ if(WIN32)
     set(DOM_MODULE_LINK -nostdlib -static-libgcc -Wl,--enable-stdcall-fixup -Wl,-e,_DllMain@12)
 else()
     # The native build: the same code generation as the Windows build's compiler (x87 floating
-    # point, Pentium Pro, doubles aligned to 8 in structures), on the C library.
+    # point, Pentium Pro, doubles aligned to 8 in structures), on the C library. 64-bit keeps
+    # x87 floating point, for the same results as the 32-bit builds and the original.
+    if(DOM_64)
+        set(DOM_ARCH_FLAGS -march=x86-64 -mfpmath=387)
+        set(DOM_ALIGN_FLAGS)  # (doubles are aligned to 8 anyway)
+        set(DOM_LD_EMULATION elf_x86_64)
+    else()
+        set(DOM_ARCH_FLAGS -march=pentiumpro -mfpmath=387)
+        set(DOM_ALIGN_FLAGS -malign-double)  # (the modules only: not the C library's ABI)
+        set(DOM_LD_EMULATION elf_i386)
+    endif()
     set(DOM_MODULE_FLAGS -Wall -Wextra -O2 -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables
-                         -march=pentiumpro -mfpmath=387 -malign-double -mms-bitfields -fno-pie
+                         ${DOM_ARCH_FLAGS} ${DOM_ALIGN_FLAGS} -mms-bitfields -fno-pie
                          -fno-delete-null-pointer-checks -Wno-nonnull -D_FILE_OFFSET_BITS=64)
     if(DOM_COVERAGE)
         list(APPEND DOM_MODULE_FLAGS --coverage -fprofile-update=atomic)
     endif()
     # the platform layer talks to SDL and the C library: their ABI, not the modules' layout rules
-    set(DOM_PLATFORM_FLAGS -Wall -Wextra -O2 -fno-stack-protector -march=pentiumpro -mfpmath=387 -fno-pie
+    set(DOM_PLATFORM_FLAGS -Wall -Wextra -O2 -fno-stack-protector ${DOM_ARCH_FLAGS} -fno-pie
                            -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3)
@@ -63,7 +77,7 @@ else()
         target_link_libraries(${id}_objs PRIVATE platform rtlib32)
         set(out ${CMAKE_CURRENT_BINARY_DIR}/${id}.module.o)
         add_custom_command(OUTPUT ${out}
-            COMMAND ${CMAKE_LINKER} -m elf_i386 -r -o ${out}.all "$<TARGET_OBJECTS:${id}_objs>"
+            COMMAND ${CMAKE_LINKER} -m ${DOM_LD_EMULATION} -r -o ${out}.all "$<TARGET_OBJECTS:${id}_objs>"
             COMMAND ${CMAKE_OBJCOPY} --keep-global-symbols=${gen}.keep ${out}.all ${out}
             DEPENDS ${id}_objs "$<TARGET_OBJECTS:${id}_objs>" ${gen}.keep
             COMMAND_EXPAND_LISTS VERBATIM)

@@ -27,7 +27,7 @@ The steps were split this way in the plan check of 2026-11-15 (`PHASE0_ANALYSIS.
 2. **Step 3b, our own executable, the platform layer and SDL3** (`STEP3B_NATIVE.md`): done.
 3. **Installers for Linux and Windows** (`INSTALL.md`): done.
 4. **v1.0.0, the faithful release:** the above. Phase 2 starts after it.
-5. **Step 3c, 64-bit:** our code addresses the original's structures by offset, with 32-bit pointers inside them. Naming the structures and widening the pointers comes first.
+5. **Step 3c, 64-bit** (`STEP3C_64BIT.md`): our code addresses the original's structures by offset, with 32-bit pointers inside them. The plan (2026-12-08): keep the layouts, keep everything they point to below 4 GB, and read pointer fields as 32 bits; naming the structures comes later.
 6. **Tests for the unchecked code:** new scenarios for what no test reaches (`TESTING.md` section 5).
 
 ## Phase 2: changes to the game
@@ -63,6 +63,7 @@ New renderer, art, UI and sound; the outlook on AI upscaling is in `PHASE3_UPSCA
 | `PHASE1B_MODULES.md` | every rewritten module and part, how it works and what was found |
 | `STEP3A_ISO_DATA.md` | step 3a: the game logic without the original's code |
 | `STEP3B_NATIVE.md` | step 3b: our own executable, and the game without Windows |
+| `STEP3C_64BIT.md` | step 3c: the 64-bit build |
 | `INSTALL.md` | installing and playing: the installers, the music, the settings |
 | `TESTING.md` | how the rewrite is checked against the original, and what the tests miss |
 | `MANUAL_TESTS.md` | quick checks by hand for what the automated tests can't do reliably |
