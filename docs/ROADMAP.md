@@ -65,5 +65,6 @@ New renderer, art, UI and sound; the outlook on AI upscaling is in `PHASE3_UPSCA
 | `STEP3B_NATIVE.md` | step 3b: our own executable, and the game without Windows |
 | `INSTALL.md` | installing and playing: the installers, the music, the settings |
 | `TESTING.md` | how the rewrite is checked against the original, and what the tests miss |
+| `MANUAL_TESTS.md` | quick checks by hand for what the automated tests can't do reliably |
 | `HIDDEN_AND_UNUSED.md` | hidden settings, cheats, debug features, unused content and the original's bugs |
 | `PHASE3_UPSCALING.md` | the outlook on AI upscaling of art, cutscenes and sound |

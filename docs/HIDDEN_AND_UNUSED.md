@@ -75,6 +75,8 @@ Multiplayer has an anti-cheat, but it does not look for the codes themselves (`I
 * **code.** Latency measurement (`DPSyncPlayer`): ping rounds to every player, used to time the lockstep.
 * **code.** The version check between players (`ISO.R32` 0x100608c3, at startup): a CRC of the text "BUILD VERSION: Mon Jun  1 15:40:40 1998", the build's compile time. Only builds with the same time string can play together (unless `DisableISOCheck` is set).
 * **code.** `DPEnumPlayersInSession`, listing the players of a session before joining, is never called.
+* **tested.** There is no pause in a network game. `IsoPauseGame` does nothing when more than one player is in the game, and the network pause request (message 0xc60, `netpause.c`) is handled but nothing ever sends it. The interface script also lets only the host change the game speed (Num+, Num-) or press Pause. The only other wait is for a player whose window loses the focus (`IsoTaskSwitch`, message 0xc62: the others wait until it comes back), and only with `PauseNetForTaskSwitch` set (see the settings below; off by default). `tests/game/actions/mp_extras.sh`.
+* **tested.** With two players, an alliance ends the match: once everyone left is allied, both win ("MISSION ACCOMPLISHED"). Breaking an alliance can only matter with three or more players. `tests/game/actions/mp_extras.sh`.
 * **tested.** When the host leaves a match, the others keep playing (the host is reported defeated): DirectPlay's peer-to-peer model. The module even picks a new "host slot", but nobody can join any more.
 * **code.** `ISO.R32` `IsoDisplayPowerInfo` (0x100033fd): a developer box with the power figures of the selected structure (its grid, power given and used, its icon, damage), pausing the game while it is open. A flag at 0x10118030, toggled by a cheat code, gives every structure power.
 * **code.** The Recon unit's double click (`ISO.R32` 0x10015137) sends it to a random unseen neighbouring sector, with the random numbers seeded from the clock (`time()`, whole seconds): the same click can send it elsewhere a second later. The function at 0x100147d0 meant to pick a scouting direction has a second mode that was never finished.
@@ -89,6 +91,7 @@ Multiplayer has an anti-cheat, but it does not look for the codes themselves (`I
 |---|---|---|
 | `[Dominion] UseDDraw1` | 0 | use the DirectDraw 1 interface for the display mode |
 | `[Dominion] DisableISOCheck` | 0 | multiplayer: allow joining a host with a different game version |
+| `[Dominion] PauseNetForTaskSwitch` | 0 | multiplayer: when a player's window loses the focus, the others wait until it comes back |
 | `[Dominion] NumStartUnits` | 10 | multiplayer starting units (`MultiMen` and `MultiMat` next to it are listed) |
 | `[Dominion] CinePlaybackMethod` | 2 | cutscene scaling (0 original, 1 doubled, 2 smoothed, 3 interlaced) |
 | `[Dominion] SoundBuffers` | | number of sound channels (8-20) |

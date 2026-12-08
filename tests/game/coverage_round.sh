@@ -3,7 +3,7 @@
 # test round and of TESTING.md section 4, played by the native coverage build (build-cov:
 # cmake -B build-cov -DCMAKE_TOOLCHAIN_FILE=cmake/linux32.cmake -DDOM_COVERAGE=ON), both
 # players native in the matches. The counts start from zero; tools/coverage_report.py
-# build-cov sums them up afterwards. About 110 minutes.
+# build-cov sums them up afterwards. About 2 hours.
 cd "$(dirname "$(readlink -f "$0")")/../.."
 O=${1:-work/cmp/coverage}; R=$PWD; mkdir -p "$O"
 B=$R/build-cov/src/launcher/dominion
@@ -35,8 +35,8 @@ SCENARIO_NOTRACE=1 SCENARIO_ACTIONS=$R/tests/game/actions/devdisplays.sh tests/g
 say "two players, native on both sides"
 MP_ACTIONS=tests/game/actions/mp_chain.sh tests/game/mpstate.sh "$O/mp" nn 240 >/dev/null 2>&1
 DOMINION_ISO_STATELOG_ORDERS=5 MP_ACTIONS=tests/game/actions/mp_structures.sh tests/game/mpstate.sh "$O/mp_structures" nn 120 >/dev/null 2>&1
-for a in fight:330 recon:180 board:520 destroy:780 air:600; do
-    MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=7 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_${a%:*}.sh \
+for a in fight:330 recon:180 board:520 destroy:780 air:600 extras:900 leave:120; do
+    MP_TASKSWITCH=1 MP_MAP_ROW=1 DOMINION_ISO_STATELOG_ORDERS=7 DOMINION_ISO_STATELOG_UNITS=1 MP_ACTIONS=tests/game/actions/mp_${a%:*}.sh \
         tests/game/mpstate.sh "$O/mp_${a%:*}" nn "${a#*:}" >/dev/null 2>&1
 done
 say "done"
