@@ -23,7 +23,7 @@
 #define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
 #define H(type, off) (*(type *)(g_hsl + (off)))
 #define S(type, s, off) (*(type *)((uint8_t *)(s) + (off)))
-#define INFO(type, s, off) S(type, S(uint8_t *, s, 0x34), off)
+#define INFO(type, s, off) S(type, SP(uint8_t *, s, 0x34), off)
 
 #define g_draw_rect G(RECT, 0x10089e58) /* area of the current drawing pass */
 #define g_last_drawn GP(uint8_t *, 0x1007b3b4)
@@ -274,8 +274,8 @@ uint8_t *__stdcall draw_sprites(const RECT *r, int panel, int pass, uint8_t *fro
     if (!H(uint32_t, HSL_COUNT))
         return NULL;
     RECT v2 = view2_inclusive();
-    uint8_t *s = from ? from : S(uint8_t *, HP(uint8_t *, HSL_HEAD), SP_NEXT);
-    for (; s != HP(uint8_t *, HSL_TAIL); g_last_drawn_SET(s), s = S(uint8_t *, s, SP_NEXT)) {
+    uint8_t *s = from ? from : SP(uint8_t *, HP(uint8_t *, HSL_HEAD), SP_NEXT);
+    for (; s != HP(uint8_t *, HSL_TAIL); g_last_drawn_SET(s), s = SP(uint8_t *, s, SP_NEXT)) {
         if (!S(uint32_t, s, SP_VISIBLE))
             continue;
         if (pass == 1 && S(int32_t, s, SP_LEVEL) > TOP_LEVEL)
@@ -284,8 +284,8 @@ uint8_t *__stdcall draw_sprites(const RECT *r, int panel, int pass, uint8_t *fro
             continue;
         if (!intersect_rect(&c, r, s + SP_RECT))
             continue;
-        if (S(DrawProc, s, SP_DRAW_PROC)) {
-            S(DrawProc, s, SP_DRAW_PROC)(g_hsl, s, INFO(uint32_t, s, INFO_DRAW_ARG), &c);
+        if (SP(DrawProc, s, SP_DRAW_PROC)) {
+            SP(DrawProc, s, SP_DRAW_PROC)(g_hsl, s, INFO(uint32_t, s, INFO_DRAW_ARG), &c);
             continue;
         }
         if (S(uint32_t, s, SP_NPARTS)) {
@@ -343,7 +343,7 @@ void __stdcall draw_parts(const RECT *r, uint8_t *s, int panel)
 {
     RECT c;
     RECT v2 = view2_inclusive();
-    int32_t *p = S(int32_t *, s, SP_PARTS), *end = p + S(uint32_t, s, SP_NPARTS) * 5;
+    int32_t *p = SP(int32_t *, s, SP_PARTS), *end = p + S(uint32_t, s, SP_NPARTS) * 5;
     for (; p < end; p += 5) {
         if (!intersect_rect(&c, r, p + 1))
             continue;
@@ -589,7 +589,7 @@ int __stdcall dib_setup_coded(uint8_t *src, uint8_t *dst, int sx, int sy, int dx
     if (S(int32_t, src, 4) != sx + w)
         clip++;
     int row = (flip & 0xff00) ? S(int32_t, src, 0xc) - h - sy : sy;
-    const uint8_t *bits = S(const uint8_t *, src, 0x20);
+    const uint8_t *bits = SP(const uint8_t *, src, 0x20);
     GP_SET(const uint8_t *, 0x1008f8d8, bits);
     const uint8_t *t = bits + (h + row) * 2 - 2;
     *table = t;
@@ -610,7 +610,7 @@ int __stdcall dib_setup_coded(uint8_t *src, uint8_t *dst, int sx, int sy, int dx
             drow = dy - h - 1;
         }
     }
-    *pd = S(uint8_t *, dst, 0x20) + S(int32_t, dst, 4) * drow + dx;
+    *pd = SP(uint8_t *, dst, 0x20) + S(int32_t, dst, 4) * drow + dx;
     step -= w;
     if (flip & 0xff)
         step += w * 2;

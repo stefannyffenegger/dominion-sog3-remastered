@@ -22,13 +22,13 @@ int32_t __stdcall IsoBuildSuperTileC(uint8_t *iso, uint32_t res, int32_t tile, i
     g_iso_SET(iso);
     if (!RtLoad(IP(void *, ISO_APP), res) || !IP(void *, 0xd755))
         return 0;
-    RtDib *dib = *(RtDib **)RtGetResource(IP(void *, ISO_APP), res);
+    RtDib *dib = PTR32_AT(RtDib *, RtGetResource(IP(void *, ISO_APP), res), 0);
     P(uint32_t, dib, 0x10) |= 0x40;
     void *t = IPA(void *, 0xd755, tile);
     if (!dib || !t)
         return 0;
     if (clear) {
-        memset(dib->bits, 0, dib->height * dib->pitch);
+        memset(PTR32_GET(uint8_t *, dib->bits), 0, dib->height * dib->pitch);
         return 1;
     }
     uint8_t unset[0x20] = {0};
@@ -61,10 +61,10 @@ int32_t __stdcall IsoBuildTileHistogramFileC(uint8_t *iso, uint32_t name_id, uin
     for (int32_t t = 0; t < n; t++) {
         int32_t count[256];
         memset(count, 0, sizeof count);
-        memset(d->bits, 0, 0x800);
+        memset(PTR32_GET(uint8_t *, d->bits), 0, 0x800);
         SpriteDibMerge(d, IPA(RtDib *, 0x196c, t), 0x40, 0x20, 0, 0, 0, 0);
         for (int i = 0; i < 0x800; i++)
-            count[d->bits[i]]++;
+            count[PTR32_GET(uint8_t *, d->bits)[i]]++;
         int32_t best = 10;
         for (int c = 0xb; c < 0xf6; c++)
             if (count[best] < count[c])

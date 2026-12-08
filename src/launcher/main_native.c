@@ -12,6 +12,9 @@
 #include "crashlog.h"
 #else
 #include <fcntl.h>
+#include <malloc.h>
+#include <sys/mman.h>
+#include <ucontext.h>
 #include <sys/file.h>
 #include <unistd.h>
 #endif
@@ -47,7 +50,7 @@ static int run(void)
         } else {
             RtGameInfo *info = RtGetGameInfo(g_app);
             if (info && info->hook)
-                info->hook(info->ctx);
+                PTR32_GET(RtGameHook, info->hook)(PTR32_GET(void *, info->ctx));
             else
                 RtService(g_app);
         }
@@ -67,8 +70,45 @@ static void coverage_term(int sig)
 }
 #endif
 
+#if UINTPTR_MAX > 0xffffffffu && !defined(_WIN32)
+/* 64-bit (step 3c): the game keeps pointers in 4-byte fields and passes pointers to its locals
+ * in 4-byte values, so main runs again on a stack below 4 GB (our threads' stacks are low
+ * too: plat_thread.c) */
+#define LOW_MAIN_STACK (64u << 20)
+static int g_low_argc, g_on_low_stack, g_low_ret;
+static char **g_low_argv;
+static ucontext_t g_low_ctx, g_high_ctx;
+int main(int argc, char **argv);
+static void main_on_low_stack(void) { g_low_ret = main(g_low_argc, g_low_argv); }
+#endif
+
 int main(int argc, char **argv)
 {
+#if UINTPTR_MAX > 0xffffffffu && !defined(_WIN32)
+    if (!g_on_low_stack) {
+        /* all memory comes from the C library's main heap (brk), which starts after this
+         * non-PIE program, below 4 GB: no allocations by mmap, no per-thread heaps (both would
+         * be above it) */
+        mallopt(M_MMAP_MAX, 0);
+        mallopt(M_ARENA_MAX, 1);
+        void *stack = mmap(NULL, LOW_MAIN_STACK, PROT_READ | PROT_WRITE,
+                           MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT | MAP_STACK | MAP_NORESERVE, -1, 0);
+        if (stack == MAP_FAILED) {
+            fputs("no memory below 4 GB for the stack\n", stderr);
+            return 1;
+        }
+        g_on_low_stack = 1;
+        g_low_argc = argc;
+        g_low_argv = argv;
+        getcontext(&g_low_ctx);
+        g_low_ctx.uc_stack.ss_sp = stack;
+        g_low_ctx.uc_stack.ss_size = LOW_MAIN_STACK;
+        g_low_ctx.uc_link = &g_high_ctx;
+        makecontext(&g_low_ctx, main_on_low_stack, 0);
+        swapcontext(&g_high_ctx, &g_low_ctx);
+        return g_low_ret;
+    }
+#endif
 #ifdef DOM_COVERAGE
     signal(SIGTERM, coverage_term);
 #endif

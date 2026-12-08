@@ -109,7 +109,7 @@ void __stdcall IsoInitChat(uint8_t *iso, uint32_t windows, uint32_t value, uint3
     g_iso_SET(iso);
     if (!RtLoad(IP(void *, ISO_APP), windows))
         return;
-    uint32_t *t = *(uint32_t **)RtGetResource(IP(void *, ISO_APP), windows);
+    uint32_t *t = PTR32_AT(uint32_t *, RtGetResource(IP(void *, ISO_APP), windows), 0);
     if (!RtLoad(IP(void *, ISO_APP), font))
         return;
     memset(g_iso + 0xa22, 0, 0x3c0);
@@ -118,7 +118,7 @@ void __stdcall IsoInitChat(uint8_t *iso, uint32_t windows, uint32_t value, uint3
         P(uint32_t, w, 4) = 0;
         P(int32_t, w, 8) = table_get(t, (int)i, 0);
         P(int32_t, w, 0xc) = table_get(t, (int)i, 1);
-        PP_SET(void *, w, 0, *(void **)((uint8_t *)RtGetResource(IP(void *, ISO_APP), P(uint32_t, w, 8)) + 4));
+        PP_SET(void *, w, 0, PTR32_AT(void *, ((uint8_t *)RtGetResource(IP(void *, ISO_APP), P(uint32_t, w, 8)) + 4), 0));
         SpriteSetLevel(IP(void *, ISO_HSL), PP(void *, w, 0), 0x6018);
         I(uint16_t, 0xae0 + i * 0xc0) = 0xffff;
     }

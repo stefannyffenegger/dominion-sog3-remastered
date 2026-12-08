@@ -4,6 +4,7 @@
  * reports to a program without a manifest), a Pentium, the memory capped at 2 GB, Wine's
  * system colours. The text comparison is ../textsort.c. */
 #include "../platform.h"
+#include "ptr32.h"
 #include <SDL3/SDL.h>
 #include <errno.h>
 #include <pwd.h>
@@ -24,6 +25,10 @@ void *plat_heap_alloc(uint32_t size, int zero)
     uint8_t *p = zero ? calloc(1, (size_t)size + HEAD) : malloc((size_t)size + HEAD);
     if (!p)
         return NULL;
+#if UINTPTR_MAX > 0xffffffffu
+    if ((uintptr_t)p >> 32) /* (main_native.c keeps the heap below 4 GB: ptr32.h) */
+        ptr32_fail(p);
+#endif
     *(uint32_t *)p = size;
     return p + HEAD;
 }
@@ -37,6 +42,10 @@ void *plat_heap_realloc(void *block, uint32_t size, int zero)
     uint8_t *q = realloc(p, (size_t)size + HEAD);
     if (!q)
         return NULL;
+#if UINTPTR_MAX > 0xffffffffu
+    if ((uintptr_t)q >> 32)
+        ptr32_fail(q);
+#endif
     if (zero && size > old)
         memset(q + HEAD + old, 0, size - old);
     *(uint32_t *)q = size;
@@ -132,3 +141,15 @@ void plat_last_error_text(char *out, uint32_t size)
     if (size)
         snprintf(out, size, "%s\r\n", strerror(errno));
 }
+
+#if UINTPTR_MAX > 0xffffffffu
+/* (ptr32.h) a pointer above 4 GB was to be stored in one of the original's 4-byte fields */
+void ptr32_fail(const void *p)
+{
+    char m[80];
+    snprintf(m, sizeof m, "ptr32: %p does not fit in a 4-byte field\n", p);
+    plat_debug_print(m);
+    fputs(m, stderr);
+    __builtin_trap();
+}
+#endif

@@ -67,13 +67,13 @@ int __stdcall plugin_setup(void *app, uint8_t *info)
     uint32_t crc = 0, net = 0, terrain = 0;
 
     init_tables();
-    P(uint32_t, info, 0x10) = (uint32_t)FN(0x10060166); /* rubber_hook_off */
+    P(uint32_t, info, 0x10) = PTR32_VAL(FN(0x10060166)); /* rubber_hook_off */
     IP_SET(void *, ISO_APP, app);
     IP_SET(HWND, WINDOW, RtGetWindow(app));
     IP_SET(void *, DRAG_DC, RtGetDC(app)); /* (was the window's DC for the GDI drag box; unused since step 3b) */
     IP_SET(void *, ISO_HSL, RtGetHSL(app));
-    I(uint32_t, OLD_PAINT_HOOK) = SpriteSetPaintHook(IP(void *, ISO_HSL), (uint32_t)FN(0x10060191),
-                                                     (uint32_t)g_iso, (uint32_t)(g_iso + OLD_PAINT_DATA));
+    I(uint32_t, OLD_PAINT_HOOK) = SpriteSetPaintHook(IP(void *, ISO_HSL), PTR32_VAL(FN(0x10060191)),
+                                                     PTR32_VAL(g_iso), PTR32_VAL(g_iso + OLD_PAINT_DATA));
     I(uint32_t, DIRECTDRAW) = RtGetDirectDrawMode(app);
     I(PlatWndProc, OLD_PROC) = plat_window_set_proc(IP(PlatWindow, WINDOW), (PlatWndProc)FN(0x1005e5e0));
     I(int, 0x148) = 0;
@@ -122,7 +122,7 @@ uint8_t *__cdecl lib_init(void *app, uint8_t *info)
     IP_SET(void *, ISO_HSL, RtGetHSL(IP(void *, ISO_APP)));
     I(uint32_t, 0x184e) = 0x5a;
     P(uint32_t, info, 0xc) = 0;
-    RtGameInfo gi = { iso, (void(__stdcall *)(void *))FN(0x100af179) };
+    RtGameInfo gi = {PTR32_INIT(iso), PTR32_INIT((RtGameHook)FN(0x100af179))};
     RtSetGameInfo(IP(void *, ISO_APP), &gi);
     return iso;
 }

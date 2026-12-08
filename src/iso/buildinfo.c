@@ -33,8 +33,8 @@ int32_t __cdecl counters_update(void)
     int32_t p = I(int32_t, 0x1b65);
     counter(0x1ab6, I(uint32_t, p * ISO_PLAYER_SIZE + 0x1b97), 0x10153bd4, 0x1aae);
     counter(0x1aaa, I(uint32_t, I(int32_t, 0x1b65) * ISO_PLAYER_SIZE + 0x1b9b), 0x10153bdc, 0x1aa2);
-    void *a = ((void **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1ab2)))[1];
-    void *b = ((void **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1aa6)))[1];
+    void *a = PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1ab2)), 1);
+    void *b = PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1aa6)), 1);
     if (!a || !b)
         return 0;
     MSG[1] = MSG[2] = MSG[3] = 0;

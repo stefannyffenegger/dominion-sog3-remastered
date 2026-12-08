@@ -37,7 +37,7 @@ void __cdecl show_text(const char *text, int32_t timed)
     if (!s)
         return;
     g_strcpy(s, text);
-    RtDib *dib = *(RtDib **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xd9ba));
+    RtDib *dib = PTR32_AT(RtDib *, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xd9ba)), 0);
     if (!dib)
         return;
     G(int32_t, 0x1015727c) = (int32_t)((dib->pitch >> 1) - (uint32_t)(I(int32_t, 0xd70e) >> 1)) + 2;
@@ -45,7 +45,7 @@ void __cdecl show_text(const char *text, int32_t timed)
     void *spr = IP(void *, 0xd9b6);
     set_scrollable(IP(void *, ISO_APP), spr, 0);
     SpriteSetPosition(HSL, spr, G(int32_t, 0x1015727c), G(int32_t, 0x10157280), 0);
-    memset(dib->bits, 0, dib->pitch * dib->height);
+    memset(PTR32_GET(uint8_t *, dib->bits), 0, dib->pitch * dib->height);
     BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), ORIG_PTR(0x101418d8), 0, 0, s, 0);
     SpriteEmptyQueue(HSL, spr);
     if (timed) {

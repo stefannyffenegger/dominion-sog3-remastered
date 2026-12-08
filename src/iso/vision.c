@@ -11,8 +11,8 @@
 #include "debugtime.h"
 #include "strfmt.h"
 
-#define SHAPES ((uint8_t **)ORIG_PTR(0x10149634))     /* by radius: the round view shapes */
-#define SHAPES_DIR ((uint8_t **)ORIG_PTR(0x101494d8)) /* by radius and direction: the cones */
+#define SHAPES ORIG_PTR(0x10149634)     /* by radius: the round view shapes */
+#define SHAPES_DIR ORIG_PTR(0x101494d8) /* by radius and direction: the cones */
 #define STEP ((const int8_t *)ORIG_PTR(0x1013b468))   /* per direction: dx, dy for even and odd rows */
 #define NEIGHBOUR(bit, parity) G(int32_t, 0x1017c538 + (bit) * 8 + (parity) * 4)
 #define FOG_TILE ((const uint8_t *)ORIG_PTR(0x1014e9f0)) /* by the eight neighbours' fog */
@@ -31,8 +31,8 @@ void __cdecl iso_reveal(int32_t x, uint32_t y, uint32_t player, int16_t radius, 
 {
     if (!I(int32_t, ISO_HAVE_SPRITES))
         return;
-    uint8_t **units = I(uint8_t **, ISO_UNITS);
-    if (unit && P(int32_t, units[unit], 0xc) >= 0x30 && P(int32_t, units[unit], 0xc) <= 0x37)
+    void *units = IP(uint8_t **, ISO_UNITS); /* (an array of 4-byte pointers) */
+    if (unit && P(int32_t, PTR32_AT(uint8_t *, units, unit), 0xc) >= 0x30 && P(int32_t, PTR32_AT(uint8_t *, units, unit), 0xc) <= 0x37)
         return; /* turrets see through their vehicle */
     static uint8_t *edge_cell[MAX_EDGE];
     static uint8_t edge_parity[MAX_EDGE], edge_mask[MAX_EDGE];
@@ -48,8 +48,8 @@ void __cdecl iso_reveal(int32_t x, uint32_t y, uint32_t player, int16_t radius, 
     uint8_t *fog = PP(uint8_t *, IP(uint8_t *, 0x1960), 0x10);
     int tx = x, ty = (int)y, cx, cy;
     IsoVTilePos(g_iso, &tx, &ty, &cx, &cy);
-    if (unit && units[unit]) {
-        int32_t sight = P(int32_t, PP(uint8_t *, IP(uint8_t *, 0x197c), 0), P(int32_t, units[unit], 0xc) *
+    if (unit && PTR32_AT(uint8_t *, units, unit)) {
+        int32_t sight = P(int32_t, PP(uint8_t *, IP(uint8_t *, 0x197c), 0), P(int32_t, PTR32_AT(uint8_t *, units, unit), 0xc) *
                                                                               P(int32_t, IP(uint8_t *, 0x197c), 0x2c) * 4 + 8);
         radius = (int16_t)(sight / 64 + 2);
         if (radius < 1)
@@ -57,7 +57,7 @@ void __cdecl iso_reveal(int32_t x, uint32_t y, uint32_t player, int16_t radius, 
         else if (radius > 0xb)
             radius = 0xb;
     }
-    const uint8_t *shape = dir == 0xffffffff ? SHAPES[radius] : SHAPES_DIR[radius * 8 - 8 + (int32_t)dir];
+    const uint8_t *shape = dir == 0xffffffff ? PTR32_AT(uint8_t *, SHAPES, radius) : PTR32_AT(uint8_t *, SHAPES_DIR, radius * 8 - 8 + (int32_t)dir);
     int16_t size = (int16_t)(radius * 2);
     /* from the centre to the shape's first corner, then row by row */
     int32_t rx = tx;

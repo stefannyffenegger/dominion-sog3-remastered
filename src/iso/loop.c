@@ -184,7 +184,7 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
             uint8_t c = G(uint8_t, 0x10118a5c + I(uint8_t, local * ISO_PLAYER_SIZE + 0x1b9f));
             char text[80];
             str_printf(text, (const char *)ORIG_PTR(0x10118aac), c + 1, a, (unsigned)c, b);
-            uint8_t *dib = *(uint8_t **)RtGetResource(APP, I(uint32_t, 0xd682));
+            uint8_t *dib = PTR32_AT(uint8_t *, RtGetResource(APP, I(uint32_t, 0xd682)), 0);
             if (!dib)
                 return 0;
             memset(PP(void *, dib, 0x20), 0, P(uint32_t, dib, 8) * P(uint32_t, dib, 0xc));

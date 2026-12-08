@@ -42,7 +42,7 @@
 #define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 #define F (P(uint32_t, u, 0x10e))
 #define F3E (P(uint32_t, u, 0x3e))
-#define TYPEFN(type, slot) (*(void **)ORIG_PTR(0x101545bc + (type) * 0x44 + (slot)))
+#define TYPEFN(type, slot) (PTR32_AT(void *, ORIG_PTR(0x101545bc + (type) * 0x44 + (slot)), 0))
 
 #define fn_1006a5c1 ((void(__cdecl *)(uint32_t))(void *)&unit_emp_recover)
 #define SpriteHitDetect ((int(__stdcall *)(void *, void *, int, int, int))imp_SpriteHitDetect)

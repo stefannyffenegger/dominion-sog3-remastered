@@ -441,17 +441,17 @@ int32_t __cdecl save_read_sectors(const uint8_t *chunk)
 
 /* a table pointer (+`slot`) replaced by `len` bytes read from the file (the chunk's length
  * should be `want`: only a debug line otherwise) */
-static int32_t read_blob_to(uint8_t **slot, int32_t len, int32_t want, uint32_t name, uint32_t name2, uint32_t bad_size,
+static int32_t read_blob_to(void *slot, /* (a 4-byte pointer field) */ int32_t len, int32_t want, uint32_t name, uint32_t name2, uint32_t bad_size,
                          uint32_t bad, uint32_t done)
 {
     DebugStr(S(name));
     str_printf(MSG, S(name2));
     if (len != want)
         DebugStr(S(bad_size));
-    if (*slot)
-        winfree(*slot);
-    *slot = winmalloc((uint32_t)len, 1);
-    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)*slot, len);
+    if (PTR32_AT(uint8_t *, slot, 0))
+        winfree(PTR32_AT(uint8_t *, slot, 0));
+    PTR32_AT_SET(uint8_t *, slot, 0, winmalloc((uint32_t)len, 1));
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)PTR32_AT(uint8_t *, slot, 0), len);
     int ok = len == G(int32_t, 0x101475d8);
     if (ok)
         DebugStr(S(done), G(int32_t, 0x101475d8));
@@ -936,7 +936,7 @@ void __cdecl save_restore_wells(const uint8_t *saved)
             SpriteShow(hsl, spr, P(uint8_t, w, 0x15), 1);
             uint32_t res = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0xd6ed));
             RtLoad(IP(void *, ISO_APP), res);
-            PP_SET(void *, w, 0x1f, ((void **)RtGetResource(IP(void *, ISO_APP), res))[1]);
+            PP_SET(void *, w, 0x1f, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), res), 1));
             P(uint32_t, w, 0x23) = res;
             void *sp = PP(void *, w, 0x1f);
             if (sp) {
@@ -1096,13 +1096,13 @@ int32_t __cdecl save_read_state(const uint8_t *saved)
     orig_memcpy(g_iso + 0xcd8a, saved + 0xcd92, 0x14);
     if (I(uint32_t, 0xcd8a)) {
         RtLoad(IP(void *, ISO_APP), I(uint32_t, 0xcd8e));
-        IP_SET(void *, 0xcd96, ((void **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xcd8e)))[1]);
+        IP_SET(void *, 0xcd96, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xcd8e)), 1));
         if (!IP(void *, 0xcd96)) {
             I(uint32_t, 0xcd8a) = 0;
             return 0;
         }
         SpriteSetLevel(IP(void *, ISO_HSL), IP(void *, 0xcd96), 0x6144);
-        IP_SET(uint8_t *, 0xcd92, *(uint8_t **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xcd8e) + 1));
+        IP_SET(uint8_t *, 0xcd92, PTR32_AT(uint8_t *, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xcd8e) + 1), 0));
         if (!IP(uint8_t *, 0xcd92)) {
             I(uint32_t, 0xcd8a) = 0;
             return 0;

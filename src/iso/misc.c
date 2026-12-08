@@ -44,10 +44,10 @@ int32_t __cdecl player_preload_units(int32_t player)
     for (int i = 0; i < 0x40; i += 4) {
         int32_t t = I(uint8_t, player * 0x1461 + 0x1b9f) + i;
         uint8_t *techs = IP(uint8_t *, 0x1968), *res = IP(uint8_t *, 0x197c);
-        if (!P(int32_t, *(uint8_t **)techs,
+        if (!P(int32_t, PTR32_AT(uint8_t *, techs, 0),
                P(int32_t, techs, 0x2c) * (t >> 2) * 4 + I(uint8_t, player * 0x1461 + 0x1baa) * 4))
             continue;
-        int32_t *r = (int32_t *)(*(uint8_t **)res + P(int32_t, res, 0x2c) * t * 4);
+        int32_t *r = (int32_t *)(PTR32_AT(uint8_t *, res, 0) + P(int32_t, res, 0x2c) * t * 4);
         if (r && *r > 0)
             RtLoad(IP(void *, 0x180e), (uint32_t)*r);
     }

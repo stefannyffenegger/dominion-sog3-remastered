@@ -11,7 +11,7 @@
 #include "platform.h"
 
 #define RES RP(ResFile *, RT_RES)
-#define CALL1(f) ((uint32_t(__stdcall *)(uint8_t *))(void *)(f))
+#define CALL1(f) ((uint32_t(__stdcall *)(uint8_t *))(void *)(uintptr_t)(f))
 
 /* 0x10016800: v itself, or the value of variable v when flagged */
 uint32_t __stdcall script_value(uint32_t v, uint32_t is_var)

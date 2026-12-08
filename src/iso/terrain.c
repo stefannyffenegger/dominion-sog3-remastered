@@ -46,8 +46,8 @@ void __cdecl ta_clear_table(void)
 /* 0x10049f66 */
 int32_t __cdecl aoa_free(void **aoa)
 {
-    if (*aoa)
-        dlist_free(*aoa);
+    if (PTR32_AT(void *, aoa, 0))
+        dlist_free(PTR32_AT(void *, aoa, 0));
     dlist_remove(ta_aoas, aoa);
     return 1;
 }

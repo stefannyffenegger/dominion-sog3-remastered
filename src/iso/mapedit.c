@@ -173,18 +173,18 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
     int32_t at = 0, pos = 0x12;
     for (int i = 0; i < h.count; i++) {
         int wanted = sizes ? sizes[i] > 0 : 0;
-        uint8_t **tiles = I(uint8_t **, ISO_TILE_LIST);
+        void *tiles = IP(uint8_t **, ISO_TILE_LIST); /* (an array of 4-byte pointers) */
         if (wanted || whole == 1) {
             if (!whole) {
                 plat_mmio_seek(f, pos, SEEK_SET);
                 got = plat_mmio_read(f, IP(HPSTR, ISO_TILE_DATA) + at, sizes[i] < 0 ? -sizes[i] : sizes[i]);
             }
             uint8_t *t = IP(uint8_t *, ISO_TILE_DATA) + at;
-            tiles[i] = t;
+            PTR32_AT_SET(uint8_t *, tiles, i, t);
             PP_SET(uint8_t *, t, 0x20, (uint8_t *)(uintptr_t)(P(int32_t, t, 0) + (int32_t)(uintptr_t)t));
             at += P(int32_t, t, 0x18);
         } else {
-            tiles[i] = NULL;
+            PTR32_AT_SET(uint8_t *, tiles, i, NULL);
         }
         if (!whole) {
             pos += sizes[i] < 0 ? -sizes[i] : sizes[i];
@@ -225,11 +225,11 @@ int __stdcall IsoCompileTileLibrary(uint8_t *iso, uint32_t list, uint16_t tag, u
     g_iso_SET(iso);
     LPSTR name = (LPSTR)RtGetString(IP(void *, ISO_APP), name_id);
     int loaded = 0;
-    int32_t **res = (int32_t **)RtGetResource(IP(void *, ISO_APP), list);
-    if (!*res || !(*res)[2]) {
+    void *res = RtGetResource(IP(void *, ISO_APP), list);
+    if (!PTR32_AT(int32_t *, res, 0) || !PTR32_AT(int32_t *, res, 0)[2]) {
         loaded = 1;
         RtLoad(IP(void *, ISO_APP), list);
-        IP_SET(int32_t *, ISO_TILE_RES, *res);
+        IP_SET(int32_t *, ISO_TILE_RES, PTR32_AT(int32_t *, res, 0));
     }
     int32_t *t = IP(int32_t *, ISO_TILE_RES);
     if (!t)

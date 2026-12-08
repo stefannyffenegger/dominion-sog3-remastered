@@ -25,6 +25,7 @@
  * the stack either way. */
 int __cdecl dlist_call1(void *fn, void *a);
 int __cdecl dlist_call3(void *fn, void *a, void *b, void *c);
+#if UINTPTR_MAX == 0xffffffffu
 __asm__(".text\n"
         ASM_SYM("dlist_call1") ":\n"
         "\tpushl %ebp\n\tmovl %esp, %ebp\n"
@@ -34,6 +35,11 @@ __asm__(".text\n"
         "\tpushl %ebp\n\tmovl %esp, %ebp\n"
         "\tpushl 20(%ebp)\n\tpushl 16(%ebp)\n\tpushl 12(%ebp)\n\tcall *8(%ebp)\n"
         "\tleave\n\tret\n");
+#else
+/* (64-bit: only our own functions are called, which keep to the convention) */
+int __cdecl dlist_call1(void *fn, void *a) { return ((int (*)(void *))fn)(a); }
+int __cdecl dlist_call3(void *fn, void *a, void *b, void *c) { return ((int (*)(void *, void *, void *))fn)(a, b, c); }
+#endif
 
 /* 0x100c9d89: links node `n` into list `l`: `where` 0 at the front, 1 at the back,
  * otherwise after the node of data `where` */

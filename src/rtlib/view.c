@@ -74,8 +74,8 @@
 
 
 #define FOR_SPRITES(s)                                                                             \
-    for (uint8_t *s = S(uint8_t *, HP(uint8_t *, HSL_HEAD), SP_NEXT), *end_ = HP(uint8_t *, HSL_TAIL); \
-         s != end_; s = S(uint8_t *, s, SP_NEXT))
+    for (uint8_t *s = SP(uint8_t *, HP(uint8_t *, HSL_HEAD), SP_NEXT), *end_ = HP(uint8_t *, HSL_TAIL); \
+         s != end_; s = SP(uint8_t *, s, SP_NEXT))
 
 /* ---- scrolling ---- */
 
@@ -185,7 +185,7 @@ void __stdcall scroll_paint_y(int l, int t, int r, int b, int dy)
 /* Moves the pixels of bitmap bm by dx or dy within rectangle r */
 void __stdcall tiles_scroll(uint8_t *bm, int dx, int dy, const int32_t *r)
 {
-    uint8_t *bits = S(uint8_t *, bm, 0x20);
+    uint8_t *bits = SP(uint8_t *, bm, 0x20);
     uint32_t pitch = S(uint32_t, bm, 8);
     if (dx == 0) {
         int rows = (r[3] - r[1]) + 1 - (dy < 0 ? -dy : dy);
@@ -415,7 +415,7 @@ void __stdcall SpriteRefreshRect(uint8_t *hsl, const RECT *r)
 static void merge_parts(uint32_t dst, const int32_t *dst_rect, uint8_t *s, const RECT *r, int to_screen)
 {
     RECT i;
-    int32_t *p = S(int32_t *, s, SP_PARTS), *end = p + S(uint32_t, s, SP_NPARTS) * 5;
+    int32_t *p = SP(int32_t *, s, SP_PARTS), *end = p + S(uint32_t, s, SP_NPARTS) * 5;
     for (; p < end; p += 5)
         if (intersect_rect(&i, r, p + 1)) {
             int dx = to_screen ? H(int32_t, HSL_ORIGIN_X) + i.left : i.left - dst_rect[0];
@@ -498,11 +498,11 @@ uint8_t *__stdcall screen_copy(uint8_t *hsl)
     uint8_t *p = winptrcpy(src);
     if (!p)
         return NULL;
-    S(uint8_t *, p, 0x20) = p + 0x24;
+    SP_SET(uint8_t *, p, 0x20, p + 0x24);
     if (S(uint8_t, p, 0x10) & 0x40) { /* top-down: flip the rows */
         uint32_t pitch = S(uint32_t, p, 8), h = S(uint32_t, p, 0xc);
         for (uint32_t y = 0; y < h; y++)
-            memcpy(S(uint8_t *, p, 0x20) + (h - y - 1) * pitch, S(uint8_t *, src, 0x20) + pitch * y, pitch);
+            memcpy(SP(uint8_t *, p, 0x20) + (h - y - 1) * pitch, SP(uint8_t *, src, 0x20) + pitch * y, pitch);
     }
     S(uint32_t, p, 0x10) = 0;
     return p;
@@ -523,7 +523,7 @@ uint8_t *__stdcall SpriteDibCreate(int w, int h, int zero, uint32_t bpp)
         S(int32_t, p, 4) = w;
         S(uint32_t, p, 8) = pitch;
         S(int32_t, p, 0xc) = h;
-        S(uint8_t *, p, 0x20) = p + 0x24;
+        SP_SET(uint8_t *, p, 0x20, p + 0x24);
     }
     return p;
 }
@@ -579,7 +579,7 @@ void __stdcall SpriteSaveScreenShot(uint8_t *p, char *path)
         return;
     }
     int ok = plat_mmio_write(f, (char *)&fh, 0xe) && plat_mmio_write(f, (char *)&ih, 0x28) && plat_mmio_write(f, (char *)colors, 0x400) &&
-             plat_mmio_write(f, S(char *, p, 0x20), size);
+             plat_mmio_write(f, SP(char *, p, 0x20), size);
     plat_mmio_close(f);
     if (!ok)
         plat_mmio_open(path, PLAT_MMIO_DELETE);
@@ -661,7 +661,7 @@ int __cdecl dib_section_create(void)
         return 0;
     HP_SET(void *, HSL_DIB_DC, bits);
     /* (the screen bitmap must exist here: the original writes its pixel pointer) */
-    S(void *, HP(uint8_t *, HSL_SCREEN_DIB), 0x20) = bits;
+    SP_SET(void *, HP(uint8_t *, HSL_SCREEN_DIB), 0x20, bits);
     return 1;
 }
 

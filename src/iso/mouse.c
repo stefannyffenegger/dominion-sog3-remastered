@@ -178,7 +178,7 @@ static int popup_text(uint32_t id, uint8_t *u)
         map = ORIG_PTR(0x101428d8);
     else
         map = NULL;
-    uint8_t *dib = *(uint8_t **)RtGetResource(APP, I(uint32_t, 0xd682));
+    uint8_t *dib = PTR32_AT(uint8_t *, RtGetResource(APP, I(uint32_t, 0xd682)), 0);
     if (!dib)
         return 0;
     memset(PP(void *, dib, 0x20), 0, P(uint32_t, dib, 8) * P(uint32_t, dib, 0xc));

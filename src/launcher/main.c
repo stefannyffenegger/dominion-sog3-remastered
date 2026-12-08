@@ -32,7 +32,7 @@ static int run(void)
         } else {
             RtGameInfo *info = RtGetGameInfo(g_app);
             if (info && info->hook)
-                info->hook(info->ctx);
+                PTR32_GET(RtGameHook, info->hook)(PTR32_GET(void *, info->ctx));
             else
                 RtService(g_app);
         }

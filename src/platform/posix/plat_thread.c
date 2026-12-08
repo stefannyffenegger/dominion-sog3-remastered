@@ -19,6 +19,91 @@
 _Static_assert(sizeof(pthread_mutex_t *) <= sizeof(PlatMutex), "a PlatMutex holds a mutex pointer");
 static pthread_mutex_t *mutex_of(PlatMutex *m) { return MUTEX_IN_PLACE ? (pthread_mutex_t *)m : *(pthread_mutex_t **)m; }
 
+#if UINTPTR_MAX > 0xffffffffu
+/* 64-bit (step 3c): our threads run on stacks below 4 GB, as the game passes pointers to its
+ * locals in 4-byte values. A stack is reused or freed once its thread has been joined: a
+ * thread that ends is listed (by a key destructor, which runs however it ends) and joined
+ * when the next thread starts. */
+#define LOW_STACK (8u << 20)
+typedef struct LowStart {
+    void *(*fn)(void *);
+    void *arg;
+    void *stack;
+} LowStart;
+typedef struct Ended {
+    pthread_t th;
+    void *stack;
+    struct Ended *next;
+} Ended;
+static pthread_mutex_t g_low_lock = PTHREAD_MUTEX_INITIALIZER;
+static Ended *g_ended;
+static pthread_key_t g_low_key;
+static pthread_once_t g_low_once = PTHREAD_ONCE_INIT;
+
+static void low_ended(void *stack)
+{
+    Ended *e = malloc(sizeof *e);
+    if (!e)
+        return; /* (the stack is lost) */
+    e->th = pthread_self();
+    e->stack = stack;
+    pthread_mutex_lock(&g_low_lock);
+    e->next = g_ended;
+    g_ended = e;
+    pthread_mutex_unlock(&g_low_lock);
+}
+
+static void low_init(void) { pthread_key_create(&g_low_key, low_ended); }
+
+static void *low_start(void *p)
+{
+    LowStart s = *(LowStart *)p;
+    free(p);
+    pthread_setspecific(g_low_key, s.stack);
+    return s.fn(s.arg);
+}
+
+static int thread_create(pthread_t *th, void *(*fn)(void *), void *arg)
+{
+    pthread_once(&g_low_once, low_init);
+    void *stack = NULL;
+    pthread_mutex_lock(&g_low_lock);
+    while (g_ended) {
+        Ended *e = g_ended;
+        g_ended = e->next;
+        pthread_join(e->th, NULL);
+        if (stack)
+            munmap(e->stack, LOW_STACK);
+        else
+            stack = e->stack;
+        free(e);
+    }
+    pthread_mutex_unlock(&g_low_lock);
+    if (!stack) {
+        stack = mmap(NULL, LOW_STACK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT | MAP_STACK, -1, 0);
+        if (stack == MAP_FAILED)
+            return -1;
+        mprotect(stack, 4096, PROT_NONE); /* (a guard page) */
+    }
+    LowStart *s = malloc(sizeof *s);
+    if (!s) {
+        munmap(stack, LOW_STACK);
+        return -1;
+    }
+    *s = (LowStart){fn, arg, stack};
+    pthread_attr_t a;
+    pthread_attr_init(&a);
+    pthread_attr_setstack(&a, stack, LOW_STACK);
+    int r = pthread_create(th, &a, low_start, s);
+    pthread_attr_destroy(&a);
+    if (r) {
+        free(s);
+        munmap(stack, LOW_STACK);
+    }
+    return r;
+}
+#endif
+
 /* ---- time ---- */
 
 
@@ -155,6 +240,13 @@ uint32_t plat_timer_once(uint32_t ms, void (*fn)(void))
     g_timers = t;
     uint32_t id = t->id;
     pthread_t th;
+#if UINTPTR_MAX > 0xffffffffu
+    if (thread_create(&th, timer_thread, t)) {
+        timer_unlink(t);
+        free(t);
+        id = 0;
+    }
+#else
     pthread_attr_t a;
     pthread_attr_init(&a);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
@@ -164,6 +256,7 @@ uint32_t plat_timer_once(uint32_t ms, void (*fn)(void))
         id = 0;
     }
     pthread_attr_destroy(&a);
+#endif
     pthread_mutex_unlock(&g_timer_lock);
     return id;
 }
@@ -252,11 +345,15 @@ PlatThread plat_thread_start(PlatThreadFn fn, void *arg)
     t->refs = 2; /* the thread and the handle */
     pthread_mutex_init(&t->lock, NULL);
     cond_init(&t->ended_cond);
+#if UINTPTR_MAX > 0xffffffffu
+    int failed = thread_create(&t->th, thread_main, t);
+#else
     pthread_attr_t a;
     pthread_attr_init(&a);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
     int failed = pthread_create(&t->th, &a, thread_main, t);
     pthread_attr_destroy(&a);
+#endif
     if (failed) {
         pthread_mutex_destroy(&t->lock);
         pthread_cond_destroy(&t->ended_cond);
@@ -432,7 +529,11 @@ void *plat_mem_alloc_at(void *addr, uint32_t size)
     size_t n = ((size_t)size + 0xfff) & ~(size_t)0xfff;
     if (!n)
         return NULL;
-    void *p = mmap(addr, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | (addr ? MAP_FIXED_NOREPLACE : 0), -1, 0);
+    int low = 0;
+#if UINTPTR_MAX > 0xffffffffu
+    low = addr ? 0 : MAP_32BIT; /* (64-bit: below 2 GB, where the game's 4-byte fields reach) */
+#endif
+    void *p = mmap(addr, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | (addr ? MAP_FIXED_NOREPLACE : 0) | low, -1, 0);
     if (p == MAP_FAILED)
         return NULL;
     if (addr && p != addr) { /* (an old kernel took the address as a hint) */

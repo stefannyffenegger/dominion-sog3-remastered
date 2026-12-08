@@ -67,7 +67,7 @@ typedef void(__stdcall *MsgProc)(void *, uint32_t);
 /* After a message: if the game didn't change the sprite meanwhile, mark it enabled */
 static int msg_done(uint8_t *s, uint8_t *hsl)
 {
-    if ((S(uint8_t *, hsl, HSL_CURRENT) == s || sprite_check(s) != -1) && S(uint32_t, s, SP_MSG_PENDING)) {
+    if ((SP(uint8_t *, hsl, HSL_CURRENT) == s || sprite_check(s) != -1) && S(uint32_t, s, SP_MSG_PENDING)) {
         S(uint32_t, s, SP_ENABLED) = 1;
         S(uint32_t, s, SP_MSG_PENDING) = 0;
         return 1;
@@ -130,7 +130,7 @@ void __cdecl queue_init_sizes(void)
 int __stdcall cmd_start(uint8_t *s)
 {
     uint8_t *c = cmd_next(s);
-    S(uint8_t *, s, SP_QUEUE_CUR) = c;
+    SP_SET(uint8_t *, s, SP_QUEUE_CUR, c);
     if (!c) {
         SpriteEmptyQueue(g_hsl, s);
         return 0;
@@ -186,9 +186,9 @@ int __stdcall cmd_start(uint8_t *s)
 /* The command after the current one, running loops (command 6) on the way */
 uint8_t *__stdcall cmd_next(uint8_t *s)
 {
-    uint8_t *start = S(uint8_t *, s, SP_QUEUE), *c = S(uint8_t *, s, SP_QUEUE_CUR);
+    uint8_t *start = SP(uint8_t *, s, SP_QUEUE), *c = SP(uint8_t *, s, SP_QUEUE_CUR);
     c = c ? c + cmd_size((uint16_t *)c) : start;
-    while (c < S(uint8_t *, s, SP_QUEUE_END)) {
+    while (c < SP(uint8_t *, s, SP_QUEUE_END)) {
         if (C(uint16_t, c, 0) != 6)
             return c;
         /* loop: count at +2 (reset from +6 when done), jump target at +10 */
@@ -207,7 +207,7 @@ uint8_t *__stdcall cmd_next(uint8_t *s)
 /* Runs the current command one step; returns 0 when the sprite should wait */
 uint32_t __stdcall sprite_step(uint8_t *s)
 {
-    uint8_t *c = S(uint8_t *, s, SP_QUEUE_CUR);
+    uint8_t *c = SP(uint8_t *, s, SP_QUEUE_CUR);
     uint32_t r = 1;
     switch (C(uint16_t, c, 0)) {
     case 1:
@@ -237,7 +237,7 @@ uint32_t __stdcall sprite_step(uint8_t *s)
         r = 0;
         if (S(uint32_t, s, SP_MOVED)) {
             sprite_reposition(s);
-        } else if (S(uint8_t *, s, SP_QUEUE_CUR)) {
+        } else if (SP(uint8_t *, s, SP_QUEUE_CUR)) {
             S(uint32_t, s, SP_NEXT_MOVE) = 0;
             r = sprite_step(s);
         }
@@ -311,9 +311,9 @@ uint32_t __stdcall sprite_step(uint8_t *s)
 /* Command 7: set the flip, optionally moving by an offset */
 void __stdcall cmd_flip(uint8_t *s)
 {
-    uint8_t *c = S(uint8_t *, s, SP_QUEUE_CUR);
+    uint8_t *c = SP(uint8_t *, s, SP_QUEUE_CUR);
     uint32_t *flip = S(uint32_t, s, SP_POSITIONED) ? &S(uint32_t, s, SP_FLIP)
-                                                    : &S(uint32_t, S(uint8_t *, s, SP_INFO), INFO_FLIP);
+                                                    : &S(uint32_t, SP(uint8_t *, s, SP_INFO), INFO_FLIP);
     uint32_t old = *flip;
     uint32_t fx = VAL(c, 2, 0xc), fy = VAL(c, 6, 0xd);
     *flip = (fy != 0) << 8 | (fx != 0);
@@ -357,7 +357,7 @@ uint32_t __stdcall cmd_send_msg(uint8_t *s, uint32_t size)
         return 0;
     uint8_t was = H(uint8_t, HSL_IN_MSG);
     H(uint32_t, HSL_IN_MSG) = 1;
-    memcpy(&H(uint8_t, HSL_MSG), S(void *, s, SP_QUEUE_CUR), size);
+    memcpy(&H(uint8_t, HSL_MSG), SP(void *, s, SP_QUEUE_CUR), size);
     S(uint32_t, s, SP_ENABLED) = 0;
     S(uint32_t, s, SP_MSG_PENDING) = 1;
     S(uint32_t, s, SP_RESTART) = 1;
@@ -376,8 +376,8 @@ uint32_t __stdcall cmd_send_msg(uint8_t *s, uint32_t size)
 void __stdcall SpriteEmptyQueue(uint8_t *hsl, uint8_t *s)
 {
     g_hsl_SET(hsl);
-    if (S(void *, s, SP_QUEUE))
-        winfree(S(void *, s, SP_QUEUE));
+    if (SP(void *, s, SP_QUEUE))
+        winfree(SP(void *, s, SP_QUEUE));
     S(uint32_t, s, SP_POSITIONED) = 1;
     S(uint32_t, s, SP_NEXT_STEP) = S(uint32_t, s, SP_NEXT_MOVE) = 0;
     S(uint32_t, s, SP_SPEED) = S(uint32_t, s, SP_MOTION) = 0;
@@ -404,9 +404,9 @@ int __stdcall SpriteSetQueue(uint8_t *hsl, uint8_t *s, const void *cmds, SIZE_T 
     }
     SpriteEmptyQueue(hsl, s);
     memcpy(q, cmds, size);
-    S(uint8_t *, s, SP_QUEUE) = q;
+    SP_SET(uint8_t *, s, SP_QUEUE, q);
     S(uint32_t, s, SP_QUEUE_SIZE) = size;
-    S(uint8_t *, s, SP_QUEUE_END) = q + size;
+    SP_SET(uint8_t *, s, SP_QUEUE_END, q + size);
     cmd_start(s);
     return 1;
 }
@@ -423,11 +423,11 @@ int __stdcall SpriteSetQueue(uint8_t *hsl, uint8_t *s, const void *cmds, SIZE_T 
 #define HSL_B5C 0xb5c
 #define HSL_IFACE_ON 0xb68
 #define HSL_VIEW2_BOTTOM 0x920
-#define INFO(type, s, off) S(type, S(uint8_t *, s, SP_INFO), off)
+#define INFO(type, s, off) S(type, SP(uint8_t *, s, SP_INFO), off)
 
 static void q_start(uint8_t *s)
 {
-    if (!S(uint8_t *, s, SP_QUEUE_CUR))
+    if (!SP(uint8_t *, s, SP_QUEUE_CUR))
         cmd_start(s);
 }
 
@@ -450,34 +450,34 @@ uint8_t *__stdcall cmd_append(uint8_t *s, uint32_t type, uint32_t size)
     uint32_t need = used + (size ? size : g_cmd_size[type]);
     if (cap < need) {
         uint32_t ncap = (need + 0x7f) & ~0x7fu;
-        uint8_t *q = winrealloc(S(void *, s, SP_QUEUE), ncap, 0);
+        uint8_t *q = winrealloc(SP(void *, s, SP_QUEUE), ncap, 0);
         if (!q)
             return NULL;
         S(uint32_t, s, SP_QUEUE_SIZE) = ncap;
         if (cap < ncap)
             memset(q + cap, 0, ncap - cap);
         S(uint32_t, s, SP_QUEUE_CUR) = S(uint32_t, s, SP_QUEUE_CUR) - S(uint32_t, s, SP_QUEUE) + (uint32_t)(uintptr_t)q;
-        S(uint8_t *, s, SP_QUEUE) = q;
-        S(uint8_t *, s, SP_QUEUE_END) = q + used;
+        SP_SET(uint8_t *, s, SP_QUEUE, q);
+        SP_SET(uint8_t *, s, SP_QUEUE_END, q + used);
     }
-    uint8_t *c = S(uint8_t *, s, SP_QUEUE_END);
+    uint8_t *c = SP(uint8_t *, s, SP_QUEUE_END);
     *(uint16_t *)c = (uint16_t)type;
-    S(uint8_t *, s, SP_QUEUE_END) = S(uint8_t *, s, SP_QUEUE) + need;
+    SP_SET(uint8_t *, s, SP_QUEUE_END, SP(uint8_t *, s, SP_QUEUE) + need);
     return c;
 }
 
 uint8_t *__stdcall cmd_alloc(uint8_t *s, uint32_t type, uint32_t size)
 {
-    if (S(void *, s, SP_QUEUE))
+    if (SP(void *, s, SP_QUEUE))
         return cmd_append(s, type, size);
     uint32_t n = size ? size : g_cmd_size[type], cap = (n + 0x7f) & ~0x7fu;
     uint8_t *q = winmalloc(cap, 1);
     if (!q)
         return NULL;
-    S(uint8_t *, s, SP_QUEUE) = q;
+    SP_SET(uint8_t *, s, SP_QUEUE, q);
     S(uint32_t, s, SP_QUEUE_SIZE) = cap;
     S(uint32_t, s, SP_QUEUE_CUR) = 0;
-    S(uint8_t *, s, SP_QUEUE_END) = q + n;
+    SP_SET(uint8_t *, s, SP_QUEUE_END, q + n);
     *(uint16_t *)q = (uint16_t)type;
     return q;
 }
@@ -485,7 +485,7 @@ uint8_t *__stdcall cmd_alloc(uint8_t *s, uint32_t type, uint32_t size)
 /* Runs command c now; empties the queue when it finished */
 void __stdcall msg_run(uint8_t *s, uint8_t *c)
 {
-    S(uint8_t *, s, SP_QUEUE_CUR) = c;
+    SP_SET(uint8_t *, s, SP_QUEUE_CUR, c);
     if (sprite_step(s))
         SpriteEmptyQueue(g_hsl, s);
 }
@@ -778,7 +778,7 @@ int __stdcall msg_motion(uint8_t *s, const int32_t *d, int now)
         ALLOC(0xf, 0);
         C(int32_t, c, 2) = d[0];
         q_start(s);
-    } else if (!S(void *, s, SP_QUEUE)) {
+    } else if (!SP(void *, s, SP_QUEUE)) {
         SpriteSetMotion(s, d[0]);
     } else {
         S(int32_t, s, SP_NEXT_MOVE) -= S(int32_t, s, SP_MOTION);
@@ -798,7 +798,7 @@ int __stdcall msg_speed(uint8_t *s, const int32_t *d, uint32_t count, int now)
         q_start(s);
         return 1;
     }
-    if (!S(void *, s, SP_QUEUE)) {
+    if (!SP(void *, s, SP_QUEUE)) {
         SpriteSetSpeed(s, d[0]);
     } else {
         S(int32_t, s, SP_NEXT_STEP) -= S(int32_t, s, SP_SPEED);
@@ -919,7 +919,7 @@ int __stdcall movie_call(uint8_t *s)
         return 1;
     S(uint32_t, s, SP_ENABLED) = 0;
     S(uint32_t, s, SP_MSG_PENDING) = 1;
-    int r = HP(MovieProc, HSL_MOVIE_PROC)(s, S(uint8_t *, s, SP_QUEUE_CUR)) == 0;
+    int r = HP(MovieProc, HSL_MOVIE_PROC)(s, SP(uint8_t *, s, SP_QUEUE_CUR)) == 0;
     /* (the original checks the state that is current after the call) */
     if ((HP(uint8_t *, HSL_CURRENT) == s || sprite_check(s) != -1) && S(uint32_t, s, SP_MSG_PENDING)) {
         S(uint32_t, s, SP_ENABLED) = 1;
@@ -935,11 +935,11 @@ uint32_t __stdcall cmd_movie(uint8_t *s)
 {
     if (movie_call(s))
         return 1;
-    uint8_t *c = S(uint8_t *, s, SP_QUEUE_CUR);
+    uint8_t *c = SP(uint8_t *, s, SP_QUEUE_CUR);
     if (!c || !C(char, c, 10) || !C(uint32_t, c, 0xc))
         return 0;
-    uint8_t *bm = C(uint8_t *, c, 0xc);
-    S(uint8_t *, s, SP_BITMAP) = bm;
+    uint8_t *bm = SP(uint8_t *, c, 0xc);
+    SP_SET(uint8_t *, s, SP_BITMAP, bm);
     int32_t hw = (S(int32_t, bm, 4) - 1) / 2, hh = (S(int32_t, bm, 0xc) - 1) / 2;
     int32_t old[4];
     memcpy(old, s + SP_RECT, 16);

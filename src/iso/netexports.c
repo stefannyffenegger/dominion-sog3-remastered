@@ -216,7 +216,7 @@ void __stdcall IsoNetWindowC(uint8_t *iso, int32_t how, int32_t player, int32_t 
         IP_SET(void *, 0x1b01, 0);
         window_msg(0);
     } else if (how == 2) {
-        uint8_t *dib = *(uint8_t **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1af9) + 1);
+        uint8_t *dib = PTR32_AT(uint8_t *, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1af9) + 1), 0);
         if (!dib)
             return;
         char line[80];
@@ -250,7 +250,7 @@ void __cdecl net_info_draw(int32_t full)
     if (full) {
         I(uint32_t, 0xbec1) = I(uint32_t, 0x17dd) + 5000u / I(uint32_t, 0xd863);
         stats_update(1);
-        uint8_t *dib = *(uint8_t **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xbe75) + 1);
+        uint8_t *dib = PTR32_AT(uint8_t *, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xbe75) + 1), 0);
         if (!dib)
             return;
         memset(PP(void *, dib, 0x20), 0, (size_t)(P(int32_t, dib, 8) * P(int32_t, dib, 0xc)));
@@ -288,7 +288,7 @@ void __cdecl net_info_draw(int32_t full)
                 BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0xf6, y, line, 0);
             }
             uint32_t res = I(uint8_t, p * ISO_PLAYER_SIZE + 0x1b9f) + I(uint32_t, 0xbe7d) + 1;
-            uint8_t *icon = *(uint8_t **)RtGetResource(IP(void *, ISO_APP), res);
+            uint8_t *icon = PTR32_AT(uint8_t *, RtGetResource(IP(void *, ISO_APP), res), 0);
             if (!icon)
                 return;
             SpriteDibMerge((RtDib *)dib, (RtDib *)icon, P(int32_t, icon, 4), P(int32_t, icon, 0xc), 0, icon_y, 0, 0);
@@ -330,7 +330,7 @@ void __stdcall IsoActivateNetPlayerInfoWindowC(uint8_t *iso)
         return;
     }
     SpriteSetLevel(HSL, IP(void *, 0xbe79), 0x6144);
-    uint8_t *dib = *(uint8_t **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xbe75) + 1);
+    uint8_t *dib = PTR32_AT(uint8_t *, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xbe75) + 1), 0);
     if (!dib)
         return;
     SpriteSetPosition(HSL, IP(void *, 0xbe79), (I(int32_t, 0xd70e) >> 1) - (int32_t)(P(uint32_t, dib, 8) >> 1),

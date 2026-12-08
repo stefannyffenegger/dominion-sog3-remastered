@@ -26,8 +26,8 @@
 
 /* not rewritten yet (names ours, provisional) */
 
-#define UNITS I(uint8_t **, ISO_UNITS)
-#define UNIT(id) (UNITS[(id) & 0xffff])
+#define UNITS(i) IPA(uint8_t *, ISO_UNITS, i)
+#define UNIT(id) (UNITS((id) & 0xffff))
 #define REC(u) PP(uint8_t *, u, 0x39d)
 #define REC_SET(u, v_) PP_SET(uint8_t *, u, 0x39d, v_)
 #define HSL IP(void *, ISO_HSL)
@@ -138,7 +138,7 @@ void __cdecl aircraft_tick(uint32_t id)
         h(id, 1);
     int16_t full = (int16_t)unit_max_health(u, 0);
     if (P(int32_t, r, 0xc4) == 9 && P(uint16_t, u, 0x108) && P(int16_t, u, 0xd6) < full) {
-        uint8_t *pad = UNITS[P(uint16_t, u, 0x108)];
+        uint8_t *pad = UNITS(P(uint16_t, u, 0x108));
         if (pad && P(uint8_t, pad, 0x30) > 1) {
             if (!P(uint32_t, u, 0xa4)) {
                 P(uint32_t, u, 0xa4) = TICK + 0x18;
@@ -190,7 +190,7 @@ void __cdecl aircraft_ai(uint32_t id)
         P(uint32_t, u, 0x199) = 0;
     }
     uint32_t other = P(uint16_t, u, 0x17d);
-    uint8_t *o = UNITS[other];
+    uint8_t *o = UNITS(other);
     int32_t ok = unit_can_attack(id, other, 0, 1);
     P(uint8_t, u, 0x196) = P(uint8_t, u, 0x197);
     uint8_t *r;
@@ -275,8 +275,8 @@ int32_t __cdecl aircraft_cargo_centre(uint32_t id, int32_t *x, int32_t *y)
         return 0;
     int32_t sx = 0, sy = 0, n = 0;
     uint16_t c = P(uint16_t, u, 0xfa);
-    while (c && c < 2000 && UNITS[c]) {
-        uint8_t *p = UNITS[c];
+    while (c && c < 2000 && UNITS(c)) {
+        uint8_t *p = UNITS(c);
         if (p && (P(int32_t, p, U_ID_TYPE) < 0x30 || P(int32_t, p, U_ID_TYPE) > 0x37)) {
             sx += P(int16_t, p, U_X);
             sy += P(int16_t, p, U_Y);
@@ -384,7 +384,7 @@ int __stdcall IsoHoverPadAvailable(uint8_t *iso)
     (void)iso;
     int n = 0;
     for (int i = 0; i < I(int32_t, 0x1b43); i++) {
-        uint8_t *p = UNITS[IP(int32_t *, 0xd67a)[i]];
+        uint8_t *p = UNITS(IP(int32_t *, 0xd67a)[i]);
         if (is_pad(p) && P(uint8_t, p, U_PLAYER) == I(uint32_t, ISO_LOCAL_PLAYER) &&
             allied_to(I(uint32_t, ISO_LOCAL_PLAYER), p) && !P(uint16_t, p, 0x108))
             n++;
@@ -401,7 +401,7 @@ uint16_t __cdecl pad_find(uint32_t player, int32_t *x, int32_t *y, int32_t allie
     uint16_t alt = 0;
     for (int i = 0; i < I(int32_t, 0x1b43); i++) {
         uint32_t id = IP(uint32_t *, 0xd67a)[i];
-        uint8_t *p = UNITS[id];
+        uint8_t *p = UNITS(id);
         if (!is_pad(p))
             continue;
         if (P(uint8_t, p, U_PLAYER) == player) {
@@ -415,9 +415,9 @@ uint16_t __cdecl pad_find(uint32_t player, int32_t *x, int32_t *y, int32_t allie
             found = 1;
         }
     }
-    if (allied && found && UNITS[alt] && !P(uint16_t, UNITS[alt], 0x108)) {
-        *x = P(int16_t, UNITS[alt], U_X);
-        *y = P(int16_t, UNITS[alt], U_Y);
+    if (allied && found && UNITS(alt) && !P(uint16_t, UNITS(alt), 0x108)) {
+        *x = P(int16_t, UNITS(alt), U_X);
+        *y = P(int16_t, UNITS(alt), U_Y);
         return alt;
     }
     return 0;
@@ -429,7 +429,7 @@ uint16_t __cdecl pad_find(uint32_t player, int32_t *x, int32_t *y, int32_t allie
 int32_t __cdecl pad_state(uint32_t unit)
 {
     uint8_t *u = UNIT(unit);
-    uint8_t *p = UNITS[P(uint16_t, u, 0x108)];
+    uint8_t *p = UNITS(P(uint16_t, u, 0x108));
     if (!u || !p || P(uint16_t, p, 0x108) != (unit & 0xffff))
         return 3;
     switch (P(uint8_t, p, 0x147)) {
@@ -459,7 +459,7 @@ uint32_t __cdecl pad_door(uint32_t unit, int32_t request, uint32_t pad)
 {
     uint8_t *p;
     if (!(pad & 0xffff)) {
-        p = UNITS[P(uint16_t, UNIT(unit), 0x108)];
+        p = UNITS(P(uint16_t, UNIT(unit), 0x108));
         int32_t s = pad_state(unit);
         if (s)
             return (uint32_t)s;

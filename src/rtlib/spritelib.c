@@ -358,7 +358,7 @@ int __stdcall screen_dib_fit(int w, int h)
     p = winrealloc(p, size, 0);
     if (!p)
         return 0;
-    S(uint8_t *, p, 0x20) = p + 0x24;
+    SP_SET(uint8_t *, p, 0x20, p + 0x24);
     HP_SET(uint8_t *, HSL_SCREEN_DIB, p);
     H(uint32_t, HSL_SCREEN_SIZE) = size;
     return 1;
@@ -379,7 +379,7 @@ uint32_t __stdcall cmd_cels(uint8_t *s)
     DWORD now = plat_time_ms();
     if (now < S(uint32_t, s, SP_NEXT_MOVE))
         return 0;
-    uint8_t *c = S(uint8_t *, s, SP_QUEUE_CUR);
+    uint8_t *c = SP(uint8_t *, s, SP_QUEUE_CUR);
     if (!S(int32_t, c, 10))
         return 1;
     if (S(int32_t, c, 0xe) != -1)
@@ -415,15 +415,15 @@ void __stdcall parts_update_bounds(uint8_t *s)
 {
     if (!S(uint32_t, s, SP_POSITIONED))
         return;
-    int32_t *part = S(int32_t *, s, SP_PARTS);
-    uint8_t *info = S(uint8_t *, s, SP_INFO);
+    int32_t *part = SP(int32_t *, s, SP_PARTS);
+    uint8_t *info = SP(uint8_t *, s, SP_INFO);
     for (uint32_t i = 0; i < S(uint32_t, s, SP_NPARTS); i++, part += 5) {
         uint8_t *bm = (uint8_t *)(uintptr_t)part[0];
         int hw = S(int32_t, bm, 4) - 1, hh = S(int32_t, bm, 0xc) - 1;
         int ox = S(int32_t, bm, 0x14), oy = S(int32_t, bm, 0x18);
         if (S(uint32_t, info, INFO_PART_OFFSETS) && i < 8) {
-            ox += S(int32_t *, info, INFO_PART_OFFSETS)[i * 2];
-            oy += S(int32_t *, info, INFO_PART_OFFSETS)[i * 2 + 1];
+            ox += SP(int32_t *, info, INFO_PART_OFFSETS)[i * 2];
+            oy += SP(int32_t *, info, INFO_PART_OFFSETS)[i * 2 + 1];
         }
         part[1] = S(int32_t, s, SP_X) - hw / 2 + (S(char, s, SP_FLIP_X) ? -ox : ox);
         part[3] = part[1] + S(int32_t, bm, 4);
@@ -432,7 +432,7 @@ void __stdcall parts_update_bounds(uint8_t *s)
         if (S(uint32_t, s, SP_SCROLLS))
             rc_offset((RECT *)(part + 1), H(int32_t, HSL_SCROLL_X), H(int32_t, HSL_SCROLL_Y));
         if (S(uint32_t, info, INFO_RECT_PROC))
-            S(RectProc, info, INFO_RECT_PROC)(g_hsl, s, part + 1);
+            SP(RectProc, info, INFO_RECT_PROC)(g_hsl, s, part + 1);
         if (i == 0)
             memcpy(s + SP_RECT, part + 1, 16);
         else
@@ -448,7 +448,7 @@ uint32_t __stdcall cmd_parts(uint8_t *s)
     DWORD now = plat_time_ms();
     if (now < S(uint32_t, s, SP_NEXT_MOVE))
         return 0;
-    uint8_t *c = S(uint8_t *, s, SP_QUEUE_CUR);
+    uint8_t *c = SP(uint8_t *, s, SP_QUEUE_CUR);
     if (S(char, c, 10))
         return 1;
     if (S(int32_t, c, 2) != -1)
@@ -473,9 +473,9 @@ uint32_t __stdcall cmd_parts(uint8_t *s)
             continue;
         if (S(uint32_t, s, SP_NCELS) <= cel)
             return 1;
-        bm[n++] = S(int32_t *, s, SP_CELS)[cel];
+        bm[n++] = SP(int32_t *, s, SP_CELS)[cel];
     }
-    int32_t *part = S(int32_t *, s, SP_PARTS);
+    int32_t *part = SP(int32_t *, s, SP_PARTS);
     int same = S(uint32_t, s, SP_CC) && S(uint32_t, s, SP_NPARTS) == n;
     if (same)
         for (uint32_t i = 0; i < n; i++)
@@ -551,7 +551,7 @@ static int step_due(uint8_t *s, DWORD now)
 /* 0x100632cc: the next point of a line command (step at +0x24 of +0x28) */
 uint32_t __stdcall line_step(uint8_t *s)
 {
-    uint8_t *c = S(uint8_t *, s, SP_QUEUE_CUR);
+    uint8_t *c = SP(uint8_t *, s, SP_QUEUE_CUR);
     int32_t pt[2];
     if (++S(uint32_t, c, 0x24) <= S(uint32_t, c, 0x28)) {
         line_point(S(uint32_t, c, 0x24), S(uint32_t, c, 0x28), S(int32_t, c, 0x14), S(int32_t, c, 0x18),
@@ -564,7 +564,7 @@ uint32_t __stdcall line_step(uint8_t *s)
 /* 0x100635fc: the next point of a curve command (step at +0x34 of +0x38) */
 uint32_t __stdcall curve_step(uint8_t *s)
 {
-    uint8_t *c = S(uint8_t *, s, SP_QUEUE_CUR);
+    uint8_t *c = SP(uint8_t *, s, SP_QUEUE_CUR);
     int32_t pt[2];
     if (++S(uint32_t, c, 0x34) <= S(uint32_t, c, 0x38)) {
         G(uint32_t, 0x1007bd24) =
@@ -603,7 +603,7 @@ uint32_t __stdcall cmd_10(uint8_t *s)
             sprite_reposition(s);
         return 0;
     }
-    uint8_t *c = S(uint8_t *, s, SP_QUEUE_CUR);
+    uint8_t *c = SP(uint8_t *, s, SP_QUEUE_CUR);
     sprite_move(s, sprite_delay(S(int32_t, c, 6), S(char, c, 3)), sprite_delay(S(int32_t, c, 10), S(char, c, 4)),
                 S(uint8_t, c, 2), 1);
     return 1;
@@ -659,7 +659,7 @@ void __stdcall sprite_move(uint8_t *s, int x, int y, int relative, int redraw)
         dirty_add_if_shown(s);
     if (S(uint32_t, s, SP_UPDATED) && S(uint32_t, s, SP_POSITIONED))
         sprite_next_cel(s);
-    int32_t *pos = S(uint32_t, s, SP_POSITIONED) ? (int32_t *)(s + SP_X) : S(int32_t *, s, SP_INFO);
+    int32_t *pos = S(uint32_t, s, SP_POSITIONED) ? (int32_t *)(s + SP_X) : SP(int32_t *, s, SP_INFO);
     if (relative) {
         x += pos[0];
         y += pos[1];
@@ -673,7 +673,7 @@ void __stdcall sprite_move(uint8_t *s, int x, int y, int relative, int redraw)
     S(uint32_t, s, SP_CC) = 0;
     S(uint32_t, s, SP_OVERLAPS) = intersect_rect(&old, &old, s + SP_RECT);
     for (uint32_t i = 0; i < S(uint32_t, s, SP_NPARTS); i++)
-        rc_offset((RECT *)(S(uint8_t *, s, SP_PARTS) + i * 0x14 + 4), dx, dy);
+        rc_offset((RECT *)(SP(uint8_t *, s, SP_PARTS) + i * 0x14 + 4), dx, dy);
     if (redraw)
         sprite_reposition(s);
     if (panel)
@@ -694,7 +694,7 @@ void __stdcall SpriteHide(uint8_t *hsl, uint8_t *s, int erase)
 void __stdcall SpriteReplaceBitmap(uint8_t *hsl, uint8_t *s, uint32_t old, uint32_t new)
 {
     g_hsl_SET(hsl);
-    uint32_t *cel = S(uint32_t *, s, SP_CELS);
+    uint32_t *cel = SP(uint32_t *, s, SP_CELS);
     if (!cel)
         return;
     int found = 0;
@@ -713,8 +713,8 @@ void __stdcall SpriteReplaceBitmap(uint8_t *hsl, uint8_t *s, uint32_t old, uint3
     } else {
         found = 0;
         for (uint32_t i = 0; i < S(uint32_t, s, SP_NPARTS); i++)
-            if (*(uint32_t *)(S(uint8_t *, s, SP_PARTS) + i * 0x14) == old) {
-                *(uint32_t *)(S(uint8_t *, s, SP_PARTS) + i * 0x14) = new;
+            if (*(uint32_t *)(SP(uint8_t *, s, SP_PARTS) + i * 0x14) == old) {
+                *(uint32_t *)(SP(uint8_t *, s, SP_PARTS) + i * 0x14) = new;
                 found = 1;
             }
         if (!found)

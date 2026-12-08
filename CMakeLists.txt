@@ -35,6 +35,9 @@ else()
     set(DOM_MODULE_FLAGS -Wall -Wextra -O2 -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables
                          ${DOM_ARCH_FLAGS} ${DOM_ALIGN_FLAGS} -mms-bitfields -fno-pie
                          -fno-delete-null-pointer-checks -Wno-nonnull -D_FILE_OFFSET_BITS=64)
+    if(DOM_64)
+        list(APPEND DOM_MODULE_FLAGS -Wno-attributes)  # (__stdcall and __cdecl mean nothing on x86-64)
+    endif()
     if(DOM_COVERAGE)
         list(APPEND DOM_MODULE_FLAGS --coverage -fprofile-update=atomic)
     endif()

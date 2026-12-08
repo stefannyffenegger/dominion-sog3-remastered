@@ -445,7 +445,7 @@ void __stdcall tiles_draw_iso(uint32_t dst, uint32_t mode, uint32_t clip)
 /* A bitmap header around a tile's pixels, for the blitters (only +0x20 is read) */
 typedef struct {
     uint8_t head[0x20];
-    const uint8_t *bits;
+    PTR32_T(const uint8_t *) bits;
 } TileHeader;
 
 /* Shifts a row that starts half a tile in */
@@ -479,16 +479,16 @@ void __stdcall tiles_row_layers(uint8_t *map, int idx, int col, int y, int cx, i
     int use_b = S(uint32_t, map, MAP_MASK_A) && (S(uint8_t, map, MAP_FLAGS) & 1);
     int use_a = S(uint32_t, map, MAP_MASK_B) && (S(uint8_t, map, MAP_FLAGS) & 2);
     int dd = H(uint32_t, HSL_DIRECTDRAW) != 0;
-    TileHeader hdr = {{0}, NULL};
+    TileHeader hdr = {{0}, 0};
     for (int x = g_rect.left; x < g_rect.right; idx++) {
         int tx = x + g_org_x;
         if (g_rect.right - x < w)
             w = g_rect.right - x;
         if (w < 1)
             return;
-        hdr.bits = S(const uint8_t **, map, MAP_TILES)[S(uint16_t *, map, MAP_CELLS)[idx]];
-        uint32_t ov = S(uint8_t *, map, MAP_OVERLAY_IDX)[idx];
-        uint32_t ovb = S(uint32_t *, map, MAP_OVERLAYS)[ov];
+        hdr.bits = PTR32_INIT(SPA(const uint8_t *, map, MAP_TILES, SP(uint16_t *, map, MAP_CELLS)[idx]));
+        uint32_t ov = SP(uint8_t *, map, MAP_OVERLAY_IDX)[idx];
+        uint32_t ovb = SP(uint32_t *, map, MAP_OVERLAYS)[ov];
         uint32_t overlays = S(uint32_t, map, MAP_OVERLAYS);
         if (mode == 1) {
             if (hdr.bits && ov != 1)
@@ -496,10 +496,10 @@ void __stdcall tiles_row_layers(uint8_t *map, int idx, int col, int y, int cx, i
             if (ovb && ov > 0x36)
                 dib_merge(g_dst, ovb, w, h, dd + tx, ty, cx, cy, 0, 0);
             if (use_b) {
-                if (S(uint32_t, map, MAP_MASK_B_BITS) & S(uint32_t *, map, MAP_MASK_B)[idx])
-                    dib_merge(g_dst, S(uint32_t, overlays, OVERLAY_A), w, h, dd + tx, ty, cx, cy, 0, 0);
-            } else if (use_a && (S(uint32_t, map, MAP_MASK_A_BITS) & S(uint32_t *, map, MAP_MASK_A)[idx]))
-                dib_merge(g_dst, S(uint32_t, overlays, OVERLAY_B), w, h, dd + tx, ty, cx, cy, 0, 0);
+                if (S(uint32_t, map, MAP_MASK_B_BITS) & SP(uint32_t *, map, MAP_MASK_B)[idx])
+                    dib_merge(g_dst, S(uint32_t, (uintptr_t)overlays, OVERLAY_A), w, h, dd + tx, ty, cx, cy, 0, 0);
+            } else if (use_a && (S(uint32_t, map, MAP_MASK_A_BITS) & SP(uint32_t *, map, MAP_MASK_A)[idx]))
+                dib_merge(g_dst, S(uint32_t, (uintptr_t)overlays, OVERLAY_B), w, h, dd + tx, ty, cx, cy, 0, 0);
         }
         if (mode == 3 && ovb && ov != 0 && ov < 0x37) {
             if (H(uint32_t, HSL_DIRECTDRAW) && (cx & 1))
@@ -537,13 +537,13 @@ void __stdcall tiles_row(uint8_t *map, int idx, int col, int y, int cx, int cy, 
     if (odd)
         odd_row(&idx, col, &cx, &w);
     int ty = y + g_org_y;
-    TileHeader hdr = {{0}, NULL};
+    TileHeader hdr = {{0}, 0};
     for (int x = g_rect.left; x < g_rect.right; idx++) {
         if (g_rect.right - x < w)
             w = g_rect.right - x;
         if (w < 1)
             return;
-        hdr.bits = S(const uint8_t **, map, MAP_TILES)[S(uint16_t *, map, MAP_CELLS)[idx]];
+        hdr.bits = PTR32_INIT(SPA(const uint8_t *, map, MAP_TILES, SP(uint16_t *, map, MAP_CELLS)[idx]));
         if (hdr.bits)
             tile_draw(g_dst, (uint32_t)(uintptr_t)&hdr, w, h, x + g_org_x, ty, cx, cy, 0, 0);
         x += w;
@@ -575,7 +575,7 @@ void __stdcall tiles_draw_grid(uint32_t dst)
             ww = tw - ox;
             if (g_rect.right - x < ww)
                 ww = g_rect.right - x;
-            uint8_t *bm = S(uint8_t **, map, MAP_GRID)[row * mw + col];
+            uint8_t *bm = SPA(uint8_t *, map, MAP_GRID, row * mw + col);
             if (bm) {
                 uint8_t f = S(uint8_t, bm, 0x10);
                 dib_merge_plain9(dst, (uint32_t)(uintptr_t)bm, ww, hh, S(int, map, MAP_ORG_X) + x,

@@ -112,7 +112,7 @@ int __cdecl struct_upgrade(uint32_t id)
     if (net_sale_pending(id) || P(int32_t, u, U_ID_TYPE) <= 0x3f || (FLAGS(u) >> 8 & 1) || P(uint8_t, u, 0x30) != 1)
         return 0;
     uint8_t *t = IP(uint8_t *, 0x1980);
-    if (P(int32_t, *(uint8_t **)t, P(int32_t, t, 0x2c) * (P(int32_t, u, U_ID_TYPE) - 0x40) * 4) == -1)
+    if (P(int32_t, PTR32_AT(uint8_t *, t, 0), P(int32_t, t, 0x2c) * (P(int32_t, u, U_ID_TYPE) - 0x40) * 4) == -1)
         return 0;
     if (!can_repair((char)P(int32_t, u, U_CLASS), (uint8_t)LOCAL))
         return 0;

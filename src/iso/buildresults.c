@@ -9,7 +9,7 @@
 #define g_strcpy crt_strcpy
 #define g_strcat crt_strcat
 
-#define TABLE_ROW(off, row) (*I(int32_t **, off) + IP(int32_t *, off)[0xb] * (row))
+#define TABLE_ROW(off, row) (IPA(int32_t *, off, 0) + IP(int32_t *, off)[0xb] * (row))
 #define UNIT_NAME(side, type) ((const char *)ORIG_PTR(0x1013b548) + (side) * 0x267 + (type) * 0xf)
 
 /* 0x1005b4ad: into script string variable `var`, the names of what building type `type`
@@ -103,7 +103,7 @@ int __cdecl IsoIsAllied(void *iso)
 void __cdecl IsoFillProgressBar(void *iso, uint32_t res, int32_t frame, int32_t part, int32_t whole)
 {
     g_iso_SET(iso);
-    uint8_t *pic = ((uint8_t **)RtGetResource(IP(void *, ISO_APP), res))[1];
+    uint8_t *pic = PTR32_AT(uint8_t *, RtGetResource(IP(void *, ISO_APP), res), 1);
     if (!pic)
         return;
     uint8_t *f = PPA(uint8_t *, pic, 0x24, frame);

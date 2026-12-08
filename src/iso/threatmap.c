@@ -151,16 +151,16 @@ void __cdecl unit_screen_box(uint32_t id, int32_t *x, int32_t *y, int32_t *w, in
     if (!u)
         return;
     uint8_t *s = PP(uint8_t *, u, 4);
-    uint8_t **frame = 0;
+    void *frame = 0; /* (an array of 4-byte pointers) */
     int32_t raise = 0;
     int32_t type = P(int32_t, u, 0xc);
     if (type >= 0x30 && type <= 0x37)
         raise = ftol(P(float, PP(uint8_t *, u, 0x39d), 0x20));
     if (SpriteGetNumCels(s) >= 2) {
         if (type < 0x88 || type > 0x9f)
-            frame = (uint8_t **)(PP(uint8_t *, s, 0x24) + 4);
+            frame = PP(uint8_t *, s, 0x24) + 4;
         else
-            frame = P(uint8_t **, s, 0x24);
+            frame = PP(uint8_t **, s, 0x24);
     }
     if (!frame) {
         *x = P(int16_t, u, 0x52);
@@ -168,7 +168,7 @@ void __cdecl unit_screen_box(uint32_t id, int32_t *x, int32_t *y, int32_t *w, in
         *w = 0x14;
         *h = 0x14;
     } else {
-        uint8_t *f = *frame;
+        uint8_t *f = PTR32_AT(uint8_t *, frame, 0);
         *x = P(int16_t, u, 0x52) + P(int32_t, f, 0x14);
         *y = P(int16_t, u, 0x54) + P(int32_t, f, 0x18) - raise;
         *w = P(int32_t, f, 8);

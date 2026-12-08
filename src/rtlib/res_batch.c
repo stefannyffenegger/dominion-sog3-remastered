@@ -72,7 +72,7 @@ uint8_t *__stdcall res_batch_bitmap(ResFile *rf, const uint32_t *src, const ResE
     dib->unknown[0] = rec[3];
     dib->unknown[1] = rec[4];
     dib->unknown[2] = rec[5];
-    dib->bits = p + sizeof(ResDib);
+    dib->bits = PTR32_INIT(p + sizeof(ResDib));
     if (!(dib->flags & DIB_RLE)) {
         uint8_t *full = res_expand_bitmap(rf, dib, size);
         winfree(p);

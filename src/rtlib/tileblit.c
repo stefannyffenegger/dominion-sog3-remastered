@@ -8,10 +8,11 @@
  * edges of the tile are cut off. Their quirks are kept (see docs/HIDDEN_AND_UNUSED.md). */
 #include "tileblit.h"
 #include <string.h>
+#include "ptr32.h"
 
 #define F(type, p, off) (*(type *)((uint8_t *)(p) + (off)))
 #define PITCH(bm) F(int32_t, bm, 8)
-#define BITS(bm) F(uint8_t *, bm, 0x20)
+#define BITS(bm) SP(uint8_t *, bm, 0x20)
 
 /* row widths (0x1007b530) */
 static const uint32_t W[32] = {2,  6,  10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 64,

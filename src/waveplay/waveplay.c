@@ -533,7 +533,7 @@ WavePlay *__cdecl RtLibInit(void *app, void *info)
     wp->app = app;
     wp->hres = RtGetHResfile(app);
     DSInitWavePlay(wp);
-    *(void **)((uint8_t *)info + 0xc) = (void *)DSAudioService;
+    *(uint32_t *)((uint8_t *)info + 0xc) = PTR32_VAL((void *)DSAudioService); /* (a 4-byte field) */
     ServicePair ours = {(void(__stdcall *)(void *))DSAudioService, wp};
     AudioSetServiceProc(RtGetHAL(app), &ours, &wp->saved_service);
     return wp;

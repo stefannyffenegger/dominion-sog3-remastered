@@ -87,7 +87,7 @@ int32_t __cdecl pieces_grow(int32_t from)
         uint8_t *e = IP(uint8_t *, 0x1b13) + k * 0xe;
         P(uint32_t, e, 2) = RtCopy(IP(void *, ISO_APP), res);
         RtLoad(IP(void *, ISO_APP), P(uint32_t, e, 2));
-        PP_SET(void *, e, 6, ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, e, 2)))[1]);
+        PP_SET(void *, e, 6, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), P(uint32_t, e, 2)), 1));
         if (!PP(void *, e, 6) || RtGetResType(IP(void *, ISO_APP), P(uint32_t, e, 2)) != 0x14)
             return 0;
         SpriteSetProcessMsgs(IP(void *, ISO_HSL), PP(void *, e, 6), 0);

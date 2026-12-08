@@ -71,7 +71,7 @@ void __cdecl structure_damaged(uint32_t id)
     if ((int16_t)unit_health_share(u, 0) < P(int16_t, u, 0xd6)) {
         if (P(uint8_t, u, 0x148) != 1) {
             if (P(uint8_t, u, 0x30) > 1 && P(int32_t, u, 0x20) != -1) {
-                void *s = ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), P(int32_t, u, 0x20) * 0x12)))[1];
+                void *s = PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), P(int32_t, u, 0x20) * 0x12)), 1);
                 if (s) {
                     MSG[1] = 7;
                     MSG[2] = 7;

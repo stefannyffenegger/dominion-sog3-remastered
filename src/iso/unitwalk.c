@@ -19,6 +19,7 @@
 /* The original reads two locals it has not set when the unit has no path: the direction it
  * hands back and the node of the last test. They are whatever the stack held there. */
 uint32_t walk_stale[2];
+#if UINTPTR_MAX == 0xffffffffu
 __asm__(".text\n"
         ".globl " ASM_SYM("unit_walk") "\n"
         ASM_SYM("unit_walk") ":\n"
@@ -27,6 +28,15 @@ __asm__(".text\n"
         "\tmovl -0x68(%esp), %eax\n"
         "\tmovl %eax, " ASM_SYM("walk_stale") "+4\n"
         "\tjmp " ASM_SYM("unit_walk_c") "\n");
+#else
+/* (64-bit: no stack to copy them from; zeros, the same on every 64-bit build) */
+int32_t __cdecl unit_walk_c(uint32_t id, int16_t *pos, uint8_t *dirp, int32_t frames, int16_t *nodes, int32_t *still, int32_t *cell);
+int32_t __cdecl unit_walk(uint32_t id, int16_t *pos, uint8_t *dirp, int32_t frames, int16_t *nodes, int32_t *still, int32_t *cell)
+{
+    walk_stale[0] = walk_stale[1] = 0;
+    return unit_walk_c(id, pos, dirp, frames, nodes, still, cell);
+}
+#endif
 
 static int32_t iabs(int32_t v)
 {

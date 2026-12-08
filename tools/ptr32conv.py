@@ -1,6 +1,6 @@
 # usage: ptr32conv.py [--dry] FILE... - step 3c (docs/STEP3C_64BIT.md): rewrites the
 # pointer-typed accesses I(T *, off), P(T *, p, off), G(T *, addr), R(T *, off) and
-# H(T *, off) to the 4-byte
+# H(T *, off) (and the engine files' S, F, C, HS(T *, p, off): to SP) to the 4-byte
 # accessors of src/common/ptr32.h: IP/PP/GP for reads, IP_SET/PP_SET/GP_SET for writes
 # (=, +=, -=, ++, --), IPA/PPA (and _SET) for an element of an array of pointers
 # (I(T **, off)[i]). Inner calls first. Left alone and reported: an address taken
@@ -56,7 +56,7 @@ def args_end(s, i):
     raise ValueError('unbalanced')
 
 
-CALL = re.compile(r'(?<![\w.>])([IPGRH])\(')
+CALL = re.compile(r'(?<![\w.>])(HS|[IPGRHSFC])\(')
 report = []
 
 
@@ -74,8 +74,8 @@ def convert(s, fname):
         for c in commas + [end]:
             parts.append(s[prev + 1:c])
             prev = c
-        want = {'I': 2, 'P': 3, 'G': 2, 'R': 2, 'H': 2}[kind]
-        if len(parts) != want or depth(parts[0]) == 0 or re.match(r'\s*#\s*define\s+[IPGRH]\(', s[s.rfind('\n', 0, start) + 1:start + 2]):
+        want = {'I': 2, 'P': 3, 'G': 2, 'R': 2, 'H': 2, 'S': 3, 'F': 3, 'C': 3, 'HS': 3}[kind]
+        if len(parts) != want or depth(parts[0]) == 0 or re.match(r'\s*#\s*define\s+(HS|[IPGRHSFC])\(', s[s.rfind('\n', 0, start) + 1:start + 2]):
             out.append(s[i:op + 1])
             i = op + 1
             continue
@@ -118,7 +118,7 @@ def convert(s, fname):
                 j += 1
         elif depth(typ) >= 2:
             report.append(f'{fname}:{line}: T ** not indexed: {s[start:end + 1]}')
-        A = {'I': 'IP', 'P': 'PP', 'G': 'GP', 'R': 'RP', 'H': 'HP'}[kind] + ('A' if idx is not None else '')
+        A = {'I': 'IP', 'P': 'PP', 'G': 'GP', 'R': 'RP', 'H': 'HP', 'S': 'SP', 'F': 'SP', 'C': 'SP', 'HS': 'SP'}[kind] + ('A' if idx is not None else '')
         tgt_args = args + (f', {idx}' if idx is not None else '')
         rtype = elem if idx is not None else typ
         if idx is None and depth(typ) >= 2:

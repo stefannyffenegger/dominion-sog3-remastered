@@ -26,6 +26,7 @@ void rt_debug(const char *fmt, ...)
     plat_debug_print(buf);
 }
 
+#if UINTPTR_MAX == 0xffffffffu
 /* Calls a 2-argument stdcall callback that may change EBX, ESI or EDI */
 __attribute__((naked)) uint32_t __cdecl orig_call2_unsafe(void *fn, uint32_t a, uint32_t b)
 {
@@ -71,6 +72,9 @@ __attribute__((naked)) uint32_t __cdecl orig_stdcall_unsafe(void *fn, uint32_t n
                      "popl %ebx\n\t"
                      "ret");
 }
+#else
+#include "unsafecall64.h"
+#endif
 
 /* Maps the original engine (next to us) as data */
 static int map_original(HINSTANCE self)

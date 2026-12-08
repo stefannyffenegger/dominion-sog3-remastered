@@ -143,7 +143,7 @@ static uint32_t lib_crc(uint8_t *lib, int three_first)
     else
         n = three_first ? P(int32_t, lib, 0x30) * P(int32_t, lib, 0x28) * P(int32_t, lib, 0x2c)
                         : P(int32_t, lib, 0x2c) * P(int32_t, lib, 0x30) * P(int32_t, lib, 0x28);
-    return calc_crc32(*(void **)lib, n);
+    return calc_crc32(PTR32_AT(void *, lib, 0), n);
 }
 
 /* 0x1004697c: the CRCs the players compare before a network game: 1-5 the libraries

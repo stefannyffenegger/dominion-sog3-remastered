@@ -175,7 +175,7 @@ int32_t __cdecl unit_tile_value(uint16_t id)
     if (!id || !(u = iso_unit(id)) || P(int16_t, u, 0xe6) < 0)
         return 0;
     uint8_t *lib = IP(uint8_t *, 0x1990);
-    uint8_t *rec = *(uint8_t **)lib + P(int16_t, u, 0xe6) * P(int32_t, lib, 0x2c) * 4;
+    uint8_t *rec = PTR32_AT(uint8_t *, lib, 0) + P(int16_t, u, 0xe6) * P(int32_t, lib, 0x2c) * 4;
     if (!rec)
         return 0;
     return P(int32_t, rec, 0x38);

@@ -48,8 +48,8 @@ uint32_t __stdcall IsoAddUnitTypeC(uint8_t *iso, int32_t fresh, uint32_t id, uin
         RtDelete(IP(void *, ISO_APP), P(uint32_t, u, 0));
     P(uint32_t, u, 0) = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0xc33b));
     RtLoad(IP(void *, ISO_APP), P(uint32_t, u, 0));
-    PP_SET(void *, u, 8, ((void **)RtGetResource(IP(void *, ISO_APP), (uint32_t)anim))[1]);
-    PP_SET(void *, u, 4, ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, u, 0)))[1]);
+    PP_SET(void *, u, 8, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), (uint32_t)anim), 1));
+    PP_SET(void *, u, 4, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), P(uint32_t, u, 0)), 1));
     unsigned type = RtGetResType(IP(void *, ISO_APP), P(uint32_t, u, 0));
     if (!P(uint32_t, u, 0) || !PP(void *, u, 4) || !PP(void *, u, 8) || type != 0x14) {
         FAIL = 6;

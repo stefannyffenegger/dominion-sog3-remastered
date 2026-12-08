@@ -57,7 +57,7 @@ int32_t __stdcall IsoAddObjectC(uint8_t *iso, int32_t type, int32_t x, int32_t y
         res += I(uint16_t, 0xc340) * 2;
     uint32_t obj = RtCopy(IP(void *, ISO_APP), (unsigned)res);
     RtLoad(IP(void *, ISO_APP), obj);
-    uint8_t *s = ((uint8_t **)RtGetResource(IP(void *, ISO_APP), obj))[1];
+    uint8_t *s = PTR32_AT(uint8_t *, RtGetResource(IP(void *, ISO_APP), obj), 1);
     if (!s || RtGetResType(IP(void *, ISO_APP), obj) != 0x14)
         return -1;
     I(uint32_t, 0x1858) = obj;
@@ -182,7 +182,7 @@ int32_t __stdcall IsoAddEnergyWellC(uint8_t *iso, int32_t x, int32_t y, uint32_t
         uint8_t *w = g_iso + n * 0x2b + 0x1097;
         if (P(uint8_t, w, 0x14))
             continue;
-        PP_SET(void *, w, 0, ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, OBJ(k), 0)))[1]);
+        PP_SET(void *, w, 0, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), P(uint32_t, OBJ(k), 0)), 1));
         SpriteSetProcessMsgs(IP(void *, 0x181e), PP(void *, w, 0), 1);
         P(int32_t, w, 4) = P(int16_t, OBJ(k), 4);
         P(int32_t, w, 8) = P(int16_t, OBJ(k), 6);
@@ -207,7 +207,7 @@ int32_t __stdcall IsoAddEnergyWellC(uint8_t *iso, int32_t x, int32_t y, uint32_t
             return n;
         uint32_t glow = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0xd6ed));
         RtLoad(IP(void *, ISO_APP), glow);
-        PP_SET(void *, w, 0x1f, ((void **)RtGetResource(IP(void *, ISO_APP), glow))[1]);
+        PP_SET(void *, w, 0x1f, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), glow), 1));
         P(uint32_t, w, 0x23) = glow;
         if (!PP(void *, w, 0x1f))
             return n;
@@ -301,7 +301,7 @@ int32_t __stdcall IsoDeleteObjectC(uint8_t *iso, uint32_t k)
         }
     }
     P(uint32_t, OBJ(k), 0) = 0;
-    uint8_t *s = ((uint8_t **)RtGetResource(IP(void *, ISO_APP), obj))[1];
+    uint8_t *s = PTR32_AT(uint8_t *, RtGetResource(IP(void *, ISO_APP), obj), 1);
     if (!s)
         return 0;
     SpriteSendMessage(IP(void *, 0x181e), s, 1, (uint32_t *)ORIG_PTR(0x10157324));

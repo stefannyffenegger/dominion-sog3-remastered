@@ -39,6 +39,7 @@
 /* the two stack slots, as the entry stub found them: ebp-0x38 and ebp-0x54 of the original */
 uint32_t patrol_stale[2];
 
+#if UINTPTR_MAX == 0xffffffffu
 __asm__(".text\n"
         ".globl " ASM_SYM("patrol_order") "\n"
         ASM_SYM("patrol_order") ":\n"
@@ -47,6 +48,15 @@ __asm__(".text\n"
         "\tmovl -0x58(%esp), %eax\n"
         "\tmovl %eax, " ASM_SYM("patrol_stale") "+4\n"
         "\tjmp " ASM_SYM("patrol_order_c") "\n");
+#else
+/* (64-bit: no stack to copy them from; zeros, the same on every 64-bit build) */
+int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32_t check, int32_t join, int32_t keep, int32_t forced, uint32_t flag);
+int32_t __cdecl patrol_order(uint32_t unit, uint32_t way, int32_t start, int32_t check, int32_t join, int32_t keep, int32_t forced, uint32_t flag)
+{
+    patrol_stale[0] = patrol_stale[1] = 0;
+    return patrol_order_c(unit, way, start, check, join, keep, forced, flag);
+}
+#endif
 
 int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32_t check, int32_t join, int32_t keep,
                                int32_t forced, uint32_t flag);

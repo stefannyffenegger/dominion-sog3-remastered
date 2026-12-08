@@ -118,11 +118,11 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
         FAIL = 1;
         return 0xfffffff6;
     }
-    uint8_t **units = I(uint8_t **, ISO_UNITS);
-    if (!units[id & 0xffff]) {
-        units[id & 0xffff] = winmalloc(0x3a9, 1);
+    void *units = IP(uint8_t **, ISO_UNITS); /* (an array of 4-byte pointers) */
+    if (!PTR32_AT(uint8_t *, units, id & 0xffff)) {
+        PTR32_AT_SET(uint8_t *, units, id & 0xffff, winmalloc(0x3a9, 1));
     } else {
-        memset(units[id & 0xffff], 0, 0x3a9);
+        memset(PTR32_AT(uint8_t *, units, id & 0xffff), 0, 0x3a9);
         unit_list_remove(id);
     }
     I(uint32_t, 0x1ad1) = unit_id_free() & 0xffff;

@@ -368,15 +368,15 @@ uint8_t *__stdcall res_expand_bitmap(ResFile *rf, ResDib *src, uint32_t *size)
         return NULL;
     if (!(src->flags & DIB_RLE)) {
         memcpy(p, src, sizeof *src);
-        if (!DecompressBitmapData(rf->decomp, src->bits, p + src->header_size,
+        if (!DecompressBitmapData(rf->decomp, PTR32_GET(uint8_t *, src->bits), p + src->header_size,
                                   src->pitch * src->height)) {
             res_notify(rf, 0x590);
             return winfree(p);
         }
-        dst->bits = p + src->header_size;
+        dst->bits = PTR32_INIT(p + src->header_size);
     } else {
         res_expand_rle(p, src);
-        dst->bits = p + src->header_size;
+        dst->bits = PTR32_INIT(p + src->header_size);
         dst->flags &= ~DIB_RLE;
     }
     if (size)
@@ -405,7 +405,7 @@ uint8_t *__stdcall res_load_bitmap(ResFile *rf, PlatMmio f, uint32_t size, uint3
     dib->unknown[0] = rec[3];
     dib->unknown[1] = rec[4];
     dib->unknown[2] = rec[5];
-    dib->bits = p + sizeof(ResDib);
+    dib->bits = PTR32_INIT(p + sizeof(ResDib));
     if (!(dib->flags & DIB_RLE)) {
         uint8_t *full = res_expand_bitmap(rf, dib, out_size);
         winfree(p);
@@ -439,7 +439,7 @@ uint8_t *__stdcall ResLoadResource(ResFile *rf, uint32_t id, uint32_t *size)
             return winfree(p);
         if (e->type == RTYPE_TABLE) {
             /* a table points at its own rows */
-            *(uint8_t **)p = p + 0x3c;
+            PTR32_AT_SET(uint8_t *, p, 0, p + 0x3c);
             *(uint32_t *)(p + 8) = 1;
         }
         if (size)
@@ -506,7 +506,7 @@ uint8_t *__stdcall ResExpandBitmapRec(ResFile *rf, uint32_t *rec, uint8_t *bits)
     dib.unknown[0] = rec[3];
     dib.unknown[1] = rec[4];
     dib.unknown[2] = rec[5];
-    dib.bits = bits;
+    dib.bits = PTR32_INIT(bits);
     return res_expand_bitmap(rf, &dib, NULL);
 }
 

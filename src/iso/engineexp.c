@@ -100,7 +100,7 @@ void __cdecl markers_show(uint32_t show)
         uint8_t *u = IPA(uint8_t *, ISO_UNITS, IP(uint32_t *, 0xd67a)[i] & 0xffff);
         if (!u || P(int32_t, u, 0xc) <= 0x3f || P(int32_t, u, 0xc) >= 0xa0 || P(int32_t, u, 0x18) < 0)
             continue;
-        void *spr = ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), P(int32_t, u, 0x18) * 0x12)))[1];
+        void *spr = PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), P(int32_t, u, 0x18) * 0x12)), 1);
         if (!show) {
             SpriteEmptyQueue(IP(void *, ISO_HSL), spr);
             SpriteHide(IP(void *, ISO_HSL), spr, 1);

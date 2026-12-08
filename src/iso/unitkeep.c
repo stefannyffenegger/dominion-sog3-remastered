@@ -9,7 +9,7 @@
 #include "debugtime.h"
 #include "platform.h"
 
-#define UNITS I(uint8_t **, ISO_UNITS)
+#define UNITS(i) IPA(uint8_t *, ISO_UNITS, i)
 #define S193(u) P(uint16_t, u, 0x193)
 #define HW(u, off) (((uint32_t)(uintptr_t)(u) & 0xffff0000) | P(uint16_t, u, off))
 
@@ -18,8 +18,8 @@
  * it stays within twice its leash of the guard point (bit 3) or of the followed unit */
 int32_t __cdecl unit_keeps_target(uint32_t id)
 {
-    uint8_t *u = UNITS[id & 0xffff];
-    uint8_t *t = UNITS[P(uint16_t, u, 0x17d)];
+    uint8_t *u = UNITS(id & 0xffff);
+    uint8_t *t = UNITS(P(uint16_t, u, 0x17d));
     if (!u || !t)
         return 0;
     if (!(S193(u) >> 2 & 1)) {
@@ -50,7 +50,7 @@ int32_t __cdecl unit_keeps_target(uint32_t id)
 uint16_t __cdecl unit_find_threat(uint16_t id, uint32_t player, int32_t range, int32_t mode, int32_t least, int32_t type,
                                   int32_t x, int32_t y)
 {
-    uint8_t *u = UNITS[id];
+    uint8_t *u = UNITS(id);
     int32_t best = 9999999, floor = least ? least : -999999;
     uint16_t found = 0;
     uint32_t side = player;
@@ -62,7 +62,7 @@ uint16_t __cdecl unit_find_threat(uint16_t id, uint32_t player, int32_t range, i
     uint32_t since = iso_time_ms();
     iso_debug_print();
     for (int32_t k = 0; k < I(int32_t, 0x1b43); k++) {
-        uint8_t *t = UNITS[IP(int32_t *, 0xd67a)[k]];
+        uint8_t *t = UNITS(IP(int32_t *, 0xd67a)[k]);
         if (!t || !unit_attacked_by(t, player))
             continue;
         if ((1 << (P(uint8_t, t, 0x14) & 0x1f)) & I(uint8_t, side * ISO_PLAYER_SIZE + 0x1ba0))

@@ -39,7 +39,7 @@ void __cdecl unit_health_bar(uint32_t id, int32_t hit)
     uint16_t pips, full;
     if (P(int32_t, u, 0x10) == 0x30) {
         uint8_t *lib = IP(uint8_t *, 0x1990);
-        int32_t per = P(int32_t, *(uint8_t **)lib, 0x1c + P(int32_t, lib, 0x2c) * P(int16_t, u, 0xe6) * 4);
+        int32_t per = P(int32_t, PTR32_AT(uint8_t *, lib, 0), 0x1c + P(int32_t, lib, 0x2c) * P(int16_t, u, 0xe6) * 4);
         pips = (uint16_t)(P(int32_t, PP(uint8_t *, u, 0x32), 0x28) / per);
         full = (uint16_t)((int32_t)P(uint16_t, u, 0xdc) / per);
     } else {

@@ -119,7 +119,7 @@ static void hook_install(Smacker *sm)
     if (sm->hooked)
         return;
     sm->saved_info = *RtGetGameInfo(sm->app);
-    RtGameInfo info = {sm, (void(__stdcall *)(void *))SmackerUpdateHook};
+    RtGameInfo info = {PTR32_INIT(sm), PTR32_INIT((RtGameHook)SmackerUpdateHook)};
     RtSetGameInfo(sm->app, &info);
     sm->hooked = 1;
 }

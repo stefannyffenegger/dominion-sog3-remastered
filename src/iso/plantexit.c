@@ -115,14 +115,14 @@ int32_t __cdecl plant_exit_point(uint32_t plant, int32_t *x, int32_t *y, int32_t
  * plant (+0x9a, +0x10e bit 31). 1 */
 int32_t __cdecl unit_leave_plant(uint32_t id)
 {
-    uint8_t **units = I(uint8_t **, ISO_UNITS);
-    uint8_t *u = units[id & 0xffff];
+    void *units = IP(uint8_t **, ISO_UNITS); /* (an array of 4-byte pointers) */
+    uint8_t *u = PTR32_AT(uint8_t *, units, id & 0xffff);
     if (I(int32_t, 0x175) && !unit_is_local(id)) {
         P(uint16_t, u, 0x9a) = 0;
         P(uint32_t, u, 0x10e) &= 0x7fffffff;
         return 1;
     }
-    uint8_t *pl = units[P(uint16_t, u, 0x9a)];
+    uint8_t *pl = PTR32_AT(uint8_t *, units, P(uint16_t, u, 0x9a));
     if (!pl) {
         unit_kill(id & 0xffff, 0x20, 1, 0);
         if (!(P(uint32_t, u, 0x3e) >> 30 & 1)) {
@@ -154,7 +154,7 @@ int32_t __cdecl unit_leave_plant(uint32_t id)
         return 1;
     }
     if (P(uint16_t, u, 0x9a)) {
-        P(uint16_t, units[P(uint16_t, u, 0x9a)], 0x9a) = 0;
+        P(uint16_t, PTR32_AT(uint8_t *, units, P(uint16_t, u, 0x9a)), 0x9a) = 0;
         P(uint16_t, u, 0x9a) = 0;
     }
     unit_set_state(id, 0x1e);

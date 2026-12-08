@@ -7,6 +7,7 @@
 #include "wintypes.h"
 #include "blit.h"
 #include <string.h>
+#include "ptr32.h"
 #include "platform.h"
 
 #define F(type, p, off) (*(type *)((uint8_t *)(p) + (off)))
@@ -56,7 +57,7 @@ static uint8_t *row_at(void *bm, int x, int y, int h)
 {
     uint32_t pitch = F(uint32_t, bm, 8);
     uint32_t row = (F(uint32_t, bm, 0x10) & 0x40) ? (uint32_t)y : F(uint32_t, bm, 0xc) - y - h;
-    return F(uint8_t *, bm, 0x20) + row * pitch + x;
+    return SP(uint8_t *, bm, 0x20) + row * pitch + x;
 }
 
 /* 0x100630cc: fills a w x h rectangle at x, y with one color (h >= 1). The original walks
@@ -97,14 +98,14 @@ static void plain_setup(void *dst, void *src, uint32_t w, uint32_t h, int dx, in
         srow = sy + h - 1;
     }
     uint32_t off = srow * spitch + (fx ? F(uint32_t, src, 4) - sx : (uint32_t)sx);
-    *ps = F(uint8_t *, src, 0x20) + off;
+    *ps = SP(uint8_t *, src, 0x20) + off;
     if (!(F(uint32_t, dst, 0x10) & 0x40)) {
         drow = dh - dy - h;
     } else {
         dgap = -dgap;
         drow = dy + h - 1;
     }
-    *pd = F(uint8_t *, dst, 0x20) + (drow * dpitch + dx);
+    *pd = SP(uint8_t *, dst, 0x20) + (drow * dpitch + dx);
     *psgap = fx ? sgap + (int32_t)w : sgap - (int32_t)w;
     *pdgap = dgap - (int32_t)w;
 }
@@ -171,7 +172,7 @@ void __stdcall dib_copy(void *dst, void *src, uint32_t w, uint32_t h, int dx, in
     if (fx)
         sx = F(int32_t, src, 4) - (int32_t)w - sx;
     uint32_t row = fy ? F(uint32_t, src, 0xc) - h - sy : (uint32_t)sy;
-    const uint8_t *base = F(uint8_t *, src, 0x20);
+    const uint8_t *base = SP(uint8_t *, src, 0x20);
     const uint8_t *tbl = base + (row + h - 1) * 2;
     const uint8_t *s = base + *(const uint16_t *)tbl;
     if (!(F(uint32_t, dst, 0x10) & 0x40)) {
@@ -185,7 +186,7 @@ void __stdcall dib_copy(void *dst, void *src, uint32_t w, uint32_t h, int dx, in
         if (!fy)
             dgap = -dgap, drow += h - 1;
     }
-    uint8_t *d = F(uint8_t *, dst, 0x20) + (drow * dpitch + dx);
+    uint8_t *d = SP(uint8_t *, dst, 0x20) + (drow * dpitch + dx);
     dgap -= (int32_t)w;
     if (fx)
         d += w - 1, dgap += 2 * (int32_t)w;
@@ -391,8 +392,8 @@ void dib_merge_rle(const MergeEnv *e, void *dst, void *src, uint32_t w, uint32_t
         stride = (int32_t)pitch;
     }
     int ydir = stride < 0 ? -1 : 1;
-    const uint8_t *p = F(uint8_t *, src, 0x20);
-    uint8_t *bits = F(uint8_t *, dst, 0x20);
+    const uint8_t *p = SP(uint8_t *, src, 0x20);
+    uint8_t *bits = SP(uint8_t *, dst, 0x20);
     int dir = fx ? -1 : 1;
     uint32_t y = (uint32_t)dy;
 
@@ -590,14 +591,14 @@ static void plain_raw(const PlainCtx *c, void *dst, void *src, uint32_t w, uint3
         sgap = -sgap;
         srow = sy + h - 1;
     }
-    const uint8_t *s = F(uint8_t *, src, 0x20) + (srow * spitch + (fx ? F(uint32_t, src, 4) - sx : (uint32_t)sx));
+    const uint8_t *s = SP(uint8_t *, src, 0x20) + (srow * spitch + (fx ? F(uint32_t, src, 4) - sx : (uint32_t)sx));
     if (!(F(uint32_t, dst, 0x10) & 0x40)) {
         drow = F(uint32_t, dst, 0xc) - dy - h;
     } else {
         dgap = -dgap;
         drow = dy + h - 1;
     }
-    uint8_t *d = F(uint8_t *, dst, 0x20) + (drow * dpitch + dx);
+    uint8_t *d = SP(uint8_t *, dst, 0x20) + (drow * dpitch + dx);
     sgap = fx ? sgap + (int32_t)w : sgap - (int32_t)w;
     dgap -= (int32_t)w;
     /* the true start of each row, for when the original's stray row would not be readable */
@@ -666,7 +667,7 @@ void dib_merge_plain(const PlainEnv *e, void *dst, void *src, uint32_t w, uint32
         sx = F(int32_t, src, 4) - (int32_t)w - sx;
     int lclip = sx != 0, rclip = sx + w != F(uint32_t, src, 4);
     uint32_t row = fy ? F(uint32_t, src, 0xc) - h - sy : (uint32_t)sy;
-    const uint8_t *base = F(uint8_t *, src, 0x20);
+    const uint8_t *base = SP(uint8_t *, src, 0x20);
     const uint8_t *tbl = base + (row + h - 1) * 2;
     const uint8_t *s = base + *(const uint16_t *)tbl;
     if (!(F(uint32_t, dst, 0x10) & 0x40)) {
@@ -680,7 +681,7 @@ void dib_merge_plain(const PlainEnv *e, void *dst, void *src, uint32_t w, uint32
         if (!fy)
             dgap = -dgap, drow += h - 1;
     }
-    uint8_t *d = F(uint8_t *, dst, 0x20) + (drow * dpitch + dx);
+    uint8_t *d = SP(uint8_t *, dst, 0x20) + (drow * dpitch + dx);
     dgap -= (int32_t)w;
     if (fx)
         d += w - 1, dgap += 2 * (int32_t)w;
@@ -892,8 +893,8 @@ void dib_merge_fx_rle(const FxEnv *e, void *dst, void *src, uint32_t w, uint32_t
     } else {
         stride = (int32_t)pitch;
     }
-    const uint8_t *p = F(uint8_t *, src, 0x20);
-    uint8_t *bits = F(uint8_t *, dst, 0x20);
+    const uint8_t *p = SP(uint8_t *, src, 0x20);
+    uint8_t *bits = SP(uint8_t *, dst, 0x20);
 
     if (hclip || sy || vclip) {
         uint8_t *row = bits + pitch * (uint32_t)dy + dx + (mir ? w - 1 : 0);
@@ -1007,7 +1008,7 @@ uint32_t curve_point(uint32_t step, uint32_t steps, int32_t x0, int32_t y0, int3
  * format (then the value or literal byte that covers x) */
 uint32_t dib_pixel_plain(const void *bm, int x, int y, uint32_t flip)
 {
-    const uint8_t *bits = F(const uint8_t *, bm, 0x20);
+    const uint8_t *bits = SP(const uint8_t *, bm, 0x20);
     uint32_t row = (flip & 0xff00) ? (uint32_t)y : F(uint32_t, bm, 0xc) - y - 1;
     int32_t col = (flip & 0xff) ? (int32_t)(F(uint32_t, bm, 4) - x - 1) : x;
     if (!(F(uint32_t, bm, 0x10) & 0x80))
@@ -1043,7 +1044,7 @@ uint32_t dib_pixel(const void *bm, int x, int y, uint32_t flip)
         return dib_pixel_plain(bm, x, y, flip);
     int32_t col = (flip & 0xff) ? F(int32_t, bm, 8) - 1 - x : x;
     int32_t row = (flip & 0xff00) ? y : F(int32_t, bm, 0xc) - 1 - y;
-    const uint8_t *p = F(const uint8_t *, bm, 0x20);
+    const uint8_t *p = SP(const uint8_t *, bm, 0x20);
     for (int32_t r = 0; r <= row; r++) {
         int32_t pos = -1;
         uint32_t nseg = p[0];
@@ -1074,7 +1075,7 @@ uint32_t dib_pixel(const void *bm, int x, int y, uint32_t flip)
 /* pixel x of row `row` of a bitmap in the copy routine's run-length format */
 static uint8_t copy_coded_pixel(const void *bm, uint32_t row, int32_t x)
 {
-    const uint8_t *bits = F(const uint8_t *, bm, 0x20);
+    const uint8_t *bits = SP(const uint8_t *, bm, 0x20);
     const uint8_t *p = bits + *(const uint16_t *)(bits + row * 2);
     for (;;) {
         uint32_t code = *p++;
@@ -1179,7 +1180,7 @@ static int coded_step(CodedPos *c, CodedPos *other, int32_t *left, uint8_t *valu
 /* both bitmaps coded; rows from the area's last to its first */
 static uint32_t overlap_coded(const void *a, const void *b, uint32_t w, uint32_t h, int ax, int ay, int bx, int by)
 {
-    const uint8_t *abits = F(const uint8_t *, a, 0x20), *bbits = F(const uint8_t *, b, 0x20);
+    const uint8_t *abits = SP(const uint8_t *, a, 0x20), *bbits = SP(const uint8_t *, b, 0x20);
     const uint8_t *at = abits + (uint32_t)(ay + (int32_t)h - 1) * 2, *bt = bbits + (uint32_t)(by + (int32_t)h - 1) * 2;
     for (;; at -= 2, bt -= 2) {
         CodedPos ca = {abits + *(const uint16_t *)at, 0, 0}, cb = {bbits + *(const uint16_t *)bt, 0, 0};
@@ -1229,7 +1230,7 @@ uint32_t __stdcall dib_overlap(void *a, void *b, uint32_t w, uint32_t h, int ax,
         v = ay, ay = by, by = v;
         ca = 0, cb = 1;
     }
-    const uint8_t *abits = F(const uint8_t *, a, 0x20), *bbits = F(const uint8_t *, b, 0x20);
+    const uint8_t *abits = SP(const uint8_t *, a, 0x20), *bbits = SP(const uint8_t *, b, 0x20);
     uint32_t apitch = F(uint32_t, a, 8), bpitch = F(uint32_t, b, 8);
     /* a plain bitmap next to a coded one may be top-down; two plain ones are taken as
      * bottom-up whatever their flags say */
@@ -1270,7 +1271,7 @@ void dib_setup(void *src, void *dst, int sx, int sy, int dx, int dy, int w, int 
     }
     if (flip & 0xff)
         sx = F(int32_t, src, 4) - sx;
-    *ps = F(uint8_t *, src, 0x20) + (F(int32_t, src, 8) * row + sx);
+    *ps = SP(uint8_t *, src, 0x20) + (F(int32_t, src, 8) * row + sx);
     int32_t dstep = F(int32_t, dst, 8);
     if (!(F(uint8_t, dst, 0x10) & 0x40))
         row = F(int32_t, dst, 0xc) - dy - h;
@@ -1281,7 +1282,7 @@ void dib_setup(void *src, void *dst, int sx, int sy, int dx, int dy, int w, int 
     int32_t off = F(int32_t, dst, 8) * row + dx;
     if (bpp == 0x10)
         off *= 2;
-    *pd = F(uint8_t *, dst, 0x20) + off;
+    *pd = SP(uint8_t *, dst, 0x20) + off;
     sstep += (flip & 0xff) ? w : -w;
     dstep -= w;
     if (bpp == 0x10)
@@ -1306,7 +1307,7 @@ void __stdcall dib_fill8_wide(void *bm, int w, int h, int x, int y, uint32_t col
         return;
     int32_t bw = F(int32_t, bm, 4);
     int32_t row = (F(uint8_t, bm, 0x10) & 0x40) ? y : F(int32_t, bm, 0xc) - y - h;
-    uint8_t *p = F(uint8_t *, bm, 0x20) + (bw * row + x);
+    uint8_t *p = SP(uint8_t *, bm, 0x20) + (bw * row + x);
     for (; h; h--, p += bw - w)
         for (int i = w; i > 0; i--, p += 2)
             *p = (uint8_t)color;
@@ -1320,7 +1321,7 @@ void __stdcall dib_fill16(void *bm, int w, int h, int x, int y, uint32_t color)
         return;
     int32_t bw = F(int32_t, bm, 4);
     int32_t row = (F(uint8_t, bm, 0x10) & 0x40) ? y : F(int32_t, bm, 0xc) - y - h;
-    uint8_t *p = F(uint8_t *, bm, 0x20) + (bw * row + x) * 2;
+    uint8_t *p = SP(uint8_t *, bm, 0x20) + (bw * row + x) * 2;
     for (; h; h--, p += (bw - w) * 2)
         for (int i = w; i > 0; i--, p += 2)
             *(uint32_t *)p = (uint16_t)color;
@@ -1382,7 +1383,7 @@ void __stdcall dib_copy_out(uint8_t *dst, int32_t pitch, void *src, uint32_t w, 
         sy = F(int32_t, src, 0xc) - sy - 1;
         step = -step;
     }
-    const uint8_t *s = F(const uint8_t *, src, 0x20) + (sy * F(int32_t, src, 8) + sx);
+    const uint8_t *s = SP(const uint8_t *, src, 0x20) + (sy * F(int32_t, src, 8) + sx);
     uint8_t *d = dst + dy * pitch + dx;
     for (; h; h--, d += pitch, s += step)
         memcpy(d, s, w);
@@ -1398,7 +1399,7 @@ void __stdcall res_expand_rle(uint8_t *dst, const void *src)
     uint32_t skip = F(uint32_t, src, 8) - F(uint32_t, src, 4);
     memcpy(dst, src, F(uint32_t, src, 0));
     dst += F(uint32_t, src, 0);
-    const uint8_t *p = F(const uint8_t *, src, 0x20) + F(uint32_t, src, 0xc) * 2;
+    const uint8_t *p = SP(const uint8_t *, src, 0x20) + F(uint32_t, src, 0xc) * 2;
     for (;;) {
         uint8_t c = *p++;
         if (c == 0) {

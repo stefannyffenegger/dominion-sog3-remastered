@@ -106,8 +106,8 @@ int32_t __stdcall IsoFindObjectC(uint8_t *iso, LONG x, LONG y, uint32_t *info)
         if (res <= 0)
             continue;
         RECT r;
-        void **o = (void **)RtGetResource(IP(void *, ISO_APP), (uint32_t)res);
-        SpriteGetBounds(IP(void *, ISO_HSL), o[1], &r);
+        void *o = RtGetResource(IP(void *, ISO_APP), (uint32_t)res);
+        SpriteGetBounds(IP(void *, ISO_HSL), PTR32_AT(void *, o, 1), &r);
         POINT pt = {x, y};
         if (rc_contains(&r, pt.x, pt.y)) {
             *info = P(uint16_t, IP(uint8_t *, 0x192c), i * 0x12 + 10);
@@ -411,7 +411,7 @@ void __cdecl IsoIntfScanBuildQueueC(uint8_t *iso, uint32_t res, int32_t scan, ui
     }
     if (!RtLoad(IP(void *, ISO_APP), res))
         return;
-    int32_t *t = *(int32_t **)RtGetResource(IP(void *, ISO_APP), res);
+    int32_t *t = PTR32_AT(int32_t *, RtGetResource(IP(void *, ISO_APP), res), 0);
     for (int i = 0; i < 0x10; i++)
         I(uint8_t, 0x183a + i) = 0xff;
     for (uint32_t i = 0; i < 10; i++)

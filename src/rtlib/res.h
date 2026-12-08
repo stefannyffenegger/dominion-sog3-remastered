@@ -14,6 +14,7 @@
 #include <stdint.h>
 #include "wintypes.h"
 #include "platform.h"
+#include "ptr32.h"
 
 #define RES_MAGIC 0x4c37
 #define RES_VERSION 0x102
@@ -127,8 +128,9 @@ typedef struct ResDib {
     uint32_t height;
     uint32_t flags;       /* 0x80: run-length coded sprite rows */
     uint32_t unknown[3];
-    uint8_t *bits;
+    PTR32_T(uint8_t *) bits; /* (4 bytes on every build: ptr32.h) */
 } ResDib;
+_Static_assert(sizeof(ResDib) == 0x24, "ResDib"); /* (the pixels follow it) */
 #define DIB_RLE 0x80
 
 /* Exports (all stdcall but ResEnumResTypes) */

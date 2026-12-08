@@ -5,6 +5,7 @@
 
 #include <stdint.h>
 #include "wintypes.h"
+#include "ptr32.h" /* (the engine's 4-byte pointer members) */
 
 /* 8-bit bitmap ("DIB") as the engine stores it. Only the fields we use are named.
  * Rows are stored bottom-up, like a Windows DIB. */
@@ -14,8 +15,9 @@ typedef struct RtDib {
     uint32_t pitch;      /* bytes per row; text code also uses it as the usable width */
     uint32_t height;
     uint8_t unknown_10[0x10];
-    uint8_t *bits;
+    PTR32_T(uint8_t *) bits; /* (PTR32_GET(uint8_t *, dib->bits)) */
 } RtDib;
+_Static_assert(sizeof(RtDib) == 0x24, "RtDib");
 
 /* Resources are returned as handles: a pointer to the object pointer. */
 void **__cdecl RtGetResource(void *app, unsigned id);
@@ -56,10 +58,12 @@ int __cdecl RtSetDisplayMode(void *app, uint32_t w, uint32_t h, uint32_t bpp, ui
 void __cdecl RtPostMsg(void *app, const void *msg); /* msg: 0x22-byte record, see RtMsg */
 
 /* "Game info": the engine calls info->hook(info->ctx) once per main-loop pass. */
+typedef void(__stdcall *RtGameHook)(void *ctx);
 typedef struct RtGameInfo {
-    void *ctx;
-    void(__stdcall *hook)(void *ctx);
+    PTR32_T(void *) ctx;
+    PTR32_T(RtGameHook) hook;
 } RtGameInfo;
+_Static_assert(sizeof(RtGameInfo) == 8, "RtGameInfo");
 RtGameInfo *__cdecl RtGetGameInfo(void *app);
 void __cdecl RtSetGameInfo(void *app, const RtGameInfo *info);
 

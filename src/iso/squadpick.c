@@ -194,7 +194,7 @@ int32_t __cdecl target_find(int32_t t, uint32_t player, int32_t range, int32_t m
 {
     int32_t unit = TARGET(t, 0x20), value = 0;
     uint8_t *types = IP(uint8_t *, 0x197c);
-    uint8_t *rec = *(uint8_t **)types + P(int32_t, types, 0x2c) * type * 0x10;
+    uint8_t *rec = PTR32_AT(uint8_t *, types, 0) + P(int32_t, types, 0x2c) * type * 0x10;
     if (mode == 0) {
         value = P(int32_t, rec, 0xec);
         type = -1;

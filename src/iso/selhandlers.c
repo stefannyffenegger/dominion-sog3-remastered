@@ -31,7 +31,8 @@
 #define SEL(i) IP(uint16_t *, 0x193c + ME * 4)[i]
 #define POINTS ((int32_t *)ORIG_PTR(0x1017c588)) /* six x, y pairs */
 #define MARKER_RES ((uint32_t *)ORIG_PTR(0x1017c5d0))
-#define MARKER ((void **)ORIG_PTR(0x1017c5b8))
+#define MARKER(i) PTR32_AT(void *, ORIG_PTR(0x1017c5b8), i)
+#define MARKER_SET(i, v) PTR32_AT_SET(void *, ORIG_PTR(0x1017c5b8), i, v)
 #define DELAYS ((int32_t *)ORIG_PTR(0x1017c5e8))
 
 /* a clicked unit that is inside something (state 0x10) or carried (+0x3e bit 25) */
@@ -80,17 +81,17 @@ void __cdecl mode_patrol_click(uint32_t id, int32_t x, int32_t y, uint32_t a, ui
         return;
     if (msg == 4000 || msg == 5000) {
         for (int32_t i = 0; i <= I(int32_t, 0xc307); i++)
-            if (MARKER[i])
-                SpriteShow(IP(void *, ISO_HSL), MARKER[i], I(uint32_t, 0xc307), msg == 5000);
+            if (MARKER(i))
+                SpriteShow(IP(void *, ISO_HSL), MARKER(i), I(uint32_t, 0xc307), msg == 5000);
     } else if (msg == 3000) {
         DebugStr((const char *)ORIG_PTR(0x10146b64));
         IsoSetMouseCursorOp(g_iso, 1);
         status_text(0, 0);
         for (int i = 0; i < 6; i++) {
-            if (MARKER[i])
+            if (MARKER(i))
                 RtDelete(IP(void *, ISO_APP), MARKER_RES[i]);
             MARKER_RES[i] = 0;
-            MARKER[i] = 0;
+            MARKER_SET(i, 0);
         }
     } else if (msg == 2000) {
         if (SEL_N < 1) {
@@ -110,7 +111,7 @@ void __cdecl mode_patrol_click(uint32_t id, int32_t x, int32_t y, uint32_t a, ui
             DELAYS[i] = 0;
             MARKER_RES[i] = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0x1b5d));
             RtLoad(IP(void *, ISO_APP), MARKER_RES[i]);
-            MARKER[i] = ((void **)RtGetResource(IP(void *, ISO_APP), MARKER_RES[i]))[1];
+            MARKER_SET(i, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), MARKER_RES[i]), 1));
             I(uint32_t, 0x1858) = MARKER_RES[i];
         }
         SpriteSetMergeDefault(IP(void *, ISO_HSL), I(int32_t, 0xd79f));
@@ -142,10 +143,10 @@ void __cdecl mode_patrol_click(uint32_t id, int32_t x, int32_t y, uint32_t a, ui
             POINTS[n * 2] = cx;
             POINTS[n * 2 + 1] = cy;
             DELAYS[n] = 5;
-            if (MARKER[n]) {
-                SpriteSetPosition(IP(void *, ISO_HSL), MARKER[n], cx, cy, 0);
-                SpriteSetLevel(IP(void *, ISO_HSL), MARKER[n], cy + 1);
-                SpriteShow(IP(void *, ISO_HSL), MARKER[n], (uint32_t)n, 1);
+            if (MARKER(n)) {
+                SpriteSetPosition(IP(void *, ISO_HSL), MARKER(n), cx, cy, 0);
+                SpriteSetLevel(IP(void *, ISO_HSL), MARKER(n), cy + 1);
+                SpriteShow(IP(void *, ISO_HSL), MARKER(n), (uint32_t)n, 1);
             }
             I(int32_t, 0xc307) = n + 1;
         } else {

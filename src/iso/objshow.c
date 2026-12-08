@@ -25,7 +25,7 @@ int32_t __stdcall IsoShowObjectsC(uint8_t *iso, int32_t show)
             int32_t res = P(int32_t, OBJ(k), 0);
             if (res <= 0)
                 continue;
-            uint8_t *s = ((uint8_t **)RtGetResource(IP(void *, ISO_APP), (uint32_t)res))[1];
+            uint8_t *s = PTR32_AT(uint8_t *, RtGetResource(IP(void *, ISO_APP), (uint32_t)res), 1);
             if (!s)
                 continue;
             if (!show) {

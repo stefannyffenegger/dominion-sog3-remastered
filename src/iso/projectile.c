@@ -352,12 +352,12 @@ static void explode(uint32_t id, int report)
     if (P(int32_t, w, 0x34) > 0 && unit_attach_slot(target, &attach)) {
         int32_t slot = (int32_t)effect_slot_take(0, target);
         if (slot >= 0 && slot < P(uint16_t, g_iso, ISO_FX_SPRITES_N)) {
-            uint8_t **units = I(uint8_t **, ISO_UNITS);
-            if (P(uint16_t, e, 0xa) && units[P(uint16_t, e, 0xa)] && attach >= 0)
-                P(int16_t, units[P(uint16_t, e, 0xa)], 0x1bf + attach * 2) = (int16_t)slot;
+            void *units = IP(uint8_t **, ISO_UNITS); /* (an array of 4-byte pointers) */
+            if (P(uint16_t, e, 0xa) && PTR32_AT(uint8_t *, units, P(uint16_t, e, 0xa)) && attach >= 0)
+                P(int16_t, PTR32_AT(uint8_t *, units, P(uint16_t, e, 0xa)), 0x1bf + attach * 2) = (int16_t)slot;
             int flip_x = 0, flip_y = 0;
-            if (P(uint16_t, e, 8) && units[P(uint16_t, e, 8)]) {
-                uint8_t f = P(uint8_t, units[P(uint16_t, e, 8)], 0x79);
+            if (P(uint16_t, e, 8) && PTR32_AT(uint8_t *, units, P(uint16_t, e, 8))) {
+                uint8_t f = P(uint8_t, PTR32_AT(uint8_t *, units, P(uint16_t, e, 8)), 0x79);
                 flip_x = f > 2 && f <= 6;
                 flip_y = f < 4;
             }
@@ -478,7 +478,7 @@ int32_t __cdecl projectile_launch_beam(uint32_t id, uint32_t unit, uint32_t x, u
 int32_t __cdecl projectile_beam_step(uint32_t id)
 {
     uint8_t *e = IP(uint8_t *, ISO_EFFECTS) + (id & 0xffff) * 0x44;
-    uint8_t **units = I(uint8_t **, ISO_UNITS);
+    void *units = IP(uint8_t **, ISO_UNITS); /* (an array of 4-byte pointers) */
     uint16_t kind = (uint16_t)P(int32_t, PP(uint8_t *, e, 0x16), 0x50);
     P(int16_t, e, 0x3a)++;
     if (P(int16_t, e, 0x3a) < P(int16_t, e, 0x3c)) {
@@ -487,7 +487,7 @@ int32_t __cdecl projectile_beam_step(uint32_t id)
                         P(int16_t, e, 0x1e), P(int16_t, e, 0x20), &pt);
         P(int16_t, e, 0x22) = (int16_t)pt.x;
         P(int16_t, e, 0x24) = (int16_t)pt.y;
-        uint8_t *firer = units[P(uint16_t, e, 8)];
+        uint8_t *firer = PTR32_AT(uint8_t *, units, P(uint16_t, e, 8));
         if (firer && (P(uint32_t, firer, 0x3e) >> 16 & 1)) {
             P(int16_t, firer, 0x52) = P(int16_t, e, 0x22);
             P(int16_t, firer, 0x54) = P(int16_t, e, 0x24);
@@ -497,7 +497,7 @@ int32_t __cdecl projectile_beam_step(uint32_t id)
     P(uint16_t, e, 0x22) = P(uint16_t, e, 0x1e);
     P(uint16_t, e, 0x24) = P(uint16_t, e, 0x20);
     if (kind == 2) {
-        uint8_t *t = units[P(uint16_t, e, 0xa)];
+        uint8_t *t = PTR32_AT(uint8_t *, units, P(uint16_t, e, 0xa));
         if (!t) {
             effect_area_hit(id, 0, 0);
         } else {
@@ -508,7 +508,7 @@ int32_t __cdecl projectile_beam_step(uint32_t id)
                 effect_area_hit(id, 0, 0);
             } else {
                 int32_t spread;
-                uint8_t *firer = units[P(uint16_t, e, 8)];
+                uint8_t *firer = PTR32_AT(uint8_t *, units, P(uint16_t, e, 8));
                 if (!firer || !P(int32_t, PP(uint8_t *, firer, 0x32), 0x34)) {
                     crt_srand(P(uint16_t, e, 0xc));
                     spread = crt_rand() % (P(int32_t, PP(uint8_t *, e, 0x16), 0x40) / 2);
@@ -517,7 +517,7 @@ int32_t __cdecl projectile_beam_step(uint32_t id)
                     int32_t roll = crt_rand() % 100 + 1;
                     spread = P(int32_t, PP(uint8_t *, firer, 0x32), 0x34) < roll ? 100 - roll : 0;
                 }
-                unit_hit_fn hit = PP(unit_hit_fn, UNIT_HIT_HANDLERS, P(int32_t, units[P(uint16_t, e, 0xa)], 0xc) * 0x44);
+                unit_hit_fn hit = PP(unit_hit_fn, UNIT_HIT_HANDLERS, P(int32_t, PTR32_AT(uint8_t *, units, P(uint16_t, e, 0xa)), 0xc) * 0x44);
                 if (hit)
                     hit(((uint32_t)(uintptr_t)e & 0xffff0000) | P(uint16_t, e, 0xa), 0, id, spread);
                 effect_area_hit(id, 1, 0);

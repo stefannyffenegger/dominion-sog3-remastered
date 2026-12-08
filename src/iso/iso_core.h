@@ -79,7 +79,7 @@ static inline uint16_t *selected(uint32_t player) { return IP(uint16_t *, ISO_SE
 
 /* data of the original */
 #define g_power_radius ((int16_t *)ORIG_PTR(0x10118798))  /* per unit type */
-#define g_radius_masks ((const char **)ORIG_PTR(0x10118038)) /* per radius, (2r+1)^2 bytes */
+#define g_radius_masks ORIG_PTR(0x10118038) /* per radius, (2r+1)^2 bytes */
 /* steps on the isometric grid: (dx, dy) pairs for even and odd rows */
 #define g_step_ne ((const int8_t *)ORIG_PTR(0x1013b46c))
 #define g_step_dirs ((const int8_t *)ORIG_PTR(0x1013b468))    /* 8 directions x 2 parities */

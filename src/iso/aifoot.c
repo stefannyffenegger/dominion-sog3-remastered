@@ -144,7 +144,7 @@ int32_t __stdcall ai_footprints(uint8_t *iso)
             }
             FOR_CELLS(shape, ax, ay, {
                 *cell = 0;
-                if (*(*(int32_t **)(IP(uint8_t *, 0xd755) + (CELLS(px, py) & 0x7fff) * 4)))
+                if (*(PTR32_AT(int32_t *, (IP(uint8_t *, 0xd755) + (CELLS(px, py) & 0x7fff) * 4), 0)))
                     *cell |= 1;
             })
             sight_mark(0, 0, 0, radius, 0);

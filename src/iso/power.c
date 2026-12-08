@@ -52,7 +52,7 @@ void __cdecl power_mark(int16_t id, int16_t radius, int set)
         cx += g_step_n[(cy & 1) * 2];
         cy += g_step_n[(cy & 1) * 2 + 1];
     }
-    const char *mask = g_radius_masks[radius];
+    const char *mask = PTR32_AT(const char *, g_radius_masks, radius);
     uint32_t bit = 1u << (P(uint8_t, u, U_PLAYER) & 0x1f);
     for (int16_t r = 0; r <= span; r++) {
         int rx = cx, ry = cy;
@@ -87,7 +87,7 @@ int __cdecl power_reachable(int *x, uint32_t *y, int16_t type, uint8_t player)
         cx = (int16_t)(g_step_n[(cy & 1) * 2] + cx);
         cy = (int16_t)(g_step_n[(cy & 1) * 2 + 1] + cy);
     }
-    const char *mask = g_radius_masks[radius];
+    const char *mask = PTR32_AT(const char *, g_radius_masks, radius);
     uint32_t n = (uint32_t)(I(int, ISO_MAP_H) * I(int, ISO_MAP_W));
     for (uint32_t i = 0; i < n; i++)
         IP(uint32_t *, ISO_MAP)[i] &= 0xffff7fff;
@@ -688,7 +688,7 @@ uint32_t __cdecl power_reach_others(int *x, uint32_t *y, int16_t type, uint8_t p
         cx = (int16_t)(g_step_n[(cy & 1) * 2] + cx);
         cy = (int16_t)(g_step_n[(cy & 1) * 2 + 1] + cy);
     }
-    const char *mask = g_radius_masks[radius];
+    const char *mask = PTR32_AT(const char *, g_radius_masks, radius);
     for (int16_t r = 0; r <= span; r++) {
         *x = cx;
         *y = (uint32_t)(int)cy;

@@ -333,7 +333,7 @@ U __stdcall key_filter_up(U key)
         uint8_t before = g_dir_codes[RB(RT_DIRS + player)];
         RB(RT_DIRS + player) &= (uint8_t)~(code >> 4);
         if (RB(RT_DIRS + player) && before != NO_DIR) {
-            ctimer_set((U)(player), (U)(200), (U)((void *)key_dir_settle), (uint8_t)(0));
+            ctimer_set((U)(player), (U)(200), (U)PTR32_VAL((void *)key_dir_settle), (uint8_t)(0));
             return 0;
         }
         dirs_changed(player);

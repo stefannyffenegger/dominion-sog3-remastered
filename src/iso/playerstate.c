@@ -127,24 +127,24 @@ void __cdecl object_sector(uint32_t k, int16_t how)
  * 0x101573a6 for its type (0x8c, 0x90, 0x98, 0x9c). The status text (iso+0xdea) says so */
 void __cdecl bridge_link(uint32_t id, int32_t destroyed)
 {
-    uint8_t **units = I(uint8_t **, ISO_UNITS);
-    if (!I(int32_t, 0x154) || !units[id] || (!P(int16_t, units[id], 0xf6) && !P(int16_t, units[id], 0xf8)))
+    void *units = IP(uint8_t **, ISO_UNITS); /* (an array of 4-byte pointers) */
+    if (!I(int32_t, 0x154) || !PTR32_AT(uint8_t *, units, id) || (!P(int16_t, PTR32_AT(uint8_t *, units, id), 0xf6) && !P(int16_t, PTR32_AT(uint8_t *, units, id), 0xf8)))
         return;
-    uint8_t *last = units[P(uint16_t, units[id], 0xf6)];
+    uint8_t *last = PTR32_AT(uint8_t *, units, P(uint16_t, PTR32_AT(uint8_t *, units, id), 0xf6));
     if (last) {
         while (last && P(int16_t, last, 0xf6))
-            last = units[P(uint16_t, last, 0xf6)];
+            last = PTR32_AT(uint8_t *, units, P(uint16_t, last, 0xf6));
         if (last)
             id = P(uint16_t, last, 0x395);
     }
-    uint8_t *first = units[P(uint16_t, units[id], 0xf8)];
+    uint8_t *first = PTR32_AT(uint8_t *, units, P(uint16_t, PTR32_AT(uint8_t *, units, id), 0xf8));
     while (first && P(int16_t, first, 0xf8))
-        first = units[P(uint16_t, first, 0xf8)];
-    int32_t x1 = P(int16_t, units[id], 0x52), y1 = P(int16_t, units[id], 0x54);
+        first = PTR32_AT(uint8_t *, units, P(uint16_t, first, 0xf8));
+    int32_t x1 = P(int16_t, PTR32_AT(uint8_t *, units, id), 0x52), y1 = P(int16_t, PTR32_AT(uint8_t *, units, id), 0x54);
     int32_t x2 = P(int16_t, first, 0x52), y2 = P(int16_t, first, 0x54);
     int32_t near_x = BRIDGE_END(0x1015739c) + 1, near_y = BRIDGE_END(0x1015739e) + 1;
     int32_t far_x = BRIDGE_END(0x1015738c) * 2 - 1, far_y = BRIDGE_END(0x1015738e) * 2 - 1;
-    switch (P(int32_t, units[id], 0x10)) {
+    switch (P(int32_t, PTR32_AT(uint8_t *, units, id), 0x10)) {
     case 0x8c:
         x1 += BRIDGE_END(0x101573a4) - 1;
         y1 += BRIDGE_END(0x101573a6) + 1;

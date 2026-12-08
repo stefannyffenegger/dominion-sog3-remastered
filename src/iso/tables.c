@@ -83,7 +83,7 @@ int32_t __stdcall IsoLoadExternalTable(uint8_t *iso, uint32_t res, uint32_t file
         plat_debug_print(TEXT_BUF);
         return 0;
     }
-    int32_t *t = *(int32_t **)RtGetResource(IP(void *, 0x180e), res);
+    int32_t *t = PTR32_AT(int32_t *, RtGetResource(IP(void *, 0x180e), res), 0);
     if (!t)
         return 0;
     int32_t layers, rows, cols;
@@ -154,11 +154,11 @@ void __stdcall IsoSetCelOffset(uint8_t *iso, uint32_t res, int32_t to, int32_t d
     uint8_t *s = RtGetResource(IP(void *, 0x180e), res)[1];
     if (!s)
         return;
-    uint8_t **cels = P(uint8_t **, s, 0x24);
-    P(int32_t, cels[from], 0x14) -= dx2;
-    P(int32_t, cels[from], 0x18) -= dy2;
-    P(int32_t, cels[to], 0x14) += dx;
-    P(int32_t, cels[to], 0x18) += dy;
+    void *cels = PP(uint8_t **, s, 0x24); /* (an array of 4-byte pointers) */
+    P(int32_t, PTR32_AT(uint8_t *, cels, from), 0x14) -= dx2;
+    P(int32_t, PTR32_AT(uint8_t *, cels, from), 0x18) -= dy2;
+    P(int32_t, PTR32_AT(uint8_t *, cels, to), 0x14) += dx;
+    P(int32_t, PTR32_AT(uint8_t *, cels, to), 0x18) += dy;
 }
 
 /* 0x1004e9d2: the file list's sort order */

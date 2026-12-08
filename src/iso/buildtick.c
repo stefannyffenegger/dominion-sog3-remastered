@@ -18,7 +18,7 @@
 
 static void light(uint32_t res, uint32_t fail)
 {
-    void *s = ((void **)RtGetResource(IP(void *, ISO_APP), res))[1];
+    void *s = PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), res), 1);
     if (!s || !res)
         DebugStr((const char *)ORIG_PTR(fail));
     else
@@ -75,7 +75,7 @@ int32_t __cdecl build_slots_tick(void)
                     {
                         /* the frame goes into the message only when the tab light exists;
                          * otherwise the bar light gets the last message, as in the original */
-                        void *t = ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, sl, 0x20)))[1];
+                        void *t = PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), P(uint32_t, sl, 0x20)), 1);
                         if (!t || !P(uint32_t, sl, 0x20)) {
                             DebugStr((const char *)ORIG_PTR(0x10153f84));
                         } else {

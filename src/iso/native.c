@@ -78,7 +78,7 @@ static void rewrite_site(uint8_t *site, void *ctx)
     Rewrite *r = ctx;
     if (site >= r->text && site < r->text + r->text_size)
         return; /* inside the original's code: never runs */
-    uint8_t *v = *(uint8_t **)site;
+    uint8_t *v = PTR32_AT(uint8_t *, site, 0);
     if (v < r->text || v >= r->text + r->text_size)
         return; /* not a function address */
     void *ours = ported_at((uint32_t)(v - g_orig) + ORIG_BASE);
@@ -86,7 +86,7 @@ static void rewrite_site(uint8_t *site, void *ctx)
         r->left++;
         return;
     }
-    *(void **)site = ours;
+    PTR32_AT_SET(void *, site, 0, ours);
     r->rewritten++;
 }
 

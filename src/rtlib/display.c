@@ -734,13 +734,13 @@ static void screen_dib_points_at(PlatLock *desc)
     H(int32_t, HSL_PITCH) = desc->pitch;
     HS(int32_t, dib, 8) = H(int32_t, HSL_PITCH);
     HS(int32_t, dib, 4) = desc->pitch;
-    HS(void *, dib, 0x20) = desc->bits;
+    SP_SET(void *, dib, 0x20, desc->bits);
 }
 
 static void screen_dib_unlocked(void)
 {
     uint8_t *dib = HP(uint8_t *, HSL_SCREEN_DIB);
-    HS(void *, dib, 0x20) = NULL;
+    SP_SET(void *, dib, 0x20, NULL);
     HS(int32_t, dib, 4) = 0;
     HS(int32_t, dib, 8) = 0;
 }
@@ -1043,14 +1043,14 @@ void __cdecl dirty_add_if_shown(uint8_t *s)
 
 /* The sprite list: a ring with its head at hsl[0] and end marker hsl[1] */
 #define SPRITES_ON 0x8c4 /* hsl[0x231] */
-#define SPRITE_FIRST() HS(uint8_t *, HP(uint8_t *, 0), 4)
+#define SPRITE_FIRST() SP(uint8_t *, HP(uint8_t *, 0), 4)
 #define SPRITE_END() HP(uint8_t *, 4)
 
 void __cdecl dirty_add_interface_sprites(void)
 {
     if (!H(uint32_t, SPRITES_ON))
         return;
-    for (uint8_t *s = SPRITE_FIRST(); s != SPRITE_END(); s = HS(uint8_t *, s, 4)) {
+    for (uint8_t *s = SPRITE_FIRST(); s != SPRITE_END(); s = SP(uint8_t *, s, 4)) {
         if (!HS(uint32_t, s, 0xe4) && H(int32_t, 0x920) - 2 <= HS(int32_t, s, 0x48)) {
             memcpy(s + 0x54, s + 0x44, 16);
             dirty_add_sprite(s);
@@ -1062,7 +1062,7 @@ void __cdecl sprites_clear_dirty_flag(void)
 {
     if (!H(uint32_t, SPRITES_ON))
         return;
-    for (uint8_t *s = SPRITE_FIRST(); s != SPRITE_END(); s = HS(uint8_t *, s, 4))
+    for (uint8_t *s = SPRITE_FIRST(); s != SPRITE_END(); s = SP(uint8_t *, s, 4))
         HS(uint32_t, s, 0x9c) = 0;
 }
 
@@ -1091,7 +1091,7 @@ void __cdecl iface_lock(void)
         HS(int32_t, dib, 8) = H(int32_t, HSL_PITCH);
         HS(int32_t, dib, 4) = g_iface_desc.pitch;
         HS(int32_t, dib, 0xc) = d->iface_h;
-        HS(void *, dib, 0x20) = g_iface_desc.bits;
+        SP_SET(void *, dib, 0x20, g_iface_desc.bits);
         HS(uint32_t, dib, 0x10) |= 0x40;
     }
 }
@@ -1107,7 +1107,7 @@ void __cdecl iface_unlock(void)
             break;
         dirty_add_interface_sprites();
     }
-    HS(void *, HP(uint8_t *, HSL_IFACE_DIB), 0x20) = NULL;
+    SP_SET(void *, HP(uint8_t *, HSL_IFACE_DIB), 0x20, NULL);
 }
 
 /* Copies the interface surface below the play area of the back buffer */
@@ -1183,7 +1183,7 @@ void __cdecl display_draw_sprites(void)
     H(uint32_t, HSL_REDRAW_ALL) = 1;
     if (H(uint32_t, HSL_IFACE_ON) && H(uint32_t, HSL_DIRTY_N)) {
         iface_lock();
-        if (HP(void *, HSL_IFACE_DIB) && HS(void *, HP(uint8_t *, HSL_IFACE_DIB), 0x20))
+        if (HP(void *, HSL_IFACE_DIB) && SP(void *, HP(uint8_t *, HSL_IFACE_DIB), 0x20))
             for (uint32_t i = 0; i < H(uint32_t, HSL_DIRTY_N); i++)
                 draw_iface_rect(HP(int32_t *, HSL_DIRTY) + i * 4);
         iface_unlock();
@@ -1364,7 +1364,7 @@ void __cdecl set_background(void *bg)
         memset(&screen, 0, sizeof screen);
         screen.width = desc.pitch;
         screen.pitch = (uint32_t)desc.pitch;
-        screen.bits = desc.bits;
+        screen.bits = PTR32_INIT(desc.bits);
         screen.flags = 0x40; /* rows top-down */
         dib_merge((uint32_t)(uintptr_t)&screen, (uint32_t)(uintptr_t)b, (int)b->pitch, (int)b->height, 0, 0,
                   0, 0, 0, 0);

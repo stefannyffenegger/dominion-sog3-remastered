@@ -108,8 +108,8 @@ U __cdecl libraries_init(void)
         return 0;
     if (!(U)UtilsInitLibrary())
         return 0;
-    SpriteSetMessageProc((uint8_t *)(uintptr_t)(RU(RT_HSL)), (uint32_t)((void *)script_message));
-    SpriteSetMovieProc((uint8_t *)(uintptr_t)(RU(RT_HSL)), (uint32_t)((void *)movie_step));
+    SpriteSetMessageProc((uint8_t *)(uintptr_t)(RU(RT_HSL)), PTR32_VAL((void *)script_message));
+    SpriteSetMovieProc((uint8_t *)(uintptr_t)(RU(RT_HSL)), PTR32_VAL((void *)movie_step));
     SpriteSetServiceProc((uint8_t *)(uintptr_t)(RU(RT_HSL)), (SpriteServiceFn)((void *)AudioService), (uint32_t)(RU(RT_AUDIO)));
     return 1;
 }

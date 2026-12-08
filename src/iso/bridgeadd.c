@@ -135,8 +135,8 @@ uint32_t __cdecl bridge_add(uint32_t player, uint32_t kind, uint32_t a3, int32_t
     }
     P(uint32_t, u, 0) = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0xc33b));
     RtLoad(IP(void *, ISO_APP), P(uint32_t, u, 0));
-    PP_SET(void *, u, 8, ((void **)RtGetResource(IP(void *, ISO_APP), (uint32_t)anim))[1]);
-    PP_SET(void *, u, 4, ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, u, 0)))[1]);
+    PP_SET(void *, u, 8, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), (uint32_t)anim), 1));
+    PP_SET(void *, u, 4, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), P(uint32_t, u, 0)), 1));
     unsigned type = RtGetResType(IP(void *, ISO_APP), P(uint32_t, u, 0));
     if (!P(uint32_t, u, 0) || !PP(void *, u, 4) || !PP(void *, u, 8) || type != 0x14) {
         FAIL = 6;
@@ -221,11 +221,11 @@ uint32_t __stdcall IsoCheckBridgeFootprint(uint8_t *iso, uint32_t type, int32_t 
     int32_t blocked = 0, in_reach = 0, horizontal = 0;
     if (I(int32_t, 0x154) && *IP(int32_t *, 0x182a) != -1) {
         if (I(uint8_t, 0x17d) && !placing && I(int8_t, 0x174) >= 0) {
-            SpriteHide(IP(void *, ISO_HSL), ((void **)RtGetResource(IP(void *, ISO_APP), *IP(uint32_t *, 0x182a)))[1], 1);
+            SpriteHide(IP(void *, ISO_HSL), PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), *IP(uint32_t *, 0x182a)), 1), 1);
             return 0xffffffff;
         }
         if (!placing) {
-            void *spr = ((void **)RtGetResource(IP(void *, ISO_APP), *IP(uint32_t *, 0x182a)))[1];
+            void *spr = PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), *IP(uint32_t *, 0x182a)), 1);
             P(uint32_t, spr, 0xec) = 0;
             SpriteShow(IP(void *, ISO_HSL), spr, P(uint32_t, spr, 0x74), 1);
         }

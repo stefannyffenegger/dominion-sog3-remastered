@@ -25,7 +25,7 @@
 #define AI GP(uint8_t *, 0x1018b604)
 #define AI_SET(v_) GP_SET(uint8_t *, 0x1018b604, v_)
 #define TASK_PRIO(t) P(uint32_t, GP(uint8_t *, 0x1018b600), (t) * 0x74 + 0x28)
-#define TABLE_ROW_18EC(r) (*I(int32_t **, 0x18ec) + IP(int32_t *, 0x18ec)[0xb] * (r))
+#define TABLE_ROW_18EC(r) (IPA(int32_t *, 0x18ec, 0) + IP(int32_t *, 0x18ec)[0xb] * (r))
 #define TASK(t, off) P(int32_t, GP(uint8_t *, 0x1018b600), (t) * 0x74 + (off))
 
 /* 0x1005d140: a building request (a task of type `type` in list 8) for unit kind `kind` at

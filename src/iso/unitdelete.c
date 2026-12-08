@@ -183,7 +183,7 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
         iso_debug_print();
         if (P(int32_t, u, 0x18) != -1) {
             uint32_t m = P(uint32_t, u, 0x18);
-            void *s = ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), m * 0x12)))[1];
+            void *s = PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), m * 0x12)), 1);
             if (s) {
                 SpriteGetBounds(IP(void *, 0x181e), s, &r);
                 r.left -= I(int32_t, 0xcd82) + 0x20;
@@ -313,8 +313,8 @@ int32_t __stdcall IsoDeleteAllUnitsC(uint8_t *iso)
             if (res <= 0)
                 continue;
             P(int32_t, IP(uint8_t *, 0x192c), k * 0x12) = 0;
-            if (((void **)RtGetResource(IP(void *, ISO_APP), (uint32_t)res))[1]) {
-                SpriteSendMessage(IP(void *, 0x181e), ((void **)RtGetResource(IP(void *, ISO_APP), (uint32_t)res))[1], 1,
+            if (PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), (uint32_t)res), 1)) {
+                SpriteSendMessage(IP(void *, 0x181e), PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), (uint32_t)res), 1), 1,
                                   (const uint32_t *)ORIG_PTR(0x10157324));
                 if (!RtDelete(IP(void *, ISO_APP), (uint32_t)res))
                     DebugStr((const char *)ORIG_PTR(0x10157b20));

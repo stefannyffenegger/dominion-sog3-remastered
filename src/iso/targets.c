@@ -147,18 +147,18 @@ int32_t __cdecl target_new_transport(uint32_t unit)
 {
     if (!unit)
         return -1;
-    uint8_t **units = I(uint8_t **, ISO_UNITS);
-    uint32_t type = P(uint32_t, units[unit], 0xc);
+    void *units = IP(uint8_t **, ISO_UNITS); /* (an array of 4-byte pointers) */
+    uint32_t type = P(uint32_t, PTR32_AT(uint8_t *, units, unit), 0xc);
     int carrier = (type >= 0x90 && type < 0x94) || (type >= 0x9c && type < 0xa0) ||
                   (I(int32_t, 0xdaae) && ((type >= 0x8c && type < 0x90) || (type >= 0x98 && type < 0x9c)));
     if (!carrier)
         return -1;
     uint32_t top = unit;
-    while (P(int16_t, units[top], 0xf6))
-        top = P(uint16_t, units[top], 0xf6);
+    while (P(int16_t, PTR32_AT(uint8_t *, units, top), 0xf6))
+        top = P(uint16_t, PTR32_AT(uint8_t *, units, top), 0xf6);
     if (unit == top)
-        while (P(int16_t, units[top], 0xf8))
-            top = P(uint16_t, units[top], 0xf8);
+        while (P(int16_t, PTR32_AT(uint8_t *, units, top), 0xf8))
+            top = P(uint16_t, PTR32_AT(uint8_t *, units, top), 0xf8);
     int32_t t = target_new((int32_t)unit);
     if (t != -1) {
         iso_debug_print(0x10, (const char *)ORIG_PTR(0x10146594), t, unit);

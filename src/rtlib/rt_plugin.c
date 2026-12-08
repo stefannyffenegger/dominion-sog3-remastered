@@ -134,11 +134,11 @@ void __cdecl plugins_free_dlls(void)
 {
     if (!R(uint32_t, RT_N_OLD_PLUGINS))
         return;
-    uint8_t **old = R(uint8_t **, RT_OLD_PLUGINS);
+    void *old = RP(uint8_t **, RT_OLD_PLUGINS); /* (an array of 4-byte pointers) */
     for (int i = R(int, RT_N_OLD_PLUGINS) - 1; i >= 0; i--) {
         rt_debug_str("freeing %04x"); /* (the module handle is not passed along) */
-        plat_module_free((PlatModule)PP(HMODULE, old[i], 0));
-        winfree(old[i]);
+        plat_module_free((PlatModule)PP(HMODULE, PTR32_AT(uint8_t *, old, i), 0));
+        winfree(PTR32_AT(uint8_t *, old, i));
     }
     if (old)
         winfree(old);

@@ -24,7 +24,7 @@ void __stdcall IsoInitSpritesC(uint8_t *iso, uint32_t cursor, uint32_t sprite, u
     I(uint32_t, 0xc33b) = cursor;
     I(uint32_t, 0) = sprite;
     RtLoad(IP(void *, ISO_APP), I(uint32_t, 0));
-    IP_SET(void *, 4, ((void **)RtGetResource(IP(void *, ISO_APP), sprite))[1]);
+    IP_SET(void *, 4, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), sprite), 1));
     I(uint32_t, 0xcd8a) = 0;
     I(uint32_t, 0xcd8e) = cd8e;
     I(uint32_t, 0xcd96) = 0;
@@ -55,10 +55,10 @@ void __stdcall IsoInitRendezvousSpritesC(uint8_t *iso, uint32_t s1, uint32_t s2,
     iso_debug_print();
     RtLoad(IP(void *, ISO_APP), s1);
     RtLoad(IP(void *, ISO_APP), s2);
-    IP_SET(uint8_t *, 0x1806, ((uint8_t **)RtGetResource(IP(void *, ISO_APP), s1))[1]);
+    IP_SET(uint8_t *, 0x1806, PTR32_AT(uint8_t *, RtGetResource(IP(void *, ISO_APP), s1), 1));
     I(uint32_t, 0xde2) = s1;
     P(uint32_t, IP(uint8_t *, 0x1806), 0xf0) = 1;
-    IP_SET(uint8_t *, 0x180a, ((uint8_t **)RtGetResource(IP(void *, ISO_APP), s2))[1]);
+    IP_SET(uint8_t *, 0x180a, PTR32_AT(uint8_t *, RtGetResource(IP(void *, ISO_APP), s2), 1));
     I(uint32_t, 0xde6) = s2;
     P(uint32_t, IP(uint8_t *, 0x180a), 0xf0) = 1;
     I(uint8_t, 0xbf24) = (uint8_t)c1;

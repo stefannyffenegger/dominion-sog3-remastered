@@ -387,14 +387,14 @@ void __cdecl struct_attachments_adjust(uint32_t id)
     DebugStr((const char *)ORIG_PTR(0x1015b91c), id & 0xffff);
     if (P(uint8_t, u, 0x30) > 1) {
         if (P(int32_t, u, 0x24) != -1) {
-            void *s = ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), P(int32_t, u, 0x24) * 0x12)))[1];
+            void *s = PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), P(int32_t, u, 0x24) * 0x12)), 1);
             if (s) {
                 SpriteEmptyQueue(IP(void *, 0x181e), s);
                 SpriteHide(IP(void *, 0x181e), s, 1);
             }
         }
         if (P(int32_t, u, 0x20) != -1) {
-            void *s = ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), P(int32_t, u, 0x20) * 0x12)))[1];
+            void *s = PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), P(int32_t, u, 0x20) * 0x12)), 1);
             if (s) {
                 uint32_t *msg = (uint32_t *)ORIG_PTR(0x101572c0);
                 msg[1] = P(uint16_t, u, 0x145);

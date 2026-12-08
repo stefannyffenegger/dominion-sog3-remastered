@@ -163,7 +163,7 @@ void __cdecl messages_draw(void)
             char *text = (char *)RtGetString(APP, I(uint32_t, 0xc34a));
             if (text) {
                 str_copy(text, (const char *)(g_iso + MSG(m, MSG_TEXT)));
-                uint8_t *dib = *(uint8_t **)RtGetResource(APP, I(uint32_t, LINE_DIB(n)));
+                uint8_t *dib = PTR32_AT(uint8_t *, RtGetResource(APP, I(uint32_t, LINE_DIB(n))), 0);
                 if (!dib)
                     return;
                 uint32_t w = P(uint32_t, dib, 8), h = P(uint32_t, dib, 0xc);

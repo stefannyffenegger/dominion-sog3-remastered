@@ -23,7 +23,7 @@ int32_t __cdecl sector_balance(int32_t sector, uint8_t player)
         uint8_t *u = UNIT(id);
         if (u && (P(uint8_t, u, 0x2f) & (1u << (player & 0x1f)))) {
             uint8_t *types = IP(uint8_t *, 0x197c);
-            int32_t value = P(int32_t, *(uint8_t **)types,
+            int32_t value = P(int32_t, PTR32_AT(uint8_t *, types, 0),
                               (P(int32_t, UNIT(id), 0xc) * P(int32_t, types, 0x2c)) * 4 + 0xec);
             if (P(uint8_t, u, 0x14) == player)
                 own += value;

@@ -144,11 +144,11 @@ int32_t __cdecl IsoBlastTextC(uint8_t *iso, uint32_t font, uint32_t dib, int32_t
     const char *s = RtGetString(IP(void *, ISO_APP), text);
     if (!s)
         return 0;
-    void **res = (void **)RtGetResource(IP(void *, ISO_APP), font);
-    if (!*res)
+    void *res = RtGetResource(IP(void *, ISO_APP), font);
+    if (!PTR32_AT(void *, res, 0))
         return 0;
     void *c = colours == 1 ? ORIG_PTR(0x101460f8) : colours == 2 ? ORIG_PTR(0x101450f8) : 0;
-    return BF_BlastText(IP(void *, 0x1812), *res, dib, c, x, y, s, 0);
+    return BF_BlastText(IP(void *, 0x1812), PTR32_AT(void *, res, 0), dib, c, x, y, s, 0);
 }
 
 /* 0x100a23e0: the unit's maximum health at an upgrade level (its own, +0x30, for 0): the

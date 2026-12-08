@@ -107,7 +107,7 @@ int __cdecl IsoPlaceEggStartsRemote(void *iso, void *msg)
         uint8_t side = I(uint8_t, p * ISO_PLAYER_SIZE + 0x1b9f);
         int32_t kind = side + 0x78;
         uint8_t *objs = IP(uint8_t *, 0x1930);
-        int32_t info = P(int32_t, *(uint8_t **)objs, P(int32_t, objs, 0x2c) * kind * 4 + 0xc);
+        int32_t info = P(int32_t, PTR32_AT(uint8_t *, objs, 0), P(int32_t, objs, 0x2c) * kind * 4 + 0xc);
         IsoAddObjectC(iso, kind, START_X(p), START_Y(p), info, -1, -1);
         int32_t cells[20], at[2] = {START_X(p), START_Y(p)};
         for (int32_t n = 0, ring = 1; n < P(uint8_t, m, 4); ring++)

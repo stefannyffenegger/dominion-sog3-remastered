@@ -15,8 +15,8 @@ static int standing(uint8_t *u)
  * +0xf8), and every piece of its chain must stand */
 int32_t __cdecl unit_selectable(uint32_t id)
 {
-    uint8_t **units = I(uint8_t **, ISO_UNITS);
-    uint8_t *u = units[id & 0xffff];
+    void *units = IP(uint8_t **, ISO_UNITS); /* (an array of 4-byte pointers) */
+    uint8_t *u = PTR32_AT(uint8_t *, units, id & 0xffff);
     if (!u)
         return 0;
     if (P(int32_t, u, 0xc) < 0x88 || P(int32_t, u, 0xc) > 0x9f)

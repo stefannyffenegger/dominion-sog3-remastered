@@ -219,8 +219,15 @@ uint32_t __stdcall net_queue_receive(uint8_t *iso, int32_t from, int32_t system,
 uint32_t __stdcall IsoNetworkLoop(uint8_t *iso)
 {
     g_iso_SET(iso);
+#ifdef DOM_PTR32_WIDE
+    /* (64-bit: the three 4-byte handle fields, widened for the wait) */
+    PlatEvent net_events[3] = {IP(PlatEvent, 0xd807), IP(PlatEvent, 0xd80b), IP(PlatEvent, 0xd80f)};
+#define NET_EVENTS net_events
+#else
+#define NET_EVENTS (&I(PlatEvent, 0xd807))
+#endif
     for (;;) {
-        if (!g_iso || (plat_event_wait_any(3, &I(PlatEvent, 0xd807), PLAT_FOREVER), !g_iso) ||
+        if (!g_iso || (plat_event_wait_any(3, NET_EVENTS, PLAT_FOREVER), !g_iso) ||
             I(int32_t, 0xd803)) {
             plat_event_close(IP(PlatEvent, 0xd807));
             plat_event_close(IP(PlatEvent, 0xd80b));
