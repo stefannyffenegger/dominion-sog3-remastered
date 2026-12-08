@@ -188,8 +188,8 @@ void __stdcall IsoNetWindowC(uint8_t *iso, int32_t how, int32_t player, int32_t 
     if (!I(int32_t, 0x1af1)) {
         RtLoad(IP(void *, ISO_APP), I(uint32_t, 0x1af5));
         RtLoad(IP(void *, ISO_APP), I(uint32_t, 0x1af9));
-        IP_SET(void *, 0x1afd, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1af5))[1]);
-        IP_SET(void *, 0x1b01, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1af9))[1]);
+        IP_SET(void *, 0x1afd, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1af5)), 1));
+        IP_SET(void *, 0x1b01, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1af9)), 1));
     }
     if (!IP(void *, 0x1afd) || !IP(void *, 0x1b01))
         return;
@@ -324,7 +324,7 @@ void __stdcall IsoActivateNetPlayerInfoWindowC(uint8_t *iso)
         return;
     }
     RtLoad(IP(void *, ISO_APP), I(uint32_t, 0xbe75));
-    IP_SET(void *, 0xbe79, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xbe75))[1]);
+    IP_SET(void *, 0xbe79, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xbe75)), 1));
     if (!IP(void *, 0xbe79)) {
         I(int32_t, 0xbe71) = 0;
         return;
@@ -339,7 +339,7 @@ void __stdcall IsoActivateNetPlayerInfoWindowC(uint8_t *iso)
         uint32_t c = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0xbe7d));
         RtLoad(IP(void *, ISO_APP), c);
         I(uint32_t, 0xbe81 + i * 4) = c;
-        IP_SET(void *, 0xbea1 + i * 4, RtGetResource(IP(void *, ISO_APP), c)[1]);
+        IP_SET(void *, 0xbea1 + i * 4, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), c), 1));
         if (!IP(void *, 0xbea1 + i * 4)) {
             I(int32_t, 0xbe71) = 0;
             return;

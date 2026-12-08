@@ -102,7 +102,7 @@ int __cdecl net_send_table_sums(void)
         return 0;
     for (int i = 0; i < 5; i++) {
         const uint8_t *t = IP(uint8_t *, tables[i]);
-        m[1 + i] = table_sum(*(void *const *)t, P(uint32_t, t, 0x2c) * P(uint32_t, t, 0x28));
+        m[1 + i] = table_sum(PTR32_AT(void *, t, 0), P(uint32_t, t, 0x2c) * P(uint32_t, t, 0x28));
     }
     m[0] = I(uint32_t, 0x17dd);
     dp_send(I(uint32_t, 0x1816), 0, 1, MSG_TABLE_SUMS, m, sizeof m);

@@ -23,8 +23,8 @@
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
 #define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
-#define H(type, off) (*(type *)(g_hsl + (off)))
-#define S(type, s, off) (*(type *)((uint8_t *)(s) + (off)))
+#define H(type, off) (*(type *)(g_hsl + PTR32_OFF(off)))
+#define S(type, s, off) (*(type *)((uint8_t *)(s) + PTR32_OFF(off)))
 
 /* HSL fields */
 #define HSL_HEAD 0x000         /* level list sentinels */
@@ -388,11 +388,11 @@ uint8_t *__stdcall SpriteCopy(uint8_t *hsl, uint8_t *src)
     s = sprite_new(S(int32_t, src, SP_LEVEL));
     if (!s)
         return NULL;
-    cels = local_copy(S(HLOCAL, src, SP_CELS));
+    cels = local_copy(SP(HLOCAL, src, SP_CELS));
     if (!cels)
         return (uint8_t *)(uintptr_t)SpriteDestroy(hsl, s, 0, 0);
     memcpy(s, src, SP_SIZE);
-    S(HLOCAL, s, SP_CELS) = cels;
+    SP_SET(HLOCAL, s, SP_CELS, cels);
     SP_SET(void *, s, SP_QUEUE_CUR, SP_SET(void *, s, SP_QUEUE, SP_SET(void *, s, SP_QUEUE_END, NULL)));
     if (SP(uint8_t *, src, SP_QUEUE) &&
         !SpriteSetQueue(hsl, s, SP(uint8_t *, src, SP_QUEUE),
@@ -419,7 +419,7 @@ int __stdcall SpriteAppendBitmap(uint8_t *hsl, uint8_t *s, uint32_t bitmap)
     uint32_t *cels;
     g_hsl_SET(hsl);
     cels = SP(void *, s, SP_CELS)
-               ? plat_heap_realloc(S(HLOCAL, s, SP_CELS), S(uint32_t, s, SP_NCELS) * 4 + 4, 1)
+               ? plat_heap_realloc(SP(HLOCAL, s, SP_CELS), S(uint32_t, s, SP_NCELS) * 4 + 4, 1)
                : plat_heap_alloc(4, 1);
     if (!cels) {
         DebugStr("SpriteAppendBitmap: out of memory");
@@ -446,7 +446,7 @@ int __stdcall SpriteAppendBitmaps(uint8_t *hsl, uint8_t *s, const uint32_t *bitm
     uint32_t *cels;
     g_hsl_SET(hsl);
     cels = SP(void *, s, SP_CELS)
-               ? plat_heap_realloc(S(HLOCAL, s, SP_CELS), (S(uint32_t, s, SP_NCELS) + n) * 4, 1)
+               ? plat_heap_realloc(SP(HLOCAL, s, SP_CELS), (S(uint32_t, s, SP_NCELS) + n) * 4, 1)
                : plat_heap_alloc(n << 2, 1);
     if (!cels) {
         DebugStr("SpriteAppendBitmaps: out of memory");
@@ -1257,8 +1257,8 @@ void __stdcall SpriteTransfer(uint8_t *src, uint8_t *dst)
     S(uint32_t, src, SP_BITMAP) = 0;
     S(uint32_t, dst, SP_NPARTS) = S(uint32_t, src, SP_NPARTS);
     S(uint32_t, src, SP_NPARTS) = 0;
-    if (S(HLOCAL, dst, SP_PARTS))
-        plat_heap_free(S(HLOCAL, dst, SP_PARTS));
+    if (SP(HLOCAL, dst, SP_PARTS))
+        plat_heap_free(SP(HLOCAL, dst, SP_PARTS));
     S(uint32_t, dst, SP_PARTS) = S(uint32_t, src, SP_PARTS);
     S(uint32_t, src, SP_PARTS) = 0;
     S(uint32_t, dst, SP_VISIBLE) = S(uint32_t, src, SP_VISIBLE);

@@ -13,7 +13,7 @@ unset MP_HOST_ORIGINAL MP_JOIN_ORIGINAL MP_HOST_NATIVE MP_JOIN_NATIVE
 [ "${C:1:1}" = o ] && export MP_JOIN_ORIGINAL=all
 N=${DOMINION_NATIVE_BIN:-$R/build-linux/src/launcher/dominion} # (another native build: the coverage one)
 [ "${C:0:1}" = n ] && export MP_HOST_NATIVE=$N
-[ "${C:1:1}" = n ] && export MP_JOIN_NATIVE=$N
+[ "${C:1:1}" = n ] && export MP_JOIN_NATIVE=${DOMINION_NATIVE_BIN2:-$N} # (DOMINION_NATIVE_BIN2: another build for the joiner, e.g. 32 against 64-bit)
 [ -n "${MP_HOST_KEEP:-}" ] && export MP_HOST_ORIGINAL=$MP_HOST_KEEP  # functions the host keeps original (bisecting)
 [ -n "${MP_JOIN_KEEP:-}" ] && export MP_JOIN_ORIGINAL=$MP_JOIN_KEEP  # functions the joiner keeps original (bisecting)
 rm -f "$O/${C}_h.log" "$O/${C}_j.log" "$O/${C}_reached.txt"

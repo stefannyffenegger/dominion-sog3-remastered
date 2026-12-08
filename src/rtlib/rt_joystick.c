@@ -359,11 +359,11 @@ void __stdcall keys_bind(uint8_t player, uint8_t on)
         return;
     RB(RT_DIRS + player) = 0;
     for (U i = 0; i < 8; i++) {
-        U vk = g_keymap[player * 16 + i * 2];
+        U vk = g_keymap[PTR32_OFF(player * 16 + i * 2)];
         uint8_t *k = g_rt + RT_KEYS + vk * 4;
         k[0] = player;
         k[1] = on;
-        k[2] = g_keymap[player * 16 + i * 2 + 1];
+        k[2] = g_keymap[PTR32_OFF(player * 16 + i * 2 + 1)];
         if (plat_key_state((int)vk) < 0)
             key_filter_down(vk);
     }

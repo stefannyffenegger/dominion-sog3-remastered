@@ -13,8 +13,8 @@ uint32_t iso_time_ms(void);
 
 #define g_iso GP(uint8_t *, 0x1017c584)
 #define g_iso_SET(v_) GP_SET(uint8_t *, 0x1017c584, v_)
-#define I(type, off) (*(type *)(g_iso + (off)))
-#define P(type, p, off) (*(type *)((uint8_t *)(p) + (off)))
+#define I(type, off) (*(type *)(g_iso + PTR32_OFF(off)))
+#define P(type, p, off) (*(type *)((uint8_t *)(p) + PTR32_OFF(off)))
 
 /* state fields */
 #define ISO_HAVE_SPRITES 0x0154   /* sprites are shown: 0 in the map editor */

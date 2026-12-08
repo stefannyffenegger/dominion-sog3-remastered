@@ -142,7 +142,7 @@ These are kept in our rewrites for now (marked `original:` in the source) and ar
 * **code.** A unit's patrol order (`ISO.R32` 0x100b7a66) reads two of its local variables without setting them:
   * the direction of the next patrol step. The helper it hands it to (0x100e663c) fills it in for a unit with a path; for a unit without one it writes back a stack byte it never set, so such units turn to whatever byte was there;
   * when the patrol was already set up, the step's time, which decides whether a newly started patrol sets off at once.
-  Our rewrite takes both from the same stack slots, so the game behaves the same.
+  The leftovers are mostly the values the previous call ended with; our rewrite starts from those, the same on every build (it used to copy the stack slots, which gave each of our builds different leftovers). Checked against the original's runs: the same agreement as before.
 * **code.** The AI's script command 3, which ends the current base (`ISO.R32` 0x100e1073), means to clear the selection for the player that command 2 chose. The player is a local variable of each call, so command 3 always clears it for player 0. Our rewrite does the same.
 * **code.** Setting up the AI's record tables (`ISO.R32` 0x100e2095): after allocating the second table it checks the first table's pointer again, so a failed allocation of the second is not caught and the game would crash writing to it. Our rewrite does the same.
 * **code.** Working out the animation steps to a unit's next path node (`ISO.R32` 0x100e5c00): when the last walking cycle overshoots, it is taken back, but the frame count subtracts a variable that is never set (always 0), so that cycle's frames stay counted. Our rewrite does the same.

@@ -122,7 +122,7 @@ uint32_t __cdecl bridge_add(uint32_t player, uint32_t kind, uint32_t a3, int32_t
     }
     P(uint32_t, u, 0xc) = kind;
     P(uint32_t, u, 0x10) = kind & 0xfffffffc;
-    PP_SET(uint8_t *, u, 0x32, PP(uint8_t *, TYPES, 0) + P(uint32_t, u, 0xc) * P(int32_t, TYPES, 0x2c) * 4);
+    PP_SET(uint8_t *, u, 0x32, PP(uint8_t *, TYPES, 0) + PTR32_OFF(P(uint32_t, u, 0xc) * P(int32_t, TYPES, 0x2c) * 4));
     P(int32_t, u, 0x149) = (!a14 && time && placed) ? time : 0;
     int32_t anim = P(int32_t, PP(uint8_t *, u, 0x32), 0);
     if (anim < 1 || !RtLoad(IP(void *, ISO_APP), (uint32_t)anim)) {
@@ -303,8 +303,8 @@ uint32_t __stdcall IsoCheckBridgeFootprint(uint8_t *iso, uint32_t type, int32_t 
             uint16_t beyond = 0;
             len[8] = 0;
             for (int32_t k = 0; k < 0x18; k++) {
-                wx += step[(wy & 1) * 2 + d * 4];
-                wy = (uint32_t)((int32_t)wy + step[(wy & 1) * 2 + d * 4 + 1]);
+                wx += step[PTR32_OFF((wy & 1) * 2 + d * 4)];
+                wy = (uint32_t)((int32_t)wy + step[PTR32_OFF((wy & 1) * 2 + d * 4 + 1)]);
                 if (wx < 0 || wx >= I(int32_t, 0x1a9c) || (int32_t)wy < 0 || (int32_t)wy >= I(int32_t, 0x1a98))
                     continue;
                 uint32_t g = IP(uint32_t *, 0x1934)[(wy << (I(uint8_t, 0x1aa0) & 0x1f)) + wx];

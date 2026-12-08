@@ -33,7 +33,7 @@
 #define N(r, o) P(int32_t, r, o)
 #define TENTH 0x3dcccccd
 
-static float fbits(uint32_t b)
+static X87_FLOAT fbits(uint32_t b)
 {
     union { uint32_t u; float f; } v = { b };
     return v.f;
@@ -183,7 +183,7 @@ void __cdecl flight_pick_bank(uint32_t unit)
 /* the distance from the point beside the aircraft (its direction turned by `angle`, scaled
  * by `side`) to `pt`. The y offset is used once unrounded and once rounded to float, as the
  * original's x87 code did. */
-static float side_distance(const uint8_t *r, const int32_t *pt, float side, float angle)
+static X87_FLOAT side_distance(const uint8_t *r, const int32_t *pt, float side, float angle)
 {
     float v[2] = { F(r, 0x38), F(r, 0x3c) };
     vec_rotate(v, angle);

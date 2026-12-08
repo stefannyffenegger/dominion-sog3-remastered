@@ -80,7 +80,7 @@ void __cdecl scene_palette_load(void)
     plat_system_palette(0, 0x100, (PlatColor *)pal);
     RU(RT_PALETTE_COLORS) = ResLoadPalette(RES, pal + 10 * 4);
     U first = 0xf6 - RU(RT_PAL_RESERVED);
-    SpriteGetPalette(HSL, pal + first * 4, first, RU(RT_PAL_RESERVED));
+    SpriteGetPalette(HSL, pal + PTR32_OFF(first * 4), first, RU(RT_PAL_RESERVED));
     SpriteSetPalette(HSL, pal);
     SpriteRealizePalette(HSL);
     plugins_palette();

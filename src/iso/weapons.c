@@ -317,7 +317,7 @@ uint32_t __stdcall IsoInitWeaponTable(uint8_t *iso, uint32_t res, uint32_t count
 {
     g_iso_SET(iso);
     RtLoad(PP(void *, iso, ISO_APP), res);
-    IP_SET(void *, 0x1822, RtGetResource(IP(void *, ISO_APP), res)[1]);
+    IP_SET(void *, 0x1822, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), res), 1));
     if (!res || !IP(void *, 0x1822))
         return 0;
     free_fx_sprites();
@@ -329,7 +329,7 @@ uint32_t __stdcall IsoInitWeaponTable(uint8_t *iso, uint32_t res, uint32_t count
         for (uint32_t k = 0; k < count; k++) {
             uint32_t copy = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0xc33b));
             RtLoad(IP(void *, ISO_APP), copy);
-            PP_SET(void *, IP(uint8_t *, ISO_FX_SPRITES), 6 + k * 0xe, RtGetResource(IP(void *, ISO_APP), copy)[1]);
+            PP_SET(void *, IP(uint8_t *, ISO_FX_SPRITES), 6 + k * 0xe, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), copy), 1));
             P(uint32_t, IP(uint8_t *, ISO_FX_SPRITES), 10 + k * 0xe) &= 0xfffffffe;
             SpriteSetProcessMsgs(IP(void *, ISO_HSL), PP(void *, IP(uint8_t *, ISO_FX_SPRITES), 6 + k * 0xe), 0);
             I(uint32_t, 0x1858) = copy;

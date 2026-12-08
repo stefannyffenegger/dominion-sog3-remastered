@@ -1,6 +1,6 @@
 # Step 3c: 64-bit
 
-Status (2026-12-08): planned, starting.
+Status (2026-12-08): the 64-bit Linux build runs; verification in progress (see "Findings").
 
 ## The problem
 
@@ -55,3 +55,56 @@ a prerequisite.
    two-player matches 64-bit against the original and against the 32-bit build, saves
    exchanged both ways.
 7. **Windows 64-bit** afterwards (image base below 4 GB, no high-entropy ASLR), then a release.
+
+## Findings (2026-12-08)
+
+What the 64-bit build needed beyond the plan, in the order it was found. Each is a class of
+problem, with the tool or rule that finds or fixes all of its cases.
+
+* **Pointer fields read through casts, not accessors:** `*(T **)p`, `*(T *const *)p` and
+  `((T **)p)[i]` (`tools/ptr32cast.py`, to `PTR32_AT`), local arrays of pointers (`T **x = I(T **, ...)`),
+  the engine files' own accessors `S`, `F`, `C`, `HS` (to `SP`), and typedef chains the
+  converter missed (`typedef HANDLE HLOCAL`: `tools/ptr32conv.py` now resolves them).
+* **Named structures that overlay the original's memory** keep 4-byte pointer members
+  (`PTR32_T`, read with `PTR32_GET`, set with `PTR32_INIT`) and a size assert: `RtDib`,
+  `ResDib`, `RtGameInfo` (the engine interface), the path table (`Choke`), the AI's
+  `Callback` and timers, `PathNode`, `RtArray`. Structures only our code reaches by field
+  name (`ResFile`, `Movie`, ...) take the natural layout.
+* **Resource handles** (`RtGetResource`) are arrays of 4-byte pointers: on 64-bit the
+  handle is a `void *`, so the compiler finds every `[i]` (`tools/ptr32res.py`).
+* **Stacks:** the game passes pointers to its locals in 4-byte values, so `main` switches to
+  a stack below 4 GB (`main_native.c`) and our threads get low stacks, reused once a finished
+  thread is joined (`plat_thread.c`). The heap stays low by `mallopt` (no mmap, one arena).
+* **Offsets that wrap:** a "negative" offset computed in 32-bit unsigned arithmetic
+  (`int + uint32_t`) wraps to the right address on 32-bit and lands 4 GB too high on
+  64-bit. The accessors take their offset through `PTR32_OFF` (signed on 64-bit, nothing on
+  32-bit); `tools/ptr32wrap_scan.py` lists the remaining pointer additions from GCC's SSA
+  dump. The range 4-8 GB is reserved, so one that was missed faults at once.
+* **x87 results:** the 64-bit ABI returns `float`/`double` in `xmm0`, rounded; 32-bit (and
+  the original) leave them unrounded in `st(0)`. Functions returning floats that are not
+  inlined return `X87_FLOAT`/`X87_DOUBLE` (`long double` on 64-bit).
+* **Unset locals:** `unit_walk` and `patrol_order` read locals the original never sets. The
+  32-bit entry stubs copied stack slots, which gave each build its own leftovers; all builds
+  now start from the previous call's final values (the state check against the original:
+  [970, 970, 989, 847] before and after, the originals agreeing with each other to 847).
+* **Callbacks** with more arguments: the 64-bit `orig_stdcall_unsafe` passes up to 20.
+
+Checks so far: the 32-bit program byte-identical through every step up to the unset-locals
+change (after it only `unit_walk` and `patrol_order` differ, and the state check is the same);
+Darken mission 12 with a state log, 64 against 32-bit, equal up to tick 942 (the
+single-player harness's limit: the AI runs on the displayed-frame clock); two-player matches,
+2025 ticks each, no difference between host and joiner, no faults in ours: 64-bit hosting
+with 32-bit joining, 64-bit hosting with the original joining, the original hosting with
+64-bit joining.
+
+**Our 32-bit build hosting with the 64-bit build joining fails, and the cause is the
+original's start-up, not the 64-bit build.** When the host starts the match, both menu scripts
+count down (message 0x104, then about a second); the host then loads and tells the players
+(0xa28). A joiner that gets 0xa28 before its own countdown has ended takes a path that skips
+the screen, tile and radar setup and stops while loading the map (the radar's bitmap is not
+there: `radar_set_scale`). The margin is the host's loading time: seconds on the machines of
+the time and under Wine, about 30 ms with our native host on one machine. The 64-bit joiner's
+countdown ends some 50 ms later than the 32-bit one's, so it loses; the 32-bit joiner loses
+the same way when the host's 0x104 reaches it 80 ms late (tried by delaying it in the netplay
+module). So two of our native builds over a real network (tens of milliseconds) would hit it
+too. Not fixed yet: a fix changes the start-up the original has (to decide).

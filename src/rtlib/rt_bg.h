@@ -5,11 +5,13 @@
 
 #include <stdint.h>
 #include "wintypes.h"
+#include "ptr32.h"
 
 typedef struct RtArray {
-    uint8_t *data;
+    PTR32_T(uint8_t *) data; /* (PTR32_GET(uint8_t *, a->data)) */
     uint32_t count, capacity, elem, grow;
 } RtArray;
+_Static_assert(sizeof(RtArray) == 0x14, "RtArray");
 
 void __stdcall bg_cmd(uint8_t *c);
 void __stdcall bg_set(uint8_t *c);

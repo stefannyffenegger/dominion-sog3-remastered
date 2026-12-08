@@ -48,13 +48,13 @@ uint32_t __cdecl units_on_line(uint32_t a, uint32_t b, int32_t *ids)
     IsoVTilePos(g_iso, &tx, &ty, &sx, &sy);
     int32_t steps = 0;
     if ((dir & 1) && !unit_is_wall((int16_t)a)) {
-        x += STEP[dir * 4 + ((uint32_t)y & 1) * 2];
-        y += STEP[dir * 4 + ((uint32_t)y & 1) * 2 + 1];
+        x += STEP[PTR32_OFF(dir * 4 + ((uint32_t)y & 1) * 2)];
+        y += STEP[PTR32_OFF(dir * 4 + ((uint32_t)y & 1) * 2 + 1)];
         steps++;
     }
     for (;;) {
-        x += STEP[dir * 4 + ((uint32_t)y & 1) * 2];
-        y += STEP[dir * 4 + ((uint32_t)y & 1) * 2 + 1];
+        x += STEP[PTR32_OFF(dir * 4 + ((uint32_t)y & 1) * 2)];
+        y += STEP[PTR32_OFF(dir * 4 + ((uint32_t)y & 1) * 2 + 1)];
         line_visit(x, y);
         uint32_t id = CELL(x, (uint32_t)y) >> 16 & 0xfff;
         if (id == (b & 0xffff))
@@ -119,7 +119,7 @@ void __cdecl cells_unmark_beside(int32_t x, uint32_t y, int16_t dir)
     static const int16_t turn[4] = {1, 3, -3, -1};
     for (int k = 0; k < 4; k++) {
         uint16_t d = (uint16_t)(dir + turn[k]) & 7;
-        int32_t dx = STEP[(y & 1) * 2 + (int16_t)d * 4], dy = STEP[(y & 1) * 2 + (int16_t)d * 4 + 1];
+        int32_t dx = STEP[PTR32_OFF((y & 1) * 2 + (int16_t)d * 4)], dy = STEP[PTR32_OFF((y & 1) * 2 + (int16_t)d * 4 + 1)];
         if (map_cell_valid(dx + x, (int32_t)(dy + y)) == 1)
             cell_unmark(dx + x, (int32_t)(dy + y));
     }
@@ -157,8 +157,8 @@ uint32_t __cdecl route_neighbour(int16_t unit, int16_t dir)
 static uint32_t step_cell(int32_t x, uint32_t y, int16_t dir)
 {
     uint16_t d = (uint16_t)dir & 7;
-    int32_t nx = (int16_t)((int16_t)STEP[(y & 1) * 2 + (int16_t)d * 4] + (int16_t)x);
-    int32_t ny = (int16_t)((int16_t)STEP[(y & 1) * 2 + (int16_t)d * 4 + 1] + (int16_t)y);
+    int32_t nx = (int16_t)((int16_t)STEP[PTR32_OFF((y & 1) * 2 + (int16_t)d * 4)] + (int16_t)x);
+    int32_t ny = (int16_t)((int16_t)STEP[PTR32_OFF((y & 1) * 2 + (int16_t)d * 4 + 1)] + (int16_t)y);
     return CELL(nx, ny);
 }
 
@@ -167,13 +167,13 @@ static uint32_t step_cell(int32_t x, uint32_t y, int16_t dir)
 int32_t __cdecl line_side_blocked(int32_t x, uint32_t y, int16_t dir)
 {
     uint16_t d = (uint16_t)(dir + 1) & 7;
-    int32_t dx = STEP[(y & 1) * 2 + (int16_t)d * 4], dy = STEP[(y & 1) * 2 + (int16_t)d * 4 + 1];
+    int32_t dx = STEP[PTR32_OFF((y & 1) * 2 + (int16_t)d * 4)], dy = STEP[PTR32_OFF((y & 1) * 2 + (int16_t)d * 4 + 1)];
     line_visit(dx + x, (int32_t)(dy + y));
     if (CELL(dx + x, dy + y) >> 14 & 1)
         return 1;
     d = (uint16_t)(dir - 1) & 7;
-    dx = STEP[(y & 1) * 2 + (int16_t)d * 4];
-    dy = STEP[(y & 1) * 2 + (int16_t)d * 4 + 1];
+    dx = STEP[PTR32_OFF((y & 1) * 2 + (int16_t)d * 4)];
+    dy = STEP[PTR32_OFF((y & 1) * 2 + (int16_t)d * 4 + 1)];
     line_visit(dx + x, (int32_t)(dy + y));
     return CELL(dx + x, dy + y) >> 14 & 1;
 }
@@ -183,17 +183,17 @@ int32_t __cdecl line_side_blocked(int32_t x, uint32_t y, int16_t dir)
 int32_t __cdecl line_squeezed(int32_t x1, uint32_t y1, int32_t x2, uint32_t y2, int16_t dir)
 {
     uint16_t back = (uint16_t)(dir - 4) & 7;
-    int32_t x = x1 + STEP[dir * 4 + (y1 & 1) * 2];
-    uint32_t y = y1 + STEP[dir * 4 + (y1 & 1) * 2 + 1];
+    int32_t x = x1 + STEP[PTR32_OFF(dir * 4 + (y1 & 1) * 2)];
+    uint32_t y = y1 + STEP[PTR32_OFF(dir * 4 + (y1 & 1) * 2 + 1)];
     if (x == x2 && y2 == y)
         return 1;
-    int8_t bx = STEP[(int16_t)back * 4 + (y2 & 1) * 2], by = STEP[(int16_t)back * 4 + (y2 & 1) * 2 + 1];
+    int8_t bx = STEP[PTR32_OFF((int16_t)back * 4 + (y2 & 1) * 2)], by = STEP[PTR32_OFF((int16_t)back * 4 + (y2 & 1) * 2 + 1)];
     for (int k = 2; k < 0x14; k++) {
         if (x == x2 + bx && y2 + by == y)
             break;
         if (line_side_blocked(x, y, dir) == 1)
             return 1;
-        int32_t sx = STEP[dir * 4 + (y & 1) * 2], sy = STEP[dir * 4 + (y & 1) * 2 + 1];
+        int32_t sx = STEP[PTR32_OFF(dir * 4 + (y & 1) * 2)], sy = STEP[PTR32_OFF(dir * 4 + (y & 1) * 2 + 1)];
         x += sx;
         y += sy;
     }
@@ -224,7 +224,7 @@ int32_t __cdecl unit_fire_line_clear(uint32_t unit, uint32_t target)
         if (line_squeezed(x, y, x2, y2, dir))
             return 0;
         do {
-            int32_t sx = STEP[dir * 4 + (y & 1) * 2], sy = STEP[dir * 4 + (y & 1) * 2 + 1];
+            int32_t sx = STEP[PTR32_OFF(dir * 4 + (y & 1) * 2)], sy = STEP[PTR32_OFF(dir * 4 + (y & 1) * 2 + 1)];
             x += sx;
             y += sy;
             line_visit(x, (int32_t)y);
@@ -243,13 +243,13 @@ int32_t __cdecl unit_fire_line_clear(uint32_t unit, uint32_t target)
         } while (n < 0x14 && (x != x2 || y != y2));
     } else {
         if (!unit_is_wall(u16)) {
-            int32_t sx = STEP[dir * 4 + (y & 1) * 2], sy = STEP[dir * 4 + (y & 1) * 2 + 1];
+            int32_t sx = STEP[PTR32_OFF(dir * 4 + (y & 1) * 2)], sy = STEP[PTR32_OFF(dir * 4 + (y & 1) * 2 + 1)];
             x += sx;
             y += sy;
             n++;
         }
         do {
-            int32_t sx = STEP[dir * 4 + (y & 1) * 2], sy = STEP[dir * 4 + (y & 1) * 2 + 1];
+            int32_t sx = STEP[PTR32_OFF(dir * 4 + (y & 1) * 2)], sy = STEP[PTR32_OFF(dir * 4 + (y & 1) * 2 + 1)];
             x += sx;
             y += sy;
             line_visit(x, (int32_t)y);
@@ -260,8 +260,8 @@ int32_t __cdecl unit_fire_line_clear(uint32_t unit, uint32_t target)
                 if ((c >> 14 & 1) || (c & 1))
                     return 0;
             } else {
-                sx = STEP[dir * 4 + (y & 1) * 2];
-                sy = STEP[dir * 4 + (y & 1) * 2 + 1];
+                sx = STEP[PTR32_OFF(dir * 4 + (y & 1) * 2)];
+                sy = STEP[PTR32_OFF(dir * 4 + (y & 1) * 2 + 1)];
                 x += sx;
                 y += sy;
                 line_visit(x, (int32_t)y);
@@ -295,7 +295,7 @@ int32_t __cdecl wall_pair_linked(int16_t a, int16_t b)
  * test. */
 uint16_t __cdecl wall_post_along(int32_t x, uint32_t y, int16_t dir)
 {
-#define WD(d, row, k) STEP[(d) * 4 + ((row) & 1) * 2 + (k)]
+#define WD(d, row, k) STEP[PTR32_OFF((d) * 4 + ((row) & 1) * 2 + (k))]
 #define OPEN(c) (((c) >> 14 & 1) && !((c) >> 15 & 1))
     line_visit(x, (int32_t)y);
     if (CELL(x, y) >> 15 & 1) {

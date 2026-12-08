@@ -126,7 +126,7 @@ void __cdecl patrol_redo(uint8_t *u)
 }
 
 /* the length of the whole patrol: where its last leg starts plus its length */
-static float patrol_length(uint8_t *u)
+static X87_FLOAT patrol_length(uint8_t *u)
 {
     uint8_t *last = LEG(u, P(int16_t, u, 0x1e7) - 1);
     return (float)((long double)P(float, last, 0x15) + P(float, last, 0x11));
@@ -186,7 +186,7 @@ static int32_t unit_size(uint8_t *u) { return P(uint16_t, u, 0xb8) > P(uint16_t,
 
 /* where on its patrol unit `u` is at fraction `t` of leg `i`: the leg's length times `t`
  * plus where the leg starts (+0x11/+0x15) */
-static float at_fraction(uint8_t *u, int32_t i, float t)
+static X87_FLOAT at_fraction(uint8_t *u, int32_t i, float t)
 {
     uint8_t *l = LEG(u, i);
     return (float)((long double)P(float, l, 0x11) * t + P(float, l, 0x15));

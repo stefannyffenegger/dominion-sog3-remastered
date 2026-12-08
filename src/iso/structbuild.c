@@ -18,7 +18,7 @@
 #define OBJ_KIND(o) P(uint16_t, IP(uint8_t *, 0x192c), (o) * 0x12 + 8)
 #define MSG(a) ((const uint32_t *)ORIG_PTR(a))
 
-static uint8_t *sprite_of(uint32_t obj) { return (uint8_t *)RtGetResource(IP(void *, ISO_APP), OBJ_RES(obj))[1]; }
+static uint8_t *sprite_of(uint32_t obj) { return (uint8_t *)PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), OBJ_RES(obj)), 1); }
 
 /* the structure's finished look: object kind+1 of its build object at its place, one level
  * above that, coloured for its player in a network game (not type 0x5c) */

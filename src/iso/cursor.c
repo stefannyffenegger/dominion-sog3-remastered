@@ -32,14 +32,14 @@ int __stdcall IsoLoadMouseCursor(uint8_t *iso, uint32_t table, uint32_t sprite, 
     if (!table)
         return 1;
     RtLoad(APP, table);
-    IP_SET(void *, CUR_TABLE, *RtGetResource(APP, table));
+    IP_SET(void *, CUR_TABLE, PTR32_AT(void *, RtGetResource(APP, table), 0));
     if (!IP(void *, CUR_TABLE))
         return 0;
     I(uint32_t, CUR_TABLE_RES) = table;
     I(uint32_t, CUR_SPRITE_RES) = sprite;
     if (!RtLoad(APP, sprite))
         return 0;
-    IP_SET(void *, CUR_SPRITE, RtGetResource(APP, sprite)[1]);
+    IP_SET(void *, CUR_SPRITE, PTR32_AT(void *, RtGetResource(APP, sprite), 1));
     if (!IP(void *, CUR_SPRITE))
         return 0;
     RtRegisterCursorSprite(APP, IP(void *, CUR_SPRITE));

@@ -64,7 +64,7 @@ void __cdecl IsoInitIntfPowerBar(uint8_t *iso, uint32_t res, uint16_t player)
     if (!res)
         return;
     RtLoad(IP(void *, ISO_APP), res);
-    IP_SET(void *, ISO_POWER_BAR, RtGetResource(APP, res)[1]);
+    IP_SET(void *, ISO_POWER_BAR, PTR32_AT(void *, RtGetResource(APP, res), 1));
     SpriteShow(HSL, SPRITE(ISO_POWER_BAR), 0, 1);
     power_grid_sum(player);
 }
@@ -313,7 +313,7 @@ int __cdecl view_scroll(int forced, int dx, int dy)
                 SpriteHide(HSL, SPRITE(0xd9c2), 1);
         }
         if (I(int, ISO_HAVE_SPRITES) && cursor_res() != -1 && I(int8_t, ISO_FLAGS) >= 0)
-            SpriteHide(HSL, RtGetResource(APP, (unsigned)cursor_res())[1], 1);
+            SpriteHide(HSL, PTR32_AT(void *, RtGetResource(APP, (unsigned)cursor_res()), 1), 1);
         if (dx & 1)
             dx += dx > 0 ? -1 : 1;
         if (dy & 1)
@@ -365,7 +365,7 @@ int __cdecl view_scroll(int forced, int dx, int dy)
         I(uint8_t, ISO_FLAGS) &= 0x7f;
         IsoSetMouseCursorOp(g_iso, I(uint32_t, 0xd77d));
         if (cursor_res() != -1) {
-            uint8_t *s = RtGetResource(APP, (unsigned)cursor_res())[1];
+            uint8_t *s = PTR32_AT(void *, RtGetResource(APP, (unsigned)cursor_res()), 1);
             P(uint32_t, s, 0xec) = 0;
             SpriteShow(HSL, s, P(uint32_t, s, 0x74), 1);
         }

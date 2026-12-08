@@ -91,6 +91,10 @@ int main(int argc, char **argv)
          * be above it) */
         mallopt(M_MMAP_MAX, 0);
         mallopt(M_ARENA_MAX, 1);
+        /* the 4 GB above: kept unmapped, so an offset that wraps on 32-bit (a "negative"
+         * unsigned one) and lands there on 64-bit faults at once (ptr32.h: PTR32_OFF) */
+        mmap((void *)0x100000000ull, 0x100000000ull, PROT_NONE,
+             MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
         void *stack = mmap(NULL, LOW_MAIN_STACK, PROT_READ | PROT_WRITE,
                            MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT | MAP_STACK | MAP_NORESERVE, -1, 0);
         if (stack == MAP_FAILED) {

@@ -46,7 +46,7 @@ int32_t __stdcall IsoGetDibDimensions(uint8_t *iso, uint32_t res, int32_t *w, in
     g_iso_SET(iso);
     if (!RtLoad(IP(void *, 0x180e), res))
         return 0;
-    uint8_t *d = RtGetResource(IP(void *, 0x180e), res)[0];
+    uint8_t *d = PTR32_AT(void *, RtGetResource(IP(void *, 0x180e), res), 0);
     if (!d)
         return 0;
     *w = P(int32_t, d, 4) + 1;

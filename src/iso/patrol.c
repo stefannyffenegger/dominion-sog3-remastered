@@ -36,30 +36,10 @@
 #define patrol_next                                                                          \
     ((int32_t(__cdecl *)(uint32_t, int16_t *, uint8_t *, int32_t, int16_t *, int32_t *, int32_t *))(void *)&unit_walk)
 
-/* the two stack slots, as the entry stub found them: ebp-0x38 and ebp-0x54 of the original */
+/* the two locals the original reads unset (ebp-0x38, the step's time, and ebp-0x54, its
+ * direction): their values at the end of the previous call, as unit_walk does */
 uint32_t patrol_stale[2];
 
-#if UINTPTR_MAX == 0xffffffffu
-__asm__(".text\n"
-        ".globl " ASM_SYM("patrol_order") "\n"
-        ASM_SYM("patrol_order") ":\n"
-        "\tmovl -0x3c(%esp), %eax\n"
-        "\tmovl %eax, " ASM_SYM("patrol_stale") "\n"
-        "\tmovl -0x58(%esp), %eax\n"
-        "\tmovl %eax, " ASM_SYM("patrol_stale") "+4\n"
-        "\tjmp " ASM_SYM("patrol_order_c") "\n");
-#else
-/* (64-bit: no stack to copy them from; zeros, the same on every 64-bit build) */
-int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32_t check, int32_t join, int32_t keep, int32_t forced, uint32_t flag);
-int32_t __cdecl patrol_order(uint32_t unit, uint32_t way, int32_t start, int32_t check, int32_t join, int32_t keep, int32_t forced, uint32_t flag)
-{
-    patrol_stale[0] = patrol_stale[1] = 0;
-    return patrol_order_c(unit, way, start, check, join, keep, forced, flag);
-}
-#endif
-
-int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32_t check, int32_t join, int32_t keep,
-                               int32_t forced, uint32_t flag);
 
 /* the player byte, with the record pointer's upper half above it as the original passes it */
 static uint32_t owner_arg(const uint8_t *u)
@@ -109,8 +89,8 @@ static void head_for(uint8_t *u, int32_t k, int clear)
  * `start`) only a unit that is set up starts again from its current point. In a network
  * game only the local player's units (or `forced`); the step is sent to the others. 1, or
  * 0 when the unit takes no patrol order */
-int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32_t check, int32_t join, int32_t keep,
-                               int32_t forced, uint32_t flag)
+int32_t __cdecl patrol_order(uint32_t unit, uint32_t way, int32_t start, int32_t check, int32_t join, int32_t keep,
+                             int32_t forced, uint32_t flag)
 {
     int32_t step_time = (int32_t)patrol_stale[0];
     uint8_t dir = (uint8_t)patrol_stale[1];
@@ -261,6 +241,8 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
                 path_release(unit, FIRST, flag, 0);
             if ((int16_t)way <= 0)
                 head_for(u, FIRST, 1);
+            patrol_stale[0] = (uint32_t)step_time;
+            patrol_stale[1] = dir;
             return 0;
         }
         turn_only = 0;
@@ -416,5 +398,7 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
 done:
     if (I(int32_t, 0x175) && step_time <= until && sent)
         net_send_waypoint_at(unit & 0xffff, at, turn_only, I(uint32_t, 0x17dd) + step_time);
+    patrol_stale[0] = (uint32_t)step_time;
+    patrol_stale[1] = dir;
     return 1;
 }

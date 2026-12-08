@@ -17,6 +17,12 @@
  *   SP(T *, base, off) (and _SET, SPA, SPA_SET)
  *                           the same at `base` + `off`, for the engine files' own
  *                           accessors (S, F, C, HS: *(T *)((uint8_t *)base + off))
+ *   PTR32_OFF(x)            an offset computed in 32 bits, as a signed value on 64-bit (a
+ *                           "negative" unsigned offset wraps on 32-bit only); the
+ *                           accessors use it
+ *   X87_FLOAT, X87_DOUBLE   the return type of a function returning a float or double:
+ *                           long double on 64-bit, so the result stays in st(0) unrounded
+ *                           as on 32-bit (the 64-bit ABI rounds it into xmm0)
  *   PTR32_VAL(p)            pointer p as a 4-byte value (checked on 64-bit)
  *   PTR32_T(T *) f;         a named structure's 4-byte pointer member f; set it with
  *                           PTR32_INIT(p) (in an initializer too), read it with
@@ -36,6 +42,9 @@
 
 #if UINTPTR_MAX > 0xffffffffu
 #define DOM_PTR32_WIDE 1
+#define PTR32_OFF(x) ((int32_t)(x)) /* an offset in 32-bit arithmetic, as the original meant it */
+#define X87_FLOAT long double /* a float result as the 32-bit code has it: in st(0), unrounded */
+#define X87_DOUBLE long double
 
 void ptr32_fail(const void *p); /* a pointer above 4 GB stored in a 4-byte field: stops */
 
@@ -64,10 +73,10 @@ static inline uint32_t ptr32_put(const void *p)
 #define GP_SET(type, addr, v) ((type)ptr32_get(G(uint32_t, addr) = ptr32_put((const void *)(type)(v))))
 #define PTR32_AT(type, base, i) ((type)ptr32_get(((const uint32_t *)(base))[i]))
 #define PTR32_AT_SET(type, base, i, v) ((type)ptr32_get(((uint32_t *)(base))[i] = ptr32_put((const void *)(type)(v))))
-#define SP(type, base, off) ((type)ptr32_get(*(const uint32_t *)((const uint8_t *)(base) + (off))))
-#define SP_SET(type, base, off, v) ((type)ptr32_get(*(uint32_t *)((uint8_t *)(base) + (off)) = ptr32_put((const void *)(type)(v))))
-#define SPA(type, base, off, i) ((type)ptr32_get(((const uint32_t *)ptr32_get(*(const uint32_t *)((const uint8_t *)(base) + (off))))[i]))
-#define SPA_SET(type, base, off, i, v) ((type)ptr32_get(((uint32_t *)ptr32_get(*(const uint32_t *)((const uint8_t *)(base) + (off))))[i] = ptr32_put((const void *)(type)(v))))
+#define SP(type, base, off) ((type)ptr32_get(*(const uint32_t *)((const uint8_t *)(base) + PTR32_OFF(off))))
+#define SP_SET(type, base, off, v) ((type)ptr32_get(*(uint32_t *)((uint8_t *)(base) + PTR32_OFF(off)) = ptr32_put((const void *)(type)(v))))
+#define SPA(type, base, off, i) ((type)ptr32_get(((const uint32_t *)ptr32_get(*(const uint32_t *)((const uint8_t *)(base) + PTR32_OFF(off))))[i]))
+#define SPA_SET(type, base, off, i, v) ((type)ptr32_get(((uint32_t *)ptr32_get(*(const uint32_t *)((const uint8_t *)(base) + PTR32_OFF(off))))[i] = ptr32_put((const void *)(type)(v))))
 #define PTR32_VAL(p) ptr32_put((const void *)(p))
 #define PTR32_T(type) uint32_t
 #define PTR32_INIT(p) ptr32_put((const void *)(p))
@@ -83,6 +92,9 @@ static inline uint32_t ptr32_put(const void *p)
 
 #else
 
+#define PTR32_OFF(x) (x)
+#define X87_FLOAT float
+#define X87_DOUBLE double
 #define IP(type, off) I(type, off)
 #define IP_SET(type, off, v) (I(type, off) = (v))
 #define IPA(type, off, i) I(type *, off)[i]
@@ -95,14 +107,14 @@ static inline uint32_t ptr32_put(const void *p)
 #define GP_SET(type, addr, v) (G(type, addr) = (v))
 #define PTR32_AT(type, base, i) ((type *)(base))[i]
 #define PTR32_AT_SET(type, base, i, v) (((type *)(base))[i] = (v))
-#define SP(type, base, off) (*(type *)((uint8_t *)(base) + (off)))
-#define SP_SET(type, base, off, v) (*(type *)((uint8_t *)(base) + (off)) = (v))
-#define SPA(type, base, off, i) (*(type **)((uint8_t *)(base) + (off)))[i]
-#define SPA_SET(type, base, off, i, v) ((*(type **)((uint8_t *)(base) + (off)))[i] = (v))
+#define SP(type, base, off) (*(type *)((uint8_t *)(base) + PTR32_OFF(off)))
+#define SP_SET(type, base, off, v) (*(type *)((uint8_t *)(base) + PTR32_OFF(off)) = (v))
+#define SPA(type, base, off, i) (*(type **)((uint8_t *)(base) + PTR32_OFF(off)))[i]
+#define SPA_SET(type, base, off, i, v) ((*(type **)((uint8_t *)(base) + PTR32_OFF(off)))[i] = (v))
 #define PTR32_VAL(p) ((uint32_t)(uintptr_t)(p))
 #define PTR32_T(type) type
 #define PTR32_INIT(p) (p)
-#define PTR32_GET(type, field) (field)
+#define PTR32_GET(type, field) ((type)(field))
 #define RP(type, off) R(type, off)
 #define RP_SET(type, off, v) (R(type, off) = (v))
 #define RPA(type, off, i) R(type *, off)[i]

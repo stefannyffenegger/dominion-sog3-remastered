@@ -93,7 +93,7 @@ int __stdcall key_handler(uint32_t key)
 void __stdcall click_set(uint8_t *c)
 {
     int32_t *rc = (int32_t *)(c + 0xe);
-    uint8_t *e = CLICKS->data;
+    uint8_t *e = PTR32_GET(uint8_t *, CLICKS->data);
     uint32_t i = 0;
     for (; i < CLICKS->count && memcmp(e, rc, 16); i++)
         e += 0x19;
@@ -120,7 +120,7 @@ void __stdcall click_rects_handler(uint32_t handler)
         array_free(CLICKS);
         return;
     }
-    uint8_t *e = CLICKS->data;
+    uint8_t *e = PTR32_GET(uint8_t *, CLICKS->data);
     for (uint32_t i = 0; i < CLICKS->count; i++, e += 0x19) {
         P(uint32_t, e, 0x10) = handler;
         e[0x18] = 0;
@@ -145,7 +145,7 @@ void __stdcall click_all_handler(uint32_t handler)
 /* 0x1000be5c: disables (1) or enables everything clickable */
 void __stdcall click_all_disable(uint32_t off)
 {
-    uint8_t *e = CLICKS->data;
+    uint8_t *e = PTR32_GET(uint8_t *, CLICKS->data);
     for (uint32_t i = 0; i < CLICKS->count; i++, e += 0x19)
         e[0x18] = (uint8_t)off;
     for (uint32_t id = 0; id < R(uint32_t, RT_N_OBJECTS); id++)
@@ -273,7 +273,7 @@ void __stdcall mouse_down(uint32_t msg, uint32_t keys, uint32_t lparam)
     }
     if (!handler) {
         id = 0;
-        uint8_t *e = CLICKS->data + CLICKS->count * 0x19;
+        uint8_t *e = PTR32_GET(uint8_t *, CLICKS->data) + CLICKS->count * 0x19;
         for (uint32_t n = 0; n < CLICKS->count && !handler; n++) { /* the newest rectangle first */
             e -= 0x19;
             if (!e[0x18] && P(int, e, 0) <= pt.x && pt.x < P(int, e, 8) && P(int, e, 4) <= pt.y && pt.y < P(int, e, 12)) {
@@ -481,7 +481,7 @@ uint32_t __stdcall collide_cmd(uint8_t *c)
         uint8_t f = fa;
         fa = fb, fb = f;
     }
-    uint32_t *e = (uint32_t *)PAIRS->data;
+    uint32_t *e = PTR32_GET(uint32_t *, PAIRS->data);
     uint32_t i = 0;
     for (; i < PAIRS->count && !(e[0] == a && e[1] == b); i++)
         e += 6;
@@ -512,7 +512,7 @@ uint32_t __stdcall collide_cmd(uint8_t *c)
  * pairs are removed first; a handler returning 0 ends the pass. */
 void __cdecl collide_check(void)
 {
-    uint32_t *e = (uint32_t *)PAIRS->data;
+    uint32_t *e = PTR32_GET(uint32_t *, PAIRS->data);
     for (uint32_t i = 0; (int32_t)i < (int32_t)PAIRS->count; i++, e += 6) {
         uint32_t a = obj_entry(e[0])[1];
         if (!a)

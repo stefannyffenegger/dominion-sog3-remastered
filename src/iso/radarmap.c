@@ -68,7 +68,7 @@ int32_t __cdecl radar_plot_object(uint8_t *o, int32_t erase, int32_t which)
                 c = row < 1 || row > 2 || col < 1 || col > 2 ? 10 : colour;
             else
                 c = 0;
-            bits[PITCH * row + at + col + 0] = c;
+            bits[PTR32_OFF(PITCH * row + at + col + 0)] = c;
         }
     return 0;
 }
@@ -189,10 +189,10 @@ int32_t __stdcall IsoSetRadarBitmap(uint8_t *iso, uint32_t sprite, uint32_t fog,
     g_iso_SET(iso);
     if (!RtLoad(IP(void *, 0x180e), sprite))
         return 0;
-    IP_SET(void *, 0xbf1e, RtGetResource(IP(void *, 0x180e), sprite)[1]);
-    IP_SET(void *, 0xbf02, RtGetResource(IP(void *, 0x180e), fog)[0]);
-    IP_SET(void *, 0xbf06, RtGetResource(IP(void *, 0x180e), radar)[0]);
-    IP_SET(void *, 0xbefe, RtGetResource(IP(void *, 0x180e), bg)[0]);
+    IP_SET(void *, 0xbf1e, PTR32_AT(void *, RtGetResource(IP(void *, 0x180e), sprite), 1));
+    IP_SET(void *, 0xbf02, PTR32_AT(void *, RtGetResource(IP(void *, 0x180e), fog), 0));
+    IP_SET(void *, 0xbf06, PTR32_AT(void *, RtGetResource(IP(void *, 0x180e), radar), 0));
+    IP_SET(void *, 0xbefe, PTR32_AT(void *, RtGetResource(IP(void *, 0x180e), bg), 0));
     if (!RADAR_OK)
         return 0;
     SpriteSetFlip(IP(void *, 0x181e), IP(void *, 0xbf1e), 0, 1);
@@ -236,7 +236,7 @@ int32_t __stdcall IsoUpdateRadarFogBitmap(uint8_t *iso, uint32_t x0, uint32_t y0
 }
 
 static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
-static double fabs_d(double v)
+static X87_DOUBLE fabs_d(double v)
 {
     union { double d; uint64_t u; } x = {v};
     x.u &= ~(1ull << 63);

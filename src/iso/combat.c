@@ -496,7 +496,7 @@ void __cdecl kill_units_on(uint8_t *u, int building, int keep_units)
             if (P(uint32_t, ob, 0) && (ot < 0x6f || ot > 0x77) && (ot < 0xb4 || ot > 0x103) &&
                 (ot < 0x104 || ot > 0x107) && (ot < 0x78 || ot > 0x7b) && (ot < 0xaa || ot > 0xb1) &&
                 (ot < 300 || ot > 0x15d) && (ot < 0x15e || ot > 0x185)) {
-                SpriteGetBounds(IP(void *, ISO_HSL), RtGetResource(IP(void *, ISO_APP), P(uint32_t, ob, 0))[1], &r);
+                SpriteGetBounds(IP(void *, ISO_HSL), PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), P(uint32_t, ob, 0)), 1), &r);
                 if (rc_intersect(&tmp, area, &r)) {
                     rc_union(&all, &all, &r);
                     object_kill(g_iso, (uint32_t)o, keep_units, 1);
@@ -509,7 +509,7 @@ void __cdecl kill_units_on(uint8_t *u, int building, int keep_units)
             uint8_t *ob = IP(uint8_t *, 0x192c) + o * 0x12;
             if (!P(uint32_t, ob, 0))
                 continue;
-            SpriteGetBounds(IP(void *, ISO_HSL), RtGetResource(IP(void *, ISO_APP), P(uint32_t, ob, 0))[1], &r);
+            SpriteGetBounds(IP(void *, ISO_HSL), PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), P(uint32_t, ob, 0)), 1), &r);
             RECT tmp2;
             if (rc_intersect(&tmp2, &all, &r))
                 IsoRedrawObject(g_iso, (uint32_t)o);

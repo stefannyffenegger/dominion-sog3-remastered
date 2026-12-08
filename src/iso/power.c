@@ -400,8 +400,8 @@ static int power_reach(int x, uint32_t y, uint8_t player, int type, int any, int
                 return 0;
         }
         *iso_cell(x, (int)y) |= 0x8000;
-        int nx = g_step_dirs[dir * 4 + (y & 1) * 2] + x;
-        uint32_t ny = (uint32_t)(int)g_step_dirs[dir * 4 + (y & 1) * 2 + 1] + y;
+        int nx = g_step_dirs[PTR32_OFF(dir * 4 + (y & 1) * 2)] + x;
+        uint32_t ny = (uint32_t)(int)g_step_dirs[PTR32_OFF(dir * 4 + (y & 1) * 2 + 1)] + y;
         if (iso_on_map(nx, (int)ny) && !(*iso_cell(nx, (int)ny) >> 15 & 1) &&
             ((uint8_t)(*iso_cell(nx, (int)ny) >> 16) & (uint8_t)(1u << (player & 0x1f)))) {
             if (sp < FILL_MAX) {
@@ -455,8 +455,8 @@ int16_t __cdecl power_grid_fill(uint16_t player, int16_t slot)
             joined++;
         }
         *iso_cell(x, (int)y) |= 0x8000;
-        int nx = g_step_dirs[dir * 4 + (y & 1) * 2] + x;
-        uint32_t ny = (uint32_t)(int)g_step_dirs[dir * 4 + (y & 1) * 2 + 1] + y;
+        int nx = g_step_dirs[PTR32_OFF(dir * 4 + (y & 1) * 2)] + x;
+        uint32_t ny = (uint32_t)(int)g_step_dirs[PTR32_OFF(dir * 4 + (y & 1) * 2 + 1)] + y;
         if (iso_on_map(nx, (int)ny) && !(*iso_cell(nx, (int)ny) >> 15 & 1) &&
             ((uint8_t)(*iso_cell(nx, (int)ny) >> 16) & (uint8_t)(1u << (player & 0x1f)))) {
             if (sp < FILL_MAX) {

@@ -313,13 +313,13 @@ void *__stdcall array_add(RtArray *a)
         uint32_t cap = a->capacity + a->grow, size = a->elem * cap;
         if (size > 65000)
             return NULL;
-        void *p = winrealloc(a->data, size, 0);
+        void *p = winrealloc(PTR32_GET(uint8_t *, a->data), size, 0);
         if (!p)
             return NULL;
-        a->data = p;
+        a->data = PTR32_INIT(p);
         a->capacity = cap;
     }
-    void *e = a->data + a->count * a->elem;
+    void *e = PTR32_GET(uint8_t *, a->data) + a->count * a->elem;
     memset(e, 0, a->elem);
     a->count++;
     return e;
@@ -333,7 +333,7 @@ uint32_t __stdcall array_remove(RtArray *a, uint32_t i)
         return 0;
     a->count--;
     if (a->count != i) {
-        uint8_t *e = a->data + a->elem * i;
+        uint8_t *e = PTR32_GET(uint8_t *, a->data) + a->elem * i;
         memcpy(e, e + a->elem, a->elem * (a->count - i));
     }
     return i < a->count ? i - 1 : i;
@@ -342,15 +342,15 @@ uint32_t __stdcall array_remove(RtArray *a, uint32_t i)
 void __stdcall array_free(RtArray *a)
 {
     if (a->data)
-        a->data = winfree(a->data);
-    a->data = NULL;
+        a->data = PTR32_INIT(winfree(PTR32_GET(uint8_t *, a->data)));
+    a->data = 0;
     a->capacity = 0;
     a->count = 0;
 }
 
 void *__stdcall array_at(RtArray *a, uint32_t i)
 {
-    return i < a->count ? a->data + a->elem * i : NULL;
+    return i < a->count ? PTR32_GET(uint8_t *, a->data) + a->elem * i : NULL;
 }
 
 /* n: elements to allocate at once (0 none). The capacity field is not set, so the
@@ -363,7 +363,7 @@ int __stdcall array_init(RtArray *a, uint32_t elem, uint32_t n, uint32_t grow)
     a->grow = grow ? grow : 1;
     if (!n)
         return 1;
-    a->data = winmalloc(n * elem, 0);
+    a->data = PTR32_INIT(winmalloc(n * elem, 0));
     return a->data != NULL;
 }
 

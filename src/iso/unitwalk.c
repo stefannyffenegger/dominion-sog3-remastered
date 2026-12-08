@@ -17,26 +17,11 @@
 #define IS_SIDESTEP(a) ((a) == 0xd || (a) == 0xe || (a) == 0xf || (a) == 0x10)
 
 /* The original reads two locals it has not set when the unit has no path: the direction it
- * hands back and the node of the last test. They are whatever the stack held there. */
+ * hands back and the node of the last test. They are whatever the stack held there, which
+ * is mostly what its previous call left in them; ours starts from its previous call's final
+ * values, the same on every build (an entry stub that copied the stack slots gave each
+ * build its own leftovers: STEP3C_64BIT.md). */
 uint32_t walk_stale[2];
-#if UINTPTR_MAX == 0xffffffffu
-__asm__(".text\n"
-        ".globl " ASM_SYM("unit_walk") "\n"
-        ASM_SYM("unit_walk") ":\n"
-        "\tmovl -0x84(%esp), %eax\n"
-        "\tmovl %eax, " ASM_SYM("walk_stale") "\n"
-        "\tmovl -0x68(%esp), %eax\n"
-        "\tmovl %eax, " ASM_SYM("walk_stale") "+4\n"
-        "\tjmp " ASM_SYM("unit_walk_c") "\n");
-#else
-/* (64-bit: no stack to copy them from; zeros, the same on every 64-bit build) */
-int32_t __cdecl unit_walk_c(uint32_t id, int16_t *pos, uint8_t *dirp, int32_t frames, int16_t *nodes, int32_t *still, int32_t *cell);
-int32_t __cdecl unit_walk(uint32_t id, int16_t *pos, uint8_t *dirp, int32_t frames, int16_t *nodes, int32_t *still, int32_t *cell)
-{
-    walk_stale[0] = walk_stale[1] = 0;
-    return unit_walk_c(id, pos, dirp, frames, nodes, still, cell);
-}
-#endif
 
 static int32_t iabs(int32_t v)
 {
@@ -106,8 +91,8 @@ static void snap(int16_t *pos, uint8_t dir, int16_t node, int32_t bx, int32_t by
  * state. pos gets where it will be, *dirp its direction, *nodes the path nodes passed,
  * *still 1 when it has not moved from its node, *cell the cell of its last node. Returns the
  * frames played. Each step is marked for the debug view. */
-int32_t __cdecl unit_walk_c(uint32_t id, int16_t *pos, uint8_t *dirp, int32_t frames, int16_t *nodes, int32_t *still,
-                            int32_t *cell)
+int32_t __cdecl unit_walk(uint32_t id, int16_t *pos, uint8_t *dirp, int32_t frames, int16_t *nodes, int32_t *still,
+                          int32_t *cell)
 {
     uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
@@ -234,5 +219,7 @@ int32_t __cdecl unit_walk_c(uint32_t id, int16_t *pos, uint8_t *dirp, int32_t fr
             snap(pos, dir, node, bx, by);
     }
     *dirp = dir;
+    walk_stale[0] = dir;
+    walk_stale[1] = (uint32_t)(int32_t)node;
     return played;
 }

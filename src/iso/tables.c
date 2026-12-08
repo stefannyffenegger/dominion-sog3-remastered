@@ -151,7 +151,7 @@ void __stdcall IsoSetCelOffset(uint8_t *iso, uint32_t res, int32_t to, int32_t d
                                int32_t dx2, int32_t dy2)
 {
     g_iso_SET(iso);
-    uint8_t *s = RtGetResource(IP(void *, 0x180e), res)[1];
+    uint8_t *s = PTR32_AT(void *, RtGetResource(IP(void *, 0x180e), res), 1);
     if (!s)
         return;
     void *cels = PP(uint8_t **, s, 0x24); /* (an array of 4-byte pointers) */

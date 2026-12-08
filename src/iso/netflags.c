@@ -119,10 +119,10 @@ void __stdcall IsoInitSDLShowText(uint8_t *iso, uint32_t res1, int32_t a, uint32
 {
     g_iso_SET(iso);
     I(uint32_t, 0xd9b2) = res1;
-    IP_SET(void *, 0xd9b6, RtGetResource(IP(void *, 0x180e), res1)[1]);
+    IP_SET(void *, 0xd9b6, PTR32_AT(void *, RtGetResource(IP(void *, 0x180e), res1), 1));
     I(int32_t, 0xd9ba) = a;
     I(uint32_t, 0xd9be) = res2;
-    IP_SET(void *, 0xd9c2, RtGetResource(IP(void *, 0x180e), res2)[1]);
+    IP_SET(void *, 0xd9c2, PTR32_AT(void *, RtGetResource(IP(void *, 0x180e), res2), 1));
     I(int32_t, 0xd9c6) = b;
     I(int32_t, 0xd9a6) = c;
 }

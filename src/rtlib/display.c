@@ -21,8 +21,8 @@
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
 #define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
-#define H(type, off) (*(type *)(g_hsl + (off)))
-#define HS(type, hsl, off) (*(type *)((uint8_t *)(hsl) + (off)))
+#define H(type, off) (*(type *)(g_hsl + PTR32_OFF(off)))
+#define HS(type, hsl, off) (*(type *)((uint8_t *)(hsl) + PTR32_OFF(off)))
 
 /* HSL fields */
 #define HSL_DD 0x010           /* DisplayDD * */

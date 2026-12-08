@@ -10,8 +10,8 @@
 
 #define g_rt GP(uint8_t *, 0x1007cee8)
 #define g_rt_SET(v_) GP_SET(uint8_t *, 0x1007cee8, v_)
-#define R(type, off) (*(type *)(g_rt + (off)))
-#define P(type, p, off) (*(type *)((uint8_t *)(p) + (off)))
+#define R(type, off) (*(type *)(g_rt + PTR32_OFF(off)))
+#define P(type, p, off) (*(type *)((uint8_t *)(p) + PTR32_OFF(off)))
 
 /* state fields */
 #define RT_DC 0x0cb8

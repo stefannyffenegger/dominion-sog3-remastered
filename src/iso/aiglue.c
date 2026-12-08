@@ -23,17 +23,18 @@
 #define g_ai_players GP(uint8_t *, 0x1018b604) /* 0x143 bytes a player */
 
 /* an AI callback: +4 the number of arguments after the first, +8 the function */
-struct Callback { int32_t unused, argc; void *fn; };
+struct Callback { int32_t unused, argc; PTR32_T(void *) fn; };
+_Static_assert(sizeof(struct Callback) == 12, "Callback");
 
 /* 0x10024060: calls `cb` with `a` and its argc more arguments */
 void __cdecl ai_callback(uint32_t a, Callback *cb, uint32_t b, uint32_t c, uint32_t d, uint32_t e)
 {
     switch (cb->argc) {
-    case 0: ((void(__cdecl *)(uint32_t))cb->fn)(a); break;
-    case 1: ((void(__cdecl *)(uint32_t, uint32_t))cb->fn)(a, b); break;
-    case 2: ((void(__cdecl *)(uint32_t, uint32_t, uint32_t))cb->fn)(a, b, c); break;
-    case 3: ((void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t))cb->fn)(a, b, c, d); break;
-    case 4: ((void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))cb->fn)(a, b, c, d, e); break;
+    case 0: ((void(__cdecl *)(uint32_t))PTR32_GET(void *, cb->fn))(a); break;
+    case 1: ((void(__cdecl *)(uint32_t, uint32_t))PTR32_GET(void *, cb->fn))(a, b); break;
+    case 2: ((void(__cdecl *)(uint32_t, uint32_t, uint32_t))PTR32_GET(void *, cb->fn))(a, b, c); break;
+    case 3: ((void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t))PTR32_GET(void *, cb->fn))(a, b, c, d); break;
+    case 4: ((void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))PTR32_GET(void *, cb->fn))(a, b, c, d, e); break;
     }
 }
 

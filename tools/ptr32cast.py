@@ -5,7 +5,7 @@
 import re
 import sys
 
-CAST = re.compile(r'\(\s*((?:const\s+)?[A-Za-z_][A-Za-z0-9_]*\s*\*)\s*\*\s*\)')
+CAST = re.compile(r'\(\s*((?:const\s+)?[A-Za-z_][A-Za-z0-9_]*\s*\*)\s*(?:const\s*)?\*\s*\)')  # (T **) and (T *const *)
 
 
 def balanced(s, i, open_c, close_c):

@@ -560,7 +560,7 @@ int __stdcall collect_bitmaps(void *arr, uint32_t id, uint32_t type)
             if (obj_loaded(id, 1))
                 return 1;
         }
-        const uint32_t *have = (const uint32_t *)a->data;
+        const uint32_t *have = PTR32_GET(const uint32_t *, a->data);
         for (uint32_t i = 0; i < a->count; i++)
             if (have[i] == id)
                 return 1;
@@ -616,7 +616,7 @@ static void preload_bitmaps(uint32_t id, uint32_t type)
     memset(&ids, 0, sizeof ids);
     array_init(&ids, 4, 0, 0x20);
     if (collect_bitmaps(&ids, id, type) && ids.count > 1)
-        res_load_batch(RES, obj_batch_loaded, (uint32_t *)ids.data, ids.count);
+        res_load_batch(RES, obj_batch_loaded, PTR32_GET(uint32_t *, ids.data), ids.count);
     array_free(&ids);
 }
 

@@ -10,7 +10,7 @@
 #include <string.h>
 #include "ptr32.h"
 
-#define F(type, p, off) (*(type *)((uint8_t *)(p) + (off)))
+#define F(type, p, off) (*(type *)((uint8_t *)(p) + PTR32_OFF(off)))
 #define PITCH(bm) F(int32_t, bm, 8)
 #define BITS(bm) SP(uint8_t *, bm, 0x20)
 
@@ -232,7 +232,7 @@ void tile_clip_right(const TileTables *t, void *dst, const void *tile, uint32_t 
             k = ROW_START[r0];
             r0 = ROW_AT[k];
         }
-        uint8_t *d = BITS(dst) + (y + r0) * p + x + k;
+        uint8_t *d = BITS(dst) + PTR32_OFF((y + r0) * p + x + k);
         uint32_t c = k;
         uint32_t n = (k - HALF(W[r0])) + 1;
         s = BITS(tile) + t->start[k] + 4;
@@ -280,8 +280,8 @@ void tile_clip_left(const TileTables *t, void *dst, const void *tile, uint32_t w
     const uint8_t *s = BITS(tile) + 4;
     if (w < 0x21) {
         uint32_t r0 = ROW_AT[cx];
-        uint8_t *d = BITS(dst) + (y + r0) * p + x;
-        s = BITS(tile) + ((O[r0] + cx) - HALF(W[r0])) + 4;
+        uint8_t *d = BITS(dst) + PTR32_OFF((y + r0) * p + x);
+        s = BITS(tile) + PTR32_OFF(((O[r0] + cx) - HALF(W[r0])) + 4);
         uint32_t e = HALF(W[r0]) + W[r0] - 1;
         const int32_t *m = &t->mirror[r0];
         for (uint32_t r = r0; r < 0xf; r++) {
@@ -295,7 +295,7 @@ void tile_clip_left(const TileTables *t, void *dst, const void *tile, uint32_t w
         }
         middle_rows(d, s, p, w, h, cy);
     } else {
-        uint8_t *d = BITS(dst) + (p * y - cx) + 0x1f + x;
+        uint8_t *d = BITS(dst) + PTR32_OFF(p * y - cx) + 0x1f + x;
         uint32_t lo = 0x1f;
         int hi = 0x20;
         int clipped = 0;
@@ -451,7 +451,7 @@ void tile_rect(void *dst, const void *tile, int x, int y, uint32_t x0, uint32_t 
 {
     const uint8_t *s = BITS(tile);
     int p = PITCH(dst);
-    uint8_t *d = BITS(dst) + p * y + x;
+    uint8_t *d = BITS(dst) + PTR32_OFF(p * y + x);
     uint32_t a = 0, b = 0;
     for (uint32_t r = y0; r <= y1; r++) {
         uint32_t st = HALF(W[r]);
@@ -470,7 +470,7 @@ void tile_rect(void *dst, const void *tile, int x, int y, uint32_t x0, uint32_t 
             b = e <= x1 ? e : x1;
         }
         if (vis)
-            memcpy(d + (a - x0), s + O[r] + (a - st) + 4, (b - a) + 1);
+            memcpy(d + PTR32_OFF(a - x0), s + PTR32_OFF(O[r] + (a - st) + 4), (b - a) + 1);
         d += p;
     }
 }
@@ -502,7 +502,7 @@ void tile_fill(void *dst, int x, int y)
 void tile_frame(void *dst, int x, uint32_t y, uint32_t w, int h)
 {
     int p = PITCH(dst);
-    uint8_t *d = BITS(dst) + p * y + x;
+    uint8_t *d = BITS(dst) + PTR32_OFF(p * y + x);
     memset(d, 9, w);
     uint8_t *c = d + p + w - 1;
     for (uint32_t i = y + 1; i < h + y; i++) {

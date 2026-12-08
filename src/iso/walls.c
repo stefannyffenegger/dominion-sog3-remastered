@@ -56,8 +56,8 @@ uint32_t __cdecl wall_post_near(int32_t x, uint32_t y, int16_t *dir)
         /* when nothing is found the original walks the neighbours once more, only calling
          * the empty line_visit */
         for (int16_t d = 0; d < 8; d++) {
-            int32_t nx = STEP[(y & 1) * 2 + d * 4] + x;
-            uint32_t ny = (uint32_t)(STEP[(y & 1) * 2 + d * 4 + 1] + (int32_t)y);
+            int32_t nx = STEP[PTR32_OFF((y & 1) * 2 + d * 4)] + x;
+            uint32_t ny = (uint32_t)(STEP[PTR32_OFF((y & 1) * 2 + d * 4 + 1)] + (int32_t)y);
             if (map_cell_valid(nx, (int32_t)ny) != 1)
                 continue;
             line_visit(nx, (int32_t)ny);
@@ -76,8 +76,8 @@ uint32_t __cdecl wall_post_near(int32_t x, uint32_t y, int16_t *dir)
     }
     if (found < 0) {
         for (int16_t d = 0; d < 8; d++) {
-            int32_t nx = STEP[(y & 1) * 2 + d * 4] + x;
-            uint32_t ny = (uint32_t)(STEP[(y & 1) * 2 + d * 4 + 1] + (int32_t)y);
+            int32_t nx = STEP[PTR32_OFF((y & 1) * 2 + d * 4)] + x;
+            uint32_t ny = (uint32_t)(STEP[PTR32_OFF((y & 1) * 2 + d * 4 + 1)] + (int32_t)y);
             if (map_cell_valid(nx, (int32_t)ny) != 1)
                 continue;
             line_visit(nx, (int32_t)ny);
@@ -94,8 +94,8 @@ uint32_t __cdecl wall_post_near(int32_t x, uint32_t y, int16_t *dir)
     if (found < 0) {
         for (int16_t k = 0; k < n; k++) {
             int16_t d = ways[k];
-            int32_t nx = x + STEP[d * 4 + (y & 1) * 2];
-            uint32_t ny = y + (uint32_t)(int32_t)STEP[d * 4 + (y & 1) * 2 + 1];
+            int32_t nx = x + STEP[PTR32_OFF(d * 4 + (y & 1) * 2)];
+            uint32_t ny = y + (uint32_t)(int32_t)STEP[PTR32_OFF(d * 4 + (y & 1) * 2 + 1)];
             for (int32_t steps = 1; steps <= 0x13 && map_cell_valid(nx, (int32_t)ny) == 1; steps++) {
                 line_visit(nx, (int32_t)ny);
                 uint32_t c = CELL(nx, ny);
@@ -104,8 +104,8 @@ uint32_t __cdecl wall_post_near(int32_t x, uint32_t y, int16_t *dir)
                     *dir = d;
                     break;
                 }
-                nx += STEP[d * 4 + (ny & 1) * 2];
-                ny += (uint32_t)(int32_t)STEP[d * 4 + (ny & 1) * 2 + 1];
+                nx += STEP[PTR32_OFF(d * 4 + (ny & 1) * 2)];
+                ny += (uint32_t)(int32_t)STEP[PTR32_OFF(d * 4 + (ny & 1) * 2 + 1)];
             }
             if (found > 0)
                 break;
@@ -164,7 +164,7 @@ int16_t __cdecl wall_segment_build(uint32_t a, uint32_t b)
     IsoVTilePos(g_iso, &x2, (int *)&y2, &tx, &ty);
     int32_t n = 0;
     int16_t d = (int16_t)dir;
-    int32_t sx = STEP[d * 4 + (y & 1) * 2], sy = STEP[d * 4 + (y & 1) * 2 + 1];
+    int32_t sx = STEP[PTR32_OFF(d * 4 + (y & 1) * 2)], sy = STEP[PTR32_OFF(d * 4 + (y & 1) * 2 + 1)];
     x += sx;
     y += sy;
     uint32_t owner = ((uint32_t)(uintptr_t)ua & 0xffff0000) | P(uint8_t, ua, 0x14);
@@ -178,8 +178,8 @@ int16_t __cdecl wall_segment_build(uint32_t a, uint32_t b)
         P(int16_t, r, 0xe + n * 6) = piece;
         P(int16_t, r, 0x10 + n * 6) = (int16_t)x;
         P(int16_t, r, 0x12 + n * 6) = (int16_t)y;
-        sx = STEP[d * 4 + (y & 1) * 2];
-        sy = STEP[d * 4 + (y & 1) * 2 + 1];
+        sx = STEP[PTR32_OFF(d * 4 + (y & 1) * 2)];
+        sy = STEP[PTR32_OFF(d * 4 + (y & 1) * 2 + 1)];
         x += sx;
         y += sy;
         n++;
@@ -283,7 +283,7 @@ void __cdecl wall_sides_set(int32_t x, uint32_t y, int16_t dir)
     static const int turns[] = { 1, 3, -3, -1 };
     for (int k = 0; k < 4; k++) {
         uint16_t d = (uint16_t)(dir + turns[k]) & 7;
-        int32_t dx = STEP[(y & 1) * 2 + (int16_t)d * 4], dy = STEP[(y & 1) * 2 + (int16_t)d * 4 + 1];
+        int32_t dx = STEP[PTR32_OFF((y & 1) * 2 + (int16_t)d * 4)], dy = STEP[PTR32_OFF((y & 1) * 2 + (int16_t)d * 4 + 1)];
         if (map_cell_valid(dx + x, (int32_t)(dy + y)) == 1)
             wall_side_cell_set(dx + x, (int32_t)(dy + y));
     }
@@ -372,11 +372,11 @@ void __cdecl post_mark_sides(int16_t post)
         uint32_t py = (uint32_t)y;
         if (!(d & 1)) {
             uint16_t t = (uint16_t)(d + 1) & 7;
-            wall_side_cell_set(STEP[(py & 1) * 2 + (int16_t)t * 4] + x, (int32_t)(STEP[(py & 1) * 2 + (int16_t)t * 4 + 1] + py));
+            wall_side_cell_set(STEP[PTR32_OFF((py & 1) * 2 + (int16_t)t * 4)] + x, (int32_t)(STEP[PTR32_OFF((py & 1) * 2 + (int16_t)t * 4 + 1)] + py));
             t = (uint16_t)(d - 1) & 7;
-            wall_side_cell_set(STEP[(py & 1) * 2 + (int16_t)t * 4] + x, (int32_t)(STEP[(py & 1) * 2 + (int16_t)t * 4 + 1] + py));
+            wall_side_cell_set(STEP[PTR32_OFF((py & 1) * 2 + (int16_t)t * 4)] + x, (int32_t)(STEP[PTR32_OFF((py & 1) * 2 + (int16_t)t * 4 + 1)] + py));
         } else {
-            wall_cell_set(STEP[(py & 1) * 2 + d * 4] + x, (int32_t)(STEP[(py & 1) * 2 + d * 4 + 1] + py));
+            wall_cell_set(STEP[PTR32_OFF((py & 1) * 2 + d * 4)] + x, (int32_t)(STEP[PTR32_OFF((py & 1) * 2 + d * 4 + 1)] + py));
         }
     }
 }
@@ -530,8 +530,8 @@ uint32_t __cdecl unit_beside(int32_t x, uint32_t y, int16_t dir)
     static const int16_t turn[4] = {1, 3, -3, -1};
     for (int k = 0; k < 4; k++) {
         uint16_t d = (uint16_t)(dir + turn[k]) & 7;
-        int32_t nx = STEP[(y & 1) * 2 + (int16_t)d * 4] + x;
-        uint32_t ny = (uint32_t)(STEP[(y & 1) * 2 + (int16_t)d * 4 + 1] + (int32_t)y);
+        int32_t nx = STEP[PTR32_OFF((y & 1) * 2 + (int16_t)d * 4)] + x;
+        uint32_t ny = (uint32_t)(STEP[PTR32_OFF((y & 1) * 2 + (int16_t)d * 4 + 1)] + (int32_t)y);
         if (map_cell_valid(nx, (int32_t)ny) == 1 && CELL_ID(CELL(nx, ny)))
             return CELL_ID(CELL(nx, ny));
     }
@@ -541,7 +541,7 @@ uint32_t __cdecl unit_beside(int32_t x, uint32_t y, int16_t dir)
 /* step one cell in direction d (both coordinates from the old row's parity) */
 static void step_dir(int32_t *x, uint32_t *y, int16_t d)
 {
-    int32_t dx = STEP[d * 4 + (*y & 1) * 2], dy = STEP[d * 4 + (*y & 1) * 2 + 1];
+    int32_t dx = STEP[PTR32_OFF(d * 4 + (*y & 1) * 2)], dy = STEP[PTR32_OFF(d * 4 + (*y & 1) * 2 + 1)];
     *x += dx;
     *y += (uint32_t)dy;
 }
@@ -559,8 +559,8 @@ static uint32_t cell_at(int32_t x, uint32_t y, int *ok)
 /* the post at the far end of the line from a post being placed in direction d, or 0 */
 static uint16_t beacon_target(int32_t x0, uint32_t y0, int16_t d)
 {
-    int32_t x = STEP[(y0 & 1) * 2 + d * 4] + x0;
-    uint32_t y = (uint32_t)(STEP[(y0 & 1) * 2 + d * 4 + 1] + (int32_t)y0);
+    int32_t x = STEP[PTR32_OFF((y0 & 1) * 2 + d * 4)] + x0;
+    uint32_t y = (uint32_t)(STEP[PTR32_OFF((y0 & 1) * 2 + d * 4 + 1)] + (int32_t)y0);
     int16_t steps = 0;
     int ok;
     uint32_t c;
@@ -721,7 +721,7 @@ static void load_sprites(uint8_t *base, int32_t n, uint32_t res, uint32_t err, i
             continue;
         P(uint32_t, r, 0) = RtCopy(IP(void *, ISO_APP), res);
         RtLoad(IP(void *, ISO_APP), P(uint32_t, r, 0));
-        PP_SET(void *, r, 4, RtGetResource(IP(void *, ISO_APP), P(uint32_t, r, 0))[1]);
+        PP_SET(void *, r, 4, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), P(uint32_t, r, 0)), 1));
         if (!P(uint32_t, r, 0) || !PP(void *, r, 4)) {
             str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(err), (int)k);
             plat_debug_print((const char *)(g_iso + 0xdea));
@@ -817,9 +817,9 @@ void __cdecl post_find_walls(uint32_t post)
     IsoVTilePos(g_iso, &x, (int *)&y, &tx, &ty);
     for (int16_t d = 0; d < 8; d++) {
         uint32_t found = 0xffffffff;
-        uint32_t cy = y + STEP[d * 4 + (y & 1) * 2 + 1];
-        int32_t cx = x + STEP[d * 4 + (y & 1) * 2] + STEP[d * 4 + (cy & 1) * 2];
-        cy += STEP[d * 4 + (cy & 1) * 2 + 1];
+        uint32_t cy = y + STEP[PTR32_OFF(d * 4 + (y & 1) * 2 + 1)];
+        int32_t cx = x + STEP[PTR32_OFF(d * 4 + (y & 1) * 2)] + STEP[PTR32_OFF(d * 4 + (cy & 1) * 2)];
+        cy += STEP[PTR32_OFF(d * 4 + (cy & 1) * 2 + 1)];
         for (int n = 2; n <= 0x13 && map_cell_valid(cx, (int32_t)cy) == 1; n++) {
             line_visit(cx, (int32_t)cy);
             uint32_t c = IP(uint32_t *, 0x1934)[(cy << (I(uint8_t, 0x1aa0) & 0x1f)) + cx];
@@ -827,8 +827,8 @@ void __cdecl post_find_walls(uint32_t post)
                 found = c >> 16 & 0xfff;
                 break;
             }
-            cx += STEP[d * 4 + (cy & 1) * 2];
-            cy += STEP[d * 4 + (cy & 1) * 2 + 1];
+            cx += STEP[PTR32_OFF(d * 4 + (cy & 1) * 2)];
+            cy += STEP[PTR32_OFF(d * 4 + (cy & 1) * 2 + 1)];
         }
         uint8_t *o;
         if ((int32_t)found > 0 && (o = unit_ptr((int32_t)found)) && P(int16_t, o, 0x42) &&
@@ -852,8 +852,8 @@ void __cdecl wall_cell_mark(uint32_t id, int32_t x, uint32_t y)
             a = wall_post_along(x, y, d);
             b = wall_post_along(x, y, back);
         } else {
-            a = wall_post_along(x + STEP[d * 4 + (y & 1) * 2], (uint32_t)((int32_t)y + STEP[d * 4 + (y & 1) * 2 + 1]), d);
-            b = wall_post_along(x + STEP[back * 4 + (y & 1) * 2], (uint32_t)((int32_t)y + STEP[back * 4 + (y & 1) * 2 + 1]),
+            a = wall_post_along(x + STEP[PTR32_OFF(d * 4 + (y & 1) * 2)], (uint32_t)((int32_t)y + STEP[PTR32_OFF(d * 4 + (y & 1) * 2 + 1)]), d);
+            b = wall_post_along(x + STEP[PTR32_OFF(back * 4 + (y & 1) * 2)], (uint32_t)((int32_t)y + STEP[PTR32_OFF(back * 4 + (y & 1) * 2 + 1)]),
                                 back);
         }
         if ((int16_t)a > 0 && (int16_t)b > 0 && wall_pair_linked((int16_t)a, (int16_t)b)) {

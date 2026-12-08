@@ -316,14 +316,14 @@ int __cdecl BF_DrawTextShadow(BmpFont *bf, unsigned dst_id, int font_base, int c
             if (offset == 0)
                 break; /* original: no shadow also means no recoloring */
             for (; row < row_end; row++) {
-                uint8_t *line = PTR32_GET(uint8_t *, dst->bits) + dst->pitch * row;
+                uint8_t *line = PTR32_GET(uint8_t *, dst->bits) + PTR32_OFF(dst->pitch * row);
                 for (uint32_t col = x; (int)col < (int)(offset + total + x); col++)
                     if (line[col] != bg)
                         line[col] = SHADOW_PIXEL;
             }
         } else if (is_palette_index(color)) {
             for (; row < row_end; row++) {
-                uint8_t *line = PTR32_GET(uint8_t *, dst->bits) + dst->pitch * row;
+                uint8_t *line = PTR32_GET(uint8_t *, dst->bits) + PTR32_OFF(dst->pitch * row);
                 for (uint32_t col = x; (int)col < (int)(offset + total + x); col++)
                     if (line[col] != bg && line[col] != SHADOW_PIXEL)
                         line[col] = (uint8_t)color;
@@ -460,7 +460,7 @@ int __cdecl BFBrightWrite(BmpFont *bf, unsigned dst_id, int font_base, const int
                     /* original: the column range ends at the first glyph's width, so only
                      * the first letter of each word gets its shadow marked */
                     for (int row = row0; row < row_end; row++) {
-                        uint8_t *line = PTR32_GET(uint8_t *, dst->bits) + dst->pitch * row;
+                        uint8_t *line = PTR32_GET(uint8_t *, dst->bits) + PTR32_OFF(dst->pitch * row);
                         for (uint32_t col = x + pen + shadow; (int)col < (int)(g->width + x + shadow);
                              col++)
                             if (line[col] != 0)
@@ -473,7 +473,7 @@ int __cdecl BFBrightWrite(BmpFont *bf, unsigned dst_id, int font_base, const int
             }
             if (step_color[step] != 0) {
                 for (int row = row0; row < row_end; row++) {
-                    uint8_t *line = PTR32_GET(uint8_t *, dst->bits) + dst->pitch * row;
+                    uint8_t *line = PTR32_GET(uint8_t *, dst->bits) + PTR32_OFF(dst->pitch * row);
                     for (uint32_t col = x; (int)col < (int)(x + word_w); col++)
                         if (line[col] != 0 && line[col] != SHADOW_PIXEL)
                             line[col] = step_color[step];

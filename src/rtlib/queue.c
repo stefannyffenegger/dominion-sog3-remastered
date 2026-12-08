@@ -17,9 +17,9 @@
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
 #define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
-#define H(type, off) (*(type *)(g_hsl + (off)))
-#define S(type, s, off) (*(type *)((uint8_t *)(s) + (off)))
-#define C(type, c, off) (*(type *)((uint8_t *)(c) + (off)))
+#define H(type, off) (*(type *)(g_hsl + PTR32_OFF(off)))
+#define S(type, s, off) (*(type *)((uint8_t *)(s) + PTR32_OFF(off)))
+#define C(type, c, off) (*(type *)((uint8_t *)(c) + PTR32_OFF(off)))
 
 /* HSL fields */
 #define HSL_CURRENT 0x008
@@ -458,11 +458,11 @@ uint8_t *__stdcall cmd_append(uint8_t *s, uint32_t type, uint32_t size)
             memset(q + cap, 0, ncap - cap);
         S(uint32_t, s, SP_QUEUE_CUR) = S(uint32_t, s, SP_QUEUE_CUR) - S(uint32_t, s, SP_QUEUE) + (uint32_t)(uintptr_t)q;
         SP_SET(uint8_t *, s, SP_QUEUE, q);
-        SP_SET(uint8_t *, s, SP_QUEUE_END, q + used);
+        SP_SET(uint8_t *, s, SP_QUEUE_END, q + PTR32_OFF(used));
     }
     uint8_t *c = SP(uint8_t *, s, SP_QUEUE_END);
     *(uint16_t *)c = (uint16_t)type;
-    SP_SET(uint8_t *, s, SP_QUEUE_END, SP(uint8_t *, s, SP_QUEUE) + need);
+    SP_SET(uint8_t *, s, SP_QUEUE_END, SP(uint8_t *, s, SP_QUEUE) + PTR32_OFF(need));
     return c;
 }
 

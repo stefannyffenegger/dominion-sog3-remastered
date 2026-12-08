@@ -19,8 +19,14 @@ typedef struct RtDib {
 } RtDib;
 _Static_assert(sizeof(RtDib) == 0x24, "RtDib");
 
-/* Resources are returned as handles: a pointer to the object pointer. */
+/* Resources are returned as handles: a pointer to the object pointer, an array of 4-byte
+ * pointers ([1] is the sprite): read them with PTR32_AT(T *, handle, i). (On 64-bit the
+ * handle is a void *, so the compiler finds a plain index.) */
+#ifdef DOM_PTR32_WIDE
+void *__cdecl RtGetResource(void *app, unsigned id);
+#else
 void **__cdecl RtGetResource(void *app, unsigned id);
+#endif
 const char *__cdecl RtGetString(void *app, unsigned id);
 char *__cdecl RtGetVariableString(void *app, unsigned id); /* a script string variable */
 void *__cdecl RtGetHSL(void *app); /* the app's sprite/screen object */

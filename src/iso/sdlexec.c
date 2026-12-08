@@ -766,13 +766,13 @@ static int entry_point(uint8_t *r)
 static int countdown_show(uint8_t *r)
 {
     RtLoad(IP(void *, ISO_APP), I(uint32_t, 0xcd8e));
-    IP_SET(void *, 0xcd96, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xcd8e))[1]);
+    IP_SET(void *, 0xcd96, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xcd8e)), 1));
     if (!IP(void *, 0xcd96)) {
         I(int32_t, 0xcd8a) = 0;
         return 1;
     }
     SpriteSetLevel(IP(void *, ISO_HSL), IP(void *, 0xcd96), 0x6144);
-    IP_SET(void *, 0xcd92, *RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xcd8e) + 1));
+    IP_SET(void *, 0xcd92, PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xcd8e) + 1), 0));
     if (!IP(void *, 0xcd92)) {
         I(int32_t, 0xcd8a) = 0;
         return 1;

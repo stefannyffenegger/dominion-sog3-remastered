@@ -108,7 +108,7 @@ void __cdecl IsoHideUnitNamePopup(uint8_t *iso)
 {
     g_iso_SET(iso);
     if (P(int, iso, 0xd692)) {
-        void *s = RtGetResource(PP(void *, iso, ISO_APP), P(uint32_t, iso, 0xd686))[1];
+        void *s = PTR32_AT(void *, RtGetResource(PP(void *, iso, ISO_APP), P(uint32_t, iso, 0xd686)), 1);
         if (s)
             SpriteHide(HSL, s, 1);
     }

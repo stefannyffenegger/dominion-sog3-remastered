@@ -27,13 +27,15 @@
 #define V(r, n) P(int32_t, r, 10 + (n) * 4)
 
 /* a timer: 0x1a bytes */
+typedef void(__cdecl *TimerFn)(int32_t, int32_t, int32_t);
 typedef struct __attribute__((packed)) {
     int32_t time;
     uint16_t id;
     int32_t period;
-    void(__cdecl *cb)(int32_t, int32_t, int32_t);
+    PTR32_T(TimerFn) cb;
     int32_t args[3];
 } Timer;
+_Static_assert(sizeof(Timer) == 0x1a, "Timer");
 #define TIMERS IP(Timer *, 0xcd9e)
 #define TIMER_COUNT I(int32_t, 0x1ad5)
 
@@ -208,7 +210,7 @@ void __cdecl timer_set(uint16_t id, int32_t at, int32_t period, void *cb, int32_
     t->id = id;
     t->time = at;
     t->period = period;
-    t->cb = (void(__cdecl *)(int32_t, int32_t, int32_t))cb;
+    t->cb = PTR32_INIT((TimerFn)cb);
     if (cb) {
         t->args[0] = args[0];
         t->args[1] = args[1];
@@ -287,10 +289,10 @@ void __cdecl timer_fire(int n)
             break;
         }
     } else {
-        t->cb(t->args[0], t->args[1], t->args[2]);
+        PTR32_GET(TimerFn, t->cb)(t->args[0], t->args[1], t->args[2]);
         period = t->period;
         again = t->period;
-        cb = (void *)t->cb;
+        cb = (void *)PTR32_GET(TimerFn, t->cb);
         args = (int32_t *)((uint8_t *)t + 0xe); /* read again after the timers were sorted, as in the original */
         fired = 1;
     }

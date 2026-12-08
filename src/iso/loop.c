@@ -298,7 +298,7 @@ int __stdcall IsoSetDebugSprite(uint8_t *iso, uint32_t res1, uint32_t v1, uint32
         I(uint32_t, 0xefe) = 0;
         I(uint32_t, 0xf0e) = 0;
     } else {
-        IP_SET(void *, 0xeee, RtGetResource(APP, res1)[1]);
+        IP_SET(void *, 0xeee, PTR32_AT(void *, RtGetResource(APP, res1), 1));
         I(uint32_t, 0xefe) = res1;
         I(uint32_t, 0xf0e) = v1;
     }
@@ -307,7 +307,7 @@ int __stdcall IsoSetDebugSprite(uint8_t *iso, uint32_t res1, uint32_t v1, uint32
         I(uint32_t, 0xf02) = 0;
         I(uint32_t, 0xf12) = 0;
     } else {
-        IP_SET(void *, 0xef2, RtGetResource(APP, res2)[1]);
+        IP_SET(void *, 0xef2, PTR32_AT(void *, RtGetResource(APP, res2), 1));
         I(uint32_t, 0xf02) = res2;
         I(uint32_t, 0xf12) = v2;
     }

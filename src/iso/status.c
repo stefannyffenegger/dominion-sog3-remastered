@@ -36,11 +36,11 @@ int __cdecl status_text(const char *text, int ms)
     char *var = (char *)RtGetVariableString(IP(void *, 0x180e), I(uint32_t, 0xc34a));
     if (!var || !text) {
         if (!text && I(uint32_t, 0xc342)) {
-            uint8_t *dib = RtGetResource(IP(void *, 0x180e), I(uint32_t, 0xc342))[0];
+            uint8_t *dib = PTR32_AT(void *, RtGetResource(IP(void *, 0x180e), I(uint32_t, 0xc342)), 0);
             if (!dib)
                 return 1;
             orig_memset(PP(void *, dib, 0x20), 0, (uint32_t)(P(int32_t, dib, 8) * P(int32_t, dib, 0xc)));
-            void *sprite = RtGetResource(IP(void *, 0x180e), I(uint32_t, 0xc346))[1];
+            void *sprite = PTR32_AT(void *, RtGetResource(IP(void *, 0x180e), I(uint32_t, 0xc346)), 1);
             if (!sprite)
                 return 1;
             status_redraw(sprite);
@@ -49,7 +49,7 @@ int __cdecl status_text(const char *text, int ms)
         orig_strcpy(var, text);
         rc = bf_draw_text_shadow(IP(void *, 0x1812), I(uint32_t, 0xc342), I(int32_t, 0x17bd), -1, 0, 0, 0x23,
                                  I(uint32_t, 0xc34a), 0, 0);
-        void *sprite = RtGetResource(IP(void *, 0x180e), I(uint32_t, 0xc346))[1];
+        void *sprite = PTR32_AT(void *, RtGetResource(IP(void *, 0x180e), I(uint32_t, 0xc346)), 1);
         if (!sprite || !rc)
             return rc;
         status_redraw(sprite);

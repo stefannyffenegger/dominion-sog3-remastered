@@ -288,7 +288,7 @@ int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int1
         P(uint32_t, top, 0x14) = 0x30;
         P(uint32_t, top, 0) = RtCopy(APP, I(uint32_t, 0xc33b));
         RtLoad(APP, P(uint32_t, top, 0));
-        PP_SET(void *, top, 4, RtGetResource(APP, P(uint32_t, top, 0))[1]);
+        PP_SET(void *, top, 4, PTR32_AT(void *, RtGetResource(APP, P(uint32_t, top, 0)), 1));
         unsigned restype = RtGetResType(APP, P(uint32_t, top, 0));
         if (!P(uint32_t, top, 0) || !PP(void *, top, 4) || restype != 0x14)
             return -0x5a;

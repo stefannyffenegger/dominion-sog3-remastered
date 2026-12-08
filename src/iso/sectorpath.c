@@ -136,7 +136,7 @@ int32_t __cdecl sector_path_find(int32_t x1, int32_t y1, int32_t x2, int32_t y2,
     if (!n)
         return 0;
     int32_t count = 0;
-    for (; n; n = n->parent, count++) {
+    for (; n; n = PN(n->parent), count++) {
         P(int16_t, path, 4 + count * 2) = (int16_t)n->sector;
         P(int16_t, path, 0x68 + count * 4) = (int16_t)n->x;
         P(int16_t, path, 0x6a + count * 4) = (int16_t)n->y;
@@ -185,7 +185,7 @@ void __cdecl spath_pool_reset(void)
     for (int k = 1; k < 100; k++) {
         PathNode *n = (PathNode *)((uint8_t *)FREE + k * 0x28);
         n->pool = 0;
-        last->pool = n;
+        last->pool = PTR32_INIT(n);
         last = n;
     }
     FREE_COUNT = 100;
@@ -197,7 +197,7 @@ void __cdecl spath_pool_reset(void)
 PathNode *__cdecl spath_pool_take(void)
 {
     PathNode *n = FREE;
-    FREE_SET(n->pool);
+    FREE_SET(PN(n->pool));
     FREE_COUNT--;
     return n;
 }
@@ -214,10 +214,10 @@ long double __cdecl spath_estimate(const PathNode *n)
 /* 0x1008e887: the open node with the lowest estimate, taken off the list */
 PathNode *__cdecl spath_open_pop(void)
 {
-    PathNode *n = OPEN->next;
+    PathNode *n = PN(OPEN->next);
     OPEN->next = n->next;
     if (n->next)
-        n->next->prev = OPEN;
+        PN(n->next)->prev = PTR32_INIT(OPEN);
     OPEN_COUNT--;
     return n;
 }
@@ -226,16 +226,16 @@ PathNode *__cdecl spath_open_pop(void)
 void __cdecl spath_open_insert(PathNode *n)
 {
     float f = n->f;
-    PathNode *before = OPEN, *at = OPEN->next;
+    PathNode *before = OPEN, *at = PN(OPEN->next);
     while (at && !(at->f >= f)) {
         before = at;
-        at = at->next;
+        at = PN(at->next);
     }
-    before->next = n;
-    n->prev = before;
-    n->next = at;
+    before->next = PTR32_INIT(n);
+    n->prev = PTR32_INIT(before);
+    n->next = PTR32_INIT(at);
     if (at)
-        at->prev = n;
+        at->prev = PTR32_INIT(n);
     OPEN_COUNT++;
     /* the original then walks the list without effect */
 }
@@ -243,12 +243,12 @@ void __cdecl spath_open_insert(PathNode *n)
 /* 0x1008e9a7: puts the node at the front of the closed list */
 void __cdecl spath_closed_push(PathNode *n)
 {
-    PathNode *head = CLOSED, *first = CLOSED->next;
-    head->next = n;
-    n->prev = head;
-    n->next = first;
+    PathNode *head = CLOSED, *first = PN(CLOSED->next);
+    head->next = PTR32_INIT(n);
+    n->prev = PTR32_INIT(head);
+    n->next = PTR32_INIT(first);
     if (first)
-        first->prev = n;
+        first->prev = PTR32_INIT(n);
     CLOSED_COUNT++;
 }
 
@@ -272,7 +272,7 @@ int32_t __cdecl spath_expand(const int16_t *link)
         n->g = g;
         n->h = h;
         n->f = f;
-        n->parent = CURRENT;
+        n->parent = PTR32_INIT(CURRENT);
         spath_open_insert(n);
         return 1;
     }
@@ -284,7 +284,7 @@ int32_t __cdecl spath_expand(const int16_t *link)
     } else {
         n = spath_pool_take();
     }
-    n->parent = CURRENT;
+    n->parent = PTR32_INIT(CURRENT);
     n->x = pt[0];
     n->y = pt[1];
     n->sector = *link;
@@ -298,7 +298,7 @@ int32_t __cdecl spath_expand(const int16_t *link)
 
 static PathNode *find_in(PathNode *head, const int32_t *pt)
 {
-    for (PathNode *n = head->next; n; n = n->next)
+    for (PathNode *n = PN(head->next); n; n = PN(n->next))
         if (n->x == pt[0] && pt[1] == n->y)
             return n;
     return 0;
@@ -306,10 +306,10 @@ static PathNode *find_in(PathNode *head, const int32_t *pt)
 
 static void remove_from(PathNode *n)
 {
-    PathNode *before = n->prev, *after = n->next;
-    before->next = after;
+    PathNode *before = PN(n->prev), *after = PN(n->next);
+    before->next = PTR32_INIT(after);
     if (after)
-        after->prev = before;
+        after->prev = PTR32_INIT(before);
     n->parent = n->prev = n->next = 0;
 }
 

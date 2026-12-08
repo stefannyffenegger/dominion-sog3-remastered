@@ -254,7 +254,7 @@ uint32_t __cdecl cursor_for_unit(uint32_t id, int unused, int selected_any, int 
         I(uint32_t, 0xd68a) = id;
         I(uint32_t, 0xd68e) = I(uint32_t, ISO_TICK) + 0x1e;
         if (I(int, 0xd692)) {
-            void *s = RtGetResource(APP, I(uint32_t, 0xd686))[1];
+            void *s = PTR32_AT(void *, RtGetResource(APP, I(uint32_t, 0xd686)), 1);
             if (s)
                 SpriteHide(IP(void *, ISO_HSL), s, 1);
             I(uint32_t, 0xd692) = 0;
@@ -370,7 +370,7 @@ int __cdecl selection_abilities(void)
 /* 0x100144c4: the name popup under a unit */
 void __cdecl unit_name_popup(uint32_t id)
 {
-    void *s = RtGetResource(APP, I(uint32_t, 0xd686))[1];
+    void *s = PTR32_AT(void *, RtGetResource(APP, I(uint32_t, 0xd686)), 1);
     if (!s)
         return;
     uint8_t *u = iso_unit((int)(id & 0xffff));
@@ -393,7 +393,7 @@ void __cdecl cursor_scroll(int state, int dx, int dy)
     int32_t cell = first + G(int8_t, 0x10118f34 + sx * 3 + sy);
     int32_t cur = *IP(int32_t *, 0x182a);
     if (cur != -1)
-        SpriteHide(IP(void *, ISO_HSL), RtGetResource(APP, (unsigned)cur)[1], 1);
+        SpriteHide(IP(void *, ISO_HSL), PTR32_AT(void *, RtGetResource(APP, (unsigned)cur), 1), 1);
     SpriteEmptyQueue(IP(void *, ISO_HSL), IP(void *, 0xd761));
     G(int32_t, 0x101572cc) = first;
     G(int32_t, 0x101572c4) = cell;

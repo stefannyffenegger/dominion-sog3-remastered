@@ -35,7 +35,7 @@ int32_t __cdecl cell_passable(int32_t x, uint32_t y, uint16_t dir, uint16_t play
         return id + 1;
     for (int k = 0; k < 2; k++) {
         int16_t d = k ? (int16_t)((dir - 4) & 7) : (int16_t)dir;
-        int8_t dx = step[(y & 1) * 2 + d * 4], dy = step[(y & 1) * 2 + d * 4 + 1];
+        int8_t dx = step[PTR32_OFF((y & 1) * 2 + d * 4)], dy = step[PTR32_OFF((y & 1) * 2 + d * 4 + 1)];
         if (map_cell_valid(dx + x, (int32_t)(dy + y)) != 1)
             break;
         uint32_t n = CELLAT(dx + x, dy + y);

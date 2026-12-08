@@ -141,7 +141,7 @@ static void give_base_orders(void)
     static char save_name[MAX_PATH];
     enum { POWER_PLANT = 0x20, X = 512, Y = 128 };
     uint32_t tick = I(uint32_t, 0x17dd), player = (uint32_t)I(int, ISO_LOCAL_PLAYER);
-    int side = GP(uint8_t *, 0x1018b604)[player * 0x143 + 0xd], voice = 0, stagger = 0;
+    int side = GP(uint8_t *, 0x1018b604)[PTR32_OFF(player * 0x143 + 0xd)], voice = 0, stagger = 0;
     int type = POWER_PLANT * 4 + side;
     int32_t plant = tick >= 320 ? base_find_plant(player, type, X, Y) : 0, id;
     switch (tick) {

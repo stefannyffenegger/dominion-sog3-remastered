@@ -34,14 +34,15 @@
 /* the AI's choke points (I(0xe113)) */
 typedef struct __attribute__((packed)) {
     int32_t count, cap;   /* points read, room for 20 more */
-    uint8_t *points;      /* 0x46c bytes each */
+    PTR32_T(uint8_t *) points;      /* 0x46c bytes each */
     int32_t n_links;
-    uint8_t *links;       /* 0x2a bytes each: a count and 20 point numbers */
+    PTR32_T(uint8_t *) links;       /* 0x2a bytes each: a count and 20 point numbers */
     int32_t grid_size;
     int16_t grid_w, grid_h;
-    uint8_t *grid;
+    PTR32_T(uint8_t *) grid;
 } Choke;
-#define POINT(c, i) ((c)->points + (i) * 0x46c)
+_Static_assert(sizeof(Choke) == 0x20, "Choke");
+#define POINT(c, i) (PTR32_GET(uint8_t *, (c)->points) + (i) * 0x46c)
 
 /* the point's fields that the loader fixes: +0 active, +0x14/+0x16 position, +0x6a
  * count of cells (at +0x6c: cell, x, y; 8 bytes each) */
@@ -115,10 +116,10 @@ static int read_choke(PlatMmio f, int version)
     Choke *c = IP(Choke *, 0xe113);
     plat_mmio_read(f, (HPSTR)&c->count, 4);
     c->cap = c->count + 0x14;
-    c->points = winmalloc((SIZE_T)(c->cap * 0x46c), 0);
+    c->points = PTR32_INIT(winmalloc((SIZE_T)(c->cap * 0x46c), 0));
     if (!c->points)
         return -0x50;
-    memset(c->points, 0, (size_t)(c->cap * 0x46c));
+    memset(PTR32_GET(uint8_t *, c->points), 0, (size_t)(c->cap * 0x46c));
     points_clear_links(c, 0);
     if (version == 3) {
         read_points_v3(f, c);
@@ -130,15 +131,15 @@ static int read_choke(PlatMmio f, int version)
     }
     points_clear_links(c, c->count);
     plat_mmio_read(f, (HPSTR)&c->n_links, 4);
-    c->links = winmalloc((SIZE_T)(c->n_links * 0x2a), 0);
+    c->links = PTR32_INIT(winmalloc((SIZE_T)(c->n_links * 0x2a), 0));
     if (!c->links)
         return -0x50;
-    memset(c->links, 0, (size_t)(c->n_links * 0x2a));
+    memset(PTR32_GET(uint8_t *, c->links), 0, (size_t)(c->n_links * 0x2a));
     for (int i = 0; i < c->n_links; i++)
         for (int k = 0; k < 0x14; k++)
-            P(int16_t, c->links + i * 0x2a, 2 + k * 2) = -1;
+            P(int16_t, PTR32_GET(uint8_t *, c->links) + i * 0x2a, 2 + k * 2) = -1;
     for (int i = 0; i < c->n_links; i++) {
-        uint8_t *l = c->links + i * 0x2a;
+        uint8_t *l = PTR32_GET(uint8_t *, c->links) + i * 0x2a;
         if (version == 5) {
             plat_mmio_read(f, (HPSTR)l, 0x2a);
         } else { /* a count and 10 points */
@@ -150,7 +151,7 @@ static int read_choke(PlatMmio f, int version)
         }
     }
     for (int i = 0; i < c->n_links; i++) {
-        int16_t *l = (int16_t *)(c->links + i * 0x2a);
+        int16_t *l = (int16_t *)(PTR32_GET(uint8_t *, c->links) + i * 0x2a);
         for (int k = l[0]; k < 0x14; k++)
             l[k + 1] = -1;
         choke_link_fix(l);
@@ -158,11 +159,11 @@ static int read_choke(PlatMmio f, int version)
     plat_mmio_read(f, (HPSTR)&c->grid_w, 2);
     plat_mmio_read(f, (HPSTR)&c->grid_h, 2);
     c->grid_size = c->grid_w * c->grid_h;
-    c->grid = winmalloc((SIZE_T)c->grid_size, 0);
+    c->grid = PTR32_INIT(winmalloc((SIZE_T)c->grid_size, 0));
     if (!c->grid)
         return -0x50;
-    memset(c->grid, 0, (size_t)c->grid_size);
-    plat_mmio_read(f, (HPSTR)c->grid, c->grid_size);
+    memset(PTR32_GET(uint8_t *, c->grid), 0, (size_t)c->grid_size);
+    plat_mmio_read(f, (HPSTR)PTR32_GET(uint8_t *, c->grid), c->grid_size);
     move_buffer_alloc();
     for (int i = 0; i < c->count; i++)
         sector_check(POINT(c, i));

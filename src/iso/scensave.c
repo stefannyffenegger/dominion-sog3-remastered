@@ -18,13 +18,14 @@
 /* the AI's choke points (I(0xe113)), as in scenario.c */
 typedef struct __attribute__((packed)) {
     int32_t count, cap;
-    uint8_t *points; /* 0x46c bytes each */
+    PTR32_T(uint8_t *) points; /* 0x46c bytes each */
     int32_t n_links;
-    uint8_t *links;  /* 0x2a bytes each */
+    PTR32_T(uint8_t *) links;  /* 0x2a bytes each */
     int32_t grid_size;
     int16_t grid_w, grid_h;
-    uint8_t *grid;
+    PTR32_T(uint8_t *) grid;
 } Choke;
+_Static_assert(sizeof(Choke) == 0x20, "Choke");
 
 static LONG here(PlatMmio f) { return plat_mmio_seek(f, 0, SEEK_CUR); }
 
@@ -173,15 +174,15 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
         if (plat_mmio_write(f, (const char *)&c->count, 4) != 4)
             return fail(f, -0xaa);
         for (int32_t i = 0; i < c->count; i++)
-            if (plat_mmio_write(f, (const char *)c->points + i * 0x46c, 0x46c) != 0x46c)
+            if (plat_mmio_write(f, (const char *)PTR32_GET(uint8_t *, c->points) + i * 0x46c, 0x46c) != 0x46c)
                 return fail(f, -0xaa);
         if (plat_mmio_write(f, (const char *)&c->n_links, 4) != 4)
             return fail(f, -0xaa);
         for (int32_t i = 0; i < c->n_links; i++)
-            if (plat_mmio_write(f, (const char *)c->links + i * 0x2a, 0x2a) != 0x2a)
+            if (plat_mmio_write(f, (const char *)PTR32_GET(uint8_t *, c->links) + i * 0x2a, 0x2a) != 0x2a)
                 return fail(f, -0xaa);
         if (plat_mmio_write(f, (const char *)&c->grid_w, 2) != 2 || plat_mmio_write(f, (const char *)&c->grid_h, 2) != 2 ||
-            plat_mmio_write(f, (const char *)c->grid, c->grid_size) != c->grid_size)
+            plat_mmio_write(f, (const char *)PTR32_GET(uint8_t *, c->grid), c->grid_size) != c->grid_size)
             return fail(f, -0xaa);
     }
     plat_mmio_seek(f, 0, SEEK_SET);

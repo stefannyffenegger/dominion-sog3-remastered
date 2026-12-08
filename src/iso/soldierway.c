@@ -23,7 +23,7 @@ void __cdecl ai_patrol_clear(uint8_t *u)
 #define LEG(u, i) ((u) + 0x1e9 + (i) * 25)
 
 /* the length of the whole patrol: where its last leg starts plus its length */
-static float patrol_length(uint8_t *u)
+static X87_FLOAT patrol_length(uint8_t *u)
 {
     uint8_t *last = LEG(u, P(int16_t, u, 0x1e7) - 1);
     return (float)((long double)P(float, last, 0x15) + P(float, last, 0x11));

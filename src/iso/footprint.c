@@ -172,11 +172,11 @@ int32_t __stdcall IsoCheckFootprintC(uint8_t *iso, uint32_t type, int32_t x, uin
     if (I(int32_t, 0x154) && *IP(int32_t *, 0x182a) != -1) {
         uint32_t res = *IP(uint32_t *, 0x182a);
         if (I(uint8_t, 0x17d) && !placing && !(I(uint8_t, 0x174) >> 7 & 1)) {
-            SpriteHide(IP(void *, 0x181e), RtGetResource(IP(void *, ISO_APP), res)[1], 1);
+            SpriteHide(IP(void *, 0x181e), PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), res), 1), 1);
             return -1; /* (the original's reason 7 here is never stored: not placing) */
         }
         if (!placing) {
-            uint8_t *spr = (uint8_t *)RtGetResource(IP(void *, ISO_APP), res)[1];
+            uint8_t *spr = (uint8_t *)PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), res), 1);
             P(uint32_t, spr, 0xec) = 0;
             SpriteShow(IP(void *, 0x181e), spr, P(uint32_t, spr, 0x74), 1);
         }

@@ -17,9 +17,22 @@ PTR_TYPEDEFS = {'HWND', 'HANDLE', 'HMODULE', 'HINSTANCE', 'HPSTR', 'LPVOID', 'FA
                 'HPALETTE', 'HFONT', 'HMENU', 'HICON', 'HCURSOR', 'HGDIOBJ', 'HBRUSH', 'HMMIO', 'LPSTR', 'LPCSTR'}
 TD = re.compile(r'typedef\s+[^;{}]*?(?:\(\s*(?:__\w+\s+)?\*\s*(\w+)\s*\)\s*\(|\*\s*(\w+)\s*;)')
 import glob
+SIMPLE = re.compile(r'typedef\s+(?:const\s+)?(\w+)\s+([^;(){}]+);')  # typedef BASE A, *B;
+simple = []
 for f in glob.glob('src/**/*.[ch]', recursive=True):
-    for m in TD.finditer(open(f, errors='replace').read()):
+    text = open(f, errors='replace').read()
+    for m in TD.finditer(text):
         PTR_TYPEDEFS.add(m.group(1) or m.group(2))
+    simple += SIMPLE.findall(text)
+grown = True
+while grown:  # chains: typedef HANDLE HLOCAL, HGLOBAL;
+    grown = False
+    for base, names in simple:
+        for n in names.split(','):
+            name = n.replace('*', ' ').split()[-1] if n.strip() else ''
+            if name and ('*' in n or base in PTR_TYPEDEFS) and name not in PTR_TYPEDEFS:
+                PTR_TYPEDEFS.add(name)
+                grown = True
 
 
 def depth(t):

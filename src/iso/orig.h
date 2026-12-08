@@ -19,7 +19,7 @@
 
 extern uint8_t *g_orig; /* where ISO_orig.dll is loaded */
 
-#define ORIG_PTR(addr) ((void *)(g_orig + ((uint32_t)(addr) - ORIG_BASE)))
+#define ORIG_PTR(addr) ((void *)(g_orig + PTR32_OFF((uint32_t)(addr) - ORIG_BASE)))
 #define ORIG(type, addr) ((type)ORIG_PTR(addr))
 #define G(type, addr) (*(type *)ORIG_PTR(addr))
 

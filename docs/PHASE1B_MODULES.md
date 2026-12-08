@@ -1574,7 +1574,7 @@ A wall piece is a sprite record (0xe bytes, at 0x1b13, 0xe11b of them; flags at 
 * **Stack leftovers:** the original reads two locals it never sets (see `HIDDEN_AND_UNUSED.md`):
   * the step's direction, which 0x100e663c never fills in;
   * when the patrol was already set up, the step's time.
-* **The entry stub:** an assembly stub at the entry reads both from the same stack slots (`esp-0x3c` and `esp-0x58` on entry) before the C code runs, so the values are the ones the original would have used.
+* **The leftovers in ours:** both start from their values at the end of the previous call, which is mostly what the original's slots hold, the same on every build. (Until step 3c an assembly stub copied the stack slots `esp-0x3c` and `esp-0x58` on entry, which gave each build its own leftovers; the state check against the original is the same either way: STEP3C_64BIT.md.)
 * Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time), Human mission 1, the orders, popup, groups and hover tests, Alt+F4.
 
 ### Part 130: a free map cell near a point (`spot.c`, 0x100ba61f-0x100bb1cf)
@@ -2162,7 +2162,7 @@ A wall piece is a sprite record (0xe bytes, at 0x1b13, 0xe11b of them; flags at 
 
 ### Part 205: where a unit will be after a number of frames (`unitwalk.c`, 1 function, 0x100e663c-0x100e761b)
 * **`unit_walk` (0x100e663c):** plays a unit's walk forward on copies of its state: its animation cycles, turns, sidesteps and path nodes. It gives the position, direction, nodes passed and cell after at least the given frames. A position past the end snaps to the tile grid along the unit's direction. Each step is marked for the debug view.
-* **Unset locals:** for a unit without a path the original reads two locals it never set (the direction it hands back and a node). An entry stub copies those stack slots, as for `patrol_order`.
+* **Unset locals:** for a unit without a path the original reads two locals it never set (the direction it hands back and a node). Ours starts from their values at the end of the previous call, as for `patrol_order`.
 * **Left original, not reached:** 0x100e761b, 0x100e7b9b, 0x100e80fa and 0x100e83f5.
 * Checked: the trace shows it run. Unit state log with scripted moves (both 980-990, the same as an all-original run at the same time, and equal to it up to tick 1050), Human mission 1, the orders, popup, groups and hover tests, Alt+F4. Only a comment in `patrol.c` changed after the test.
 

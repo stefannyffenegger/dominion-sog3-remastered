@@ -18,8 +18,8 @@
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
 #define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
-#define H(type, off) (*(type *)(g_hsl + (off)))
-#define S(type, s, off) (*(type *)((uint8_t *)(s) + (off)))
+#define H(type, off) (*(type *)(g_hsl + PTR32_OFF(off)))
+#define S(type, s, off) (*(type *)((uint8_t *)(s) + PTR32_OFF(off)))
 
 #define HSL_SIZE 0xff4
 #define g_static_hsl ((uint8_t *)ORIG_PTR(0x10088e28)) /* the first engine state */
@@ -459,7 +459,7 @@ uint32_t __stdcall cmd_parts(uint8_t *s)
     int32_t old[4];
     memcpy(old, s + SP_RECT, 16);
     if (!S(uint32_t, s, SP_PARTS))
-        S(HLOCAL, s, SP_PARTS) = plat_heap_alloc(0xa0, 1);
+        SP_SET(HLOCAL, s, SP_PARTS, plat_heap_alloc(0xa0, 1));
     if (!S(uint32_t, s, SP_PARTS))
         return 1;
     int32_t bm[8];

@@ -27,7 +27,7 @@ extern HINSTANCE g_rt_instance; /* our Rtlib32.dll, for the window class and the
 #define ORIG_DATA_SIZE 0x1bb48u
 #define ORIG_PTR(addr)                                                                                            \
     ((void *)((uint32_t)(addr) - ORIG_DATA < ORIG_DATA_SIZE ? g_odata + ((uint32_t)(addr) - ORIG_DATA)            \
-                                                              : g_orig + ((uint32_t)(addr) - ORIG_BASE)))
+                                                              : g_orig + PTR32_OFF((uint32_t)(addr) - ORIG_BASE)))
 #define G(type, addr) (*(type *)ORIG_PTR(addr))
 
 void rt_debug(const char *fmt, ...);

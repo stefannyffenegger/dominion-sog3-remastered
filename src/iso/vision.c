@@ -75,7 +75,7 @@ void __cdecl iso_reveal(int32_t x, uint32_t y, uint32_t player, int16_t radius, 
             uint8_t s = *shape++;
             if (s && px >= 0 && px < I(int32_t, ISO_MAP_W) && (int32_t)py >= 0 && (int32_t)py < I(int32_t, ISO_MAP_H)) {
                 uint32_t cell = (py << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)px;
-                uint8_t *f = fog + cell;
+                uint8_t *f = fog + PTR32_OFF(cell);
                 if (*f == 0 || *f > 0x36) {
                     mark_seen(cell, player, shared);
                 } else {

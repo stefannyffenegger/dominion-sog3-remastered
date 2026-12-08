@@ -10,7 +10,7 @@
 #include "ptr32.h"
 #include "platform.h"
 
-#define F(type, p, off) (*(type *)((uint8_t *)(p) + (off)))
+#define F(type, p, off) (*(type *)((uint8_t *)(p) + PTR32_OFF(off)))
 
 /* 0x1005f6ac. Leaves out untouched when the rectangles don't overlap. */
 int __stdcall rect_intersect(int32_t *out, const int32_t *a, const int32_t *b)
@@ -1012,7 +1012,7 @@ uint32_t dib_pixel_plain(const void *bm, int x, int y, uint32_t flip)
     uint32_t row = (flip & 0xff00) ? (uint32_t)y : F(uint32_t, bm, 0xc) - y - 1;
     int32_t col = (flip & 0xff) ? (int32_t)(F(uint32_t, bm, 4) - x - 1) : x;
     if (!(F(uint32_t, bm, 0x10) & 0x80))
-        return bits[row * F(uint32_t, bm, 8) + (uint32_t)col];
+        return bits[PTR32_OFF(row * F(uint32_t, bm, 8) + (uint32_t)col)];
     /* (the rows are counted the other way round here) */
     row = (flip & 0xff00) ? F(uint32_t, bm, 0xc) - y - 1 : (uint32_t)y;
     const uint8_t *p = bits + *(const uint16_t *)(bits + row * 2);
@@ -1181,7 +1181,7 @@ static int coded_step(CodedPos *c, CodedPos *other, int32_t *left, uint8_t *valu
 static uint32_t overlap_coded(const void *a, const void *b, uint32_t w, uint32_t h, int ax, int ay, int bx, int by)
 {
     const uint8_t *abits = SP(const uint8_t *, a, 0x20), *bbits = SP(const uint8_t *, b, 0x20);
-    const uint8_t *at = abits + (uint32_t)(ay + (int32_t)h - 1) * 2, *bt = bbits + (uint32_t)(by + (int32_t)h - 1) * 2;
+    const uint8_t *at = abits + PTR32_OFF((uint32_t)(ay + (int32_t)h - 1) * 2), *bt = bbits + PTR32_OFF((uint32_t)(by + (int32_t)h - 1) * 2);
     for (;; at -= 2, bt -= 2) {
         CodedPos ca = {abits + *(const uint16_t *)at, 0, 0}, cb = {bbits + *(const uint16_t *)bt, 0, 0};
         coded_skip(&ca, ax, 0);
@@ -1241,11 +1241,11 @@ uint32_t __stdcall dib_overlap(void *a, void *b, uint32_t w, uint32_t h, int ax,
             if (a_top_down)
                 pa = abits[(ay + r) * apitch + ax + i];
             else
-                pa = abits[(F(uint32_t, a, 0xc) - 1 - ay - r) * apitch + ax + i];
+                pa = abits[PTR32_OFF((F(uint32_t, a, 0xc) - 1 - ay - r) * apitch + ax + i)];
             if (cb)
                 pb = copy_coded_pixel(b, by + r, bx + (int32_t)i);
             else
-                pb = bbits[(F(uint32_t, b, 0xc) - 1 - by - r) * bpitch + bx + i];
+                pb = bbits[PTR32_OFF((F(uint32_t, b, 0xc) - 1 - by - r) * bpitch + bx + i)];
             if (pa && pb)
                 return 1;
         }

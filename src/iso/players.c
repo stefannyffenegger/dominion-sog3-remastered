@@ -58,11 +58,11 @@ void __cdecl ground_mark(int32_t x, int32_t y, uint32_t seed, int32_t big)
         return;
     uint32_t cells = (uint32_t)(I(int32_t, 0x1a9c) * I(int32_t, 0x1a98));
     uint8_t *marks = PP(uint8_t *, IP(uint8_t *, 0x1960), 0x10);
-    if (cell < cells && !(IP(uint8_t *, 0x1934)[cell * 4] & 1) && !marks[cell] &&
+    if (cell < cells && !(IP(uint8_t *, 0x1934)[PTR32_OFF(cell * 4)] & 1) && !marks[PTR32_OFF(cell)] &&
         !tile_takes_no_marks(IP(uint32_t *, 0x1904)[cell] & 0x7fff)) {
         orig_srand(seed);
         int r = orig_rand();
-        marks[cell] = (uint8_t)((big ? 0 : 0xfa) + 0x3d + r % 5);
+        marks[PTR32_OFF(cell)] = (uint8_t)((big ? 0 : 0xfa) + 0x3d + r % 5);
         done = 1;
     }
     if (done) {

@@ -21,8 +21,8 @@
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
 #define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
-#define H(type, off) (*(type *)(g_hsl + (off)))
-#define S(type, s, off) (*(type *)((uint8_t *)(s) + (off)))
+#define H(type, off) (*(type *)(g_hsl + PTR32_OFF(off)))
+#define S(type, s, off) (*(type *)((uint8_t *)(s) + PTR32_OFF(off)))
 #define INFO(type, s, off) S(type, SP(uint8_t *, s, 0x34), off)
 
 #define g_draw_rect G(RECT, 0x10089e58) /* area of the current drawing pass */

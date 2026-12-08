@@ -3,16 +3,19 @@
 #define DOMINION_ISO_SECTORPATH_H
 
 #include <stdint.h>
+#include "ptr32.h"
 
 /* a search node (0x28 bytes, from a pool of 100) */
 typedef struct PathNode {
     float f, g, h;            /* estimated total, cost so far, estimate to go */
     int32_t x, y, sector;     /* the sector's point and number */
-    struct PathNode *parent;  /* +0x18 */
-    struct PathNode *prev;    /* +0x1c: in the open or closed list */
-    struct PathNode *next;    /* +0x20 */
-    struct PathNode *pool;    /* +0x24: next free node */
+    PTR32_T(struct PathNode *) parent; /* +0x18 (PN(n->parent) reads one) */
+    PTR32_T(struct PathNode *) prev;   /* +0x1c: in the open or closed list */
+    PTR32_T(struct PathNode *) next;   /* +0x20 */
+    PTR32_T(struct PathNode *) pool;   /* +0x24: next free node */
 } PathNode;
+_Static_assert(sizeof(PathNode) == 0x28, "PathNode");
+#define PN(field) PTR32_GET(PathNode *, field)
 
 int32_t __cdecl sector_path_find(int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint8_t *path);
 PathNode *__cdecl spath_search(void);

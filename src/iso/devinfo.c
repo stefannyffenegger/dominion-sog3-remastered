@@ -423,7 +423,7 @@ void __cdecl IsoSetSpriteColorMapC(uint8_t *iso, uint32_t res, int32_t map)
 {
     static const uint32_t maps[5] = {0x10141cd8, 0x101418d8, 0x10142cd8, 0x101428d8, 0x101420d8};
     g_iso_SET(iso);
-    void *spr = RtGetResource(IP(void *, ISO_APP), res)[1];
+    void *spr = PTR32_AT(void *, RtGetResource(IP(void *, ISO_APP), res), 1);
     if (!spr)
         return;
     SpriteSetColorMap(IP(void *, 0x181e), spr, map >= 1 && map <= 5 ? (uint32_t)(uintptr_t)ORIG_PTR(maps[map - 1]) : 0);

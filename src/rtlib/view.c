@@ -22,8 +22,8 @@
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
 #define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
-#define H(type, off) (*(type *)(g_hsl + (off)))
-#define S(type, s, off) (*(type *)((uint8_t *)(s) + (off)))
+#define H(type, off) (*(type *)(g_hsl + PTR32_OFF(off)))
+#define S(type, s, off) (*(type *)((uint8_t *)(s) + PTR32_OFF(off)))
 
 /* HSL fields */
 #define HSL_HEAD 0x000
@@ -192,7 +192,7 @@ void __stdcall tiles_scroll(uint8_t *bm, int dx, int dy, const int32_t *r)
         if (dy < 1)
             rows_copy_huge(bits, bits - pitch * dy, pitch, pitch, rows);
         else
-            rows_copy_huge(bits + (r[3] - r[1]) * pitch, bits + (rows - 1) * pitch, -pitch, pitch, rows);
+            rows_copy_huge(bits + PTR32_OFF((r[3] - r[1]) * pitch), bits + PTR32_OFF((rows - 1) * pitch), -pitch, pitch, rows);
     } else {
         uint32_t len = (r[2] - r[0]) - (dx < 0 ? -dx : dx);
         if (dx < 1)
@@ -502,7 +502,7 @@ uint8_t *__stdcall screen_copy(uint8_t *hsl)
     if (S(uint8_t, p, 0x10) & 0x40) { /* top-down: flip the rows */
         uint32_t pitch = S(uint32_t, p, 8), h = S(uint32_t, p, 0xc);
         for (uint32_t y = 0; y < h; y++)
-            memcpy(SP(uint8_t *, p, 0x20) + (h - y - 1) * pitch, SP(uint8_t *, src, 0x20) + pitch * y, pitch);
+            memcpy(SP(uint8_t *, p, 0x20) + PTR32_OFF((h - y - 1) * pitch), SP(uint8_t *, src, 0x20) + PTR32_OFF(pitch * y), pitch);
     }
     S(uint32_t, p, 0x10) = 0;
     return p;

@@ -16,8 +16,8 @@
 /* the direction step table: dx, dy for even rows, then odd ones, 4 bytes a direction. The
  * original reads it with directions past 7 and below 0 too, so this is a raw pointer. */
 #define STEPS ((const int8_t *)ORIG_PTR(0x1013b468))
-#define SDX(d, row) STEPS[(d) * 4 + ((row) & 1) * 2]
-#define SDY(d, row) STEPS[(d) * 4 + ((row) & 1) * 2 + 1]
+#define SDX(d, row) STEPS[PTR32_OFF((d) * 4 + ((row) & 1) * 2)]
+#define SDY(d, row) STEPS[PTR32_OFF((d) * 4 + ((row) & 1) * 2 + 1)]
 #define OCC(x, y) IP(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
 
 /* 0x100e761b: a way out of plant `plant` from the map point (*x, *y): up to `tries` rays
