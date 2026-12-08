@@ -5,7 +5,7 @@
 # so1.WSP, from savecheck.sh, which must have run first). The state after each load is
 # compared with the original loading its own save.
 cd "$(dirname "$(readlink -f "$0")")/../.."
-O=${1:-work/cmp/save}; R=$PWD; N=$R/build-linux/src/launcher/dominion
+O=${1:-work/cmp/save}; R=$PWD; N=${DOMINION_NATIVE_BIN:-$R/build-linux/src/launcher/dominion} # (DOMINION_NATIVE_BIN: another build, e.g. build-linux64)
 [ -f "$O/so1.WSP" ] || { echo "run tests/game/savecheck.sh $O first"; exit 1; }
 export SCENARIO_NOTRACE=1 DOMINION_ISO_STATELOG_CLOCK=15
 log() { echo "Z:${R//\//\\}\\${O//\//\\}\\$1.log"; }
@@ -13,7 +13,7 @@ DOMINION_NATIVE=$N DOMINION_ISO_STATELOG_ORDERS=2 DOMINION_ISO_STATELOG_SAVE=fix
     DOMINION_ISO_STATELOG="$(log sn)" tests/game/scenario.sh Darken12 "$O/sn" 25 >/dev/null 2>&1
 cp work/dhs/game/fixed.WSP "$O/sn.WSP"
 load() { # name, save file, native or not
-    env ${3:+DOMINION_NATIVE=$N} ${3:-DOMINION_ISO_ORIGINAL=all} SCENARIO_SAVE="$R/$2" \
+    env ${3:+DOMINION_NATIVE=$N} $([ -n "$3" ] || echo DOMINION_ISO_ORIGINAL=all) SCENARIO_SAVE="$R/$2" \
         SCENARIO_ACTIONS=$R/tests/game/actions/load.sh DOMINION_ISO_STATELOG="$(log "$1")" \
         tests/game/scenario.sh Darken12 "$O/$1" 40 >/dev/null 2>&1
 }
