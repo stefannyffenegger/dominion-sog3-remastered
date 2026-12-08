@@ -19,10 +19,10 @@
 #include "unitorder.h"
 #include "platform.h"
 
-#define TASKS G(uint8_t *, 0x1018b600)
-#define AI G(uint8_t *, 0x1018b604)
-#define SQUADS G(uint8_t *, 0x1018b608)
-#define TARGETS G(uint8_t *, 0x1018b610)
+#define TASKS GP(uint8_t *, 0x1018b600)
+#define AI GP(uint8_t *, 0x1018b604)
+#define SQUADS GP(uint8_t *, 0x1018b608)
+#define TARGETS GP(uint8_t *, 0x1018b610)
 #define TASK(i, off) P(int32_t, TASKS, (i) * 0x74 + (off))
 #define SQUAD(s, off) P(int32_t, SQUADS, (s) * 0x130 + (off))
 #define TARGET(t, off) P(int32_t, TARGETS, (t) * 0x120 + (off))
@@ -101,7 +101,7 @@ int32_t __cdecl task_recon(int32_t t)
     }
     if (state == 3) {
         for (int32_t k = SQUAD(squad, 0x24); k != -1 && TARGET(k, 0x20); k = target_next(player, k)) {
-            uint8_t *u = I(uint8_t **, ISO_UNITS)[TARGET(k, 0x20)];
+            uint8_t *u = IPA(uint8_t *, ISO_UNITS, TARGET(k, 0x20));
             if (P(uint8_t, u, 0x196) == 0x1e || P(uint8_t, u, 0x196) == 0x23) {
                 unit_set_state((uint32_t)TARGET(k, 0x20), '(');
                 unit_action_on_off((uint32_t)TARGET(k, 0x20), 1);

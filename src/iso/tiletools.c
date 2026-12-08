@@ -20,11 +20,11 @@
 int32_t __stdcall IsoBuildSuperTileC(uint8_t *iso, uint32_t res, int32_t tile, int32_t x, int32_t y, int32_t clear)
 {
     g_iso = iso;
-    if (!RtLoad(I(void *, ISO_APP), res) || !I(void *, 0xd755))
+    if (!RtLoad(IP(void *, ISO_APP), res) || !IP(void *, 0xd755))
         return 0;
-    RtDib *dib = *(RtDib **)RtGetResource(I(void *, ISO_APP), res);
+    RtDib *dib = *(RtDib **)RtGetResource(IP(void *, ISO_APP), res);
     P(uint32_t, dib, 0x10) |= 0x40;
-    void *t = I(void **, 0xd755)[tile];
+    void *t = IPA(void *, 0xd755, tile);
     if (!dib || !t)
         return 0;
     if (clear) {
@@ -46,7 +46,7 @@ int32_t __stdcall IsoBuildTileHistogramFileC(uint8_t *iso, uint32_t name_id, uin
     g_iso = iso;
     if (shade != -1 && !IsoSetShadeLevel(iso, unused, 1, shade))
         return 0;
-    char *name = (char *)RtGetString(I(void *, ISO_APP), name_id);
+    char *name = (char *)RtGetString(IP(void *, ISO_APP), name_id);
     if (!tilelib_load(name, 0, 0, 0, 1))
         return 0;
     int32_t n = I(int32_t, 0xcda2);
@@ -62,14 +62,14 @@ int32_t __stdcall IsoBuildTileHistogramFileC(uint8_t *iso, uint32_t name_id, uin
         int32_t count[256];
         memset(count, 0, sizeof count);
         memset(d->bits, 0, 0x800);
-        SpriteDibMerge(d, I(RtDib **, 0x196c)[t], 0x40, 0x20, 0, 0, 0, 0);
+        SpriteDibMerge(d, IPA(RtDib *, 0x196c, t), 0x40, 0x20, 0, 0, 0, 0);
         for (int i = 0; i < 0x800; i++)
             count[d->bits[i]]++;
         int32_t best = 10;
         for (int c = 0xb; c < 0xf6; c++)
             if (count[best] < count[c])
                 best = c;
-        out[t] = shade == -1 ? (uint8_t)best : I(uint8_t *, 0xc31b)[best * 4];
+        out[t] = shade == -1 ? (uint8_t)best : IP(uint8_t *, 0xc31b)[best * 4];
     }
     dib_free(d);
     char *path = g_strdup(name);

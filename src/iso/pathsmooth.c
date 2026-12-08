@@ -178,18 +178,18 @@ int32_t __cdecl unit_path_build(int16_t unit, int16_t x1, int16_t y1, int16_t x2
                                 uint16_t b6, uint16_t b8)
 {
     int32_t path[0x54];
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit);
     int32_t type = P(int32_t, u, 0xc);
     int32_t flag = !((type >= 0 && type < 8) || (type >= 0xc && type <= 0x17));
     int32_t n = path_smooth(x1, y1, x2, y2, flag, path);
     int32_t first = -1, prev = 0;
     for (int32_t k = 0, count = 0; k < n; k++, count++) {
-        uint8_t *owner = I(uint8_t **, ISO_UNITS)[unit];
+        uint8_t *owner = IPA(uint8_t *, ISO_UNITS, unit);
         uint32_t player = owner ? P(uint8_t, owner, 0x14) : 0;
-        int32_t cell = path_cell_alloc(player, P(uint32_t, I(uint8_t **, ISO_UNITS)[unit], 0xc));
+        int32_t cell = path_cell_alloc(player, P(uint32_t, IPA(uint8_t *, ISO_UNITS, unit), 0xc));
         if (cell < 0)
             return -1;
-        uint8_t *c = I(uint8_t *, 0x1984) + cell * 0x12;
+        uint8_t *c = IP(uint8_t *, 0x1984) + cell * 0x12;
         P(int16_t, c, 4) = P(int16_t, path, 0x68 + k * 4);
         P(int16_t, c, 6) = P(int16_t, path, 0x6a + k * 4);
         if (!(P(uint16_t, u, 0x193) >> 2 & 1) || n - 1 == k)
@@ -221,7 +221,7 @@ int32_t __cdecl edge_walk(int32_t start, int32_t step, uint8_t *sector, int32_t 
     int16_t k = (int16_t)start, limit = (int16_t)max;
     int32_t cell = P(int32_t, sector, 0x6c + k * 8);
     int16_t best = (int16_t)occ_get(cell);
-    uint32_t *cells = I(uint32_t *, 0x1934);
+    uint32_t *cells = IP(uint32_t *, 0x1934);
     if (best <= 0 && !(cells[cell] >> 16 & 0xfff)) {
         found = 1;
     } else {

@@ -82,7 +82,7 @@ void __cdecl IsoAddIntfWaveToQueue(uint8_t *iso, uint32_t player, uint32_t wave,
 void __cdecl IsoJustPlayTheDamnWaveFile(uint8_t *iso, uint32_t str)
 {
     g_iso = iso;
-    const char *name = RtGetString(I(void *, 0x180e), str);
+    const char *name = RtGetString(IP(void *, 0x180e), str);
     if (name)
         sound_at(name, VIEW_X, VIEW_Y, 0, 0, 0, 0);
 }

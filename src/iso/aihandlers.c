@@ -32,11 +32,11 @@
 #include "crt.h"
 #include "platform.h"
 
-#define TASK(i, off) P(int32_t, G(uint8_t *, 0x1018b600), (i) * 0x74 + (off))
-#define SQUAD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
-#define TARGET(i, off) P(int32_t, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
-#define AIP(p, type, off) P(type, G(uint8_t *, 0x1018b604), (p) * 0x143 + (off))
-#define ECON(row, off) P(uint32_t, P(uint8_t *, I(uint8_t *, 0x18ec), 0), (off) + P(int32_t, I(uint8_t *, 0x18ec), 0x2c) * (row) * 4)
+#define TASK(i, off) P(int32_t, GP(uint8_t *, 0x1018b600), (i) * 0x74 + (off))
+#define SQUAD(i, off) P(int32_t, GP(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
+#define TARGET(i, off) P(int32_t, GP(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
+#define AIP(p, type, off) P(type, GP(uint8_t *, 0x1018b604), (p) * 0x143 + (off))
+#define ECON(row, off) P(uint32_t, PP(uint8_t *, IP(uint8_t *, 0x18ec), 0), (off) + P(int32_t, IP(uint8_t *, 0x18ec), 0x2c) * (row) * 4)
 
 /* 0x100616d4: the player's upgrade task (type 0xd) for `target`, a new one (in list 7,
  * active, step 3, with `a`) when there is none. The task, or -1 */
@@ -152,7 +152,7 @@ void __cdecl defend_engage(int32_t t, int32_t squad, int32_t target)
  * no target, step 2 */
 void __cdecl defend_cleared(int32_t t, int32_t squad, int32_t a3)
 {
-    if (P(int16_t, G(uint8_t *, 0x1018b608), a3 * 0x130 + 0x34) && TASK(t, 0x44) == -1)
+    if (P(int16_t, GP(uint8_t *, 0x1018b608), a3 * 0x130 + 0x34) && TASK(t, 0x44) == -1)
         squad_return_to_base(squad, a3, 0);
     TASK(t, 0x44) = -1;
     TASK(t, 0x2c) = 2;
@@ -220,7 +220,7 @@ int32_t __cdecl task_defend(int32_t t)
             return 1;
         }
         squad_repair_mode(squad, 0);
-        if (!P(int16_t, G(uint8_t *, 0x1018b608), partner * 0x130 + 0x34)) {
+        if (!P(int16_t, GP(uint8_t *, 0x1018b608), partner * 0x130 + 0x34)) {
             defend_lost(t, partner, squad);
             TASK(t, 0x2c) = 1;
             ai_timing_log(0x10, (const char *)ORIG_PTR(0x1013fb6c), start);
@@ -246,7 +246,7 @@ int32_t __cdecl task_defend(int32_t t)
     if (step == 5) {
         int32_t threat = base_threat(squad);
         if (threat == -1) {
-            if ((uint32_t)SQUAD(partner, 0x128) < P(uint16_t, G(uint8_t *, 0x1018b608), partner * 0x130 + 0x34)) {
+            if ((uint32_t)SQUAD(partner, 0x128) < P(uint16_t, GP(uint8_t *, 0x1018b608), partner * 0x130 + 0x34)) {
                 ai_squad_review(partner);
             } else {
                 TASK(t, 0x2c) = 1;
@@ -301,7 +301,7 @@ int32_t __cdecl task_rush(int32_t t)
     uint32_t player = (uint32_t)TASK(t, 8);
     int32_t home = AIP(player, int16_t, 0x135), type = TASK(t, 0x50), target = TASK(t, 0x40), step = TASK(t, 0x2c);
     int32_t pick = TASK(t, 0x44), squad = TASK(t, 0x38);
-#define MEMBERS(s) P(int16_t, G(uint8_t *, 0x1018b608), (s) * 0x130 + 0x34)
+#define MEMBERS(s) P(int16_t, GP(uint8_t *, 0x1018b608), (s) * 0x130 + 0x34)
     if (TASK(t, 0x48) != -1 && squad != -1 && pick != -1) {
         squad_attack_on(home, pick);
         squad_merge(squad, home, 0);
@@ -390,7 +390,7 @@ int32_t __cdecl task_strike(int32_t t)
     uint32_t player = (uint32_t)TASK(t, 8);
     int32_t type = TASK(t, 0x50), threat = TASK(t, 0x40), target = TASK(t, 0x44), squad = TASK(t, 0x38);
     int32_t home = AIP(player, int16_t, 0x135), step = TASK(t, 0x2c), unit = TASK(t, 0x48);
-#define MEMBERS(s) P(int16_t, G(uint8_t *, 0x1018b608), (s) * 0x130 + 0x34)
+#define MEMBERS(s) P(int16_t, GP(uint8_t *, 0x1018b608), (s) * 0x130 + 0x34)
     if (unit != -1 && TARGET(unit, 0x20) && step == 6 && target != -1 && TARGET(target, 0x20))
         ai_unit_attack((uint32_t)TARGET(unit, 0x20), (uint32_t)TARGET(target, 0x20));
     if (TASK(t, 0x2c) == 1) {
@@ -458,7 +458,7 @@ int32_t __cdecl task_strike(int32_t t)
 void __cdecl unit_ai_sell(uint16_t id)
 {
     uint8_t *u;
-    if (!id || !(u = I(uint8_t **, ISO_UNITS)[id]) || (P(uint32_t, u, 0x3e) >> 12 & 1))
+    if (!id || !(u = IPA(uint8_t *, ISO_UNITS, id)) || (P(uint32_t, u, 0x3e) >> 12 & 1))
         return;
     uint8_t a = P(uint8_t, u, 0x147), b = P(uint8_t, u, 0x148);
     if (a == 'L' || a == ' ' || a == '!' || b == 'L' || b == ' ')
@@ -474,7 +474,7 @@ void __cdecl unit_ai_sell(uint16_t id)
 int32_t __cdecl unit_is_economy(uint16_t id)
 {
     uint8_t *u;
-    if (!id || !(u = I(uint8_t **, ISO_UNITS)[id]))
+    if (!id || !(u = IPA(uint8_t *, ISO_UNITS, id)))
         return 0;
     int32_t k = P(int32_t, u, 0x10);
     return k == 0x50 || k == 0x5c || k == 0x7c || k == 0x80;
@@ -534,7 +534,7 @@ int32_t __cdecl task_sell(int32_t t)
 uint32_t __cdecl unit_has_virus(uint16_t id)
 {
     uint8_t *u;
-    if (!id || !(u = I(uint8_t **, ISO_UNITS)[id]))
+    if (!id || !(u = IPA(uint8_t *, ISO_UNITS, id)))
         return 0;
     return P(uint32_t, u, 0x3e) >> 12 & 1;
 }
@@ -547,7 +547,7 @@ void __cdecl unit_send_cure(uint32_t id, uint32_t target)
 {
     if (!id || !target || target == id)
         return;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id], *s = I(uint8_t **, ISO_UNITS)[target];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id), *s = IPA(uint8_t *, ISO_UNITS, target);
     if (!u || !s)
         return;
     int32_t st = P(int32_t, s, 0xc), ut = P(int32_t, u, 0xc);
@@ -658,7 +658,7 @@ int32_t __cdecl task_suppress(int32_t t)
     int32_t enemy = TASK(t, 0x40), squad = TASK(t, 0x38), spot = TASK(t, 0x5c), step = TASK(t, 0x2c);
     int32_t unit = TASK(t, 0x48), target = TASK(t, 0x44);
     int32_t home = AIP(player, int16_t, 0x135);
-#define MEMBERS(s) P(int16_t, G(uint8_t *, 0x1018b608), (s) * 0x130 + 0x34)
+#define MEMBERS(s) P(int16_t, GP(uint8_t *, 0x1018b608), (s) * 0x130 + 0x34)
     if (TASK(t, 0x60) == -1) {
         task_release((int32_t)player, t);
         if (squad != -1)
@@ -677,7 +677,7 @@ int32_t __cdecl task_suppress(int32_t t)
         if (id)
             id = (uint32_t)sector_enemy_near((int32_t)id, player);
         if (id) {
-            target = P(int16_t, I(uint8_t **, ISO_UNITS)[id], 0x1b1);
+            target = P(int16_t, IPA(uint8_t *, ISO_UNITS, id), 0x1b1);
             TASK(t, 0x44) = target;
             enemy = TARGET(target, (int32_t)player * 4 + 0x90);
         }
@@ -739,7 +739,7 @@ int32_t __cdecl task_new_transport(int32_t player, int32_t type, int32_t steps)
     return n;
 }
 
-#define UNIT_OF(k) I(uint8_t **, ISO_UNITS)[TARGET(k, 0x20)]
+#define UNIT_OF(k) IPA(uint8_t *, ISO_UNITS, TARGET(k, 0x20))
 
 /* 0x100656bb: the transport task's step (type 0x15, unit type +0x4c): an APC (target kind 8)
  * in its own squad. The side (+0xd, or the APC's type 0x20-0x23) decides what it does:
@@ -813,11 +813,11 @@ int32_t __cdecl task_transport(int32_t t)
         TARGET(apc, 0x18) = t;
         TASK(t, 0x2c) = 2;
         uint8_t *a = UNIT_OF(apc);
-        TASK(t, 0x6c) = a ? P(int32_t, P(uint8_t *, a, 0x32), 0xe0) : 6;
+        TASK(t, 0x6c) = a ? P(int32_t, PP(uint8_t *, a, 0x32), 0xe0) : 6;
         step = 2;
     }
     if (step == 2) {
-        if (!P(int16_t, G(uint8_t *, 0x1018b608), squad * 0x130 + 0x34)) {
+        if (!P(int16_t, GP(uint8_t *, 0x1018b608), squad * 0x130 + 0x34)) {
             task_finish(t);
             return 0;
         }
@@ -857,7 +857,7 @@ int32_t __cdecl task_transport(int32_t t)
                     }
                     if (side == 2) {
                         apc = SQUAD(squad, 0x24);
-                        if (TASK(t, 0x6c) <= (int32_t)P(uint16_t, G(uint8_t *, 0x1018b608), squad * 0x130 + 0x34)) {
+                        if (TASK(t, 0x6c) <= (int32_t)P(uint16_t, GP(uint8_t *, 0x1018b608), squad * 0x130 + 0x34)) {
                             TASK(t, 0x2c) = 0xb;
                             cargo_queue_go((uint32_t)TARGET(apc, 0x20));
                             return 1;
@@ -947,7 +947,7 @@ int32_t __cdecl task_transport(int32_t t)
 /* 0x1009db4a: a unit's target (+0x17d), 0 without a unit. Not reached by a test. */
 uint16_t __cdecl unit_target_of(uint16_t id)
 {
-    uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+    uint8_t *u = id ? IPA(uint8_t *, ISO_UNITS, id) : NULL;
     return u ? P(uint16_t, u, 0x17d) : 0;
 }
 
@@ -955,7 +955,7 @@ uint16_t __cdecl unit_target_of(uint16_t id)
  * as member 1, 2, ... of the squad's size; the squad's state 5. Not reached by a test. */
 int32_t __cdecl squad_move_to(int32_t s, int32_t x, uint32_t y)
 {
-    uint16_t n = P(uint16_t, G(uint8_t *, 0x1018b608), s * 0x130 + 0x34);
+    uint16_t n = P(uint16_t, GP(uint8_t *, 0x1018b608), s * 0x130 + 0x34);
     int32_t player = SQUAD(s, 0x20), k = 1;
     for (int32_t m = SQUAD(s, 0x24); m != -1 && TARGET(m, 0x20); m = target_next(player, m), k++)
         unit_move_ai((uint32_t)TARGET(m, 0x20), x, y, n, k);
@@ -969,7 +969,7 @@ void __cdecl squad_return_to_base(int32_t s, int32_t squad, uint32_t n)
 {
     uint32_t start = iso_time_ms();
     int32_t player = SQUAD(s, 0x20);
-    uint16_t size = P(uint16_t, G(uint8_t *, 0x1018b608), s * 0x130 + 0x34);
+    uint16_t size = P(uint16_t, GP(uint8_t *, 0x1018b608), s * 0x130 + 0x34);
     SQUAD(s, 0x128) = 0;
     for (int32_t m = SQUAD(s, 0x24); m != -1; m = target_next(player, m))
         ai_send_to_base(m, squad, n, size, 1);
@@ -991,7 +991,7 @@ int32_t __cdecl base_call_help(int32_t base, int32_t squad, int32_t threat)
     uint32_t target = TARGET(first, 0x20) ? unit_target_of((uint16_t)TARGET(first, 0x20)) : 0;
     int16_t sector = -1;
     if (target)
-        sector = P(int16_t, I(uint8_t **, ISO_UNITS)[target], 0x1b1);
+        sector = P(int16_t, IPA(uint8_t *, ISO_UNITS, target), 0x1b1);
     if (sector == -1)
         return 0;
     int32_t x = unit_x((uint16_t)target);
@@ -1019,7 +1019,7 @@ int32_t __cdecl squad_repair_mode(int32_t s, int32_t mode)
         return 0;
     for (int32_t k = SQUAD(s, 0x24); k != -1; k = target_next(player, k)) {
         uint32_t id = (uint32_t)TARGET(k, 0x20);
-        uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+        uint8_t *u = id ? IPA(uint8_t *, ISO_UNITS, id) : NULL;
         if (!u)
             continue;
         switch (mode) {
@@ -1058,7 +1058,7 @@ int32_t __cdecl squad_repair_mode(int32_t s, int32_t mode)
 int32_t __cdecl base_squad_pick(int32_t player)
 {
     for (int32_t s = ai_list_first(player, 3); s != -1; s = squad_next(s))
-        if (P(int16_t, G(uint8_t *, 0x1018b608), s * 0x130 + 0x34)) {
+        if (P(int16_t, GP(uint8_t *, 0x1018b608), s * 0x130 + 0x34)) {
             ai_set_base_squad(player, s);
             AIP(player, int16_t, 0x123) = (int16_t)s;
             return s;
@@ -1079,9 +1079,9 @@ int32_t __cdecl base_squad_pick(int32_t player)
 int32_t __cdecl structure_lost(uint32_t id, int32_t player)
 {
     iso_time_ms();
-    uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+    uint8_t *u = id ? IPA(uint8_t *, ISO_UNITS, id) : NULL;
     int32_t target = u ? P(int16_t, u, 0x1b1) : -1, prio = 5, t = -1;
-    if (AIP(player, int16_t, 0x123) == -1 || !P(int16_t, G(uint8_t *, 0x1018b608), AIP(player, int16_t, 0x123) * 0x130 + 0x34))
+    if (AIP(player, int16_t, 0x123) == -1 || !P(int16_t, GP(uint8_t *, 0x1018b608), AIP(player, int16_t, 0x123) * 0x130 + 0x34))
         base_squad_pick(player);
     if (!u || P(int32_t, u, 0x10) == 0x50 || AIP(player, int32_t, 0xc + 0x5e) < 1 || TARGET(target, 0x10) == 0xd)
         return -1;
@@ -1089,7 +1089,7 @@ int32_t __cdecl structure_lost(uint32_t id, int32_t player)
     if (type >= 0x88 && type <= 0x9f)
         return -1;
     int32_t squad = TARGET(target, 0x114);
-    if (squad != -1 && !P(int16_t, G(uint8_t *, 0x1018b608), squad * 0x130 + 0x34))
+    if (squad != -1 && !P(int16_t, GP(uint8_t *, 0x1018b608), squad * 0x130 + 0x34))
         return -1;
     int32_t how = ((type > 0x3f && type < 0x50) || (type > 0x83 && type < 0x88) || (type > 99 && type < 0x68)) ? 3 : 4;
     int32_t by = ai_list_first(player, 7);
@@ -1129,11 +1129,11 @@ int32_t __cdecl structure_lost(uint32_t id, int32_t player)
  * that kind: the upgrade is asked for. Not reached by a test. */
 void __cdecl ai_upgrade_unit(uint32_t id)
 {
-    uint8_t *u = (id & 0xffff) ? I(uint8_t **, ISO_UNITS)[id & 0xffff] : NULL;
+    uint8_t *u = (id & 0xffff) ? IPA(uint8_t *, ISO_UNITS, id & 0xffff) : NULL;
     if (!u || P(int32_t, u, 0xc) <= 0x3f || (P(uint32_t, u, 0x3e) >> 8 & 1) || P(uint8_t, u, 0x30) != 1)
         return;
-    uint8_t *t = I(uint8_t *, 0x1980);
-    if (P(int32_t, P(uint8_t *, t, 0), P(int32_t, t, 0x2c) * (P(int32_t, u, 0xc) - 0x40) * 4) == -1)
+    uint8_t *t = IP(uint8_t *, 0x1980);
+    if (P(int32_t, PP(uint8_t *, t, 0), P(int32_t, t, 0x2c) * (P(int32_t, u, 0xc) - 0x40) * 4) == -1)
         return;
     if (can_repair((uint8_t)P(int32_t, u, 0x10), P(uint8_t, u, 0x14)))
         net_send_upgrade(id);

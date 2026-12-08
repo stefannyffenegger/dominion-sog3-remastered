@@ -3,8 +3,8 @@
 #include "iso_core.h"
 #include "cursor.h"
 
-#define HSL I(void *, ISO_HSL)
-#define APP I(void *, ISO_APP)
+#define HSL IP(void *, ISO_HSL)
+#define APP IP(void *, ISO_APP)
 #define CUR_ON 0xd759       /* shown */
 #define CUR_ENABLED 0xd75d
 #define CUR_SPRITE 0xd761
@@ -22,7 +22,7 @@ int __stdcall IsoLoadMouseCursor(uint8_t *iso, uint32_t table, uint32_t sprite, 
 {
     g_iso = iso;
     if (P(int, iso, CUR_TABLE) || P(int, iso, CUR_TABLE_RES)) {
-        RtUnload(P(void *, iso, ISO_APP), P(uint32_t, iso, CUR_TABLE_RES));
+        RtUnload(PP(void *, iso, ISO_APP), P(uint32_t, iso, CUR_TABLE_RES));
         I(uint32_t, CUR_TABLE) = 0;
         I(uint32_t, CUR_TABLE_RES) = 0;
         I(uint32_t, CUR_ENABLED) = 0;
@@ -32,18 +32,18 @@ int __stdcall IsoLoadMouseCursor(uint8_t *iso, uint32_t table, uint32_t sprite, 
     if (!table)
         return 1;
     RtLoad(APP, table);
-    I(void *, CUR_TABLE) = *RtGetResource(APP, table);
-    if (!I(void *, CUR_TABLE))
+    IP_SET(void *, CUR_TABLE, *RtGetResource(APP, table));
+    if (!IP(void *, CUR_TABLE))
         return 0;
     I(uint32_t, CUR_TABLE_RES) = table;
     I(uint32_t, CUR_SPRITE_RES) = sprite;
     if (!RtLoad(APP, sprite))
         return 0;
-    I(void *, CUR_SPRITE) = RtGetResource(APP, sprite)[1];
-    if (!I(void *, CUR_SPRITE))
+    IP_SET(void *, CUR_SPRITE, RtGetResource(APP, sprite)[1]);
+    if (!IP(void *, CUR_SPRITE))
         return 0;
-    RtRegisterCursorSprite(APP, I(void *, CUR_SPRITE));
-    SpriteSetLevel(HSL, I(void *, CUR_SPRITE), 29999);
+    RtRegisterCursorSprite(APP, IP(void *, CUR_SPRITE));
+    SpriteSetLevel(HSL, IP(void *, CUR_SPRITE), 29999);
     return 1;
 }
 
@@ -53,9 +53,9 @@ void __stdcall IsoUnloadMouseCursor(uint8_t *iso)
     g_iso = iso;
     if (!P(int, iso, CUR_TABLE) && !P(int, iso, CUR_TABLE_RES))
         return;
-    SpriteEmptyQueue(P(void *, iso, ISO_HSL), P(void *, iso, CUR_SPRITE));
+    SpriteEmptyQueue(PP(void *, iso, ISO_HSL), PP(void *, iso, CUR_SPRITE));
     RtRegisterCursorSprite(APP, NULL);
-    SpriteHide(HSL, I(void *, CUR_SPRITE), 1);
+    SpriteHide(HSL, IP(void *, CUR_SPRITE), 1);
     RtUnload(APP, I(uint32_t, CUR_SPRITE_RES));
     RtUnload(APP, I(uint32_t, CUR_TABLE_RES));
     I(uint32_t, CUR_TABLE) = 0;
@@ -73,7 +73,7 @@ void __stdcall IsoEnableMouseCursor(uint8_t *iso, int on)
         return;
     }
     if (on)
-        RtCursor(P(void *, iso, ISO_APP), 9);
+        RtCursor(PP(void *, iso, ISO_APP), 9);
     I(int32_t, CUR_ENABLED) = on;
     I(uint32_t, CUR_X) = 0;
     I(uint32_t, CUR_Y) = 0;
@@ -89,32 +89,32 @@ uint32_t __stdcall IsoSetMouseCursorState(uint8_t *iso, uint32_t state, int show
         P(uint32_t, iso, CUR_ENABLED) = 0;
         return was;
     }
-    void *s = P(void *, iso, CUR_SPRITE);
+    void *s = PP(void *, iso, CUR_SPRITE);
     if (!P(uint8_t, iso, 0x17d) && state < 0x30) {
-        int32_t *t = P(int32_t *, iso, CUR_TABLE);
+        int32_t *t = PP(int32_t *, iso, CUR_TABLE);
         int32_t *e = (int32_t *)(uintptr_t)(t[0] + t[0xb] * state * 4);
         int32_t first = e[0], last = e[1], speed = e[2];
-        SpriteEmptyQueue(P(void *, iso, ISO_HSL), s);
+        SpriteEmptyQueue(PP(void *, iso, ISO_HSL), s);
         G(int32_t, 0x101572c4) = first;
         G(int32_t, 0x101572c8) = last;
         G(int32_t, 0x101572cc) = speed;
         if (last == first) {
-            SpriteSendMessage(HSL, I(void *, CUR_SPRITE), 4, ORIG_PTR(0x101572c0));
+            SpriteSendMessage(HSL, IP(void *, CUR_SPRITE), 4, ORIG_PTR(0x101572c0));
         } else {
-            SpriteSendMessage(HSL, I(void *, CUR_SPRITE), 1, ORIG_PTR(0x10157334));
-            SpritePostMessage(HSL, I(void *, CUR_SPRITE), 4, ORIG_PTR(0x101572c0));
-            SpritePostMessage(HSL, I(void *, CUR_SPRITE), 4, ORIG_PTR(0x10157338));
+            SpriteSendMessage(HSL, IP(void *, CUR_SPRITE), 1, ORIG_PTR(0x10157334));
+            SpritePostMessage(HSL, IP(void *, CUR_SPRITE), 4, ORIG_PTR(0x101572c0));
+            SpritePostMessage(HSL, IP(void *, CUR_SPRITE), 4, ORIG_PTR(0x10157338));
         }
     }
     I(int32_t, CUR_ON) = shown;
     I(uint32_t, CUR_STATE) = state;
     if (!shown || I(uint32_t, CUR_STATE) == 99) {
-        SpriteEmptyQueue(HSL, I(void *, CUR_SPRITE));
+        SpriteEmptyQueue(HSL, IP(void *, CUR_SPRITE));
         RtRegisterCursorSprite(APP, NULL);
-        SpriteHide(HSL, I(void *, CUR_SPRITE), 1);
+        SpriteHide(HSL, IP(void *, CUR_SPRITE), 1);
     } else {
-        SpriteSetPosition(HSL, I(void *, CUR_SPRITE), I(int32_t, CUR_X), I(int32_t, CUR_Y), 0);
-        RtRegisterCursorSprite(APP, I(void *, CUR_SPRITE));
+        SpriteSetPosition(HSL, IP(void *, CUR_SPRITE), I(int32_t, CUR_X), I(int32_t, CUR_Y), 0);
+        RtRegisterCursorSprite(APP, IP(void *, CUR_SPRITE));
     }
     return was;
 }

@@ -130,7 +130,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     __asm__ volatile("fnstcw %0" : "=m"(cw));
     cw = (uint16_t)((cw & ~0x0300u) | 0x0200u);
     __asm__ volatile("fldcw %0" : : "m"(cw));
-    G(HMODULE, 0x1017c580) = inst;
+    GP_SET(HMODULE, 0x1017c580, inst);
     statelog_install();
     return TRUE;
 }

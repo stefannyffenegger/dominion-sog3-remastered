@@ -8,10 +8,10 @@
 /* 0x100dd5db: clears bit 28 of the map cell in unit `k`'s +0x3a5, if on the map, and the field */
 void __cdecl unit_free_links(int32_t k)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[k];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, k);
     int32_t c = P(int32_t, u, 0x3a5);
     if (c >= 0 && I(int32_t, 0x1a98) * I(int32_t, 0x1a9c) > c)
-        I(uint32_t *, 0x1934)[c] &= 0xefffffff;
+        IP(uint32_t *, 0x1934)[c] &= 0xefffffff;
     P(int32_t, u, 0x3a5) = 0;
 }
 

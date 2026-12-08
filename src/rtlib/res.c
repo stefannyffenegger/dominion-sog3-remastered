@@ -11,7 +11,7 @@
 #include "strfmt.h"
 
 /* globals of the original */
-#define g_res_module G(HMODULE, 0x1008f900)
+#define g_res_module GP(HMODULE, 0x1008f900)
 #define g_res_dir ((char *)ORIG_PTR(0x1008f904)) /* folder of the engine DLL */
 #define g_type_name ((char *)ORIG_PTR(0x1008f8e0)) /* ResEnumResTypes: name, then type */
 

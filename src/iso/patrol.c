@@ -26,7 +26,7 @@
 #include "unitwalk.h"
 #include "pathnodes.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define FL(k) (P(uint16_t, VEC(k), 0xa))
 #define F (P(uint32_t, u, 0x10e))
 #define CUR (P(int16_t, u, 0x11b))
@@ -107,7 +107,7 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
     int16_t prev;
     int32_t at = -1, current = 0, until = 0, turn_only = 0, turn_done = 0, sent = 0;
 
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     if (!u)
         return 0;
     if (F >> 20 & 1)
@@ -138,9 +138,9 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
             }
             P(int16_t, u, 0x115) = 0;
         }
-        uint8_t *type = P(uint8_t *, u, 0x32);
+        uint8_t *type = PP(uint8_t *, u, 0x32);
         if (P(uint32_t, type, 0xc8) > (uint32_t)net_delay())
-            step_time = P(int32_t, P(uint8_t *, u, 0x32), 0xc8);
+            step_time = P(int32_t, PP(uint8_t *, u, 0x32), 0xc8);
         else
             step_time = net_delay();
         int16_t pt[2];
@@ -178,8 +178,8 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
             } else if (!steps) {
                 P(int16_t, u, 0x6c) = pt[0];
                 P(int16_t, u, 0x6e) = pt[1];
-                uint32_t *occ = I(uint32_t *, 0x1934);
-                if (P(int32_t, P(uint8_t *, u, 0x32), 0xb0)) {
+                uint32_t *occ = IP(uint32_t *, 0x1934);
+                if (P(int32_t, PP(uint8_t *, u, 0x32), 0xb0)) {
                     P(uint8_t, u, 0x7b) = (uint8_t)direction_between(P(int16_t, u, 0x52), P(int16_t, u, 0x54), pt[0], pt[1]);
                     P(uint8_t, u, 0x7a) = P(uint8_t, u, 0x7b);
                     P(uint8_t, u, 0x79) = P(uint8_t, u, 0x7a);
@@ -219,7 +219,7 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
             uint8_t old_dir = P(uint8_t, VEC(at), 9);
             P(int16_t, VEC(at), 4) = pt[0];
             P(int16_t, VEC(at), 6) = pt[1];
-            if (!P(int32_t, P(uint8_t *, u, 0x32), 0xb0) && P(uint8_t, VEC(at), 9) != dir) {
+            if (!P(int32_t, PP(uint8_t *, u, 0x32), 0xb0) && P(uint8_t, VEC(at), 9) != dir) {
                 FL(at) |= 0x10;
                 P(uint8_t, VEC(at), 9) = dir;
             }
@@ -260,7 +260,7 @@ int32_t __cdecl patrol_order_c(uint32_t unit, uint32_t way, int32_t start, int32
         int32_t next;
         P(int16_t, u, 0x123) = (int16_t)path_steps_to(unit, P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(uint8_t, u, 0x79),
                                                   P(uint8_t, u, 0x7a), P(uint8_t, u, 0x147), P(int16_t, u, 0x113),
-                                                  P(uint8_t, u, 0x15a), P(uint8_t, u, 0x158), P(const uint8_t *, u, 0x163),
+                                                  P(uint8_t, u, 0x15a), P(uint8_t, u, 0x158), PP(const uint8_t *, u, 0x163),
                                                   P(int16_t, u, 0x123), (int16_t *)(u + 0x127), &next);
         if (until < next)
             until = next;

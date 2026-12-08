@@ -35,8 +35,8 @@
 #define radar_update ((int(__cdecl *)(void))(void *)&counters_update)
 #define unit_effects ((int(__cdecl *)(uint32_t))(void *)&unit_effects_follow)
 
-#define HSL I(void *, ISO_HSL)
-#define APP I(void *, ISO_APP)
+#define HSL IP(void *, ISO_HSL)
+#define APP IP(void *, ISO_APP)
 #define U_FLAGS2 0x10e
 #define U_KIND 0x196 /* byte; '#': not selectable */
 
@@ -89,8 +89,8 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
 
     uint32_t local = I(uint32_t, ISO_LOCAL_PLAYER);
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        uint32_t id = I(uint32_t *, ISO_UNIT_LIST)[i];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        uint32_t id = IP(uint32_t *, ISO_UNIT_LIST)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         last = u;
         if (!u)
             continue;
@@ -102,7 +102,7 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
             /* these have a part above them (a float height) that may be in view alone */
             visible = in_view(x, y);
             if (!visible && x >= I(int32_t, 0xd6b7) && x < I(int32_t, 0xd6bf)) {
-                uint8_t *top = P(uint8_t *, u, 0x39d);
+                uint8_t *top = PP(uint8_t *, u, 0x39d);
                 int ty = y - (int16_t)ftol(P(float, top, 0x20));
                 if (ty >= I(int32_t, 0xd6bb)) {
                     ty = y - (int16_t)ftol(P(float, top, 0x20));
@@ -115,14 +115,14 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
             visible = 0;
         if (type < 0x40 || type > 0x9f) {
             int shade = unit_buildup(P(uint16_t, u, 0x1cb));
-            SpriteSetBlitFX(P(void *, u, 4), shade < 1 ? 0 : 1, 0);
+            SpriteSetBlitFX(PP(void *, u, 4), shade < 1 ? 0 : 1, 0);
             unit_buildup_step(P(uint16_t, u, 0x1cb));
         } else {
             int shade = structure_anim_step(P(uint16_t, u, 0x1cb));
             if (shade < 0)
-                SpriteSetBlitFX(P(void *, u, 4), 0, 0);
+                SpriteSetBlitFX(PP(void *, u, 4), 0, 0);
             else
-                SpriteSetBlitFX(P(void *, u, 4), 3, (uint32_t)shade);
+                SpriteSetBlitFX(PP(void *, u, 4), 3, (uint32_t)shade);
         }
         uint32_t flags = P(uint32_t, u, U_FLAGS);
         if (visible && (!(flags >> 16 & 1) || P(int8_t, u, 0x147) != 'M' || allied)) {
@@ -143,9 +143,9 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
                 draw(id);
         } else {
             if (flags >> 6 & 1) {
-                SpriteHide(HSL, P(void *, u, 4), 1);
+                SpriteHide(HSL, PP(void *, u, 4), 1);
                 if (P(int32_t, u, U_ID_TYPE) > 0x2f && P(int32_t, u, U_ID_TYPE) < 0x38)
-                    SpriteHide(HSL, P(void *, P(uint8_t *, u, 0x39d), 4), 1);
+                    SpriteHide(HSL, PP(void *, PP(uint8_t *, u, 0x39d), 4), 1);
             }
             P(uint32_t, u, U_FLAGS) &= 0xffffffbf;
         }
@@ -187,8 +187,8 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
             uint8_t *dib = *(uint8_t **)RtGetResource(APP, I(uint32_t, 0xd682));
             if (!dib)
                 return 0;
-            memset(P(void *, dib, 0x20), 0, P(uint32_t, dib, 8) * P(uint32_t, dib, 0xc));
-            BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), ORIG_PTR(0x101428d8), -1, 0, text, 0);
+            memset(PP(void *, dib, 0x20), 0, P(uint32_t, dib, 8) * P(uint32_t, dib, 0xc));
+            BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), ORIG_PTR(0x101428d8), -1, 0, text, 0);
             if (last) /* original: the last unit of the list, not this one */
                 unit_name_popup(over);
         }
@@ -205,7 +205,7 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
             G(uint32_t, 0x10157294) = 3;
             G(uint32_t, 0x10157298) = 1;
             G(uint32_t, 0x1015729c) = 0xffffffff;
-            SpriteSendMessage(HSL, I(void *, 0xbf1e), 7, ORIG_PTR(0x10157288));
+            SpriteSendMessage(HSL, IP(void *, 0xbf1e), 7, ORIG_PTR(0x10157288));
         }
         I(uint32_t, 0x1077) = now;
     }
@@ -213,11 +213,11 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
         status_text(NULL, 0);
     /* effects: drawn in view, hidden outside */
     for (int k = 0; k < I(int, 0x1b47); k++) {
-        int32_t e = I(int32_t *, 0xd6e3)[k];
-        uint8_t *p = I(uint8_t *, 0xd6db) + e * 0x44;
+        int32_t e = IP(int32_t *, 0xd6e3)[k];
+        uint8_t *p = IP(uint8_t *, 0xd6db) + e * 0x44;
         if ((p[0x43] >> 3 & 1) || !P(int32_t, p, 0))
             continue;
-        UnitHandler draw = G(UnitHandler, 0x10157150 + P(int32_t, P(uint8_t *, p, 0x16), 0x50) * 0x18);
+        UnitHandler draw = GP(UnitHandler, 0x10157150 + P(int32_t, PP(uint8_t *, p, 0x16), 0x50) * 0x18);
         if (!draw)
             continue;
         int two = P(int32_t, p, 4) != 0;
@@ -228,9 +228,9 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
             draw((uint32_t)e);
         } else {
             if (p[0x43] >> 2 & 1) {
-                SpriteHide(HSL, P(void *, p, 0), 1);
+                SpriteHide(HSL, PP(void *, p, 0), 1);
                 if (two)
-                    SpriteHide(HSL, P(void *, p, 4), 1);
+                    SpriteHide(HSL, PP(void *, p, 4), 1);
             }
             p[0x43] &= 0xfb;
         }
@@ -269,11 +269,11 @@ int __stdcall IsoMapEditDisplayLoop(uint8_t *iso, int sync)
     I(uint32_t, 0xd771) = RtGetVar(APP, 0x138e);
     view_scroll(0, 0, 0);
     for (int i = 0; i < I(int, ISO_UNIT_COUNT);) {
-        int32_t id = I(int32_t *, ISO_UNIT_LIST)[i];
+        int32_t id = IP(int32_t *, ISO_UNIT_LIST)[i];
         uint8_t *u = iso_unit(id);
         if (u) {
             RtSetPos(APP, P(uint32_t, u, 0), P(int16_t, u, U_X), P(int16_t, u, U_Y));
-            SpriteShow(HSL, P(void *, u, 4), P(uint8_t, u, 0x79), 1);
+            SpriteShow(HSL, PP(void *, u, 4), P(uint8_t, u, 0x79), 1);
             UnitHandler draw = unit_type_handler(P(int32_t, u, U_ID_TYPE));
             if (draw)
                 draw((uint32_t)id);
@@ -298,7 +298,7 @@ int __stdcall IsoSetDebugSprite(uint8_t *iso, uint32_t res1, uint32_t v1, uint32
         I(uint32_t, 0xefe) = 0;
         I(uint32_t, 0xf0e) = 0;
     } else {
-        I(void *, 0xeee) = RtGetResource(APP, res1)[1];
+        IP_SET(void *, 0xeee, RtGetResource(APP, res1)[1]);
         I(uint32_t, 0xefe) = res1;
         I(uint32_t, 0xf0e) = v1;
     }
@@ -307,7 +307,7 @@ int __stdcall IsoSetDebugSprite(uint8_t *iso, uint32_t res1, uint32_t v1, uint32
         I(uint32_t, 0xf02) = 0;
         I(uint32_t, 0xf12) = 0;
     } else {
-        I(void *, 0xef2) = RtGetResource(APP, res2)[1];
+        IP_SET(void *, 0xef2, RtGetResource(APP, res2)[1]);
         I(uint32_t, 0xf02) = res2;
         I(uint32_t, 0xf12) = v2;
     }
@@ -349,7 +349,7 @@ int __stdcall IsoFindNextUnit(uint8_t *iso, uint32_t start, uint32_t player, int
             i = 0;
             end = start & 0xffff;
         }
-        uint32_t v = I(uint32_t *, ISO_UNIT_LIST)[i];
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
         uint16_t id = (uint16_t)v;
         uint8_t *u = iso_unit(id);
         if (!u) {
@@ -410,7 +410,7 @@ int __stdcall IsoSelectGroup(uint8_t *iso, uint32_t player, uint32_t kind, int m
         }
         selection_clear((int)p);
         for (uint16_t j = 0; (int)j < I(int, ISO_UNIT_COUNT); j++) {
-            uint16_t id = (uint16_t)I(uint32_t *, ISO_UNIT_LIST)[j];
+            uint16_t id = (uint16_t)IP(uint32_t *, ISO_UNIT_LIST)[j];
             uint8_t *u = iso_unit(id);
             if (!u || !unit_selectable(id))
                 continue;
@@ -439,7 +439,7 @@ int __stdcall IsoSelectGroup(uint8_t *iso, uint32_t player, uint32_t kind, int m
         if (!add)
             selection_clear((int)player);
         for (uint16_t j = 0; (int)j < I(int, ISO_UNIT_COUNT); j++) {
-            uint16_t id = (uint16_t)I(uint32_t *, ISO_UNIT_LIST)[j];
+            uint16_t id = (uint16_t)IP(uint32_t *, ISO_UNIT_LIST)[j];
             uint8_t *u = iso_unit(id);
             if (!u)
                 continue;
@@ -451,7 +451,7 @@ int __stdcall IsoSelectGroup(uint8_t *iso, uint32_t player, uint32_t kind, int m
         return SELECTED_N(player);
     }
     for (uint16_t j = 0; (int)j < I(int, ISO_UNIT_COUNT); j++) {
-        uint8_t *u = iso_unit((uint16_t)I(uint32_t *, ISO_UNIT_LIST)[j]);
+        uint8_t *u = iso_unit((uint16_t)IP(uint32_t *, ISO_UNIT_LIST)[j]);
         if (u && P(uint8_t, u, U_GROUP) == kind) {
             P(uint8_t, u, U_GROUP) = 0;
             P(uint16_t, u, 0x1ab) = 0;

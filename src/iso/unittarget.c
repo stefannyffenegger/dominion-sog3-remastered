@@ -9,7 +9,7 @@
 #include "netcargo.h"
 #include "unitsettarget.h"
 
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 #define NET I(int32_t, 0x175)
 #define S193(u) P(uint16_t, u, 0x193)
 #define TYPE(u) P(int32_t, u, 0xc)

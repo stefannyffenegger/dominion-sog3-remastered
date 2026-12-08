@@ -15,7 +15,7 @@
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define receive_build_request ((uint32_t(__cdecl *)(uint8_t *, int32_t, BuildRequestMsg *))(void *)&net_receive_build_request)
 #define receive_sell_request ((uint32_t(__cdecl *)(uint8_t *, int32_t, SellMsg *))(void *)&net_receive_sell_request)
-#define WXP(i) ((const char *)(I(uint8_t *, 0x18f0) + (int32_t)(i) * 0x104))
+#define WXP(i) ((const char *)(IP(uint8_t *, 0x18f0) + (int32_t)(i) * 0x104))
 #define SELLING (1u << 29) /* unit +0x3e: a sale asked of the host, since +0x179 */
 #define MSG_WXP_INFO 0xbb9
 #define MSG_BUILD_REQUEST 0xc21
@@ -26,7 +26,7 @@
 uint32_t __stdcall IsoSendWXPInfoChange(uint8_t *iso, uint32_t to, int32_t index)
 {
     g_iso = iso;
-    if (!I(uint8_t *, 0x18f0) || !I(int32_t, 0x148) || !((uintptr_t)I(uint8_t *, 0x18f0) + (uint32_t)index * 0x104))
+    if (!IP(uint8_t *, 0x18f0) || !I(int32_t, 0x148) || !((uintptr_t)IP(uint8_t *, 0x18f0) + (uint32_t)index * 0x104))
         return 0;
     return dp_send(I(uint32_t, 0x1816), to, 1, MSG_WXP_INFO, WXP(index), (size_t)str_len(WXP(index)) + 1);
 }

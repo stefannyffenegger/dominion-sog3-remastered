@@ -59,8 +59,8 @@ void __stdcall rubber_hook_off(uint8_t *iso, int on)
 void __stdcall rubber_paint_hook(uint8_t *iso, void *dc, RECT *area, int pass)
 {
     g_iso = iso;
-    if (I(paint_hook_fn, OLD_PAINT_HOOK))
-        I(paint_hook_fn, OLD_PAINT_HOOK)(I(uint32_t, OLD_PAINT_DATA), dc, area, pass);
+    if (IP(paint_hook_fn, OLD_PAINT_HOOK))
+        IP(paint_hook_fn, OLD_PAINT_HOOK)(I(uint32_t, OLD_PAINT_DATA), dc, area, pass);
 }
 
 /* 0x1006025a: the map editor's paint hook: redraws the edited path after pass 1 */
@@ -137,7 +137,7 @@ void __stdcall IsoSetIgnoreInputFlag(uint8_t *iso, uint32_t flag)
 static POINT map_point(LPARAM lp)
 {
     POINT pt = { (int16_t)lp, (int16_t)((uint32_t)lp >> 16) };
-    RtMapPoint(I(void *, ISO_APP), &pt);
+    RtMapPoint(IP(void *, ISO_APP), &pt);
     pt.x += I(int32_t, ISO_SCROLL_X);
     pt.y += I(int32_t, ISO_SCROLL_Y);
     return pt;

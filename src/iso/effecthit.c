@@ -25,17 +25,17 @@
 #include "unitowner.h"
 #include "effecthit.h"
 
-#define EFFECT(id) (I(uint8_t *, 0xd6db) + ((id) & 0xffff) * 0x44)
-#define UNIT(id) I(uint8_t **, ISO_UNITS)[(id) & 0xffff]
+#define EFFECT(id) (IP(uint8_t *, 0xd6db) + ((id) & 0xffff) * 0x44)
+#define UNIT(id) IPA(uint8_t *, ISO_UNITS, (id) & 0xffff)
 
 /* the effect's sprite goes, the entry is cleared and leaves the list */
 static void effect_clear(uint32_t id)
 {
     uint8_t *e = EFFECT(id);
-    void *s = P(void *, e, 0);
-    SpriteHide(I(void *, 0x181e), s, 1);
-    SpriteEmptyQueue(I(void *, 0x181e), s);
-    SpriteSetProcessMsgs(I(void *, 0x181e), s, 0);
+    void *s = PP(void *, e, 0);
+    SpriteHide(IP(void *, 0x181e), s, 1);
+    SpriteEmptyQueue(IP(void *, 0x181e), s);
+    SpriteSetProcessMsgs(IP(void *, 0x181e), s, 0);
     memset(EFFECT(id), 0, 0x44);
     object_list_remove(id);
 }
@@ -80,10 +80,10 @@ void __cdecl effect_capture_end(uint32_t id)
     uint8_t *e = EFFECT(id);
     uint16_t target = P(uint16_t, e, 10);
     projectile_sound(e, 0xd2, 0, 0);
-    void *s = P(void *, e, 0);
-    SpriteHide(I(void *, 0x181e), s, 1);
-    SpriteEmptyQueue(I(void *, 0x181e), s);
-    SpriteSetProcessMsgs(I(void *, 0x181e), s, 0);
+    void *s = PP(void *, e, 0);
+    SpriteHide(IP(void *, 0x181e), s, 1);
+    SpriteEmptyQueue(IP(void *, 0x181e), s);
+    SpriteSetProcessMsgs(IP(void *, 0x181e), s, 0);
     uint8_t *t = UNIT(target);
     if (t)
         unit_buildup_set(((uint32_t)(uintptr_t)t & 0xffff0000) | P(uint16_t, t, 0x1cb), 3);
@@ -144,7 +144,7 @@ int32_t __cdecl effect_convert_tick(uint32_t id)
     P(int16_t, e, 0x3a)++;
     if (P(int16_t, e, 0x3a) >= P(int16_t, e, 0x3c)) {
         typedef void(__cdecl * End)(uint32_t);
-        End end = G(End, 0x10157158 + P(int32_t, P(uint8_t *, e, 0x16), 0x50) * 0x18);
+        End end = GP(End, 0x10157158 + P(int32_t, PP(uint8_t *, e, 0x16), 0x50) * 0x18);
         if (end)
             end(id);
         return 0;

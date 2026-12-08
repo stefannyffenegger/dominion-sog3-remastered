@@ -14,7 +14,7 @@
 #include "strfmt.h"
 #include "platform.h"
 
-#define g_hsl G(uint8_t *, 0x10089e24)
+#define g_hsl GP(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
 #define S(type, p, off) (*(type *)((uint8_t *)(p) + (off)))
 

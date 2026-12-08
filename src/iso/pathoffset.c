@@ -3,7 +3,7 @@
 #include "pathoffset.h"
 #include "vecscore.h"
 
-#define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define NODE(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 
 /* 0x100e4aa0: the point for unit `id` at path node `node`, into (*ox, *oy). Units other than
  * types 0x28-0x3f take the node less the offset (dx, dy), returning 1. Those stop at the
@@ -11,7 +11,7 @@
  * their line to it, by the distance at 0x1011332c (1) */
 int32_t __cdecl path_point_offset(uint32_t id, uint32_t node, uint32_t dx, uint32_t dy, int16_t *ox, int16_t *oy)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     int16_t k = (int16_t)node, ddx = (int16_t)dx, ddy = (int16_t)dy;
     if (P(int32_t, u, 0xc) < 0x28 || P(int32_t, u, 0xc) >= 0x40) {
         *ox = (int16_t)(P(int16_t, NODE(k), 4) - ddx);

@@ -36,8 +36,8 @@ int32_t __cdecl sectors_init(void)
     I(int32_t, 0xc2f5) = int_log2(I(uint16_t, 0xc2fd));
     I(int32_t, 0xc2f1) = rows * cols;
     I(int32_t, 0xc2f9) = rows * cols * 0x1e;
-    I(uint8_t *, 0xc2eb) = winmalloc((SIZE_T)I(int32_t, 0xc2f9), 1);
-    if (!I(uint8_t *, 0xc2eb))
+    IP_SET(uint8_t *, 0xc2eb, winmalloc((SIZE_T)I(int32_t, 0xc2f9), 1));
+    if (!IP(uint8_t *, 0xc2eb))
         return 0;
     str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x101573a8), I(uint32_t, 0xc2f9));
     iso_debug_log(7, (const char *)(g_iso + 0xdea));
@@ -48,15 +48,15 @@ int32_t __cdecl sectors_init(void)
             uint32_t y;
             IsoGetSectorCoordinates(g_iso, s, &x, (int *)&y);
             cell = IsoSnapTilePos(g_iso, &x, &y, &x, (int *)&y);
-            uint32_t m = I(uint32_t *, 0x1934)[cell];
-            uint8_t *rec = I(uint8_t *, 0xc2eb) + s * 0x1e;
+            uint32_t m = IP(uint32_t *, 0x1934)[cell];
+            uint8_t *rec = IP(uint8_t *, 0xc2eb) + s * 0x1e;
             if ((m & 1) || (m >> 1 & 1))
                 rec[0x1d] = 1;
             P(int16_t, rec, 4) = -1;
             for (int k = 0; k < 8; k++) {
                 int32_t nx = DX(k) + c, ny = DY(k) + r;
                 int32_t n = (ny << (I(uint8_t, 0xc2f5) & 0x1f)) + nx;
-                P(int16_t, I(uint8_t *, 0xc2eb), s * 0x1e + 6 + k * 2) = -1;
+                P(int16_t, IP(uint8_t *, 0xc2eb), s * 0x1e + 6 + k * 2) = -1;
                 int off;
                 switch (k) {
                 case 0: off = cols - 1 == c; break;
@@ -69,7 +69,7 @@ int32_t __cdecl sectors_init(void)
                 default: off = cols - 1 == c || r == 0; break;
                 }
                 if (!off)
-                    P(int16_t, I(uint8_t *, 0xc2eb), s * 0x1e + 6 + k * 2) = (int16_t)n;
+                    P(int16_t, IP(uint8_t *, 0xc2eb), s * 0x1e + 6 + k * 2) = (int16_t)n;
             }
         }
     rows = I(int32_t, ISO_MAP_H) * 0x10 / 0x20;
@@ -79,8 +79,8 @@ int32_t __cdecl sectors_init(void)
     I(int32_t, 0x17b1) = int_log2(I(uint16_t, 0x17b9));
     I(int32_t, 0x17ad) = rows * cols;
     I(int32_t, 0x17b5) = rows * cols;
-    I(uint8_t *, 0x17a7) = winmalloc((SIZE_T)I(int32_t, 0x17b5), 1);
-    if (!I(uint8_t *, 0x17a7))
+    IP_SET(uint8_t *, 0x17a7, winmalloc((SIZE_T)I(int32_t, 0x17b5), 1));
+    if (!IP(uint8_t *, 0x17a7))
         return 0;
     str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x101573d8), I(uint32_t, 0x17b5));
     iso_debug_log(7, (const char *)(g_iso + 0xdea));
@@ -91,11 +91,11 @@ int32_t __cdecl sectors_init(void)
  * test. */
 int32_t __cdecl sectors_free(void)
 {
-    if (I(void *, 0xc2eb))
-        winfree(I(void *, 0xc2eb));
-    I(void *, 0xc2eb) = 0;
-    if (I(void *, 0x17a7))
-        winfree(I(void *, 0x17a7));
-    I(void *, 0x17a7) = 0;
+    if (IP(void *, 0xc2eb))
+        winfree(IP(void *, 0xc2eb));
+    IP_SET(void *, 0xc2eb, 0);
+    if (IP(void *, 0x17a7))
+        winfree(IP(void *, 0x17a7));
+    IP_SET(void *, 0x17a7, 0);
     return 1;
 }

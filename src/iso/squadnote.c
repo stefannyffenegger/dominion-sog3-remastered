@@ -12,12 +12,12 @@
 #include "power.h"
 #include "squadtarget.h"
 
-#define SQUAD(k) (G(uint8_t *, 0x1018b608) + (k) * 0x130)
+#define SQUAD(k) (GP(uint8_t *, 0x1018b608) + (k) * 0x130)
 
 /* ---- 0x100c07c0-0x100c0d5a ---- */
 
-#define TARGET(t) (G(uint8_t *, 0x1018b610) + (t) * 0x120)
-#define TASK(k) (G(uint8_t *, 0x1018b600) + (k) * 0x74)
+#define TARGET(t) (GP(uint8_t *, 0x1018b610) + (t) * 0x120)
+#define TASK(k) (GP(uint8_t *, 0x1018b600) + (k) * 0x74)
 #define ai_squads_changed ((int32_t(__cdecl *)(int32_t, int))(void *)&ai_player_hold)
 #define unit_kill_quiet ((void(__cdecl *)(uint32_t))(void *)&post_find_walls)
 
@@ -33,8 +33,8 @@ int32_t __cdecl target_note_new(int32_t player, int32_t t, int32_t quiet)
 {
     if (t == -1 || !P(int32_t, TARGET(t), 0x20))
         return -1;
-    uint8_t *pb = G(uint8_t *, 0x1018b604) + player * 0x143 + 0xc;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[P(int32_t, TARGET(t), 0x20)];
+    uint8_t *pb = GP(uint8_t *, 0x1018b604) + player * 0x143 + 0xc;
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, P(int32_t, TARGET(t), 0x20));
     int32_t type = P(int32_t, u, 0xc);
     int32_t squad = -1, task = -1;
     if (!quiet && !P(int32_t, pb, 0x106)) {

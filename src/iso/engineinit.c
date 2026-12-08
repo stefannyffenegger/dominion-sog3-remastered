@@ -25,19 +25,19 @@ static UINT ini_int(uint32_t app, uint32_t key, int def, uint32_t file)
 
 static void load_res(uint32_t id, uint32_t keep, uint32_t table)
 {
-    RtLoad(I(void *, ISO_APP), id);
+    RtLoad(IP(void *, ISO_APP), id);
     I(uint32_t, keep) = id;
-    I(uint32_t, table) = *(uint32_t *)RtGetResource(I(void *, ISO_APP), id);
+    I(uint32_t, table) = *(uint32_t *)RtGetResource(IP(void *, ISO_APP), id);
 }
 
 /* allocates `size` zeroed bytes at iso+off, freeing what was there */
 static void *realloc_at(uint32_t off, uint32_t size)
 {
-    if (I(void *, off)) {
-        winfree(I(void *, off));
-        I(void *, off) = 0;
+    if (IP(void *, off)) {
+        winfree(IP(void *, off));
+        IP_SET(void *, off, 0);
     }
-    return I(void *, off) = winmalloc(size, 1);
+    return IP_SET(void *, off, winmalloc(size, 1));
 }
 
 /* IsoInitEngine: 1, or a negative code for the table that could not be allocated */
@@ -105,12 +105,12 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
     I(int32_t, 0x1836) = -1;
     I(uint32_t, 0x183a) = 99;
     memset(g_iso + 0x183a, 0xff, 0x10);
-    SpriteSetBkgTransparent(I(void *, 0x181e), 1);
+    SpriteSetBkgTransparent(IP(void *, 0x181e), 1);
     memset(g_iso + 0x1b69, 0, 0xa308);
     if (!I(int32_t, ISO_HAVE_SPRITES))
         for (int p = 0; p < 8; p++) {
-            I(uint8_t *, p * ISO_PLAYER_SIZE + 0x2dfd) = winmalloc(1, 1);
-            *I(uint8_t *, p * ISO_PLAYER_SIZE + 0x2dfd) = 0;
+            IP_SET(uint8_t *, p * ISO_PLAYER_SIZE + 0x2dfd, winmalloc(1, 1));
+            *IP(uint8_t *, p * ISO_PLAYER_SIZE + 0x2dfd) = 0;
         }
     if (I(int32_t, 0x175))
         for (int p = 0; p < 8; p++)
@@ -122,10 +122,10 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
     memset(g_iso + 0xd6f9, 0, 0x10);
     I(uint32_t, 0x17f5) = 0;
     IsoSetDebugModeC(iso, 0);
-    SpriteSetSpotColor(I(void *, 0x181e), 0);
-    I(void *, 0xc31b) = RtGetShadowTable(I(void *, ISO_APP));
-    I(void *, 0x1802) = RtGetHiliteTable(I(void *, ISO_APP));
-    if (!I(void *, 0xc31b) || !I(void *, 0x1802))
+    SpriteSetSpotColor(IP(void *, 0x181e), 0);
+    IP_SET(void *, 0xc31b, RtGetShadowTable(IP(void *, ISO_APP)));
+    IP_SET(void *, 0x1802, RtGetHiliteTable(IP(void *, ISO_APP)));
+    if (!IP(void *, 0xc31b) || !IP(void *, 0x1802))
         DebugStr(STR(0x10157538));
     view_set_scroll_box();
     orig_srand(1); /* the original's C library keeps the random state */
@@ -135,12 +135,12 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
     I(uint32_t, 0x17a3) = 0;
     I(uint32_t, 0xc2ff) = 0;
     load_res(types, 0xced6, 0x197c);
-    if (I(void *, ISO_UNITS)) {
+    if (IP(void *, ISO_UNITS)) {
         IsoDeleteAllUnitsC(iso);
-        winfree(I(void *, ISO_UNITS));
-        I(void *, ISO_UNITS) = 0;
+        winfree(IP(void *, ISO_UNITS));
+        IP_SET(void *, ISO_UNITS, 0);
     }
-    if (!(I(void *, ISO_UNITS) = winmalloc(8000, 1)))
+    if (!(IP_SET(void *, ISO_UNITS, winmalloc(8000, 1))))
         return -0x28;
     str_printf((char *)(g_iso + 0xdea), STR(0x10157558), 8000);
     iso_debug_print();
@@ -153,12 +153,12 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
         return -0x82;
     str_printf((char *)(g_iso + 0xdea), STR(0x101575c0), 0x4400);
     iso_debug_print();
-    if (I(void *, 0xd6e3))
-        winfree(I(void *, 0xd6e3));
-    I(void *, 0xd6e3) = winmalloc(0x400, 1);
-    memset(I(void *, 0xd6e3), 0xff, 0x400);
+    if (IP(void *, 0xd6e3))
+        winfree(IP(void *, 0xd6e3));
+    IP_SET(void *, 0xd6e3, winmalloc(0x400, 1));
+    memset(IP(void *, 0xd6e3), 0xff, 0x400);
     I(uint32_t, 0x1b47) = 0;
-    memset(I(void *, ISO_UNITS), 0, 4);
+    memset(IP(void *, ISO_UNITS), 0, 4);
     I(uint32_t, ISO_UNIT_COUNT) = 0;
     I(uint32_t, 0x1ad1) = 1;
     I(uint32_t, 0xd67e) = 0;
@@ -168,13 +168,13 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
     iso_debug_print();
     realloc_at(0x192c, 0x9000);
     I(uint32_t, 0x1acd) = 0;
-    if (!I(void *, 0x192c))
+    if (!IP(void *, 0x192c))
         return -0x78;
     str_printf((char *)(g_iso + 0xdea), STR(0x1015762c), 0x9000, 0x800);
     iso_debug_print();
     realloc_at(0xcd9e, 0x340);
     I(uint32_t, 0x1ad5) = 0;
-    if (!I(void *, 0xcd9e))
+    if (!IP(void *, 0xcd9e))
         return -0x96;
     str_printf((char *)(g_iso + 0xdea), STR(0x1015766c), 0x340, 0x20);
     iso_debug_print();
@@ -188,7 +188,7 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
     I(uint32_t, 0xd697) = 0x1000;
     I(uint32_t, 0x1ad9) = 1;
     for (int32_t k = 1; k < 0xfff; k++)
-        P(int16_t, I(uint8_t *, 0x1984), 0xe + k * 0x12) = (int16_t)(k + 1);
+        P(int16_t, IP(uint8_t *, 0x1984), 0xe + k * 0x12) = (int16_t)(k + 1);
     iso_debug_print();
     if (sprites == 1) {
         I(uint32_t, 0x13c) = 1;
@@ -205,17 +205,17 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
         iso_debug_print();
         for (int p = 0; p < 8; p++) {
             I(uint32_t, p * 4 + 0x1b23) = 0;
-            I(uint8_t *, p * 4 + 0x193c) = I(uint8_t *, 0x1938) + p * 0x200;
+            IP_SET(uint8_t *, p * 4 + 0x193c, IP(uint8_t *, 0x1938) + p * 0x200);
         }
         if (!realloc_at(0x18e8, 0x1600))
             return -0x8c;
         str_printf((char *)(g_iso + 0xdea), STR(0x10157770), 0x1600, 0x200);
         iso_debug_print();
         for (int32_t k = 0; k < 0x200; k++) {
-            P(int16_t, I(uint8_t *, 0x18e8), 9 + k * 0xb) = (int16_t)(k + 1);
-            P(int16_t, I(uint8_t *, 0x18e8), 7 + k * 0xb) = (int16_t)(k - 1);
+            P(int16_t, IP(uint8_t *, 0x18e8), 9 + k * 0xb) = (int16_t)(k + 1);
+            P(int16_t, IP(uint8_t *, 0x18e8), 7 + k * 0xb) = (int16_t)(k - 1);
         }
-        P(int16_t, I(uint8_t *, 0x18e8), 0x15fe) = -1;
+        P(int16_t, IP(uint8_t *, 0x18e8), 0x15fe) = -1;
         I(int16_t, 0x1066) = -1;
         I(int16_t, 0x1068) = -1;
         I(int16_t, 0x1acb) = 0;

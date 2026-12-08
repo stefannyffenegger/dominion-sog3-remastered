@@ -8,9 +8,9 @@
 #include "unitstepto.h"
 #include "unitwalk.h"
 
-#define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define NODE(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define NEXT(k) P(int16_t, NODE(k), 0xe)
-#define ANIM(u, a) (P(uint8_t *, u, 0x15f) + (a) * 44)
+#define ANIM(u, a) (PP(uint8_t *, u, 0x15f) + (a) * 44)
 #define TAB(a, i) G(int8_t, (a) + (i))
 #define STEP_X G(int32_t, 0x10118b20)
 #define STEP_Y G(int32_t, 0x10118b24)
@@ -99,7 +99,7 @@ static void snap(int16_t *pos, uint8_t dir, int16_t node, int32_t bx, int32_t by
 int32_t __cdecl unit_walk_c(uint32_t id, int16_t *pos, uint8_t *dirp, int32_t frames, int16_t *nodes, int32_t *still,
                             int32_t *cell)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return 0;
     uint8_t dir = (uint8_t)walk_stale[0];
@@ -117,7 +117,7 @@ int32_t __cdecl unit_walk_c(uint32_t id, int16_t *pos, uint8_t *dirp, int32_t fr
         dir = P(uint8_t, u, 0x79);
         node = P(int16_t, u, 0x113);
         int32_t cycle = P(uint8_t, u, 0x158);
-        const uint8_t *rec = P(const uint8_t *, u, 0x163);
+        const uint8_t *rec = PP(const uint8_t *, u, 0x163);
         int16_t steps = P(int16_t, u, 0x123);
         int16_t rem[2], step[2], period[2], count[2];
         memcpy(rem, u + 0x127, 4);

@@ -52,7 +52,7 @@ static void notify(uint32_t off, uint32_t n, uint32_t a, uint32_t b)
     for (int i = R(int, RT_N_PLUGINS) - 1; i >= 0; i--) {
         uint8_t *p = PLUGIN(i);
         if (P(uint32_t, p, off))
-            pcall(P(void *, p, off), n, P(uint32_t, p, 4), a, b);
+            pcall(PP(void *, p, off), n, P(uint32_t, p, 4), a, b);
     }
 }
 
@@ -92,7 +92,7 @@ void __cdecl plugins_service(void)
     for (int i = R(int, RT_N_PLUGINS) - 1; i >= 0 && left; i--) {
         uint8_t *p = PLUGIN(i);
         if (P(uint32_t, p, PL_SERVICE)) {
-            pcall(P(void *, p, PL_SERVICE), 1, P(uint32_t, p, 4), 0, 0);
+            pcall(PP(void *, p, PL_SERVICE), 1, P(uint32_t, p, 4), 0, 0);
             left--;
         }
     }
@@ -113,7 +113,7 @@ void __cdecl plugins_unload(void)
     if (!R(uint32_t, RT_N_PLUGINS))
         return;
     for (int i = R(int, RT_N_PLUGINS) - 1; i >= 0; i--)
-        plugin_free(P(HMODULE, PLUGIN(i), 0), P(uint32_t, PLUGIN(i), 4));
+        plugin_free(PP(HMODULE, PLUGIN(i), 0), P(uint32_t, PLUGIN(i), 4));
     if (R(uint32_t, RT_EXTERN_TABLE))
         winfree(R(void *, RT_EXTERN_TABLE));
     if (R(uint32_t, RT_EXTERN_PLUGIN))
@@ -136,7 +136,7 @@ void __cdecl plugins_free_dlls(void)
     uint8_t **old = R(uint8_t **, RT_OLD_PLUGINS);
     for (int i = R(int, RT_N_OLD_PLUGINS) - 1; i >= 0; i--) {
         rt_debug_str("freeing %04x"); /* (the module handle is not passed along) */
-        plat_module_free((PlatModule)P(HMODULE, old[i], 0));
+        plat_module_free((PlatModule)PP(HMODULE, old[i], 0));
         winfree(old[i]);
     }
     if (old)
@@ -196,7 +196,7 @@ int __cdecl plugins_bind_functions(void)
     uint32_t pos = 0;
     for (int i = 0; pos < size; i++) {
         const char *name = names + pos;
-        table[i * 2 + 1] = (uint32_t)(uintptr_t)plat_module_symbol((PlatModule)P(HMODULE, PLUGIN(R(uint32_t *, RT_EXTERN_PLUGIN)[i]), 0), name);
+        table[i * 2 + 1] = (uint32_t)(uintptr_t)plat_module_symbol((PlatModule)PP(HMODULE, PLUGIN(R(uint32_t *, RT_EXTERN_PLUGIN)[i]), 0), name);
         if (!table[i * 2 + 1]) {
             rt_error(3);
             break;

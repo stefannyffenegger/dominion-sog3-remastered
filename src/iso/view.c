@@ -30,12 +30,12 @@
 #define ISO_SHAKE_AMOUNT 0xc323
 #define ISO_SHAKE_PHASE 0xc327
 
-#define HSL I(void *, ISO_HSL)
-#define APP I(void *, ISO_APP)
-#define SPRITE(off) I(void *, off)
+#define HSL IP(void *, ISO_HSL)
+#define APP IP(void *, ISO_APP)
+#define SPRITE(off) IP(void *, off)
 
 /* the current cursor's sprite, or -1 */
-static int32_t cursor_res(void) { return *I(int32_t *, 0x182a); }
+static int32_t cursor_res(void) { return *IP(int32_t *, 0x182a); }
 
 /* 0x10004067: the power bar shows how much of the local player's power is used */
 void __cdecl power_bar_set(int uses, uint32_t gives)
@@ -63,8 +63,8 @@ void __cdecl IsoInitIntfPowerBar(uint8_t *iso, uint32_t res, uint16_t player)
     g_iso = iso;
     if (!res)
         return;
-    RtLoad(I(void *, ISO_APP), res);
-    I(void *, ISO_POWER_BAR) = RtGetResource(APP, res)[1];
+    RtLoad(IP(void *, ISO_APP), res);
+    IP_SET(void *, ISO_POWER_BAR, RtGetResource(APP, res)[1]);
     SpriteShow(HSL, SPRITE(ISO_POWER_BAR), 0, 1);
     power_grid_sum(player);
 }
@@ -115,7 +115,7 @@ static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 int __cdecl IsoCheckRadarScreenAreaUpdate(uint8_t *iso)
 {
     g_iso = iso;
-    uint8_t *radar = I(uint8_t *, 0xbefe);
+    uint8_t *radar = IP(uint8_t *, 0xbefe);
     int32_t vx = I(int32_t, ISO_SCROLL_X) + I(int32_t, 0xd71a) / 2;
     int32_t vy = I(int32_t, ISO_SCROLL_Y) + I(int32_t, 0xd72e) / 2;
     int32_t x = ftol((long double)vx / (long double)(I(int32_t, 0xd6f1) - 0x80) *
@@ -132,8 +132,8 @@ int __cdecl IsoCheckRadarScreenAreaUpdate(uint8_t *iso)
         return 0;
     I(int32_t, 0xbf16) = x;
     I(int32_t, 0xbf1a) = -y;
-    P(int32_t, I(uint8_t *, 0xbf0a), 0x14) = x;
-    P(int32_t, I(uint8_t *, 0xbf0a), 0x18) = -y;
+    P(int32_t, IP(uint8_t *, 0xbf0a), 0x14) = x;
+    P(int32_t, IP(uint8_t *, 0xbf0a), 0x18) = -y;
     return 1;
 }
 
@@ -436,7 +436,7 @@ void __cdecl selection_remove(uint32_t id, uint32_t player, int notify)
     }
     SELECTED_N(player) = 0;
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        int32_t v = I(int32_t *, ISO_UNIT_LIST)[i];
+        int32_t v = IP(int32_t *, ISO_UNIT_LIST)[i];
         if (v > 0 && v < 2000 && iso_unit(v) && P(uint8_t, iso_unit(v), U_SELECTED) == 1 &&
             P(uint8_t, iso_unit(v), U_PLAYER) == player) {
             selected(player)[SELECTED_N(player)] = (uint16_t)v;

@@ -5,11 +5,11 @@
 #include "records.h"
 #include "platform.h"
 
-#define RECORDS G(uint8_t *, 0x1017bb08)
+#define RECORDS GP(uint8_t *, 0x1017bb08)
 #define RECORD(i) (RECORDS + (i) * 0x4c)
 #define RECORDS_SIZE 0x3b60
 typedef int(__cdecl *RecordTest)(uint8_t *);
-#define g_find_test G(RecordTest, 0x1017bb00)
+#define g_find_test GP(RecordTest, 0x1017bb00)
 #define g_find_next G(int32_t, 0x1017bb04)
 
 /* 0x10016430 */

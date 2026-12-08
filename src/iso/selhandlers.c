@@ -25,10 +25,10 @@
 #include "selhandlers.h"
 #include "strfmt.h"
 
-#define UNIT(id) I(uint8_t **, ISO_UNITS)[(id) & 0xffff]
+#define UNIT(id) IPA(uint8_t *, ISO_UNITS, (id) & 0xffff)
 #define ME I(int32_t, 0x1b65)
 #define SEL_N I(int32_t, 0x1b23 + ME * 4)
-#define SEL(i) I(uint16_t *, 0x193c + ME * 4)[i]
+#define SEL(i) IP(uint16_t *, 0x193c + ME * 4)[i]
 #define POINTS ((int32_t *)ORIG_PTR(0x1017c588)) /* six x, y pairs */
 #define MARKER_RES ((uint32_t *)ORIG_PTR(0x1017c5d0))
 #define MARKER ((void **)ORIG_PTR(0x1017c5b8))
@@ -81,14 +81,14 @@ void __cdecl mode_patrol_click(uint32_t id, int32_t x, int32_t y, uint32_t a, ui
     if (msg == 4000 || msg == 5000) {
         for (int32_t i = 0; i <= I(int32_t, 0xc307); i++)
             if (MARKER[i])
-                SpriteShow(I(void *, ISO_HSL), MARKER[i], I(uint32_t, 0xc307), msg == 5000);
+                SpriteShow(IP(void *, ISO_HSL), MARKER[i], I(uint32_t, 0xc307), msg == 5000);
     } else if (msg == 3000) {
         DebugStr((const char *)ORIG_PTR(0x10146b64));
         IsoSetMouseCursorOp(g_iso, 1);
         status_text(0, 0);
         for (int i = 0; i < 6; i++) {
             if (MARKER[i])
-                RtDelete(I(void *, ISO_APP), MARKER_RES[i]);
+                RtDelete(IP(void *, ISO_APP), MARKER_RES[i]);
             MARKER_RES[i] = 0;
             MARKER[i] = 0;
         }
@@ -103,17 +103,17 @@ void __cdecl mode_patrol_click(uint32_t id, int32_t x, int32_t y, uint32_t a, ui
         uint16_t lead = SEL(0);
         I(int32_t, 0xc307) = 0;
         I(uint32_t, 0xc30f) = lead;
-        SpriteSetMergeDefault(I(void *, ISO_HSL), 1);
+        SpriteSetMergeDefault(IP(void *, ISO_HSL), 1);
         for (int i = 0; i < 6; i++) {
             POINTS[i * 2] = 0;
             POINTS[i * 2 + 1] = 0;
             DELAYS[i] = 0;
-            MARKER_RES[i] = RtCopy(I(void *, ISO_APP), I(uint32_t, 0x1b5d));
-            RtLoad(I(void *, ISO_APP), MARKER_RES[i]);
-            MARKER[i] = ((void **)RtGetResource(I(void *, ISO_APP), MARKER_RES[i]))[1];
+            MARKER_RES[i] = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0x1b5d));
+            RtLoad(IP(void *, ISO_APP), MARKER_RES[i]);
+            MARKER[i] = ((void **)RtGetResource(IP(void *, ISO_APP), MARKER_RES[i]))[1];
             I(uint32_t, 0x1858) = MARKER_RES[i];
         }
-        SpriteSetMergeDefault(I(void *, ISO_HSL), I(int32_t, 0xd79f));
+        SpriteSetMergeDefault(IP(void *, ISO_HSL), I(int32_t, 0xd79f));
     } else if (I(int32_t, 0xd779) == 0xf) {
         status_text((const char *)ORIG_PTR(0x10146b94), 2000);
     } else {
@@ -143,9 +143,9 @@ void __cdecl mode_patrol_click(uint32_t id, int32_t x, int32_t y, uint32_t a, ui
             POINTS[n * 2 + 1] = cy;
             DELAYS[n] = 5;
             if (MARKER[n]) {
-                SpriteSetPosition(I(void *, ISO_HSL), MARKER[n], cx, cy, 0);
-                SpriteSetLevel(I(void *, ISO_HSL), MARKER[n], cy + 1);
-                SpriteShow(I(void *, ISO_HSL), MARKER[n], (uint32_t)n, 1);
+                SpriteSetPosition(IP(void *, ISO_HSL), MARKER[n], cx, cy, 0);
+                SpriteSetLevel(IP(void *, ISO_HSL), MARKER[n], cy + 1);
+                SpriteShow(IP(void *, ISO_HSL), MARKER[n], (uint32_t)n, 1);
             }
             I(int32_t, 0xc307) = n + 1;
         } else {
@@ -210,15 +210,15 @@ void __cdecl order_guard(uint32_t id, uint16_t follow, int32_t x, uint32_t y, ui
 int32_t __cdecl object_at_screen(int32_t x, int32_t y)
 {
     for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
-        int32_t id = I(int32_t *, 0xd67a)[i];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        int32_t id = IP(int32_t *, 0xd67a)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (!id || !u || !(P(uint32_t, u, 0x3e) >> 6 & 1) || !(P(uint32_t, u, 0x3e) >> 10 & 1) ||
             (P(uint32_t, u, 0x10e) >> 15 & 1))
             continue;
         if (P(uint8_t, u, 0x2d) == 1)
             P(uint8_t, u, 0x2d) = 2;
-        SpriteGetBounds(I(void *, ISO_HSL), P(void *, u, 4), (RECT *)(u + 0xc6));
-        if (SpriteIsPicked(I(void *, ISO_HSL), P(void *, u, 4), x, y))
+        SpriteGetBounds(IP(void *, ISO_HSL), PP(void *, u, 4), (RECT *)(u + 0xc6));
+        if (SpriteIsPicked(IP(void *, ISO_HSL), PP(void *, u, 4), x, y))
             return id;
         int32_t mx = I(int32_t, 0xcd82) + x, my = I(int32_t, 0xcd86) + y;
         if (P(int32_t, u, 0xc6) <= mx && mx < P(int32_t, u, 0xce) && P(int32_t, u, 0xca) <= my && my < P(int32_t, u, 0xd2))
@@ -370,7 +370,7 @@ void __cdecl mode_virus_click(uint32_t id, int32_t x, int32_t y, uint32_t a, uin
             status_text((const char *)ORIG_PTR(0x10146f4c), 0);
             return;
         }
-        uint8_t *s = I(uint8_t **, ISO_UNITS)[o];
+        uint8_t *s = IPA(uint8_t *, ISO_UNITS, o);
         if (!s) {
             IsoActivateSelectionMode(g_iso, 0, 0, 0);
             status_text(0, 0);
@@ -424,7 +424,7 @@ void __cdecl mode_detonate_click(uint32_t id, int32_t x, int32_t y, uint32_t a, 
         uint8_t *t;
         if (!o) {
             status_text((const char *)ORIG_PTR(0x10147050), 0);
-        } else if ((t = I(uint8_t **, ISO_UNITS)[o])) {
+        } else if ((t = IPA(uint8_t *, ISO_UNITS, o))) {
             uint32_t p = P(uint8_t, t, 0x14);
             if (!I(int32_t, 0xd797) && (p == (uint32_t)ME || (I(uint8_t, ME * ISO_PLAYER_SIZE + 0x1ba0) & 1u << (p & 0x1f))))
                 status_text((const char *)ORIG_PTR(0x10147078), 0);
@@ -499,10 +499,10 @@ static void point_click(int32_t x, int32_t y, uint32_t a, uint32_t b, int32_t ms
             my > I(int32_t, 0xd71e) - 0x10)
             return;
         int32_t cell = IsoVTilePos(g_iso, &mx, &my, &sx, &sy);
-        uint32_t f = I(uint32_t *, 0x1934)[cell];
+        uint32_t f = IP(uint32_t *, 0x1934)[cell];
         if ((f & 1) || (f >> 1 & 1) || (f >> 16 & 0xfff) || (f >> 13 & 1) || (f >> 3 & 1))
             return;
-        if (!((uint8_t)(I(uint32_t *, 0x1904)[cell] >> 24) & (uint8_t)(1 << (I(uint8_t, 0x1b65) & 0x1f))))
+        if (!((uint8_t)(IP(uint32_t *, 0x1904)[cell] >> 24) & (uint8_t)(1 << (I(uint8_t, 0x1b65) & 0x1f))))
             return;
         IsoSetCommandPointC(g_iso, a, b, x, y);
         IsoActivateSelectionMode(g_iso, 0, 0, 0);
@@ -530,7 +530,7 @@ void __cdecl mode_withdraw_click(uint32_t id, int32_t x, int32_t y, uint32_t a, 
  * sound 0x1f */
 void __cdecl digger_dig_to(uint32_t id, int32_t x, int32_t y, uint32_t unload)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u || P(int32_t, u, 0xc) != 0x22 || P(uint8_t, u, 0x147) == 'F' || P(uint8_t, u, 0x147) == 'G' ||
         P(uint8_t, u, 0x196) == ';' || P(int16_t, u, 0x113) >= 1 || P(int16_t, u, 0x11b) >= 1)
         return;
@@ -586,7 +586,7 @@ void __stdcall IsoAutoKillUnitsC(uint8_t *iso)
         return;
     for (int p = 0; p < 8; p++)
         for (int32_t i = 0; i < I(int32_t, 0x1b23 + p * 4); i++) {
-            uint32_t id = I(uint16_t *, 0x193c + p * 4)[i];
+            uint32_t id = IP(uint16_t *, 0x193c + p * 4)[i];
             uint8_t *u = UNIT(id);
             if (!id || !u)
                 continue;

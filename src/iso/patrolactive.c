@@ -3,7 +3,7 @@
 #include "iso_core.h"
 #include "patrolactive.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define S(u) P(uint16_t, u, 0x1cd)
 #define AT(u, x, y) (P(int16_t, u, x) == P(int16_t, u, 0x52) && P(int16_t, u, y) == P(int16_t, u, 0x54))
 

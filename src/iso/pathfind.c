@@ -15,11 +15,11 @@
 #include "platform.h"
 
 #define MSG ((char *)(g_iso + 0xdea))
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
-#define GRID G(uint16_t *, 0x1017e414)
-#define OPEN G(int16_t *, 0x1017e3f8) /* 10 bytes each: +0/+2 the cell, +4/+6 rotated, +8 dir */
-#define OPEN_COST G(uint16_t *, 0x1017e3fc)
-#define STEPS G(uint8_t *, 0x1017e400) /* 0x12 bytes each: +4/+6 the point, +9 the direction */
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
+#define GRID GP(uint16_t *, 0x1017e414)
+#define OPEN GP(int16_t *, 0x1017e3f8) /* 10 bytes each: +0/+2 the cell, +4/+6 rotated, +8 dir */
+#define OPEN_COST GP(uint16_t *, 0x1017e3fc)
+#define STEPS GP(uint8_t *, 0x1017e400) /* 0x12 bytes each: +4/+6 the point, +9 the direction */
 #define CX G(int32_t, 0x1017e408)
 #define CY G(int32_t, 0x1017e40c)
 #define DIRS ((int32_t *)ORIG_PTR(0x1017e418))
@@ -74,9 +74,9 @@ int32_t __cdecl path_find(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int16_
     if (I(uint8_t, 0xeeb) & 0x20)
         debug_sprite_show(1);
     I(int32_t, 0x1b59) = 0;
-    if (!G(void *, 0x1017e414) || !G(void *, 0x1017e3f8) || !G(void *, 0x1017e400))
+    if (!GP(void *, 0x1017e414) || !GP(void *, 0x1017e3f8) || !GP(void *, 0x1017e400))
         return fail(-10);
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     if (unit & 0xffff)
         P(int16_t, u, 0x370) = -1;
     tx = gx;
@@ -100,7 +100,7 @@ int32_t __cdecl path_find(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int16_
         return fail(-0x32);
     }
     if (pf_blocked(goal_cell, gtx, gty, unit)) {
-        if ((unit & 0xffff) && I(uint8_t **, ISO_UNITS)[unit & 0xffff]) {
+        if ((unit & 0xffff) && IPA(uint8_t *, ISO_UNITS, unit & 0xffff)) {
             if (!pf_goal_near(st, gt))
                 return -0x1e;
         } else {
@@ -243,9 +243,9 @@ int32_t __cdecl path_find(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int16_
     for (i = 0; i < n; i++) {
         if (P(uint8_t, STEPS + (i + 1) * 0x12, 9) == P(uint8_t, STEPS + i * 0x12, 9) && i != n - 1)
             continue;
-        uint8_t *v = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+        uint8_t *v = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
         uint32_t type = v ? P(uint32_t, v, 0xc) : 0;
-        uint32_t player = v ? P(uint8_t, I(uint8_t **, ISO_UNITS)[unit & 0xffff], 0x14) : 0;
+        uint32_t player = v ? P(uint8_t, IPA(uint8_t *, ISO_UNITS, unit & 0xffff), 0x14) : 0;
         int32_t k = vector_new((type & 0xffff0000) | (player & 0xff), type);
         if (k < 0) {
             str_copy(MSG, (const char *)ORIG_PTR(0x10159018));
@@ -315,7 +315,7 @@ int32_t __cdecl path_find(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int16_
             int cyy = P(int16_t, VEC(prev), 6) + G(int32_t, 0x10158cac + corner * 8);
             int e4, e8;
             int32_t c = IsoVTilePos(g_iso, &cxx, &cyy, &e4, &e8);
-            uint32_t m = I(uint32_t *, 0x1934)[c];
+            uint32_t m = IP(uint32_t *, 0x1934)[c];
             if ((m & 1) || (m >> 16 & 0xfff))
                 break;
             prev = k;
@@ -343,7 +343,7 @@ int32_t __cdecl pf_goal_near(int32_t *start, int32_t *goal)
     int32_t x = goal[0], y = goal[1];
     if (ddy < ddx) {
         for (int32_t e = ddy - (ddx >> 1);; e += ddy) {
-            uint32_t c = I(uint32_t *, 0x1934)[((uint32_t)y << (SHIFT & 0x1f)) + (uint32_t)x];
+            uint32_t c = IP(uint32_t *, 0x1934)[((uint32_t)y << (SHIFT & 0x1f)) + (uint32_t)x];
             if (!(c & 1) && !(c >> 1 & 1) && !(c >> 3 & 1)) {
                 goal[0] = x;
                 goal[1] = y;
@@ -359,7 +359,7 @@ int32_t __cdecl pf_goal_near(int32_t *start, int32_t *goal)
         }
     }
     for (int32_t e = ddx - (ddy >> 1);; e += ddx) {
-        uint32_t c = I(uint32_t *, 0x1934)[((uint32_t)y << (SHIFT & 0x1f)) + (uint32_t)x];
+        uint32_t c = IP(uint32_t *, 0x1934)[((uint32_t)y << (SHIFT & 0x1f)) + (uint32_t)x];
         if (!(c & 1) && !(c >> 1 & 1) && !(c >> 3 & 1)) {
             goal[0] = x;
             goal[1] = y;
@@ -381,9 +381,9 @@ int32_t __cdecl pathfind_free(void)
 {
     static const uint32_t at[4] = {0x1017e400, 0x1017e3f8, 0x1017e3fc, 0x1017e414};
     for (int i = 0; i < 4; i++) {
-        if (G(void *, at[i]))
-            winfree(G(void *, at[i]));
-        G(void *, at[i]) = 0;
+        if (GP(void *, at[i]))
+            winfree(GP(void *, at[i]));
+        GP_SET(void *, at[i], 0);
     }
     return 1;
 }
@@ -408,7 +408,7 @@ int32_t __cdecl band_blocked(int32_t cell, int32_t col, int32_t row)
 {
     if (col < 1 || I(int32_t, 0x1a9c) <= col || row < 1 || I(int32_t, 0x1a98) <= row)
         return 1;
-    uint32_t m = I(uint32_t *, 0x1934)[cell];
+    uint32_t m = IP(uint32_t *, 0x1934)[cell];
     return (m & 1) || (m >> 28 & 1);
 }
 
@@ -445,7 +445,7 @@ static void band_open(int32_t at, int32_t scx, int32_t scy, int32_t slot)
 int32_t __cdecl path_find_band(int32_t x0, uint32_t y0, int32_t x1, uint32_t y1, int16_t *head)
 {
     int32_t st[2], gt[2], tx, ty, wx, wy, i, n, dir = 0, last = 0;
-    if (!G(void *, 0x1017e414) || !G(void *, 0x1017e3f8) || !G(void *, 0x1017e400))
+    if (!GP(void *, 0x1017e414) || !GP(void *, 0x1017e3f8) || !GP(void *, 0x1017e400))
         return band_fail(-10);
     tx = x1;
     ty = (int32_t)y1;

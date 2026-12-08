@@ -22,8 +22,8 @@
 
 static void counter(uint32_t var, uint32_t value, uint32_t fmt, uint32_t pos)
 {
-    str_printf(RtGetVariableString(I(void *, ISO_APP), I(uint32_t, var)), (const char *)ORIG_PTR(fmt), value);
-    bf_draw_text_shadow(I(void *, 0x1812), I(uint32_t, pos), I(int32_t, 0x17bd), -1, 0, 0, 0x23, I(uint32_t, var), 0, 0);
+    str_printf(RtGetVariableString(IP(void *, ISO_APP), I(uint32_t, var)), (const char *)ORIG_PTR(fmt), value);
+    bf_draw_text_shadow(IP(void *, 0x1812), I(uint32_t, pos), I(int32_t, 0x17bd), -1, 0, 0, 0x23, I(uint32_t, var), 0, 0);
 }
 
 /* 0x100a25d0: writes the local player's men (+0x1b97) and materials (+0x1b9b) into their
@@ -33,13 +33,13 @@ int32_t __cdecl counters_update(void)
     int32_t p = I(int32_t, 0x1b65);
     counter(0x1ab6, I(uint32_t, p * ISO_PLAYER_SIZE + 0x1b97), 0x10153bd4, 0x1aae);
     counter(0x1aaa, I(uint32_t, I(int32_t, 0x1b65) * ISO_PLAYER_SIZE + 0x1b9b), 0x10153bdc, 0x1aa2);
-    void *a = ((void **)RtGetResource(I(void *, ISO_APP), I(uint32_t, 0x1ab2)))[1];
-    void *b = ((void **)RtGetResource(I(void *, ISO_APP), I(uint32_t, 0x1aa6)))[1];
+    void *a = ((void **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1ab2)))[1];
+    void *b = ((void **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1aa6)))[1];
     if (!a || !b)
         return 0;
     MSG[1] = MSG[2] = MSG[3] = 0;
-    SpriteSendMessage(I(void *, 0x181e), a, 4, MSG);
-    SpriteSendMessage(I(void *, 0x181e), b, 4, MSG);
+    SpriteSendMessage(IP(void *, 0x181e), a, 4, MSG);
+    SpriteSendMessage(IP(void *, 0x181e), b, 4, MSG);
     return 1;
 }
 
@@ -62,7 +62,7 @@ void __cdecl build_level_update(uint32_t kind, uint8_t player, uint8_t level, ui
     } else if (how == 2) {
         uint8_t best = 0;
         for (int32_t k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
-            uint8_t *u = I(uint8_t **, ISO_UNITS)[I(int32_t *, ISO_UNIT_LIST)[k]];
+            uint8_t *u = IPA(uint8_t *, ISO_UNITS, IP(int32_t *, ISO_UNIT_LIST)[k]);
             if (u && P(uint8_t, u, 0x14) == player && P(uint32_t, u, 0x10) == kind && best < P(uint8_t, u, 0x30))
                 best = P(uint8_t, u, 0x30);
         }
@@ -85,11 +85,11 @@ int32_t __cdecl interface_message4(void)
     *(uint32_t *)(msg + 2) = I(uint32_t, 0x182e);
     *(uint32_t *)(msg + 0xa) = 4;
     msg[9] = 1;
-    return RtRunMsg(I(void *, ISO_APP), msg);
+    return RtRunMsg(IP(void *, ISO_APP), msg);
 }
 
 #define production ((uint32_t(__cdecl *)(uint32_t, uint32_t))(void *)&building_output)
-#define TYPE_VALUE(u, off) P(uint32_t, P(uint8_t *, I(uint8_t *, 0x18ec), 0), (off) + P(int32_t, I(uint8_t *, 0x18ec), 0x2c) * P(int32_t, u, 0xc) * 4)
+#define TYPE_VALUE(u, off) P(uint32_t, PP(uint8_t *, IP(uint8_t *, 0x18ec), 0), (off) + P(int32_t, IP(uint8_t *, 0x18ec), 0x2c) * P(int32_t, u, 0xc) * 4)
 
 /* 0x100a2d71: a building's men production, when its time (+0xa0) has come and it is
  * working (+0x42): its output (type value +0x18, through 0x100a36d6; four times from upgrade
@@ -98,7 +98,7 @@ int32_t __cdecl interface_message4(void)
  * produced */
 int32_t __cdecl building_produce_men(uint32_t unit)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     if (P(uint32_t, u, 0xa0) >= I(uint32_t, 0x17dd) || !P(int16_t, u, 0x42))
         return 0;
     uint8_t p = P(uint8_t, u, 0x14);
@@ -121,7 +121,7 @@ int32_t __cdecl building_produce_men(uint32_t unit)
     return 1;
 }
 
-#define TABLE_ROW(off, k) (P(int32_t *, I(uint8_t *, off), 0) + P(int32_t, I(uint8_t *, off), 0x2c) * (k))
+#define TABLE_ROW(off, k) (PP(int32_t *, IP(uint8_t *, off), 0) + P(int32_t, IP(uint8_t *, off), 0x2c) * (k))
 
 /* IsoUpdateIntfOptions: which of the 40 build buttons the player may use. A button (table
  * 0x18dc: -0x29a for none, +8 its unit kind) is on when the kind is allowed for the player's
@@ -177,7 +177,7 @@ int32_t __stdcall IsoUpdateIntfOptionsC(uint8_t *iso, uint32_t player)
         if (on && kind * 4 >= 0x88 && kind * 4 <= 0x9f && I(uint8_t, player * ISO_PLAYER_SIZE + 0x2dd6))
             on = 0;
         if (I(uint32_t, 0x1b65) == player) {
-            int32_t *state = I(int32_t *, 0x1b61) + b;
+            int32_t *state = IP(int32_t *, 0x1b61) + b;
             if (on) {
                 if (*state == 5) {
                     if (kind * 4 < 0x40)

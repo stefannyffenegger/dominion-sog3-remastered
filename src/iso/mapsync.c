@@ -21,7 +21,7 @@
 #define strcmp crt_strcmp
 
 #define NET_SESSION I(uint32_t, 0x1816)
-#define MAP_NAME I(char *, 0x18f0)     /* the chosen map's name, 260 bytes */
+#define MAP_NAME IP(char *, 0x18f0)     /* the chosen map's name, 260 bytes */
 #define MAP_NAME_OWN I(int32_t, 0x179f) /* that buffer is ours */
 #define SDL_OVERRIDE I(uint32_t, 0xd9da) /* scenarios as text (.sdl), not compiled (.sdc) */
 #define MAP_HEADER 0xbf40               /* the host's first 128 bytes of the .wxp */

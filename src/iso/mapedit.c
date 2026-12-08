@@ -33,21 +33,21 @@ static void debug_text(const char *fmt, ...)
 /* 0x1001d0a6: frees the tile background and the tile library */
 int __cdecl tiles_free(void)
 {
-    uint8_t *bg = I(uint8_t *, ISO_TILE_BG);
+    uint8_t *bg = IP(uint8_t *, ISO_TILE_BG);
     if (bg) {
-        RtSetTileBackground(I(uint8_t *, ISO_APP), 0, 0);
-        if (P(void *, bg, 0x10))
-            winfree(P(void *, bg, 0x10));
-        P(void *, bg, 0x10) = NULL;
+        RtSetTileBackground(IP(uint8_t *, ISO_APP), 0, 0);
+        if (PP(void *, bg, 0x10))
+            winfree(PP(void *, bg, 0x10));
+        PP_SET(void *, bg, 0x10, NULL);
         winfree(bg);
     }
-    I(void *, ISO_TILE_BG) = NULL;
-    if (I(void *, ISO_TILE_LIST))
-        winfree(I(void *, ISO_TILE_LIST));
-    I(void *, ISO_TILE_LIST) = NULL;
-    if (I(void *, ISO_TILE_DATA))
-        winfree(I(void *, ISO_TILE_DATA));
-    I(void *, ISO_TILE_DATA) = NULL;
+    IP_SET(void *, ISO_TILE_BG, NULL);
+    if (IP(void *, ISO_TILE_LIST))
+        winfree(IP(void *, ISO_TILE_LIST));
+    IP_SET(void *, ISO_TILE_LIST, NULL);
+    if (IP(void *, ISO_TILE_DATA))
+        winfree(IP(void *, ISO_TILE_DATA));
+    IP_SET(void *, ISO_TILE_DATA, NULL);
     return 1;
 }
 
@@ -61,7 +61,7 @@ int __stdcall tiles_background(uint8_t *iso, uint32_t w, uint32_t h, int unused)
     int32_t size = (int32_t)(cells * 4 + 0x7c);
     debug_text((const char *)ORIG_PTR(0x10130f60), size);
     uint8_t *bg = winmalloc((SIZE_T)size, 1);
-    I(uint8_t *, ISO_TILE_BG) = bg;
+    IP_SET(uint8_t *, ISO_TILE_BG, bg);
     if (!bg)
         return 0;
     P(int32_t, bg, 0x3c) = 0;
@@ -72,45 +72,45 @@ int __stdcall tiles_background(uint8_t *iso, uint32_t w, uint32_t h, int unused)
     P(int32_t, bg, 0x20) = I(int32_t, 0xc34e);
     P(uint8_t, bg, 0x2e) = 0;
     P(uint8_t, bg, 0x2f) = 0;
-    P(uint8_t *, bg, 0) = bg + 0x7c;
+    PP_SET(uint8_t *, bg, 0, bg + 0x7c);
     debug_text((const char *)ORIG_PTR(0x10130f88), cells);
-    bg = I(uint8_t *, ISO_TILE_BG);
-    if (P(void *, bg, 0x10))
-        winfree(P(void *, bg, 0x10));
-    P(void *, bg, 0x10) = NULL;
-    P(void *, bg, 0x10) = winmalloc(cells, 1);
-    if (!P(void *, bg, 0x10) || !I(void *, ISO_TILE_LIST)) {
+    bg = IP(uint8_t *, ISO_TILE_BG);
+    if (PP(void *, bg, 0x10))
+        winfree(PP(void *, bg, 0x10));
+    PP_SET(void *, bg, 0x10, NULL);
+    PP_SET(void *, bg, 0x10, winmalloc(cells, 1));
+    if (!PP(void *, bg, 0x10) || !IP(void *, ISO_TILE_LIST)) {
         winfree(bg);
-        I(void *, ISO_TILE_BG) = NULL;
+        IP_SET(void *, ISO_TILE_BG, NULL);
         return 0;
     }
-    memset(P(void *, bg, 0x10), 1, cells);
+    memset(PP(void *, bg, 0x10), 1, cells);
     P(int32_t, bg, 0xc) = I(int32_t, 0x18f4);
-    if (!I(void *, ISO_MAP)) {
-        if (P(void *, bg, 0x10))
-            winfree(P(void *, bg, 0x10));
-        P(void *, bg, 0x10) = NULL;
-        if (I(void *, ISO_TILE_BG))
-            winfree(I(void *, ISO_TILE_BG));
-        I(void *, ISO_TILE_BG) = NULL;
+    if (!IP(void *, ISO_MAP)) {
+        if (PP(void *, bg, 0x10))
+            winfree(PP(void *, bg, 0x10));
+        PP_SET(void *, bg, 0x10, NULL);
+        if (IP(void *, ISO_TILE_BG))
+            winfree(IP(void *, ISO_TILE_BG));
+        IP_SET(void *, ISO_TILE_BG, NULL);
         return 0;
     }
     for (uint32_t i = 0; i < cells; i++)
-        P(uint32_t *, bg, 0)[i] = I(uint32_t *, ISO_TILE_LIST)[I(uint32_t *, ISO_MAP)[i] & 0x7fff];
-    RtSetTileBackground(I(uint8_t *, ISO_APP), 0, 0);
-    RtSetTileBackground(I(uint8_t *, ISO_APP), (uint32_t)(uintptr_t)I(uint8_t *, ISO_TILE_BG), 0);
+        PP(uint32_t *, bg, 0)[i] = IP(uint32_t *, ISO_TILE_LIST)[IP(uint32_t *, ISO_MAP)[i] & 0x7fff];
+    RtSetTileBackground(IP(uint8_t *, ISO_APP), 0, 0);
+    RtSetTileBackground(IP(uint8_t *, ISO_APP), (uint32_t)(uintptr_t)IP(uint8_t *, ISO_TILE_BG), 0);
     return 1;
 }
 
 /* 0x1001cb55: frees the map's cells and object map */
 int __cdecl map_free(void)
 {
-    if (I(void *, ISO_MAP))
-        winfree(I(void *, ISO_MAP));
-    if (I(void *, ISO_OBJ_MAP))
-        winfree(I(void *, ISO_OBJ_MAP));
-    I(void *, ISO_MAP) = NULL;
-    I(void *, ISO_OBJ_MAP) = NULL;
+    if (IP(void *, ISO_MAP))
+        winfree(IP(void *, ISO_MAP));
+    if (IP(void *, ISO_OBJ_MAP))
+        winfree(IP(void *, ISO_OBJ_MAP));
+    IP_SET(void *, ISO_MAP, NULL);
+    IP_SET(void *, ISO_OBJ_MAP, NULL);
     return 1;
 }
 
@@ -137,8 +137,8 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
     I(int32_t, 0xcda2) = h.count;
     int32_t list = h.count << 2;
     debug_text((const char *)ORIG_PTR(0x10130fcc), list, h.count);
-    I(void *, ISO_TILE_LIST) = winmalloc((SIZE_T)list, 1);
-    if (!I(void *, ISO_TILE_LIST)) {
+    IP_SET(void *, ISO_TILE_LIST, winmalloc((SIZE_T)list, 1));
+    if (!IP(void *, ISO_TILE_LIST)) {
         tiles_free();
         plat_debug_print((const char *)ORIG_PTR(0x10131004));
         plat_mmio_close(f);
@@ -148,8 +148,8 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
     int32_t data = end - 0x12;
     if (!whole) {
         debug_text((const char *)ORIG_PTR(0x101310b0), total, name);
-        I(void *, ISO_TILE_DATA) = winmalloc((SIZE_T)(total + 1), 1);
-        if (!I(void *, ISO_TILE_DATA)) {
+        IP_SET(void *, ISO_TILE_DATA, winmalloc((SIZE_T)(total + 1), 1));
+        if (!IP(void *, ISO_TILE_DATA)) {
             tiles_free();
             plat_mmio_close(f);
             return 0;
@@ -157,14 +157,14 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
     } else {
         plat_mmio_seek(f, 0x12, SEEK_SET);
         debug_text((const char *)ORIG_PTR(0x10131034), data, name);
-        I(void *, ISO_TILE_DATA) = winmalloc((SIZE_T)(data + 1), 1);
+        IP_SET(void *, ISO_TILE_DATA, winmalloc((SIZE_T)(data + 1), 1));
         got = 0;
-        if (I(void *, ISO_TILE_DATA))
-            got = plat_mmio_read(f, I(HPSTR, ISO_TILE_DATA), data);
+        if (IP(void *, ISO_TILE_DATA))
+            got = plat_mmio_read(f, IP(HPSTR, ISO_TILE_DATA), data);
         debug_text((const char *)ORIG_PTR(0x10131068), got);
-        if (got < data || !I(void *, ISO_TILE_DATA)) {
+        if (got < data || !IP(void *, ISO_TILE_DATA)) {
             plat_debug_print((const char *)ORIG_PTR(0x10131094));
-            if (I(void *, ISO_TILE_DATA) || I(void *, ISO_TILE_LIST))
+            if (IP(void *, ISO_TILE_DATA) || IP(void *, ISO_TILE_LIST))
                 tiles_free();
             plat_mmio_close(f);
             return 0;
@@ -177,11 +177,11 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
         if (wanted || whole == 1) {
             if (!whole) {
                 plat_mmio_seek(f, pos, SEEK_SET);
-                got = plat_mmio_read(f, I(HPSTR, ISO_TILE_DATA) + at, sizes[i] < 0 ? -sizes[i] : sizes[i]);
+                got = plat_mmio_read(f, IP(HPSTR, ISO_TILE_DATA) + at, sizes[i] < 0 ? -sizes[i] : sizes[i]);
             }
-            uint8_t *t = I(uint8_t *, ISO_TILE_DATA) + at;
+            uint8_t *t = IP(uint8_t *, ISO_TILE_DATA) + at;
             tiles[i] = t;
-            P(uint8_t *, t, 0x20) = (uint8_t *)(uintptr_t)(P(int32_t, t, 0) + (int32_t)(uintptr_t)t);
+            PP_SET(uint8_t *, t, 0x20, (uint8_t *)(uintptr_t)(P(int32_t, t, 0) + (int32_t)(uintptr_t)t));
             at += P(int32_t, t, 0x18);
         } else {
             tiles[i] = NULL;
@@ -204,12 +204,12 @@ int __stdcall tiles_load(char *name, int32_t *sizes, int32_t total, int whole)
 int __cdecl IsoUnloadMaskSubSystem(uint8_t *iso)
 {
     g_iso = iso;
-    if (I(void *, 0x18f4))
-        winfree(I(void *, 0x18f4));
-    I(void *, 0x18f4) = NULL;
-    if (I(void *, 0x1920))
-        winfree(I(void *, 0x1920));
-    I(void *, 0x1920) = NULL;
+    if (IP(void *, 0x18f4))
+        winfree(IP(void *, 0x18f4));
+    IP_SET(void *, 0x18f4, NULL);
+    if (IP(void *, 0x1920))
+        winfree(IP(void *, 0x1920));
+    IP_SET(void *, 0x1920, NULL);
     return 1;
 }
 
@@ -223,15 +223,15 @@ int __stdcall IsoCompileTileLibrary(uint8_t *iso, uint32_t list, uint16_t tag, u
         int32_t count, bytes, header;
     } h;
     g_iso = iso;
-    LPSTR name = (LPSTR)RtGetString(I(void *, ISO_APP), name_id);
+    LPSTR name = (LPSTR)RtGetString(IP(void *, ISO_APP), name_id);
     int loaded = 0;
-    int32_t **res = (int32_t **)RtGetResource(I(void *, ISO_APP), list);
+    int32_t **res = (int32_t **)RtGetResource(IP(void *, ISO_APP), list);
     if (!*res || !(*res)[2]) {
         loaded = 1;
-        RtLoad(I(void *, ISO_APP), list);
-        I(int32_t *, ISO_TILE_RES) = *res;
+        RtLoad(IP(void *, ISO_APP), list);
+        IP_SET(int32_t *, ISO_TILE_RES, *res);
     }
-    int32_t *t = I(int32_t *, ISO_TILE_RES);
+    int32_t *t = IP(int32_t *, ISO_TILE_RES);
     if (!t)
         return -0xdc;
     PlatMmio f = plat_mmio_open(name, PLAT_MMIO_CREATE | PLAT_MMIO_WRITE | PLAT_MMIO_ALLOCBUF);
@@ -249,11 +249,11 @@ int __stdcall IsoCompileTileLibrary(uint8_t *iso, uint32_t list, uint16_t tag, u
     }
     uint32_t size = 0;
     for (int i = 0; i < n; i++) {
-        t = I(int32_t *, ISO_TILE_RES);
+        t = IP(int32_t *, ISO_TILE_RES);
         int32_t *row = (int32_t *)(uintptr_t)(t[0] + t[0xb] * i * 4);
         if (row[2] == -1)
             continue;
-        uint8_t *tile = ResLoadResource(RtGetHResfile(I(void *, ISO_APP)), (uint32_t)row[0], &size);
+        uint8_t *tile = ResLoadResource(RtGetHResfile(IP(void *, ISO_APP)), (uint32_t)row[0], &size);
         int ok = 0;
         if (tile && size) {
             P(uint32_t, tile, 0x18) = size;
@@ -276,7 +276,7 @@ int __stdcall IsoCompileTileLibrary(uint8_t *iso, uint32_t list, uint16_t tag, u
     }
     plat_mmio_close(f);
     if (loaded == 1)
-        RtUnload(I(void *, ISO_APP), list);
+        RtUnload(IP(void *, ISO_APP), list);
     return 0;
 }
 
@@ -296,12 +296,12 @@ void __stdcall IsoAutofillMap(uint8_t *iso, int w, int h, int unused, uint32_t f
     for (int row = 0; row < h; row++) {
         int c = row << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f);
         for (int col = 0; col < w; col++, c++) {
-            map = I(uint32_t *, ISO_MAP);
+            map = IP(uint32_t *, ISO_MAP);
             if (only_range && ((map[c] & 0x7fff) < first || (map[c] & 0x7fff) > last))
                 continue;
             for (int k = 0; k < n * 8; k++) {
                 t = (uint32_t)(g_rand() % n) + first;
-                map = I(uint32_t *, ISO_MAP);
+                map = IP(uint32_t *, ISO_MAP);
                 /* neighbours with the map width as the row stride */
                 if (col >= 2 && col < w - 1 && row >= 2 &&
                     ((map[c - (w + 1)] & 0x7fff) == t || (map[c - w] & 0x7fff) == t ||
@@ -314,7 +314,7 @@ void __stdcall IsoAutofillMap(uint8_t *iso, int w, int h, int unused, uint32_t f
             if (col == 0 || col == w - 1 || row < 2 || row >= h - 2) {
                 *o |= 1;
                 *o |= 2;
-            } else if (*I(int32_t **, 0xd755)[t]) {
+            } else if (*IPA(int32_t *, 0xd755, t)) {
                 *o |= 1;
             } else {
                 *o &= ~1u;

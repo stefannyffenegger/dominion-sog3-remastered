@@ -8,7 +8,7 @@
 #include "vehcargo.h"
 #include "unitcolor.h"
 
-#define OBJ_SPRITE(k) ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, I(uint8_t *, 0x192c), (k) * 0x12)))[1]
+#define OBJ_SPRITE(k) ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), (k) * 0x12)))[1]
 
 /* 0x100b1a78, "IsoInGameChangeUnitColor": recolours a unit for colour `color`, with its
  * health bar, and a structure's (kinds 0x40-0x9f) objects: +0x1c, and +0x20 and +0x24 (not
@@ -17,7 +17,7 @@ void __stdcall unit_color_change(uint8_t *iso, uint32_t id, uint32_t color, int3
 {
     g_iso = iso;
     DebugStr((const char *)ORIG_PTR(0x10157fd4), id, color);
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u)
         return;
     int32_t kind = P(int32_t, u, 0xc);
@@ -48,11 +48,11 @@ void __cdecl sprite_color_set(uint32_t s, uint32_t color, int32_t kind, int32_t 
             map = G(int16_t, 0x10140e88 + c * 2);
     }
     if (map >= 0)
-        SpriteSetColorMap(I(void *, 0x181e), (void *)s, map * 0x400 + G(uint32_t, 0x10140e70));
+        SpriteSetColorMap(IP(void *, 0x181e), (void *)s, map * 0x400 + G(uint32_t, 0x10140e70));
     else if (I(int32_t, 0x175))
-        SpriteSetColorMap(I(void *, 0x181e), (void *)s, (uint32_t)ORIG_PTR(0x101424d8));
+        SpriteSetColorMap(IP(void *, 0x181e), (void *)s, (uint32_t)ORIG_PTR(0x101424d8));
     else
-        SpriteSetColorMap(I(void *, 0x181e), (void *)s, 0);
+        SpriteSetColorMap(IP(void *, 0x181e), (void *)s, 0);
 }
 
 
@@ -78,8 +78,8 @@ void __stdcall change_colour(uint8_t *iso, uint32_t player, int32_t colour)
     }
     I(int32_t, player * ISO_PLAYER_SIZE + 0x1ba2) = c;
     for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
-        uint32_t id = I(uint32_t *, 0xd67a)[i];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        uint32_t id = IP(uint32_t *, 0xd67a)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (u && P(uint8_t, u, 0x14) == player)
             unit_color_change(g_iso, id, (uint32_t)c, I(uint8_t, P(uint8_t, u, 0x14) * ISO_PLAYER_SIZE + 0x1b9f));
     }

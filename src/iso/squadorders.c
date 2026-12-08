@@ -14,10 +14,10 @@
 #include "squadmerge.h"
 #include "squadorders.h"
 
-#define SQUAD(k) (G(uint8_t *, 0x1018b608) + (k) * 0x130)
-#define TARGET(t) (G(uint8_t *, 0x1018b610) + (t) * 0x120)
-#define TASK(t) (G(uint8_t *, 0x1018b600) + (t) * 0x74)
-#define PLAYER(p) (G(uint8_t *, 0x1018b604) + (p) * 0x143)
+#define SQUAD(k) (GP(uint8_t *, 0x1018b608) + (k) * 0x130)
+#define TARGET(t) (GP(uint8_t *, 0x1018b610) + (t) * 0x120)
+#define TASK(t) (GP(uint8_t *, 0x1018b600) + (t) * 0x74)
+#define PLAYER(p) (GP(uint8_t *, 0x1018b604) + (p) * 0x143)
 
 /* the squad's task (+0x1c) and the squad take target `t` */
 static void squad_aim(int32_t s, int32_t t)
@@ -60,7 +60,7 @@ int32_t __cdecl squad_attack_on(int32_t s, int32_t t)
     int32_t player = P(int32_t, SQUAD(s), 0x20);
     squad_aim(s, t);
     while (k != -1) {
-        uint8_t *u = P(uint32_t, TARGET(k), 0x20) ? I(uint8_t **, ISO_UNITS)[P(uint32_t, TARGET(k), 0x20)] : 0;
+        uint8_t *u = P(uint32_t, TARGET(k), 0x20) ? IPA(uint8_t *, ISO_UNITS, P(uint32_t, TARGET(k), 0x20)) : 0;
         if (u && P(uint8_t, u, 0x196) != 0xb && P(uint8_t, u, 0x196) != 0x14 && P(uint8_t, u, 0x196) != 0x1f)
             ai_unit_attack(P(uint32_t, TARGET(k), 0x20), unit);
         k = target_next(player, k);

@@ -88,7 +88,7 @@ uint32_t __cdecl net_send_defeat(uint32_t player, uint8_t how, int32_t drop)
         return ((uint32_t(__cdecl *)(uint32_t, uint32_t))imp_DPDestroyPlayerRemote)(I(uint32_t, 0x1816), player + 1);
     if (I(int32_t, 0xd813))
         plat_mutex_lock(CS_QUEUE);
-    uint8_t *q = I(uint8_t *, 0x1ac7) + I(uint32_t, 0x1aed);
+    uint8_t *q = IP(uint8_t *, 0x1ac7) + I(uint32_t, 0x1aed);
     P(uint32_t, q, 6) = 0xc4a;
     P(uint32_t, q, 10) = I(uint32_t, 0x17dd);
     P(uint32_t, q, 0xf) = player;

@@ -44,7 +44,7 @@ void __cdecl unit_rest_heal(uint8_t *u)
  * vector (+0x74/+0x76, or its place without one) */
 void __cdecl unit_halt(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u || (I(int32_t, 0x175) && !unit_is_local_u(u)))
         return;
     if (P(int32_t, u, 0xc) >= 0x30 && P(int32_t, u, 0xc) <= 0x37) {
@@ -57,10 +57,10 @@ void __cdecl unit_halt(uint32_t id)
         return;
     if (P(uint8_t, u, 0x196) == 0x39)
         return;
-    if (P(int32_t, P(uint8_t *, u, 0x32), 0xe0) && P(uint16_t, u, 0xfa)) {
+    if (P(int32_t, PP(uint8_t *, u, 0x32), 0xe0) && P(uint16_t, u, 0xfa)) {
         uint16_t c = P(uint16_t, u, 0xfa);
         while (c) {
-            uint8_t *w = I(uint8_t **, ISO_UNITS)[c];
+            uint8_t *w = IPA(uint8_t *, ISO_UNITS, c);
             if (!w) {
                 c = 0;
                 continue;
@@ -86,8 +86,8 @@ void __cdecl unit_halt(uint32_t id)
             P(int16_t, u, 0x74) = P(int16_t, u, 0x52);
             P(int16_t, u, 0x76) = P(int16_t, u, 0x54);
         } else {
-            P(int16_t, u, 0x74) = P(int16_t, I(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12, 4);
-            P(int16_t, u, 0x76) = P(int16_t, I(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12, 6);
+            P(int16_t, u, 0x74) = P(int16_t, IP(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12, 4);
+            P(int16_t, u, 0x76) = P(int16_t, IP(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12, 6);
         }
     }
 }

@@ -23,20 +23,20 @@
 
 #define FREE_AT(off)                                                                                                   \
     do {                                                                                                               \
-        if (I(void *, off)) {                                                                                          \
-            winfree(I(void *, off));                                                                                   \
-            I(void *, off) = 0;                                                                                        \
+        if (IP(void *, off)) {                                                                                          \
+            winfree(IP(void *, off));                                                                                   \
+            IP_SET(void *, off, 0);                                                                                        \
         }                                                                                                              \
     } while (0)
 
 /* every resource id of a table (rows of +0x2c words) above 0 unloaded */
 static void unload_table(uint32_t off, int32_t rows)
 {
-    uint8_t *t = I(uint8_t *, off);
+    uint8_t *t = IP(uint8_t *, off);
     for (int32_t i = 0; i < rows; i++) {
-        int32_t id = P(int32_t, P(uint8_t *, t, 0), P(int32_t, t, 0x2c) * i * 4);
+        int32_t id = P(int32_t, PP(uint8_t *, t, 0), P(int32_t, t, 0x2c) * i * 4);
         if (id > 0)
-            RtUnload(I(void *, ISO_APP), (uint32_t)id);
+            RtUnload(IP(void *, ISO_APP), (uint32_t)id);
     }
 }
 
@@ -44,8 +44,8 @@ static void unload_table(uint32_t off, int32_t rows)
 int32_t __stdcall IsoShutdownEngineC(uint8_t *iso)
 {
     g_iso = iso;
-    void *app = I(void *, ISO_APP);
-    SpriteSetBkgTransparent(I(void *, ISO_HSL), 0);
+    void *app = IP(void *, ISO_APP);
+    SpriteSetBkgTransparent(IP(void *, ISO_HSL), 0);
     I(uint32_t, 0xd863) = 0;
     I(uint32_t, 0xd897) = 0;
     I(uint32_t, 0xd84f) = 0;
@@ -56,20 +56,20 @@ int32_t __stdcall IsoShutdownEngineC(uint8_t *iso)
     for (int i = 0; i < 0x28; i++) {
         uint8_t *w = g_iso + 0x1097 + i * 0x2b;
         P(uint8_t, w, 0x14) = 0;
-        if (P(void *, w, 0)) {
-            SpriteEmptyQueue(I(void *, ISO_HSL), P(void *, w, 0));
-            SpriteHide(I(void *, ISO_HSL), P(void *, w, 0), 1);
-            P(void *, w, 0) = 0;
+        if (PP(void *, w, 0)) {
+            SpriteEmptyQueue(IP(void *, ISO_HSL), PP(void *, w, 0));
+            SpriteHide(IP(void *, ISO_HSL), PP(void *, w, 0), 1);
+            PP_SET(void *, w, 0, 0);
         }
-        if (P(void *, w, 0x1f)) {
-            SpriteEmptyQueue(I(void *, ISO_HSL), P(void *, w, 0x1f));
-            SpriteHide(I(void *, ISO_HSL), P(void *, w, 0x1f), 1);
+        if (PP(void *, w, 0x1f)) {
+            SpriteEmptyQueue(IP(void *, ISO_HSL), PP(void *, w, 0x1f));
+            SpriteHide(IP(void *, ISO_HSL), PP(void *, w, 0x1f), 1);
             RtDelete(app, P(uint32_t, w, 0x23));
             P(uint32_t, w, 0x23) = 0;
-            P(void *, w, 0x1f) = 0;
+            PP_SET(void *, w, 0x1f, 0);
         }
     }
-    if (I(void *, ISO_UNITS)) {
+    if (IP(void *, ISO_UNITS)) {
         IsoDeleteAllUnitsC(iso);
         FREE_AT(ISO_UNITS);
     }
@@ -81,8 +81,8 @@ int32_t __stdcall IsoShutdownEngineC(uint8_t *iso)
     for (int p = 0; p < 8; p++) {
         I(uint32_t, 0x1b23 + p * 4) = 0;
         I(uint32_t, 0x193c + p * 4) = 0;
-        if (!I(int32_t, 0x154) && I(void *, p * ISO_PLAYER_SIZE + 0x2dfd))
-            winfree(I(void *, p * ISO_PLAYER_SIZE + 0x2dfd)); /* (the pointer kept, as the original) */
+        if (!I(int32_t, 0x154) && IP(void *, p * ISO_PLAYER_SIZE + 0x2dfd))
+            winfree(IP(void *, p * ISO_PLAYER_SIZE + 0x2dfd)); /* (the pointer kept, as the original) */
     }
     FREE_AT(0x192c);
     FREE_AT(0xc2e5);
@@ -120,8 +120,8 @@ int32_t __stdcall IsoShutdownEngineC(uint8_t *iso)
     I(uint32_t, 0x1826) = 0;
     I(uint32_t, 0x16c) = 0;
     if (I(int32_t, 0x1af1)) {
-        SpriteHide(I(void *, ISO_HSL), I(void *, 0x1afd), 1);
-        SpriteHide(I(void *, ISO_HSL), I(void *, 0x1b01), 1);
+        SpriteHide(IP(void *, ISO_HSL), IP(void *, 0x1afd), 1);
+        SpriteHide(IP(void *, ISO_HSL), IP(void *, 0x1b01), 1);
         RtUnload(app, I(uint32_t, 0x1af5));
         RtUnload(app, I(uint32_t, 0x1af9));
         I(uint32_t, 0x1af1) = 0;
@@ -136,7 +136,7 @@ int32_t __stdcall IsoShutdownEngineC(uint8_t *iso)
             RtDelete(app, I(uint32_t, 0xbe81 + i * 4));
             I(uint32_t, 0xbea1 + i * 4) = 0;
         }
-        SpriteHide(I(void *, ISO_HSL), I(void *, 0xbe79), 1);
+        SpriteHide(IP(void *, ISO_HSL), IP(void *, 0xbe79), 1);
         I(uint32_t, 0xbe79) = 0;
         RtUnload(app, I(uint32_t, 0xbe75));
         RtUnload(app, I(uint32_t, 0xbe7d));

@@ -87,9 +87,9 @@ void __cdecl flags_clear_field16(uint32_t *f) { *f &= 0xf000ffff; }
 /* 0x10070c04: frees the colour tables (0x10140e70): 1. Not reached by a test. */
 int32_t __cdecl colormap_free(void)
 {
-    if (G(char *, 0x10140e70))
-        winfree(G(char *, 0x10140e70));
-    G(char *, 0x10140e70) = 0;
+    if (GP(char *, 0x10140e70))
+        winfree(GP(char *, 0x10140e70));
+    GP_SET(char *, 0x10140e70, 0);
     return 1;
 }
 
@@ -97,13 +97,13 @@ int32_t __cdecl colormap_free(void)
  * [Dominion] NetColorMode. 0 if it cannot */
 int32_t __cdecl colormap_load(void)
 {
-    G(char *, 0x10140e70) = winmalloc(0xc6000, 0);
-    if (!G(char *, 0x10140e70))
+    GP_SET(char *, 0x10140e70, winmalloc(0xc6000, 0));
+    if (!GP(char *, 0x10140e70))
         return 0;
     PlatMmio h = plat_mmio_open((char *)ORIG_PTR(0x101464f8), 0);
     if (!h)
         return 0;
-    plat_mmio_read(h, G(char *, 0x10140e70), 0xc6000);
+    plat_mmio_read(h, GP(char *, 0x10140e70), 0xc6000);
     plat_mmio_close(h);
     I(char, 0xe098) = (char)plat_ini_int((const char *)ORIG_PTR(0x10146528), (const char *)ORIG_PTR(0x10146518), 0, (const char *)ORIG_PTR(0x10146508));
     return 1;

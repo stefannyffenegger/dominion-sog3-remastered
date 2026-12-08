@@ -22,9 +22,9 @@
 #include "unitsettarget.h"
 
 
-#define UNIT(id) (I(uint8_t **, ISO_UNITS)[(id) & 0xffff])
-#define CAPACITY(u) P(int32_t, P(uint8_t *, u, 0x32), 0xe0)
-#define SIZE(u) P(int32_t, P(uint8_t *, u, 0x32), 0xe4)
+#define UNIT(id) (IPA(uint8_t *, ISO_UNITS, (id) & 0xffff))
+#define CAPACITY(u) P(int32_t, PP(uint8_t *, u, 0x32), 0xe0)
+#define SIZE(u) P(int32_t, PP(uint8_t *, u, 0x32), 0xe4)
 #define NET I(int32_t, 0x175)
 
 static int in_chain(uint16_t id) { return id && id < 2000 && UNIT(id); }

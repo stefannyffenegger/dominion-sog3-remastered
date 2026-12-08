@@ -8,7 +8,7 @@
 #include "imports.h"
 #include "platform.h"
 
-#define AI G(uint8_t *, 0x1018b604)
+#define AI GP(uint8_t *, 0x1018b604)
 #define AI_TIMING G(int32_t, 0x1017c9e0)
 #define STR(a) ((char *)ORIG_PTR(a))
 #define orig_malloc ((uint8_t *(__stdcall *)(uint32_t, int32_t))imp_winmalloc)

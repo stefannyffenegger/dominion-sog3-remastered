@@ -52,7 +52,7 @@ void __cdecl unit_change_player(uint32_t id, int16_t player, int32_t tell)
 {
     if (player < 0)
         return;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     int sell = 0;
     if (!u)
         return; /* (the original goes on with a null unit for a player above 7) */
@@ -78,10 +78,10 @@ void __cdecl unit_change_player(uint32_t id, int16_t player, int32_t tell)
         unit_color_change(g_iso, id & 0xffff, I(uint32_t, player * ISO_PLAYER_SIZE + 0x1ba2),
                           I(uint8_t, player * ISO_PLAYER_SIZE + 0x1b9f));
     score_transfer(player, old, P(uint32_t, u, 0x10));
-    player_replace_d6cb(id & 0xffff, P(uint8_t, I(uint8_t **, ISO_UNITS)[id & 0xffff], 0x14));
-    player_replace_d6f9(id & 0xffff, P(uint8_t, I(uint8_t **, ISO_UNITS)[id & 0xffff], 0x14));
+    player_replace_d6cb(id & 0xffff, P(uint8_t, IPA(uint8_t *, ISO_UNITS, id & 0xffff), 0x14));
+    player_replace_d6f9(id & 0xffff, P(uint8_t, IPA(uint8_t *, ISO_UNITS, id & 0xffff), 0x14));
     if (!I(int32_t, 0x175))
-        ai_event(P(uint8_t, I(uint8_t **, ISO_UNITS)[id & 0xffff], 0x14), 1, id & 0xffff, 1);
+        ai_event(P(uint8_t, IPA(uint8_t *, ISO_UNITS, id & 0xffff), 0x14), 1, id & 0xffff, 1);
     uint8_t np = (uint8_t)player;
     if (type > 0x3f && type < 0xa0) {
         struct_set_repair(id, 0, 0);
@@ -96,7 +96,7 @@ void __cdecl unit_change_player(uint32_t id, int16_t player, int32_t tell)
             }
         uint16_t pad = P(uint16_t, u, 0x108);
         uint8_t *a;
-        if (P(int32_t, u, 0x10) > 0x5f && P(int32_t, u, 0x10) < 100 && pad && (a = I(uint8_t **, ISO_UNITS)[pad])) {
+        if (P(int32_t, u, 0x10) > 0x5f && P(int32_t, u, 0x10) < 100 && pad && (a = IPA(uint8_t *, ISO_UNITS, pad))) {
             unit_kill(pad, 0x20, 1, 0);
             if (!(P(uint32_t, a, 0x3e) >> 30 & 1)) {
                 score_unit_killed(P(uint32_t, a, 0x10), P(uint8_t, a, 0x14), np);
@@ -132,7 +132,7 @@ void __cdecl unit_change_player(uint32_t id, int16_t player, int32_t tell)
     selection_remove(id & 0xffff, old, 1);
     selection_remove(id & 0xffff, (uint32_t)(int32_t)player, 1);
     if (selected) {
-        I(uint16_t *, 0x193c + me * 4)[I(int32_t, 0x1b23 + me * 4)] = sid;
+        IP(uint16_t *, 0x193c + me * 4)[I(int32_t, 0x1b23 + me * 4)] = sid;
         I(int32_t, 0x1b23 + me * 4)++;
         P(uint8_t, u, 0x2e) = 1;
         unit_health_bar(id, 0);
@@ -140,11 +140,11 @@ void __cdecl unit_change_player(uint32_t id, int16_t player, int32_t tell)
     if (type > 0x3f && type < 0xa0) {
         power_structure_placed(sid);
         if (P(int32_t, u, 0x10) == 0x5c) {
-            if (P(void *, u, 0x102)) {
-                SpriteHide(I(void *, 0x181e), P(void *, u, 0x102), 1);
-                RtDelete(I(void *, ISO_APP), P(uint32_t, u, 0xfe));
+            if (PP(void *, u, 0x102)) {
+                SpriteHide(IP(void *, 0x181e), PP(void *, u, 0x102), 1);
+                RtDelete(IP(void *, ISO_APP), P(uint32_t, u, 0xfe));
                 P(uint32_t, u, 0xfe) = 0;
-                P(void *, u, 0x102) = 0;
+                PP_SET(void *, u, 0x102, 0);
             }
             uint8_t *w = P(int32_t, u, 0xfa) < 0 ? NULL : WELL(P(int32_t, u, 0xfa));
             if (w) {

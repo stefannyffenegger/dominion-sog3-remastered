@@ -37,7 +37,7 @@
 #define ISO_RECORD_COUNT 0xc2e9
 #define TEXT_BUF ((char *)(g_iso + 0xdea))
 #define S(addr) ((const char *)ORIG_PTR(addr))
-#define REC(i) (I(uint8_t *, ISO_RECORDS) + (i) * 0x5a)
+#define REC(i) (IP(uint8_t *, ISO_RECORDS) + (i) * 0x5a)
 
 /* the commands: 64 of 0x1e bytes: name, type (0: the previous record's), subtype, the
  * number of values (negative: strings), the number required */
@@ -123,8 +123,8 @@ int __cdecl sdl_load(char *file, char *dir, int check)
                 text_lines--;
                 if (pass == 2 && (P(int32_t, REC(rec), 0) == 0x32 || P(int32_t, REC(rec), 0) == 0x3c)) {
                     briefs++;
-                    I(uint8_t *, 0x1860 + briefs * 4) = REC(rec) + 10;
-                    DebugStr(S(0x101348dc), briefs, I(uint8_t *, 0x1860 + briefs * 4));
+                    IP_SET(uint8_t *, 0x1860 + briefs * 4, REC(rec) + 10);
+                    DebugStr(S(0x101348dc), briefs, IP(uint8_t *, 0x1860 + briefs * 4));
                 }
             }
             if (!I(int32_t, ISO_HAVE_SPRITES)) { /* the editor copies AI rule sets to temp files */
@@ -250,8 +250,8 @@ int __cdecl sdl_load(char *file, char *dir, int check)
                      last_type == 0x32 || last_type == 0x3c || last_type == 0x46 || last_type == 0x50 ||
                      last_type == 0x5a) &&
                     !sdl_record_check(rec) && I(int32_t, ISO_HAVE_SPRITES)) {
-                    winfree(I(void *, ISO_RECORDS));
-                    I(void *, ISO_RECORDS) = NULL;
+                    winfree(IP(void *, ISO_RECORDS));
+                    IP_SET(void *, ISO_RECORDS, NULL);
                     g_fclose(f);
                     return 0;
                 }
@@ -259,12 +259,12 @@ int __cdecl sdl_load(char *file, char *dir, int check)
             rec++;
         }
         if (pass == 1) {
-            if (I(void *, ISO_RECORDS)) {
-                winfree(I(void *, ISO_RECORDS));
-                I(void *, ISO_RECORDS) = NULL;
+            if (IP(void *, ISO_RECORDS)) {
+                winfree(IP(void *, ISO_RECORDS));
+                IP_SET(void *, ISO_RECORDS, NULL);
             }
-            I(void *, ISO_RECORDS) = winmalloc((SIZE_T)(rec * 0x5a), 1);
-            if (!I(void *, ISO_RECORDS)) {
+            IP_SET(void *, ISO_RECORDS, winmalloc((SIZE_T)(rec * 0x5a), 1));
+            if (!IP(void *, ISO_RECORDS)) {
                 g_fclose(f);
                 return 0;
             }
@@ -288,10 +288,10 @@ int __cdecl sdl_load(char *file, char *dir, int check)
 int __cdecl IsoLoadSDLFile(uint8_t *iso, uint32_t file_id, uint32_t dir_id, int check)
 {
     g_iso = iso;
-    char *file = (char *)RtGetString(I(void *, ISO_APP), file_id);
+    char *file = (char *)RtGetString(IP(void *, ISO_APP), file_id);
     if (!file)
         return 0;
-    char *dir = (char *)RtGetString(I(void *, ISO_APP), dir_id);
+    char *dir = (char *)RtGetString(IP(void *, ISO_APP), dir_id);
     if (!dir)
         return 0;
     DebugStr(S(0x10134800), file);

@@ -3,14 +3,14 @@
 #include "pathclear.h"
 #include "threatmap.h"
 
-#define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define NODE(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 
 /* 0x100e9c85: frees all of unit `id`'s path nodes (+0x113). While +0xe113 is set a freed
  * node's cell gives up a mark (2), unless the node's +0xa bit 9. The unit keeps facing its
  * current step (+0x7a from +0x7b). 0 without a unit, else 1 */
 int32_t __cdecl unit_path_clear(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return 0;
     for (int32_t k = P(int16_t, u, 0x113); k > 0;) {
@@ -38,7 +38,7 @@ int32_t __cdecl unit_path_clear(uint32_t id)
  * node's cell gives up its mark, also a node not in use. 0 without a unit, else 1 */
 int32_t __cdecl unit_saved_path_clear(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return 0;
     for (int32_t k = P(int16_t, u, 0x115); k > 0;) {

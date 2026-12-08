@@ -55,8 +55,8 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
     (void)unused;
     g_iso = iso;
     uint8_t *h = iso + 0xbf40;
-    const char *path = RtGetString(I(void *, ISO_APP), name_id);
-    const char *title = RtGetString(I(void *, ISO_APP), title_id);
+    const char *path = RtGetString(IP(void *, ISO_APP), name_id);
+    const char *title = RtGetString(IP(void *, ISO_APP), title_id);
     int32_t race[8];
     for (int i = 0; i < 8; i++)
         race[i] = races[i];
@@ -85,9 +85,9 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
     P(uint32_t, h, 0x3e) = (uint32_t)P(uint16_t, h, 0x38) * P(uint16_t, h, 0x3a) * 4;
     P(LONG, h, 0x42) = here(f);
     P(uint32_t, h, 0x46) = P(uint32_t, h, 0x3e);
-    if (plat_mmio_write(f, I(const char *, 0x1904), P(LONG, h, 0x3e)) != P(LONG, h, 0x3e))
+    if (plat_mmio_write(f, IP(const char *, 0x1904), P(LONG, h, 0x3e)) != P(LONG, h, 0x3e))
         return fail(f, -0x82);
-    P(uint32_t, h, 0x7c) = table_sum(I(void *, 0x1904), P(uint32_t, h, 0x3e));
+    P(uint32_t, h, 0x7c) = table_sum(IP(void *, 0x1904), P(uint32_t, h, 0x3e));
     P(int16_t, h, 0x4a) = 0;
     P(uint32_t, h, 0x4c) = I(uint32_t, 0x1b4d) * 0xc;
     P(LONG, h, 0x50) = here(f);
@@ -95,7 +95,7 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
     if (P(uint32_t, h, 0x4c)) {
         uint32_t left = P(uint32_t, h, 0x4c);
         for (int i = 0; i < 0x800; i++) {
-            const char *o = I(const char *, 0x192c) + i * 0x12;
+            const char *o = IP(const char *, 0x192c) + i * 0x12;
             if (*(const int32_t *)o > 0) {
                 if (plat_mmio_write(f, o, 0xc) != 0xc)
                     return fail(f, -0x8c);
@@ -107,7 +107,7 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
             return fail(f, -0x96);
         }
     }
-    P(uint32_t, h, 0x7c) += table_sum(I(void *, 0x192c), 0x9000);
+    P(uint32_t, h, 0x7c) += table_sum(IP(void *, 0x192c), 0x9000);
     P(int16_t, h, 0x58) = 0;
     P(int32_t, h, 0x5a) = I(int32_t, 0xcda2) << 2;
     P(LONG, h, 0x5e) = here(f);
@@ -115,7 +115,7 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
     if (P(int32_t, h, 0x5a)) {
         LONG written = 0;
         int32_t *tiles = winmalloc((SIZE_T)P(int32_t, h, 0x5a), 1);
-        I(int32_t *, 0x1974) = tiles;
+        IP_SET(int32_t *, 0x1974, tiles);
         if (tiles) {
             for (int32_t i = 0; i < I(int32_t, 0xcda2); i++) {
                 if (i < 100) {
@@ -129,7 +129,7 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
             for (int32_t y = 0; y < I(int32_t, ISO_MAP_H); y++) {
                 int32_t at = y << (I(uint8_t, 0x1aa0) & 0x1f);
                 for (int32_t x = 0; x < I(int32_t, ISO_MAP_W); x++, at++) {
-                    uint32_t t = I(uint32_t *, 0x1904)[at] & 0x7fff;
+                    uint32_t t = IP(uint32_t *, 0x1904)[at] & 0x7fff;
                     if (tiles[t] < 1) {
                         tiles[t] = -tiles[t];
                         P(int32_t, h, 0x76) += 0x444;
@@ -139,15 +139,15 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
             }
             written = plat_mmio_write(f, (const char *)tiles, P(LONG, h, 0x5a));
         }
-        if (!I(int32_t *, 0x1974) || P(LONG, h, 0x5a) != written) {
-            if (I(int32_t *, 0x1974)) {
-                winfree(I(int32_t *, 0x1974));
-                I(int32_t *, 0x1974) = 0;
+        if (!IP(int32_t *, 0x1974) || P(LONG, h, 0x5a) != written) {
+            if (IP(int32_t *, 0x1974)) {
+                winfree(IP(int32_t *, 0x1974));
+                IP_SET(int32_t *, 0x1974, 0);
             }
             return fail(f, -0xa0);
         }
-        winfree(I(int32_t *, 0x1974));
-        I(int32_t *, 0x1974) = 0;
+        winfree(IP(int32_t *, 0x1974));
+        IP_SET(int32_t *, 0x1974, 0);
     }
     if (!sdl_save(path, is_wxm, players, races))
         return fail(f, -0xc3);
@@ -160,12 +160,12 @@ int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t titl
     P(int32_t, h, 0x68) = I(int32_t, 0x1b43) * 0x3a9;
     P(LONG, h, 0x6c) = here(f);
     P(int32_t, h, 0x70) = P(int32_t, h, 0x68);
-    if (I(Choke *, 0xe113)) {
+    if (IP(Choke *, 0xe113)) {
         if (!choke_prepare()) {
             choke_free();
             return fail(f, -0xaa);
         }
-        Choke *c = I(Choke *, 0xe113);
+        Choke *c = IP(Choke *, 0xe113);
         P(int16_t, h, 0x66) = 0;
         P(int32_t, h, 0x68) = c->n_links * 0x2a + c->count * 0x46c + c->grid_size + 0xc;
         P(LONG, h, 0x6c) = here(f);

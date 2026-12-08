@@ -33,7 +33,7 @@
  * movement (+0x195: AI_ROTATING, NEWPATH, STOPPING); otherwise an empty string */
 const char *__cdecl unit_flag_name(uint32_t id, uint8_t which)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     switch (which) {
     case 0:
         switch (P(int8_t, u, 0x2d)) {
@@ -99,9 +99,9 @@ int32_t __cdecl IsoShowSelectedUnitInfoC(uint8_t *iso)
         }
     if (sel == -1)
         return 0;
-    uint16_t id = *I(uint16_t *, 0x193c + sel * 4);
+    uint16_t id = *IP(uint16_t *, 0x193c + sel * 4);
     uint8_t *u;
-    if (!id || !(u = I(uint8_t **, ISO_UNITS)[id]))
+    if (!id || !(u = IPA(uint8_t *, ISO_UNITS, id)))
         return 0;
     IsoPauseGame(iso, 1, 1);
     int16_t rec = P(int16_t, u, 0x1b1);
@@ -212,10 +212,10 @@ int32_t __cdecl IsoShiftChars(uint8_t *iso, uint32_t str_id, int32_t width, uint
                               uint32_t *len)
 {
     g_iso = iso;
-    char *s = (char *)RtGetString(I(void *, ISO_APP), str_id);
+    char *s = (char *)RtGetString(IP(void *, ISO_APP), str_id);
     char buf[0x100];
     g_strcpy(buf, s);
-    int32_t w = bf_width(I(void *, 0x1812), str_id, a, b), total;
+    int32_t w = bf_width(IP(void *, 0x1812), str_id, a, b), total;
     while (width < (total = extra + w)) {
         int32_t n = (int32_t)g_strlen(s) - 1;
         for (int32_t i = 0; i < n; i++) {
@@ -223,7 +223,7 @@ int32_t __cdecl IsoShiftChars(uint8_t *iso, uint32_t str_id, int32_t width, uint
             buf[i] = s[i + 1];
         }
         g_strcpy(s, buf);
-        w = bf_width(I(void *, 0x1812), str_id, a, b);
+        w = bf_width(IP(void *, 0x1812), str_id, a, b);
     }
     uint32_t n = g_strlen(buf);
     *len = n;
@@ -251,8 +251,8 @@ int32_t __cdecl IsoSetFollowUnitC(uint8_t *iso, int32_t on)
             g = i;
         }
     if (n == 1) {
-        uint16_t id = *I(uint16_t *, 0x193c + g * 4);
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        uint16_t id = *IP(uint16_t *, 0x193c + g * 4);
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (!id || !u) {
             I(int32_t, 0x144) = 0;
             return 0;
@@ -286,7 +286,7 @@ void __cdecl IsoCaptureScreenC(uint8_t *iso)
     g_iso = iso;
     int32_t n = I(uint16_t, 0xa16) + I(uint16_t, 0xa18) * 1000;
     char text[0x100];
-    capture_frame(I(void *, ISO_APP), S(0x1013e6e8), n);
+    capture_frame(IP(void *, ISO_APP), S(0x1013e6e8), n);
     IsoDisplayLoop(g_iso);
     str_printf(text, S(0x1013e6f0), n);
     show_text(text, 1);
@@ -317,7 +317,7 @@ int32_t __cdecl IsoGetPlayerInfoC(uint8_t *iso, int32_t p, uint32_t what, uint32
     case 7:
         return PL(p, int32_t, 0x2dc7);
     case 0x10: {
-        char *s = (char *)RtGetString(I(void *, ISO_APP), str_id);
+        char *s = (char *)RtGetString(IP(void *, ISO_APP), str_id);
         if (!s)
             return -1;
         g_strcpy(s, (const char *)(g_iso + p * ISO_PLAYER_SIZE + 0x1b6d));
@@ -345,7 +345,7 @@ int32_t __cdecl IsoShowSelectedSectorInfoC(uint8_t *iso)
     IsoPauseGame(iso, 1, 1);
     int32_t col = mx >> 8, sec = ((my >> 8) << (I(uint8_t, 0xc2f5) & 0x1f)) + col, r = 0;
     if (sec >= 0 && sec < I(int32_t, 0xc2f1)) {
-        uint8_t *q = I(uint8_t *, 0xc2eb) + sec * 0x1e;
+        uint8_t *q = IP(uint8_t *, 0xc2eb) + sec * 0x1e;
         static char title[0x80], text[0x800];
         str_printf(title, S(0x1013e814), sec);
         int32_t bal = sector_balance(sec, me);
@@ -368,8 +368,8 @@ int32_t __cdecl IsoShowSelectedSectorInfoC(uint8_t *iso)
 int32_t __cdecl IsoParseSessionNameC(uint8_t *iso, uint32_t full_id, uint32_t first_id)
 {
     g_iso = iso;
-    char *full = (char *)RtGetString(I(void *, ISO_APP), full_id), *first, *tok, rest[0x80];
-    if (!full || !(first = (char *)RtGetString(I(void *, ISO_APP), first_id)))
+    char *full = (char *)RtGetString(IP(void *, ISO_APP), full_id), *first, *tok, rest[0x80];
+    if (!full || !(first = (char *)RtGetString(IP(void *, ISO_APP), first_id)))
         return 0;
     rest[0] = 0;
     g_strcpy(first, full);
@@ -408,7 +408,7 @@ void __cdecl IsoDisplaySpriteUsageC(uint8_t *iso)
 {
     g_iso = iso;
     uint32_t paused = I(uint8_t, 0x17e);
-    int32_t n = num_sprites(I(void *, 0x181e)), msg = num_msg_sprites(I(void *, 0x181e));
+    int32_t n = num_sprites(IP(void *, 0x181e)), msg = num_msg_sprites(IP(void *, 0x181e));
     int32_t ufo = n - I(int32_t, 0x1b43) - I(int32_t, 0x1b4d) - I(uint16_t, 0xd6e7);
     IsoPauseGame(iso, 1, 1);
     static char title[0x80], text[0x800];
@@ -423,10 +423,10 @@ void __cdecl IsoSetSpriteColorMapC(uint8_t *iso, uint32_t res, int32_t map)
 {
     static const uint32_t maps[5] = {0x10141cd8, 0x101418d8, 0x10142cd8, 0x101428d8, 0x101420d8};
     g_iso = iso;
-    void *spr = RtGetResource(I(void *, ISO_APP), res)[1];
+    void *spr = RtGetResource(IP(void *, ISO_APP), res)[1];
     if (!spr)
         return;
-    SpriteSetColorMap(I(void *, 0x181e), spr, map >= 1 && map <= 5 ? (uint32_t)(uintptr_t)ORIG_PTR(maps[map - 1]) : 0);
+    SpriteSetColorMap(IP(void *, 0x181e), spr, map >= 1 && map <= 5 ? (uint32_t)(uintptr_t)ORIG_PTR(maps[map - 1]) : 0);
 }
 
 /* 0x1005ba6c (exported): a box with the map cell's flags at a screen point (land, air,
@@ -437,7 +437,7 @@ int32_t __cdecl IsoDisplayObstructInfoC(uint8_t *iso, int32_t x, uint32_t y)
     IsoPauseGame(iso, 1, 1);
     int a, b;
     int32_t at = IsoTilePosC(iso, &x, &y, &a, &b);
-    uint32_t c = I(uint32_t *, 0x1934)[(y << (I(uint8_t, 0x1aa0) & 0x1f)) + x];
+    uint32_t c = IP(uint32_t *, 0x1934)[(y << (I(uint8_t, 0x1aa0) & 0x1f)) + x];
     static char title[0x80], text[0x800];
     str_printf(title, S(0x1013f05c), x, y, at);
     str_printf(text, S(0x1013f08c), c & 1, c >> 1 & 1, c >> 2 & 1, c >> 3 & 1, c >> 4 & 0xf, c >> 8 & 0xf, c >> 12 & 1, c >> 13 & 1, c >> 14 & 1, c >> 15 & 1, c >> 16 & 0xfff, c >> 28 & 1, c >> 29 & 1, c >> 30 & 1, c >> 31);
@@ -449,10 +449,10 @@ int32_t __cdecl IsoDisplayObstructInfoC(uint8_t *iso, int32_t x, uint32_t y)
 /* a unit set patrolling afresh (`patrol_order`), heading for its vector's point */
 static void unit_repatrol(uint16_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     patrol_order(id, 0xffff, 1, 1, 0, 0, 0, 1);
     if (P(int16_t, u, 0x11b) > 0) {
-        uint8_t *v = I(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12;
+        uint8_t *v = IP(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12;
         P(uint16_t, u, 0x70) = P(uint16_t, v, 4);
         P(uint16_t, u, 0x72) = P(uint16_t, v, 6);
     }
@@ -465,8 +465,8 @@ int32_t __cdecl IsoSendUnitCommandC(uint8_t *iso, uint32_t cmd)
 {
     g_iso = iso;
     int32_t me = I(int32_t, 0x1b65);
-    uint16_t first = *I(uint16_t *, 0x193c + me * 4);
-    if (!first || !I(uint8_t **, ISO_UNITS)[first])
+    uint16_t first = *IP(uint16_t *, 0x193c + me * 4);
+    if (!first || !IPA(uint8_t *, ISO_UNITS, first))
         return 0;
     switch (cmd) {
     case 0:
@@ -478,8 +478,8 @@ int32_t __cdecl IsoSendUnitCommandC(uint8_t *iso, uint32_t cmd)
     case 2:
     case 3:
         for (int32_t i = 0; i < I(int32_t, 0x1b23 + me * 4); i++) {
-            uint16_t id = I(uint16_t *, 0x193c + me * 4)[i];
-            if (!id || !I(uint8_t **, ISO_UNITS)[id])
+            uint16_t id = IP(uint16_t *, 0x193c + me * 4)[i];
+            if (!id || !IPA(uint8_t *, ISO_UNITS, id))
                 continue;
             if (cmd == 2)
                 unit_patrol_redo(id);

@@ -14,14 +14,14 @@
 #include "structshow.h"
 
 #define MSG ((uint32_t *)ORIG_PTR(0x101572c0))
-#define TYPE_VALUE(u, off) P(uint32_t, P(uint8_t *, I(uint8_t *, 0x18ec), 0), (off) + P(int32_t, I(uint8_t *, 0x18ec), 0x2c) * P(int32_t, u, 0xc) * 4)
+#define TYPE_VALUE(u, off) P(uint32_t, PP(uint8_t *, IP(uint8_t *, 0x18ec), 0), (off) + P(int32_t, IP(uint8_t *, 0x18ec), 0x2c) * P(int32_t, u, 0xc) * 4)
 
 /* 0x100a36d6: a building's output: `max` scaled by its health (+0xd6 of its maximum, rounded
  * to a double as in the original) and by its grid's spare power (100 minus the used
  * percentage, at least 0), plus 1, at most `max`; 0 when it is not working (+0x42) */
 uint32_t __cdecl building_output(uint32_t unit, uint32_t max)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     int32_t h = (int16_t)unit_max_health(u, 0);
     volatile double share = (long double)P(int16_t, u, 0xd6) / (long double)h;
     uint32_t n = (uint32_t)(int64_t)((long double)(uint64_t)max * (long double)share);
@@ -32,7 +32,7 @@ uint32_t __cdecl building_output(uint32_t unit, uint32_t max)
     n = (uint32_t)(int64_t)((long double)(uint64_t)n * (long double)f) + 1;
     if (max < n)
         n = max;
-    if (!P(int16_t, I(uint8_t **, ISO_UNITS)[unit & 0xffff], 0x42))
+    if (!P(int16_t, IPA(uint8_t *, ISO_UNITS, unit & 0xffff), 0x42))
         n = 0;
     return n;
 }
@@ -48,14 +48,14 @@ uint32_t __cdecl well_fill_frame(uint8_t *w, int32_t force, int32_t query)
         return f;
     if (P(uint8_t, w, 0x16) != f || force) {
         uint32_t first = f * 7 - 1;
-        SpriteEmptyQueue(I(void *, 0x181e), P(void *, w, 0));
+        SpriteEmptyQueue(IP(void *, 0x181e), PP(void *, w, 0));
         P(uint8_t, w, 0x16) = (uint8_t)f;
-        SpriteSendMessage(I(void *, 0x181e), P(void *, w, 0), 1, (uint32_t *)ORIG_PTR(0x10157334));
+        SpriteSendMessage(IP(void *, 0x181e), PP(void *, w, 0), 1, (uint32_t *)ORIG_PTR(0x10157334));
         MSG[1] = first;
         MSG[2] = first + 6;
         MSG[3] = 0x60;
-        SpritePostMessage(I(void *, 0x181e), P(void *, w, 0), 4, MSG);
-        SpritePostMessage(I(void *, 0x181e), P(void *, w, 0), 4, (uint32_t *)ORIG_PTR(0x10157338));
+        SpritePostMessage(IP(void *, 0x181e), PP(void *, w, 0), 4, MSG);
+        SpritePostMessage(IP(void *, 0x181e), PP(void *, w, 0), 4, (uint32_t *)ORIG_PTR(0x10157338));
     }
     return f;
 }
@@ -81,7 +81,7 @@ static void cap_materials(uint32_t p)
  * stopped, and the refinery set idle. 1 if it mined */
 int32_t __cdecl refinery_mine(uint32_t unit)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     if (P(uint32_t, u, 0xa0) >= I(uint32_t, 0x17dd) || !P(int16_t, u, 0x42))
         return 0;
     uint8_t p = P(uint8_t, u, 0x14);
@@ -119,24 +119,24 @@ int32_t __cdecl refinery_mine(uint32_t unit)
     if (I(int32_t, 0x1b65) == P(int32_t, w, 0x27))
         player_announce(I(uint32_t, 0x1b65), 0x50, 1);
     if (P(uint8_t, w, 0x16)) {
-        SpriteEmptyQueue(I(void *, 0x181e), P(void *, w, 0));
+        SpriteEmptyQueue(IP(void *, 0x181e), PP(void *, w, 0));
         P(uint8_t, w, 0x15) = 5;
         P(uint8_t, w, 0x16) = 0;
         MSG[1] = 5;
         MSG[2] = 5;
         MSG[3] = 0;
-        SpriteSendMessage(I(void *, 0x181e), P(void *, w, 0), 4, MSG);
+        SpriteSendMessage(IP(void *, 0x181e), PP(void *, w, 0), 4, MSG);
         structure_show(unit, 2);
         radar_plot_object(w, 1, 1);
         if (!I(int32_t, 0x175) && I(int32_t, ISO_HAVE_SPRITES))
             ai_event(P(uint8_t, u, 0x14), 0xe, unit & 0xffff, 0);
     }
-    if (P(void *, w, 0x1f)) {
-        SpriteEmptyQueue(I(void *, 0x181e), P(void *, w, 0x1f));
-        SpriteHide(I(void *, 0x181e), P(void *, w, 0x1f), 1);
-        RtDelete(I(void *, ISO_APP), P(uint32_t, w, 0x23));
+    if (PP(void *, w, 0x1f)) {
+        SpriteEmptyQueue(IP(void *, 0x181e), PP(void *, w, 0x1f));
+        SpriteHide(IP(void *, 0x181e), PP(void *, w, 0x1f), 1);
+        RtDelete(IP(void *, ISO_APP), P(uint32_t, w, 0x23));
         P(uint32_t, w, 0x23) = 0;
-        P(void *, w, 0x1f) = 0;
+        PP_SET(void *, w, 0x1f, 0);
     }
     return 1;
 }

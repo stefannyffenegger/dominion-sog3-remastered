@@ -11,7 +11,7 @@
 int32_t __cdecl unit_step_delta(uint32_t id, int32_t steps, const uint8_t *data, uint32_t frame_, uint32_t phase_,
                                 uint32_t dir_, int32_t *dx, int32_t *dy, uint8_t *odd)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return -1;
     uint8_t frame = (uint8_t)frame_, phase = (uint8_t)phase_, dir = (uint8_t)dir_;

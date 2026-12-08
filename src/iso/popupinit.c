@@ -18,12 +18,12 @@ void __stdcall IsoInitPopupMenuC(uint8_t *iso, uint32_t res, uint32_t r0, uint32
                                  uint32_t r4, uint32_t r5, uint32_t r6, uint32_t value)
 {
     g_iso = iso;
-    RtLoad(I(void *, ISO_APP), res);
+    RtLoad(IP(void *, ISO_APP), res);
     I(uint32_t, 0xdaec) = value;
     I(uint32_t, 0xdaba) = res;
-    I(uint32_t, 0xdab6) = ((uint32_t *)RtGetResource(I(void *, ISO_APP), res))[1];
+    I(uint32_t, 0xdab6) = ((uint32_t *)RtGetResource(IP(void *, ISO_APP), res))[1];
     const uint32_t r[7] = {r0, r1, r2, r3, r4, r5, r6};
     for (int i = 0; i < 7; i++)
-        I(uint32_t, 0xdad0 + i * 4) = *(uint32_t *)RtGetResource(I(void *, ISO_APP), r[i]);
+        I(uint32_t, 0xdad0 + i * 4) = *(uint32_t *)RtGetResource(IP(void *, ISO_APP), r[i]);
     I(uint32_t, 0xdaf0) = 0;
 }

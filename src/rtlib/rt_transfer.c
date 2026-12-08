@@ -14,7 +14,7 @@
 /* SpriteGetInfo's block (0x5c bytes): +4 the images, +0x2c their number */
 #define INFO_SIZE 0x5c
 #define info_count(i) P(U, i, 0x2c)
-#define info_image(i, n) P(uint8_t *, i, 4 + (n) * 4)
+#define info_image(i, n) PP(uint8_t *, i, 4 + (n) * 4)
 #define image_id(b) P(U, b, 0x1c)
 /* a sprite resource: +8 its own images, +0xc all images, +0x26 their ids */
 #define spr_own(s) P(U, s, 8)

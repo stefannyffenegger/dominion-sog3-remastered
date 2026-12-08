@@ -13,8 +13,8 @@
 #include "targets.h"
 #include "platform.h"
 
-#define SQUAD(k) (G(uint8_t *, 0x1018b608) + (k) * 0x130)
-#define TARGET(t) (G(uint8_t *, 0x1018b610) + (t) * 0x120)
+#define SQUAD(k) (GP(uint8_t *, 0x1018b608) + (k) * 0x130)
+#define TARGET(t) (GP(uint8_t *, 0x1018b610) + (t) * 0x120)
 
 /* 0x100c25d2: the units of squad `s` that are guarding (+0x196 0x1e) guard the squad's
  * target, or stop when it has none; the squad's state becomes 6 (with a target) or 7. The
@@ -27,7 +27,7 @@ int32_t __cdecl squad_setup_defense(int32_t s)
     int32_t guarded = P(int32_t, SQUAD(s), 0x2c);
     while (t != -1 && P(int32_t, TARGET(t), 0x20)) {
         int32_t unit = P(int32_t, TARGET(t), 0x20);
-        if (P(uint8_t, I(uint8_t **, ISO_UNITS)[unit], 0x196) == 0x1e) {
+        if (P(uint8_t, IPA(uint8_t *, ISO_UNITS, unit), 0x196) == 0x1e) {
             if (guarded != -1)
                 ai_unit_attack((uint32_t)unit, (uint32_t)P(int32_t, TARGET(guarded), 0x20));
             else

@@ -20,7 +20,7 @@ uint32_t __stdcall IsoAddUnitTypeC(uint8_t *iso, int32_t fresh, uint32_t id, uin
     (void)a10;
     (void)a12;
     g_iso = iso;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return 0x20;
     if (!fresh) {
@@ -34,24 +34,24 @@ uint32_t __stdcall IsoAddUnitTypeC(uint8_t *iso, int32_t fresh, uint32_t id, uin
     }
     P(uint32_t, u, 0xc) = kind;
     P(uint32_t, u, 0x10) = kind & 0xfffffffc;
-    P(uint8_t *, u, 0x32) = P(uint8_t *, I(uint8_t *, 0x197c), 0) + P(int32_t, I(uint8_t *, 0x197c), 0x2c) * P(int32_t, u, 0xc) * 4;
-    int32_t anim = P(int32_t, P(uint8_t *, u, 0x32), 0);
-    if (anim < 1 || !RtLoad(I(void *, ISO_APP), (uint32_t)anim)) {
+    PP_SET(uint8_t *, u, 0x32, PP(uint8_t *, IP(uint8_t *, 0x197c), 0) + P(int32_t, IP(uint8_t *, 0x197c), 0x2c) * P(int32_t, u, 0xc) * 4);
+    int32_t anim = P(int32_t, PP(uint8_t *, u, 0x32), 0);
+    if (anim < 1 || !RtLoad(IP(void *, ISO_APP), (uint32_t)anim)) {
         FAIL = 4;
         return 0xffffffb0;
     }
-    if (!I(uint32_t, 0xc33b) || !RtLoad(I(void *, ISO_APP), I(uint32_t, 0xc33b))) {
+    if (!I(uint32_t, 0xc33b) || !RtLoad(IP(void *, ISO_APP), I(uint32_t, 0xc33b))) {
         FAIL = 5;
         return 0xffffffb0;
     }
     if (!I(int32_t, ISO_HAVE_SPRITES) && P(uint32_t, u, 0))
-        RtDelete(I(void *, ISO_APP), P(uint32_t, u, 0));
-    P(uint32_t, u, 0) = RtCopy(I(void *, ISO_APP), I(uint32_t, 0xc33b));
-    RtLoad(I(void *, ISO_APP), P(uint32_t, u, 0));
-    P(void *, u, 8) = ((void **)RtGetResource(I(void *, ISO_APP), (uint32_t)anim))[1];
-    P(void *, u, 4) = ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, u, 0)))[1];
-    unsigned type = RtGetResType(I(void *, ISO_APP), P(uint32_t, u, 0));
-    if (!P(uint32_t, u, 0) || !P(void *, u, 4) || !P(void *, u, 8) || type != 0x14) {
+        RtDelete(IP(void *, ISO_APP), P(uint32_t, u, 0));
+    P(uint32_t, u, 0) = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0xc33b));
+    RtLoad(IP(void *, ISO_APP), P(uint32_t, u, 0));
+    PP_SET(void *, u, 8, ((void **)RtGetResource(IP(void *, ISO_APP), (uint32_t)anim))[1]);
+    PP_SET(void *, u, 4, ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, u, 0)))[1]);
+    unsigned type = RtGetResType(IP(void *, ISO_APP), P(uint32_t, u, 0));
+    if (!P(uint32_t, u, 0) || !PP(void *, u, 4) || !PP(void *, u, 8) || type != 0x14) {
         FAIL = 6;
         return 0xffffffa6;
     }
@@ -61,14 +61,14 @@ uint32_t __stdcall IsoAddUnitTypeC(uint8_t *iso, int32_t fresh, uint32_t id, uin
     if (I(int32_t, ISO_HAVE_SPRITES) && (flags & 1) && (int32_t)kind < 0x40) {
         /* a unit built in the main plant is paired with it while it comes out */
         P(uint16_t, u, 0x9a) = I(uint16_t, 0xd6cb + player * 2);
-        P(uint16_t, I(uint8_t **, ISO_UNITS)[I(uint16_t, 0xd6cb + player * 2)], 0x9a) = (uint16_t)id;
+        P(uint16_t, IPA(uint8_t *, ISO_UNITS, I(uint16_t, 0xd6cb + player * 2)), 0x9a) = (uint16_t)id;
     }
     if (fresh) {
         unit_list_add(id);
         I(int32_t, 0xd65a + player * 4)++;
     }
     P(uint8_t, u, 0xf1) = !(flags & 1);
-    setup_fn setup = G(setup_fn, 0x101545b8 + kind * 0x44);
+    setup_fn setup = GP(setup_fn, 0x101545b8 + kind * 0x44);
     if (setup)
         setup(id, a6, player, x, y, look, level, flags & 2);
     if (P(int32_t, u, 0x10) > 0x3f)

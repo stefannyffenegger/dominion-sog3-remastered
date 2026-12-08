@@ -68,7 +68,7 @@ static uint8_t *scene_entry(U i) { return R(uint8_t *, RT_SCENES) + i * SCENE_SI
 /* 0x1001f550: sets a variable saved with the current scene */
 U __stdcall scene_var_set(U n, U v)
 {
-    P(U *, scene_entry(RU(RT_SCENE)), 0x100)[n] = v;
+    PP(U *, scene_entry(RU(RT_SCENE)), 0x100)[n] = v;
     return 1;
 }
 
@@ -97,9 +97,9 @@ void __cdecl scenes_trim(void)
         if (i == RU(RT_SCENE))
             continue;
         if (P(U, scene_entry(i), 0x108))
-            winfree(P(void *, scene_entry(i), 0x108));
+            winfree(PP(void *, scene_entry(i), 0x108));
         if (P(U, scene_entry(i), 0x100))
-            winfree(P(void *, scene_entry(i), 0x100));
+            winfree(PP(void *, scene_entry(i), 0x100));
     }
     RU(RT_SCENE) = 0;
     RU(RT_SCENE_COUNT) = 1;
@@ -125,7 +125,7 @@ static void stop_cd(void)
 void __stdcall scene_change(char *path)
 {
     memcpy(scene_entry(RU(RT_SCENE)), g_rt + RT_SCENE_NAME, 0x100);
-    memcpy(P(void *, scene_entry(RU(RT_SCENE)), 0x100), g_rt + RT_VARS, VARS_SIZE);
+    memcpy(PP(void *, scene_entry(RU(RT_SCENE)), 0x100), g_rt + RT_VARS, VARS_SIZE);
     RU(RT_PREV_SCENE) = RU(RT_SCENE);
     stop_cd();
     char *name = SkipPath(path);
@@ -312,10 +312,10 @@ U __stdcall scene_read(char *path)
             return 0;
         uint8_t *e = t + RU(RT_SCENE) * SCENE_SIZE;
         P(U, e, 0x108) = 0;
-        P(void *, e, 0x100) = vars;
+        PP_SET(void *, e, 0x100, vars);
         P(U, e, 0x104) = ResCountStrings(RES);
         if (P(U, e, 0x104)) {
-            P(void *, e, 0x108) = winmalloc(P(U, e, 0x104) * 0x201, 1);
+            PP_SET(void *, e, 0x108, winmalloc(P(U, e, 0x104) * 0x201, 1));
             if (!P(U, e, 0x108))
                 return 0;
         }
@@ -325,12 +325,12 @@ U __stdcall scene_read(char *path)
         RU(RT_SCENE_COUNT)++;
     }
     memcpy(g_rt + RT_SCENE_NAME, scene_entry(RU(RT_SCENE)), 0x100);
-    memcpy(g_rt + RT_VARS, P(void *, scene_entry(RU(RT_SCENE)), 0x100), VARS_SIZE);
+    memcpy(g_rt + RT_VARS, PP(void *, scene_entry(RU(RT_SCENE)), 0x100), VARS_SIZE);
     SpriteSetVarTable(HSL, (U)(uintptr_t)(g_rt + RT_VARS));
     return 1;
 }
 
-#define g_module G(HMODULE, 0x1007cef0)
+#define g_module GP(HMODULE, 0x1007cef0)
 #define RT_MODULE_DIR 0x9803
 #define RT_DISC_TITLE 0x9d96
 
@@ -510,9 +510,9 @@ void __cdecl scene_exit(void)
     if (RU(RT_SCENES)) {
         for (U i = 0; i < RU(RT_SCENE_COUNT); i++) {
             if (P(U, scene_entry(i), 0x108))
-                winfree(P(void *, scene_entry(i), 0x108));
+                winfree(PP(void *, scene_entry(i), 0x108));
             if (P(U, scene_entry(i), 0x100))
-                winfree(P(void *, scene_entry(i), 0x100));
+                winfree(PP(void *, scene_entry(i), 0x100));
         }
         RU(RT_SCENES) = (U)(uintptr_t)winfree(R(void *, RT_SCENES));
     }

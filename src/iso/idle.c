@@ -21,10 +21,10 @@
 #define U_KIND2 0x197
 #define ISO_TICK 0x17dd
 typedef void(__cdecl *KindReset)(uint8_t *);
-#define g_kind0_reset G(KindReset, 0x10118d90)
+#define g_kind0_reset GP(KindReset, 0x10118d90)
 
 /* an action record with any steps */
-static int has_anim(uint8_t *u, uint32_t a) { return P(int8_t, P(uint8_t *, u, U_ANIMS), a * 0x2c) > 0; }
+static int has_anim(uint8_t *u, uint32_t a) { return P(int8_t, PP(uint8_t *, u, U_ANIMS), a * 0x2c) > 0; }
 
 static void seed(uint8_t *u) { orig_srand(P(uint8_t, u, U_FACING) + (unsigned)P(uint16_t, u, 0x1cb)); }
 
@@ -96,8 +96,8 @@ int __cdecl idle_leader(uint8_t *u)
     if (P(uint8_t, u, U_GROUP)) {
         int8_t group = P(int8_t, u, U_GROUP), player = P(int8_t, u, U_PLAYER);
         for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-            uint32_t v = I(uint32_t *, ISO_UNIT_LIST)[i];
-            uint8_t *w = I(uint8_t **, ISO_UNITS)[v];
+            uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
+            uint8_t *w = IPA(uint8_t *, ISO_UNITS, v);
             if (!w || P(int8_t, w, U_GROUP) != group || P(int8_t, w, U_PLAYER) != player ||
                 P(int32_t, w, U_CLASS) < 0 || P(int32_t, w, U_CLASS) >= 8)
                 continue;
@@ -147,8 +147,8 @@ void __cdecl idle_leader_wait(uint8_t *u)
         return;
     int8_t group = P(int8_t, u, U_GROUP), player = P(int8_t, u, U_PLAYER);
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        uint32_t v = I(uint32_t *, ISO_UNIT_LIST)[i];
-        uint8_t *w = I(uint8_t **, ISO_UNITS)[v];
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
+        uint8_t *w = IPA(uint8_t *, ISO_UNITS, v);
         if (w && P(int8_t, w, U_GROUP) == group && P(int8_t, w, U_PLAYER) == player && P(int32_t, w, U_CLASS) >= 0 &&
             P(int32_t, w, U_CLASS) < 8 && P(uint8_t, w, 0x147) > 0x29 && P(uint8_t, w, 0x147) < 0x40) {
             unit_set_anim(v, 0, 1, 0);

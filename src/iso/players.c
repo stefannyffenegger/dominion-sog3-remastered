@@ -21,7 +21,7 @@ void __cdecl IsoSetSpriteMerge(uint8_t *iso, int32_t merge)
     g_iso = iso;
     if (I(int32_t, 0xd79f))
         merge = 1;
-    SpriteSetMergeDefault(I(void *, 0x181e), merge);
+    SpriteSetMergeDefault(IP(void *, 0x181e), merge);
 }
 
 /* 0x1005624f */
@@ -57,9 +57,9 @@ void __cdecl ground_mark(int32_t x, int32_t y, uint32_t seed, int32_t big)
     if (x < 0 || y < 0)
         return;
     uint32_t cells = (uint32_t)(I(int32_t, 0x1a9c) * I(int32_t, 0x1a98));
-    uint8_t *marks = P(uint8_t *, I(uint8_t *, 0x1960), 0x10);
-    if (cell < cells && !(I(uint8_t *, 0x1934)[cell * 4] & 1) && !marks[cell] &&
-        !tile_takes_no_marks(I(uint32_t *, 0x1904)[cell] & 0x7fff)) {
+    uint8_t *marks = PP(uint8_t *, IP(uint8_t *, 0x1960), 0x10);
+    if (cell < cells && !(IP(uint8_t *, 0x1934)[cell * 4] & 1) && !marks[cell] &&
+        !tile_takes_no_marks(IP(uint32_t *, 0x1904)[cell] & 0x7fff)) {
         orig_srand(seed);
         int r = orig_rand();
         marks[cell] = (uint8_t)((big ? 0 : 0xfa) + 0x3d + r % 5);
@@ -68,7 +68,7 @@ void __cdecl ground_mark(int32_t x, int32_t y, uint32_t seed, int32_t big)
     if (done) {
         RECT rc = {px - I(int32_t, 0xcd82), py - I(int32_t, 0xcd86), px - (I(int32_t, 0xcd82) - 0x40),
                    py - (I(int32_t, 0xcd86) - 0x20)};
-        SpriteRefreshRect(I(void *, 0x181e), &rc);
+        SpriteRefreshRect(IP(void *, 0x181e), &rc);
     }
 }
 

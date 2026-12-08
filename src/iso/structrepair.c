@@ -7,7 +7,7 @@
 #include "power.h"
 #include "structrepair.h"
 
-#define ECON(u, off) P(uint32_t, P(uint8_t *, I(uint8_t *, 0x18ec), 0), (off) + P(int32_t, I(uint8_t *, 0x18ec), 0x2c) * P(int32_t, u, 0xc) * 4)
+#define ECON(u, off) P(uint32_t, PP(uint8_t *, IP(uint8_t *, 0x18ec), 0), (off) + P(int32_t, IP(uint8_t *, 0x18ec), 0x2c) * P(int32_t, u, 0xc) * 4)
 
 static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 
@@ -17,7 +17,7 @@ static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
  * (+0xb4); then its repair state is switched as +0x3e bit 1 says, and its animation too */
 void __cdecl repair_setup(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return;
     double share = (double)((long double)P(int16_t, u, 0xd6) / (long double)(int16_t)unit_max_health(u, 0));
@@ -37,10 +37,10 @@ void __cdecl repair_setup(uint32_t id)
  * when the one before has no link back */
 uint16_t __cdecl bridge_first(uint16_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     uint16_t k = id, prev = P(uint16_t, u, 0xf8);
     while (prev) {
-        uint8_t *p = I(uint8_t **, ISO_UNITS)[prev];
+        uint8_t *p = IPA(uint8_t *, ISO_UNITS, prev);
         if (!p)
             break;
         if (!P(int16_t, p, 0xf8))
@@ -51,7 +51,7 @@ uint16_t __cdecl bridge_first(uint16_t id)
     return k;
 }
 
-#define UNITP(id) I(uint8_t **, ISO_UNITS)[(id) & 0xffff]
+#define UNITP(id) IPA(uint8_t *, ISO_UNITS, (id) & 0xffff)
 
 /* 0x100ee870: whether any piece of the bridge from piece `id` on (linked by +0xf6) is being
  * repaired (+0x3e bit 0). Not reached by a test. */
@@ -61,7 +61,7 @@ int32_t __cdecl bridge_any_repairing(uint32_t id)
     if (P(uint8_t, u, 0x3e) & 1)
         return 1;
     for (uint16_t k = P(uint16_t, u, 0xf6); k;) {
-        uint8_t *p = I(uint8_t **, ISO_UNITS)[k];
+        uint8_t *p = IPA(uint8_t *, ISO_UNITS, k);
         if (!p)
             break;
         if (P(uint8_t, p, 0x3e) & 1)
@@ -82,12 +82,12 @@ void __cdecl bridge_repair_toggle(uint32_t id, int32_t on)
         return;
     uint16_t first = bridge_first((uint16_t)id);
     if (!on && bridge_any_repairing(first)) {
-        uint8_t *f = I(uint8_t **, ISO_UNITS)[first];
+        uint8_t *f = IPA(uint8_t *, ISO_UNITS, first);
         uint16_t k = P(uint16_t, f, 0xf6);
         struct_set_repair(id, 0, P(uint32_t, f, 0x3e) >> 1 & 1);
         repair_icon_set(first, P(uint32_t, f, 0x3e) >> 1 & 1, 0, 1);
         while (k) {
-            uint8_t *p = I(uint8_t **, ISO_UNITS)[k];
+            uint8_t *p = IPA(uint8_t *, ISO_UNITS, k);
             if (!p)
                 break;
             struct_set_repair(id, 0, P(uint32_t, p, 0x3e) >> 1 & 1);
@@ -96,12 +96,12 @@ void __cdecl bridge_repair_toggle(uint32_t id, int32_t on)
         }
         return;
     }
-    uint8_t *f = I(uint8_t **, ISO_UNITS)[first];
+    uint8_t *f = IPA(uint8_t *, ISO_UNITS, first);
     uint16_t k = P(uint16_t, f, 0xf6);
     if (P(uint32_t, f, 0x3e) >> 2 & 1)
         repair_setup(first);
     while (k) {
-        uint8_t *p = I(uint8_t **, ISO_UNITS)[k];
+        uint8_t *p = IPA(uint8_t *, ISO_UNITS, k);
         if (!p)
             break;
         if (P(uint32_t, p, 0x3e) >> 2 & 1)
@@ -140,7 +140,7 @@ void __cdecl ai_repair_start(uint32_t id)
 void __cdecl unit_auto_repair_anim(uint32_t id, uint32_t on)
 {
     uint16_t first = bridge_first((uint16_t)id);
-    uint8_t *p = I(uint8_t **, ISO_UNITS)[first];
+    uint8_t *p = IPA(uint8_t *, ISO_UNITS, first);
     uint16_t next = P(uint16_t, p, 0xf6);
     uint16_t k = first;
     for (;;) {
@@ -150,7 +150,7 @@ void __cdecl unit_auto_repair_anim(uint32_t id, uint32_t on)
             repair_icon_set(k, P(uint32_t, p, 0x3e) >> 1 & 1, 0, 1);
         }
         struct_set_repair(id, P(uint32_t, p, 0x3e) & 1, P(uint32_t, p, 0x3e) >> 1 & 1);
-        if (!next || !(p = I(uint8_t **, ISO_UNITS)[next]))
+        if (!next || !(p = IPA(uint8_t *, ISO_UNITS, next)))
             break;
         k = next;
         next = P(uint16_t, p, 0xf6);

@@ -14,7 +14,7 @@
 #include "platform.h"
 #include "strfmt.h"
 
-#define OBJ(k) (I(uint8_t *, 0x192c) + (k) * 0x12)
+#define OBJ(k) (IP(uint8_t *, 0x192c) + (k) * 0x12)
 
 static int counted(uint8_t kind) { return (kind < 0x84 || kind > 0x87) && kind < 0x88; }
 
@@ -71,7 +71,7 @@ void __cdecl player_check_lost(uint8_t p)
  * the next, +0x10 the one before). Taking the first out leaves the new first's +0x10 on it */
 void __cdecl object_unlink(uint8_t *o, uint32_t sector)
 {
-    uint8_t *s = I(uint8_t *, 0xc2eb) + (sector & 0xffff) * 0x1e;
+    uint8_t *s = IP(uint8_t *, 0xc2eb) + (sector & 0xffff) * 0x1e;
     iso_debug_print();
     if (P(int16_t, s, 4) == P(int16_t, o, 0xc)) {
         P(int16_t, s, 4) = P(int16_t, o, 0xe);
@@ -91,7 +91,7 @@ void __cdecl object_unlink(uint8_t *o, uint32_t sector)
 /* 0x100b2883: puts object `o` first in the sector list */
 void __cdecl object_link(uint8_t *o, uint32_t sector)
 {
-    uint8_t *s = I(uint8_t *, 0xc2eb) + (sector & 0xffff) * 0x1e;
+    uint8_t *s = IP(uint8_t *, 0xc2eb) + (sector & 0xffff) * 0x1e;
     int16_t first = P(int16_t, s, 4);
     iso_debug_print();
     P(int16_t, o, 0xe) = -1;

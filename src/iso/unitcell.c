@@ -12,14 +12,14 @@
 #include "crt.h"
 
 #define F (P(uint32_t, u, 0x10e))
-#define OCC (I(uint32_t *, 0x1934))
-#define DEBUG_MAP (P(uint16_t *, I(uint8_t *, 0x1960), 8))
+#define OCC (IP(uint32_t *, 0x1934))
+#define DEBUG_MAP (PP(uint16_t *, IP(uint8_t *, 0x1960), 8))
 
 /* 0x100ca4c6: notes the cell unit `unit` stands on; `how` 2 takes it off the map (it gives
  * up its cell, its formation slots and, in the editor, its claimed destination) */
 void __cdecl unit_cell_update(uint32_t unit, uint32_t how)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     int x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54), wx, wy;
     if ((how & 0xffff) == 2) {
         if (I(int32_t, 0x154))
@@ -49,7 +49,7 @@ void __cdecl unit_cell_update(uint32_t unit, uint32_t how)
         P(int32_t, u, 0x56) = 0;
         return;
     }
-    P(uint8_t, u, 0x2f) = (uint8_t)(I(uint32_t *, 0x1904)[cell] >> 24);
+    P(uint8_t, u, 0x2f) = (uint8_t)(IP(uint32_t *, 0x1904)[cell] >> 24);
     if (P(int32_t, u, 0x56) == cell)
         return;
     if (P(int32_t, u, 0x56)) {
@@ -60,14 +60,14 @@ void __cdecl unit_cell_update(uint32_t unit, uint32_t how)
     P(int32_t, u, 0x56) = cell;
     OCC[P(int32_t, u, 0x56)] |= 4;
     if (I(uint8_t, 0xeea) & 1) {
-        P(int32_t, u, 0x62) = I(uint32_t *, 0x1904)[cell] & 0x7fff;
+        P(int32_t, u, 0x62) = IP(uint32_t *, 0x1904)[cell] & 0x7fff;
         DEBUG_MAP[cell] = 2;
     }
 }
 
 /* ---- 0x100ca80b-0x100caa96 ---- */
 
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 
 /* 0x100ca80b: unit `unit` runs over the enemy soldiers (+0x28 == 1) on its cell: those of
  * players it is not allied with (+0x1ba0 of the player block, 0x1461 bytes each) and not
@@ -80,7 +80,7 @@ void __cdecl unit_run_over(uint32_t unit)
     int32_t killed = 0;
     if (I(int32_t, 0x175) && (!I(int32_t, 0xd9ca) || !I(int32_t, 0x148)))
         return;
-    uint8_t *sector = I(uint8_t *, 0xc2eb) + P(int16_t, u, 0x1a1) * 0x1e;
+    uint8_t *sector = IP(uint8_t *, 0xc2eb) + P(int16_t, u, 0x1a1) * 0x1e;
     for (uint8_t *o = UNIT(P(uint16_t, sector, 2)); o; o = UNIT(P(uint16_t, o, 0x393))) {
         if (P(uint16_t, o, 0x28) != 1 || P(int32_t, u, 0x56) != P(int32_t, o, 0x56))
             continue;
@@ -105,7 +105,7 @@ void __cdecl unit_run_over(uint32_t unit)
 
 /* ---- 0x100caa96-0x100caf39 ---- */
 
-#define TYPE74(u) P(int32_t, P(uint8_t *, u, 0x32), 0x74)
+#define TYPE74(u) P(int32_t, PP(uint8_t *, u, 0x32), 0x74)
 
 /* 0x100caa96: the same for the other units (vehicles): a type with +0x74 == 3 (not while
  * packing up, 0x45) also takes its cell (bit 3) and runs over the soldiers on it; +0x3e bit
@@ -153,7 +153,7 @@ void __cdecl unit_cell_update2(uint32_t unit, uint32_t how)
         P(int32_t, u, 0x56) = 0;
         return;
     }
-    P(uint8_t, u, 0x2f) = (uint8_t)(I(uint32_t *, 0x1904)[cell] >> 24);
+    P(uint8_t, u, 0x2f) = (uint8_t)(IP(uint32_t *, 0x1904)[cell] >> 24);
     if (P(int32_t, u, 0x56) == cell)
         return;
     if (P(int32_t, u, 0x56) && TYPE74(u) == 3 && P(uint8_t, u, 0x147) != 0x45) {

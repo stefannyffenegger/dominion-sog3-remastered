@@ -22,10 +22,10 @@
 #define player_men ((int32_t(__cdecl *)(int32_t))(void *)&player_count_1b9b)
 #define player_materials ((int32_t(__cdecl *)(int32_t))(void *)&player_count_1b97)
 
-#define AI G(uint8_t *, 0x1018b604)
-#define TASK_PRIO(t) P(uint32_t, G(uint8_t *, 0x1018b600), (t) * 0x74 + 0x28)
-#define TABLE_ROW_18EC(r) (*I(int32_t **, 0x18ec) + I(int32_t *, 0x18ec)[0xb] * (r))
-#define TASK(t, off) P(int32_t, G(uint8_t *, 0x1018b600), (t) * 0x74 + (off))
+#define AI GP(uint8_t *, 0x1018b604)
+#define TASK_PRIO(t) P(uint32_t, GP(uint8_t *, 0x1018b600), (t) * 0x74 + 0x28)
+#define TABLE_ROW_18EC(r) (*I(int32_t **, 0x18ec) + IP(int32_t *, 0x18ec)[0xb] * (r))
+#define TASK(t, off) P(int32_t, GP(uint8_t *, 0x1018b600), (t) * 0x74 + (off))
 
 /* 0x1005d140: a building request (a task of type `type` in list 8) for unit kind `kind` at
  * priority `prio`, made by task `by` (-1: none; its +0x38 is copied). Unless `again`, none
@@ -272,7 +272,7 @@ void __cdecl ai_build_done(int32_t player)
     for (int32_t t = ai_list_first(player, 7); t != -1; t = task_next(t)) {
         if (TASK(t, 0x30) != 0xd)
             continue;
-        int32_t kind = P(int32_t, G(uint8_t *, 0x1018b610), TASK(t, 0x4c) * 0x120 + 0x24), m = 0, mat = 0;
+        int32_t kind = P(int32_t, GP(uint8_t *, 0x1018b610), TASK(t, 0x4c) * 0x120 + 0x24), m = 0, mat = 0;
         if (kind >= 0) {
             int32_t *row = TABLE_ROW_18EC((uint32_t)(kind * 4) + side);
             mat = row[0xa];
@@ -300,9 +300,9 @@ int32_t __cdecl ai_can_afford(int32_t player)
     return 0;
 }
 
-#define SQUAD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
-#define TARGET(i, off) P(int32_t, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
-#define PLAYER(p, type, off) P(type, G(uint8_t *, 0x1018b604), (p) * 0x143 + (off))
+#define SQUAD(i, off) P(int32_t, GP(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
+#define TARGET(i, off) P(int32_t, GP(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
+#define PLAYER(p, type, off) P(type, GP(uint8_t *, 0x1018b604), (p) * 0x143 + (off))
 /* the AI's build offsets: per side 0x2880 bytes, per build kind (from 0x10) 0x20, per target
  * kind 9 * 0x40; 8 points of two shorts */
 #define OFFSET(side, kind, target, i, k)                                                                            \
@@ -326,12 +326,12 @@ int32_t __cdecl build_spot_ok(uint32_t player, int32_t kind, int32_t side, int32
 /* 0x1009e4f6, 0x1009e567: a unit's place, 0 without one. Not reached by a test. */
 int32_t __cdecl unit_x(uint16_t id)
 {
-    uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+    uint8_t *u = id ? IPA(uint8_t *, ISO_UNITS, id) : NULL;
     return u ? P(int16_t, u, 0x52) : 0;
 }
 int32_t __cdecl unit_y(uint16_t id)
 {
-    uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+    uint8_t *u = id ? IPA(uint8_t *, ISO_UNITS, id) : NULL;
     return u ? P(int16_t, u, 0x54) : 0;
 }
 
@@ -388,7 +388,7 @@ int32_t __cdecl build_site_find(int32_t squad, uint16_t kind, int16_t *out)
         return 0;
     }
     int32_t k = SQUAD(squad, 0x24);
-    uint16_t members = P(uint16_t, G(uint8_t *, 0x1018b608), squad * 0x130 + 0x34);
+    uint16_t members = P(uint16_t, GP(uint8_t *, 0x1018b608), squad * 0x130 + 0x34);
     uint32_t tries = 0;
     while (k != -1 && TARGET(k, 0x20) && tries < 5) {
         uint32_t tk = (uint32_t)TARGET(k, 0x24) & 0xffff, t4 = tk * 4;
@@ -412,8 +412,8 @@ int32_t __cdecl build_site_find(int32_t squad, uint16_t kind, int16_t *out)
             step = (float)n / G(float, 0x101130dc);
         for (f = 0.0f; f < (float)n; f = f + step) {
             int32_t i = (int32_t)f;
-            int32_t px = P(int16_t, P(uint8_t *, ring, 8), 4 + i * 8) + ux;
-            int32_t py = P(int16_t, P(uint8_t *, ring, 8), 6 + i * 8) + uy;
+            int32_t px = P(int16_t, PP(uint8_t *, ring, 8), 4 + i * 8) + ux;
+            int32_t py = P(int16_t, PP(uint8_t *, ring, 8), 6 + i * 8) + uy;
             if (build_spot_ok(player, kind, side, px, (uint32_t)py)) {
                 out[0] = (int16_t)px;
                 out[1] = (int16_t)py;
@@ -460,7 +460,7 @@ int32_t __cdecl build_site_choose(int32_t t, uint32_t kind)
     int32_t x, y;
     if (squad == -1)
         TASK(t, 0x38) = squad = PLAYER(player, int16_t, 0xc + 0x117);
-    if (!P(int16_t, G(uint8_t *, 0x1018b608), squad * 0x130 + 0x34)) {
+    if (!P(int16_t, GP(uint8_t *, 0x1018b608), squad * 0x130 + 0x34)) {
         int32_t k = SQUAD(squad, 0x24);
         if (k == -1) {
             squad = PLAYER(player, int16_t, 0xc + 0x129);
@@ -468,7 +468,7 @@ int32_t __cdecl build_site_choose(int32_t t, uint32_t kind)
             if (k == -1)
                 k = ai_list_first(player, 0);
         }
-        int32_t sector = TARGET(k, 0x20) ? P(int16_t, I(uint8_t **, ISO_UNITS)[TARGET(k, 0x20)], 0x1a1) : -1;
+        int32_t sector = TARGET(k, 0x20) ? P(int16_t, IPA(uint8_t *, ISO_UNITS, TARGET(k, 0x20)), 0x1a1) : -1;
         sector = sector > -1 ? (int32_t)kt_nearest((uint32_t)sector, 2, 0) : -1;
         if (sector > -1)
             return 0;

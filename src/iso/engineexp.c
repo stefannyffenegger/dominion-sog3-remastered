@@ -25,13 +25,13 @@ int32_t __stdcall IsoFindUnitC(uint8_t *iso, LONG x, LONG y)
 {
     g_iso = iso;
     for (int32_t k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
-        int32_t id = I(int32_t *, ISO_UNIT_LIST)[k];
-        if (id <= 0 || !I(uint8_t **, ISO_UNITS)[id])
+        int32_t id = IP(int32_t *, ISO_UNIT_LIST)[k];
+        if (id <= 0 || !IPA(uint8_t *, ISO_UNITS, id))
             continue;
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
-        SpriteGetBounds(I(void *, 0x181e), P(void *, u, 4), (RECT *)(u + 0xc6));
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
+        SpriteGetBounds(IP(void *, 0x181e), PP(void *, u, 4), (RECT *)(u + 0xc6));
         POINT pt = {x, y};
-        if (rc_contains((RECT *)(I(uint8_t **, ISO_UNITS)[id] + 0xc6), pt.x, pt.y))
+        if (rc_contains((RECT *)(IPA(uint8_t *, ISO_UNITS, id) + 0xc6), pt.x, pt.y))
             return id;
     }
     return -1;
@@ -97,15 +97,15 @@ uint32_t __stdcall IsoAddUnitC(uint8_t *iso, uint32_t player, uint32_t kind, uin
 void __cdecl markers_show(uint32_t show)
 {
     for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[I(uint32_t *, 0xd67a)[i] & 0xffff];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, IP(uint32_t *, 0xd67a)[i] & 0xffff);
         if (!u || P(int32_t, u, 0xc) <= 0x3f || P(int32_t, u, 0xc) >= 0xa0 || P(int32_t, u, 0x18) < 0)
             continue;
-        void *spr = ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, I(uint8_t *, 0x192c), P(int32_t, u, 0x18) * 0x12)))[1];
+        void *spr = ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), P(int32_t, u, 0x18) * 0x12)))[1];
         if (!show) {
-            SpriteEmptyQueue(I(void *, ISO_HSL), spr);
-            SpriteHide(I(void *, ISO_HSL), spr, 1);
+            SpriteEmptyQueue(IP(void *, ISO_HSL), spr);
+            SpriteHide(IP(void *, ISO_HSL), spr, 1);
         } else {
-            SpriteShow(I(void *, ISO_HSL), spr, P(uint32_t, spr, 0x74), 1);
+            SpriteShow(IP(void *, ISO_HSL), spr, P(uint32_t, spr, 0x74), 1);
         }
     }
 }

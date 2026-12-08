@@ -279,7 +279,7 @@ void __stdcall script_extern_call(uint32_t fn, int argc)
     SP -= argc;
     uint8_t *plugin = R(uint8_t **, RT_OBJECTS)[R(uint32_t *, RT_EXTERN_OBJECTS)[i]];
     P(int32_t, plugin, 0x28) = argc + 1;
-    TOP = (int32_t)ExternalCall(P(void *, R(uint8_t *, RT_EXTERN_TABLE), 4 + i * 8), P(uint32_t, plugin, 4),
+    TOP = (int32_t)ExternalCall(PP(void *, R(uint8_t *, RT_EXTERN_TABLE), 4 + i * 8), P(uint32_t, plugin, 4),
                                 (const uint32_t *)&g_stack[SP], (uint32_t)argc, 0);
 }
 

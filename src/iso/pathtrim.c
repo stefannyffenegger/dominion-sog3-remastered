@@ -6,7 +6,7 @@
 #include "pathnodes.h"
 #include "pathtrim.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define DIR(k) G(int32_t, 0x10158c68 + P(uint8_t, VEC(k), 9) * 4)
 #define STEP(d, row, k) (*((const int8_t *)ORIG_PTR(0x1013b468) + (d) * 4 + ((row) & 1) * 2 + (k)))
 
@@ -27,7 +27,7 @@ static int32_t before(uint8_t *u, int32_t k)
  * point (+0x70/+0x72) and its vector +0x11b follow */
 void __cdecl path_trim_end(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u || P(int16_t, u, 0x113) <= 0)
         return;
     int32_t last = P(int16_t, u, 0x113);
@@ -46,7 +46,7 @@ void __cdecl path_trim_end(uint32_t id)
         ty = P(int16_t, VEC(prev), 6);
     }
     for (int n = 0; n < 10; n++) {
-        uint32_t cell = I(uint32_t *, 0x1934)[(cy << (I(uint8_t, 0x1aa0) & 0x1f)) + (uint32_t)cx];
+        uint32_t cell = IP(uint32_t *, 0x1934)[(cy << (I(uint8_t, 0x1aa0) & 0x1f)) + (uint32_t)cx];
         if (((cell >> 16) & 0xfff) != P(uint16_t, u, 0x17d))
             return;
         cx += STEP(DIR(last), cy, 0);

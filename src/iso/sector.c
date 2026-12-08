@@ -18,7 +18,7 @@
 static void sector_mark(uint8_t *s, uint8_t *u)
 {
     uint8_t bit = (uint8_t)(1u << (P(uint8_t, u, U_PLAYER) & 0x1f));
-    if (P(int32_t, P(uint8_t *, u, 0x32), 0x74) < 4)
+    if (P(int32_t, PP(uint8_t *, u, 0x32), 0x74) < 4)
         P(uint8_t, s, S_UNITS) |= bit;
     else
         P(uint8_t, s, S_BUILT) |= bit;
@@ -27,7 +27,7 @@ static void sector_mark(uint8_t *s, uint8_t *u)
 /* 0x1001065b: the unit leaves its sector */
 void __cdecl sector_leave(uint8_t *u)
 {
-    uint8_t *s = I(uint8_t *, 0xc2eb) + P(int16_t, u, U_SECTOR) * 0x1e;
+    uint8_t *s = IP(uint8_t *, 0xc2eb) + P(int16_t, u, U_SECTOR) * 0x1e;
     if (P(int16_t, s, S_FIRST) == P(int16_t, u, U_LIST_ID)) {
         P(int16_t, s, S_FIRST) = P(int16_t, u, U_NEXT);
     } else {
@@ -104,6 +104,6 @@ int16_t __cdecl player_slot_alloc(uint8_t player)
 /* 0x10010c33: frees the unit's slot (its +0x9e) */
 void __cdecl player_slot_free(int16_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     I(uint16_t, P(uint16_t, u, 0x9e) * 0x10 + P(uint8_t, u, U_PLAYER) * ISO_PLAYER_SIZE + 0x25ab) = 0;
 }

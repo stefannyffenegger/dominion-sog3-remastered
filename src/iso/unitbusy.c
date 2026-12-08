@@ -13,9 +13,9 @@
 #include "netsellin.h"
 #include "imports.h"
 
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 #define NET I(int32_t, 0x175)
-#define OCC I(uint32_t *, 0x1934)
+#define OCC IP(uint32_t *, 0x1934)
 #define sprite_message ((void(__stdcall *)(uint32_t, uint32_t, int32_t, void *))imp_SpriteSendMessage)
 #define cell_clear_unit ((void(__cdecl *)(uint32_t *))(void *)&flags_clear_field16)
 
@@ -112,7 +112,7 @@ void __cdecl unit_show(uint8_t *u, int32_t show)
     P(int16_t, u, 0x50) = power_icon_alloc();
     if (P(int16_t, u, 0x50) < 0)
         return;
-    void *hsl = I(void *, ISO_HSL), *spr = I(void *, 0xcf5c + P(int16_t, u, 0x50) * 0xe);
+    void *hsl = IP(void *, ISO_HSL), *spr = IP(void *, 0xcf5c + P(int16_t, u, 0x50) * 0xe);
     SpriteSetProcessMsgs(hsl, spr, 1);
     int32_t dy = 0;
     if (P(int16_t, u, 0x4e) > -1)

@@ -42,7 +42,7 @@ static void icon_start(uint8_t *u)
  * 1 while the flag is set */
 int32_t __cdecl unit_power_icon(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return 0;
     if (!(P(uint32_t, u, 0x3e) >> 12 & 1)) {
@@ -66,11 +66,11 @@ int32_t __cdecl unit_power_icon(uint32_t id)
 int32_t __cdecl refinery_indicator_add(uint16_t id)
 {
     DebugStr((const char *)ORIG_PTR(0x1015bdd0), id);
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
-    P(uint32_t, u, 0xfe) = RtCopy(I(void *, ISO_APP), I(uint32_t, 0xbeee + P(uint8_t, u, 0x16) * 4));
-    RtLoad(I(void *, ISO_APP), P(uint32_t, u, 0xfe));
-    P(void *, u, 0x102) = RtGetResource(I(void *, ISO_APP), P(uint32_t, u, 0xfe))[1];
-    if (!P(void *, u, 0x102)) {
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
+    P(uint32_t, u, 0xfe) = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0xbeee + P(uint8_t, u, 0x16) * 4));
+    RtLoad(IP(void *, ISO_APP), P(uint32_t, u, 0xfe));
+    PP_SET(void *, u, 0x102, RtGetResource(IP(void *, ISO_APP), P(uint32_t, u, 0xfe))[1]);
+    if (!PP(void *, u, 0x102)) {
         DebugStr((const char *)ORIG_PTR(0x1015bdf4), P(uint32_t, u, 0xfe));
         return 0;
     }

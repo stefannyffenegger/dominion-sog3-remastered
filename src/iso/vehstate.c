@@ -29,22 +29,22 @@
 #include "unitsettarget.h"
 #include "imports.h"
 
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 #define NET I(int32_t, 0x175)
 #define F(u) P(uint32_t, u, 0x10e)
 #define S193(u) P(uint16_t, u, 0x193)
 #define B195(u) P(uint8_t, u, 0x195)
 #define CLASS(u) P(int32_t, u, 0x10)
 #define TYPE(u) P(int32_t, u, 0xc)
-#define INFO(u) P(uint8_t *, u, 0x32)
-#define NEXT(k) P(int16_t, I(uint8_t *, 0x1984) + (k) * 0x12, 0xe)
+#define INFO(u) PP(uint8_t *, u, 0x32)
+#define NEXT(k) P(int16_t, IP(uint8_t *, 0x1984) + (k) * 0x12, 0xe)
 #define HW(u, off) (((uint32_t)(uintptr_t)(u) & 0xffff0000) | P(uint16_t, u, off))
 #define WEAPON_REC(u)                                                                        \
-    (P(uint8_t *, I(uint8_t *, 0x1990), 0) +                                                 \
-     P(int32_t, I(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4)
+    (PP(uint8_t *, IP(uint8_t *, 0x1990), 0) +                                                 \
+     P(int32_t, IP(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4)
 #define RELOAD_FULL(u)                                                                       \
-    P(int32_t, P(uint8_t *, I(uint8_t *, 0x197c), 0),                                        \
-      P(int32_t, I(uint8_t *, 0x197c), 0x2c) * TYPE(u) * 4 + 0x28)
+    P(int32_t, PP(uint8_t *, IP(uint8_t *, 0x197c), 0),                                        \
+      P(int32_t, IP(uint8_t *, 0x197c), 0x2c) * TYPE(u) * 4 + 0x28)
 #define ACT(a) unit_set_action(id, (a), 1, 0)
 #define IDLE_ACT 0x1e
 

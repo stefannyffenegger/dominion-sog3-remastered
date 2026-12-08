@@ -97,7 +97,7 @@ uint32_t __cdecl net_send_order(uint32_t id, uint8_t order, uint32_t a, uint32_t
     return dp_send(I(uint32_t, 0x1816), 0, 1, MSG_ORDER, &m, sizeof m);
 }
 
-#define BUILD G(uint8_t *, 0x10136ad8) /* the building message being put together */
+#define BUILD GP(uint8_t *, 0x10136ad8) /* the building message being put together */
 
 /* 0x100333ad: in a network game, the other players hear of a new structure or bridge
  * made of several units (0xc4b): stage 0 starts the message (the time, player, kind,
@@ -151,7 +151,7 @@ uint32_t __cdecl net_send_ai_state(uint8_t state, uint32_t id, uint16_t target, 
     (void)a5;
     if (!I(int32_t, 0x175) || !unit_is_local(id))
         return 1;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     uint8_t m[0x1d];
     P(uint32_t, m, 0) = P(uint32_t, u, 0x199);
     m[4] = state;
@@ -162,7 +162,7 @@ uint32_t __cdecl net_send_ai_state(uint8_t state, uint32_t id, uint16_t target, 
     P(uint16_t, m, 0xc) = target;
     P(uint16_t, m, 0xe) = P(uint16_t, u, 0x183);
     P(uint16_t, m, 0x10) = P(uint16_t, u, 0x185);
-    m[0x12] = target ? P(uint8_t, I(uint8_t **, ISO_UNITS)[target], 0x79) : facing;
+    m[0x12] = target ? P(uint8_t, IPA(uint8_t *, ISO_UNITS, target), 0x79) : facing;
     P(uint16_t, m, 0x13) = P(uint16_t, u, 0x9a);
     P(uint32_t, m, 0x15) = v1;
     P(uint32_t, m, 0x19) = v2;

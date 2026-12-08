@@ -45,7 +45,7 @@ void __cdecl units_patrol_tick(void)
         fn_100cfb0d();
         fn_100cdc9f();
         for (int32_t i = 0; i < n; i++) {
-            uint8_t *u = I(uint8_t **, ISO_UNITS)[I(int32_t *, 0xd67a)[i]];
+            uint8_t *u = IPA(uint8_t *, ISO_UNITS, IP(int32_t *, 0xd67a)[i]);
             if (!u || (F(u) >> 15 & 1) || P(uint16_t, u, 0x28) != 1)
                 continue;
             if ((F(u) >> 4 & 1) || (F(u) >> 6 & 1))
@@ -57,7 +57,7 @@ void __cdecl units_patrol_tick(void)
         }
     }
     for (int32_t i = 0; i < n; i++) {
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[I(int32_t *, 0xd67a)[i]];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, IP(int32_t *, 0xd67a)[i]);
         if (!u || (F(u) >> 15 & 1) || P(uint16_t, u, 0x28) != 3 || hovercraft(u) || !patrolling(u))
             continue;
         if (!(S(u) >> 3 & 1)) {
@@ -67,7 +67,7 @@ void __cdecl units_patrol_tick(void)
             }
         }
         for (int32_t j = i + 1; j < n; j++) {
-            uint8_t *o = I(uint8_t **, ISO_UNITS)[I(int32_t *, 0xd67a)[j]];
+            uint8_t *o = IPA(uint8_t *, ISO_UNITS, IP(int32_t *, 0xd67a)[j]);
             if (!o || P(uint16_t, o, 0x28) != 3 || hovercraft(o) || !patrolling(o))
                 continue;
             if (patrols_cross(u, o) == 1)

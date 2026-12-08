@@ -9,10 +9,10 @@
 #include "platform.h"
 
 #define NODE(data) ((uint8_t *)(data) - 0xc)
-#define NEXT(n) P(uint8_t *, n, 0)
-#define PREV(n) P(uint8_t *, n, 4)
-#define FIRST(l) P(uint8_t *, l, 4)
-#define LAST(l) P(uint8_t *, l, 8)
+#define NEXT(n) PP(uint8_t *, n, 0)
+#define PREV(n) PP(uint8_t *, n, 4)
+#define FIRST(l) PP(uint8_t *, l, 4)
+#define LAST(l) PP(uint8_t *, l, 8)
 #define COUNT(l) P(int32_t, l, 0)
 #define orig_memcpy memcpy
 
@@ -70,7 +70,7 @@ void *__cdecl dlist_add(uint8_t *l, uintptr_t where, uint32_t size, const void *
         return 0;
     COUNT(l)++;
     dlist_link(l, n, where);
-    P(void *, n, 8) = free_fn;
+    PP_SET(void *, n, 8, free_fn);
     uint8_t *data = n + 0xc;
     if (src)
         orig_memcpy(data, src, size);
@@ -84,8 +84,8 @@ void __cdecl dlist_clear(uint8_t *l)
 {
     uint8_t *n;
     while ((n = FIRST(l))) {
-        if (P(void *, n, 8))
-            dlist_call1(P(void *, n, 8), n + 0xc);
+        if (PP(void *, n, 8))
+            dlist_call1(PP(void *, n, 8), n + 0xc);
         FIRST(l) = NEXT(n);
         if (FIRST(l))
             PREV(FIRST(l)) = 0;
@@ -117,8 +117,8 @@ void __cdecl dlist_remove(uint8_t *l, void *data)
 {
     uint8_t *n = NODE(data);
     dlist_unlink(l, n);
-    if (P(void *, n, 8))
-        dlist_call1(P(void *, n, 8), n + 0xc);
+    if (PP(void *, n, 8))
+        dlist_call1(PP(void *, n, 8), n + 0xc);
     plat_heap_free(n);
     COUNT(l)--;
 }

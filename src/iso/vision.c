@@ -45,12 +45,12 @@ void __cdecl iso_reveal(int32_t x, uint32_t y, uint32_t player, int16_t radius, 
     uint8_t mask = (uint8_t)(1 << (player & 0x1f));
     if (shared)
         mask |= (uint8_t)(1 << (local & 0x1f));
-    uint8_t *fog = P(uint8_t *, I(uint8_t *, 0x1960), 0x10);
+    uint8_t *fog = PP(uint8_t *, IP(uint8_t *, 0x1960), 0x10);
     int tx = x, ty = (int)y, cx, cy;
     IsoVTilePos(g_iso, &tx, &ty, &cx, &cy);
     if (unit && units[unit]) {
-        int32_t sight = P(int32_t, P(uint8_t *, I(uint8_t *, 0x197c), 0), P(int32_t, units[unit], 0xc) *
-                                                                              P(int32_t, I(uint8_t *, 0x197c), 0x2c) * 4 + 8);
+        int32_t sight = P(int32_t, PP(uint8_t *, IP(uint8_t *, 0x197c), 0), P(int32_t, units[unit], 0xc) *
+                                                                              P(int32_t, IP(uint8_t *, 0x197c), 0x2c) * 4 + 8);
         radius = (int16_t)(sight / 64 + 2);
         if (radius < 1)
             radius = 2;
@@ -161,7 +161,7 @@ void __cdecl iso_reveal(int32_t x, uint32_t y, uint32_t player, int16_t radius, 
     case 7: r.top -= h; r.left -= (w >> 1) + 0x40; r.right += w; r.bottom += (h >> 1) + 0x20; break;
     default: r.left -= w; r.right += w; r.top -= h; r.bottom += h; break;
     }
-    SpriteRefreshRect(I(void *, ISO_HSL), &r);
+    SpriteRefreshRect(IP(void *, ISO_HSL), &r);
     r.left += I(int32_t, 0xcd82);
     r.top += I(int32_t, 0xcd86);
     r.right += I(int32_t, 0xcd82);

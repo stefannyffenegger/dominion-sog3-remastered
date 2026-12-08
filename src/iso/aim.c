@@ -82,8 +82,8 @@ int32_t __cdecl aim_nearest_target(int32_t x, int32_t y)
     int32_t found = 0;
     int32_t n = I(int32_t, ISO_UNIT_COUNT);
     for (int32_t k = 0; k < n; k++) {
-        int32_t id = I(int32_t *, ISO_UNIT_LIST)[k];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        int32_t id = IP(int32_t *, ISO_UNIT_LIST)[k];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (!u || P(int32_t, u, 0xc) < 0x60 || P(int32_t, u, 0xc) > 0x63)
             continue;
         int32_t dx = x - P(int16_t, u, 0x52), dy = y - P(int16_t, u, 0x54);
@@ -103,14 +103,14 @@ void __cdecl aim_turrets(void)
 {
     int32_t n = I(int32_t, ISO_UNIT_COUNT);
     for (int32_t k = 0; k < n; k++) {
-        int32_t id = I(int32_t *, ISO_UNIT_LIST)[k];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        int32_t id = IP(int32_t *, ISO_UNIT_LIST)[k];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (!u || P(int32_t, u, 0xc) < 0x30 || P(int32_t, u, 0xc) > 0x37)
             continue;
         uint32_t t = (uint16_t)aim_nearest_target(P(int16_t, u, 0x52), P(int16_t, u, 0x54));
         pad_door((uint32_t)id, 6, t);
         pad_link((uint32_t)id, t, 1);
-        void *tur = P(void *, u, 0x39d);
+        void *tur = PP(void *, u, 0x39d);
         flight_set_b0(tur, 0);
         flight_set_turn(tur, 0);
         flight_set_b8(tur, 0);

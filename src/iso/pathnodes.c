@@ -2,7 +2,7 @@
 #include "iso_core.h"
 #include "pathnodes.h"
 
-#define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define NODE(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define FREE_HEAD I(int32_t, 0x1ad9)
 #define FREE_COUNT I(int32_t, 0xd697)
 

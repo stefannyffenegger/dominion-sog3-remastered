@@ -25,9 +25,9 @@
 /* the footprint table (+0x18f8): rows of 5 values for each footprint */
 static int32_t fp_value(int32_t shape, int32_t row, int32_t col)
 {
-    uint8_t *t = I(uint8_t *, 0x18f8);
+    uint8_t *t = IP(uint8_t *, 0x18f8);
     int32_t width = P(int32_t, t, 0x30);
-    return P(int32_t, P(uint8_t *, t, 0), P(int32_t, t, 0x2c) * width * shape * 4 + width * row * 4 + col * 4);
+    return P(int32_t, PP(uint8_t *, t, 0), P(int32_t, t, 0x2c) * width * shape * 4 + width * row * 4 + col * 4);
 }
 
 static int is_anchor_value(int32_t v)
@@ -63,9 +63,9 @@ static void cell_remove(uint32_t *cell, uint8_t *u, uint32_t id, int32_t idx, in
                         uint32_t vy, int at_anchor, int next_to_anchor)
 {
     if (burn && marks && (uint8_t)(g_rand() & 0x1f) < 0x14 && !marks[idx] &&
-        !tile_takes_no_marks(I(uint32_t *, 0x1904)[idx] & 0x7fff))
+        !tile_takes_no_marks(IP(uint32_t *, 0x1904)[idx] & 0x7fff))
         marks[idx] = (uint8_t)(g_rand() % 5 + 0x37);
-    if (P(int32_t, P(uint8_t *, u, 0x32), 0x74) == 3) {
+    if (P(int32_t, PP(uint8_t *, u, 0x32), 0x74) == 3) {
         *cell &= 0xffffefff;
         *cell &= 0xffffdfff;
         if ((*cell >> 16 & 0xfff) == (id & 0xffff) && !(*cell >> 14 & 1))
@@ -82,9 +82,9 @@ static void cell_remove(uint32_t *cell, uint8_t *u, uint32_t id, int32_t idx, in
         return;
     }
     uint32_t at = (vy << (I(uint8_t, 0x1aa0) & 31)) + (uint32_t)vx;
-    uint32_t kind = I(uint32_t *, 0x1904)[at] & 0x7fff;
-    if (*I(int32_t **, 0xd755)[kind])
-        I(uint32_t *, 0x1934)[at] |= 1;
+    uint32_t kind = IP(uint32_t *, 0x1904)[at] & 0x7fff;
+    if (*IPA(int32_t *, 0xd755, kind))
+        IP(uint32_t *, 0x1934)[at] |= 1;
 }
 
 /* 0x100ef91a: marks the footprint of structure `id` on the map cells (`place` 1) or frees it
@@ -93,11 +93,11 @@ static void cell_remove(uint32_t *cell, uint8_t *u, uint32_t id, int32_t idx, in
 int32_t __stdcall IsoUpdateFootprintC(uint8_t *iso, uint32_t id, int32_t place, int32_t burn)
 {
     g_iso = iso;
-    uint32_t *cells = I(uint32_t *, 0x1934);
-    uint8_t *marks = P(uint8_t *, I(uint8_t *, 0x1960), 0x10);
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint32_t *cells = IP(uint32_t *, 0x1934);
+    uint8_t *marks = PP(uint8_t *, IP(uint8_t *, 0x1960), 0x10);
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     int32_t x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54);
-    int32_t shape = P(int32_t, P(uint8_t *, u, 0x32), 0x88);
+    int32_t shape = P(int32_t, PP(uint8_t *, u, 0x32), 0x88);
     int32_t off_y = 0, off_x = 0, anchor_row = 0, anchor_col = 0;
     g_srand((uint32_t)(P(int32_t, u, 0xc) + 0x64));
     for (int32_t r = 0; r < FP_ROWS; r++)
@@ -133,7 +133,7 @@ int32_t __stdcall IsoUpdateFootprintC(uint8_t *iso, uint32_t id, int32_t place, 
 
 #define FAIL G(uint8_t, 0x1017df58) /* why a placement failed */
 #define LOCAL(player) (I(uint32_t, 0x1b65) == (player))
-#define CELL(x, y) I(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
+#define CELL(x, y) IP(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
 
 /* a refusal: the local player sees `msg` (after the beacon directions are hidden, with
  * `hide`), and when placing the reason is kept */
@@ -169,23 +169,23 @@ int32_t __stdcall IsoCheckFootprintC(uint8_t *iso, uint32_t type, int32_t x, uin
 {
     (void)unused;
     g_iso = iso;
-    if (I(int32_t, 0x154) && *I(int32_t *, 0x182a) != -1) {
-        uint32_t res = *I(uint32_t *, 0x182a);
+    if (I(int32_t, 0x154) && *IP(int32_t *, 0x182a) != -1) {
+        uint32_t res = *IP(uint32_t *, 0x182a);
         if (I(uint8_t, 0x17d) && !placing && !(I(uint8_t, 0x174) >> 7 & 1)) {
-            SpriteHide(I(void *, 0x181e), RtGetResource(I(void *, ISO_APP), res)[1], 1);
+            SpriteHide(IP(void *, 0x181e), RtGetResource(IP(void *, ISO_APP), res)[1], 1);
             return -1; /* (the original's reason 7 here is never stored: not placing) */
         }
         if (!placing) {
-            uint8_t *spr = (uint8_t *)RtGetResource(I(void *, ISO_APP), res)[1];
+            uint8_t *spr = (uint8_t *)RtGetResource(IP(void *, ISO_APP), res)[1];
             P(uint32_t, spr, 0xec) = 0;
-            SpriteShow(I(void *, 0x181e), spr, P(uint32_t, spr, 0x74), 1);
+            SpriteShow(IP(void *, 0x181e), spr, P(uint32_t, spr, 0x74), 1);
         }
     }
     int32_t minx = 0x20 - I(int32_t, 0xd709), miny = 0x10 - I(int32_t, 0xd71e);
     int32_t maxx = I(int32_t, 0xd709) - 0x20, maxy = I(int32_t, 0xd71e) - 0x10;
     int32_t kind = (int32_t)(type & 0xfffffffc);
-    uint8_t *tab = I(uint8_t *, 0x197c);
-    int32_t shape = P(int32_t *, tab, 0)[P(int32_t, tab, 0x2c) * (int32_t)type + 0x22];
+    uint8_t *tab = IP(uint8_t *, 0x197c);
+    int32_t shape = PP(int32_t *, tab, 0)[P(int32_t, tab, 0x2c) * (int32_t)type + 0x22];
     int wall_piece = (int32_t)type >= 0x40 && (int32_t)type <= 0x4f;
     /* the anchor cell (the last of values 2, 4, 6, 8); the original leaves its row and
      * column unset without one */
@@ -236,7 +236,7 @@ int32_t __stdcall IsoCheckFootprintC(uint8_t *iso, uint32_t type, int32_t x, uin
             uint32_t ty = (uint32_t)cy;
             int32_t idx = IsoVTilePosC(iso, &tx, &ty, &a, &b);
             if (LOCAL(player) && I(int32_t, 0x154) &&
-                !((I(uint32_t *, 0x1904)[idx] >> 24) & (1u << (player & 0x1f)) & 0xff))
+                !((IP(uint32_t *, 0x1904)[idx] >> 24) & (1u << (player & 0x1f)) & 0xff))
                 return refuse(iso, player, 1, 0x1015ba44, placing, 10);
             uint32_t cell = CELL(tx, ty);
             if (!(cell & 1) && !(cell >> 1 & 1) && !(cell >> 3 & 1) && !(cell >> 16 & 0xfff) && !(cell >> 2 & 1) &&
@@ -325,12 +325,12 @@ int32_t __stdcall IsoUnitCanEnter(uint8_t *iso, uint32_t id)
 {
     g_iso = iso;
     int32_t x0 = 0x20 - I(int32_t, 0xd709), y0 = 0x10 - I(int32_t, 0xd71e), x1 = I(int32_t, 0xd709) - 0x20, y1 = I(int32_t, 0xd71e) - 0x10;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     int32_t ux = P(int16_t, u, 0x52), uy = P(int16_t, u, 0x54);
-    uint8_t *ft = I(uint8_t *, 0x197c);
-    int32_t row = P(int32_t, P(uint8_t *, ft, 0), 0x88 + P(int32_t, u, 0xc) * P(int32_t, ft, 0x2c) * 4);
-    uint8_t *fp = I(uint8_t *, 0x18f8);
-#define FOOT(r, c) P(int32_t, P(uint8_t *, fp, 0), P(int32_t, fp, 0x30) * (r) * 4 + P(int32_t, fp, 0x2c) * P(int32_t, fp, 0x30) * row * 4 + (c) * 4)
+    uint8_t *ft = IP(uint8_t *, 0x197c);
+    int32_t row = P(int32_t, PP(uint8_t *, ft, 0), 0x88 + P(int32_t, u, 0xc) * P(int32_t, ft, 0x2c) * 4);
+    uint8_t *fp = IP(uint8_t *, 0x18f8);
+#define FOOT(r, c) P(int32_t, PP(uint8_t *, fp, 0), P(int32_t, fp, 0x30) * (r) * 4 + P(int32_t, fp, 0x2c) * P(int32_t, fp, 0x30) * row * 4 + (c) * 4)
     int32_t ox = 0, oy = 0;
     for (int32_t r = 0; r < 9; r++)
         for (int32_t c = 0; c < 5; c++) {
@@ -353,7 +353,7 @@ int32_t __stdcall IsoUnitCanEnter(uint8_t *iso, uint32_t id)
             }
             int sx, sy;
             IsoVTilePos(iso, &x, &y, &sx, &sy);
-            uint32_t f = I(uint32_t *, 0x1934)[((uint32_t)y << (I(uint8_t, 0x1aa0) & 0x1f)) + x];
+            uint32_t f = IP(uint32_t *, 0x1934)[((uint32_t)y << (I(uint8_t, 0x1aa0) & 0x1f)) + x];
             uint32_t who = f >> 16 & 0xfff;
             if ((f & 1) || (f >> 1 & 1) || (who && who != (id & 0xffff)) || (f >> 8 & 0xf) || (f >> 2 & 1) ||
                 (f >> 12 & 1) || (f >> 13 & 1) || (f >> 14 & 1))
@@ -368,12 +368,12 @@ int32_t __stdcall IsoUnitCanEnter(uint8_t *iso, uint32_t id)
  * (action 0x11). 1, or 0 when it may not. Not reached by a test. */
 int32_t __cdecl transpad_land(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (P(uint8_t, u, 0x147) == 'E') {
         unit_order(id, 0x43, 1, 0);
         return 1;
     }
-    if (!IsoUnitCanEnter(g_iso, id) || P(uint8_t, I(uint8_t **, ISO_UNITS)[id & 0xffff], 0x147))
+    if (!IsoUnitCanEnter(g_iso, id) || P(uint8_t, IPA(uint8_t *, ISO_UNITS, id & 0xffff), 0x147))
         return 0;
     unit_set_action(id, 0x11, 1, 0);
     return 1;

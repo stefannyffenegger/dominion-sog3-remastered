@@ -15,7 +15,7 @@
 #include "drone.h"
 #include "crt.h"
 
-#define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define NODE(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define g_strcpy crt_strcpy
 
 /* 0x10073750 (exported): a drone on path 1-8 ("invalid drone path" otherwise), when its
@@ -31,8 +31,8 @@ void __cdecl IsoCreateDroneC(uint8_t *iso, int32_t path)
         status_text((const char *)ORIG_PTR(0x10146ad8), 0);
         return;
     }
-    uint8_t *t = I(uint8_t *, 0x197c);
-    if (!P(int32_t, P(uint8_t *, t, 0), P(int32_t, t, 0x2c) * I(int32_t, 0x106b) * 4 + 0x78))
+    uint8_t *t = IP(uint8_t *, 0x197c);
+    if (!P(int32_t, PP(uint8_t *, t, 0), P(int32_t, t, 0x2c) * I(int32_t, 0x106b) * 4 + 0x78))
         return;
     uint32_t id = IsoAddUnitC(iso, 0, I(uint32_t, 0x106b), I(uint32_t, 0x106b) & 3, I(int32_t, 0x106f), I(uint32_t, 0x1073),
                               6, 0, 1, 0) & 0xffff;
@@ -41,11 +41,11 @@ void __cdecl IsoCreateDroneC(uint8_t *iso, int32_t path)
         return;
     }
     I(uint16_t, 0x1856) = (uint16_t)id;
-    const uint8_t *pts = G(const uint8_t *, 0x10146aa8 + n * 4);
+    const uint8_t *pts = GP(const uint8_t *, 0x10146aa8 + n * 4);
     marks_clear();
     int32_t first = 0, prev = 0;
     for (int32_t i = 0; i < G(int32_t, 0x10146a88 + n * 4); i++) {
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         int32_t k = vector_new(P(uint8_t, u, 0x14), P(uint8_t, u, 0xc));
         if (k < 0) {
             g_strcpy((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10146b00));
@@ -71,7 +71,7 @@ void __cdecl IsoCreateDroneC(uint8_t *iso, int32_t path)
 void __cdecl IsoDestroyDroneC(uint8_t *iso)
 {
     g_iso = iso;
-    if (I(uint8_t **, ISO_UNITS)[I(uint16_t, 0x1856)])
+    if (IPA(uint8_t *, ISO_UNITS, I(uint16_t, 0x1856)))
         IsoDeleteUnitC(iso, I(uint16_t, 0x1856), 0);
     I(uint16_t, 0x1856) = 0;
 }

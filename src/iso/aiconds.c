@@ -10,13 +10,13 @@
 #include "targets.h"
 #include "unitinfo.h"
 
-#define SQUADS G(uint8_t *, 0x1018b608)
-#define TARGETS G(uint8_t *, 0x1018b610)
+#define SQUADS GP(uint8_t *, 0x1018b608)
+#define TARGETS GP(uint8_t *, 0x1018b610)
 
 #define squad_of_kind ((int32_t(__cdecl *)(int32_t, int32_t))(void *)&ai_squad_of_kind)
 #define unit_under_attack ((uint32_t(__cdecl *)(uint32_t))(void *)&unit_valid_target)
 #define difficulty ((uint32_t(__cdecl *)(void))(void *)&game_difficulty)
-#define AI_PLAYER(p, type, off) P(type, G(uint8_t *, 0x1018b604), (p) * 0x143 + (off))
+#define AI_PLAYER(p, type, off) P(type, GP(uint8_t *, 0x1018b604), (p) * 0x143 + (off))
 
 /* 0x1006f4d0: a OP b, for OP 0 <, 1 <=, 2 >, 3 >=, 4 ==, 5 != (others: false) */
 int32_t __cdecl ai_compare(int32_t a, int32_t b, uint32_t op)
@@ -39,7 +39,7 @@ typedef int32_t(__cdecl *cond_fn)();
 /* 0x1006f601: a condition's value for `player` */
 int32_t __cdecl ai_condition_value(int32_t player, uint8_t *c, uint32_t a, uint32_t b, uint32_t d, uint32_t e)
 {
-    cond_fn fn = P(cond_fn, c, 0x14);
+    cond_fn fn = PP(cond_fn, c, 0x14);
     switch (P(int32_t, c, 4)) {
     case 0:
         switch (P(uint32_t, c, 0x10)) {
@@ -63,7 +63,7 @@ int32_t __cdecl ai_condition_value(int32_t player, uint8_t *c, uint32_t a, uint3
 /* 0x1006f781: evaluates a condition (no arguments) and stores its value */
 void __cdecl ai_condition_update(int32_t player, uint8_t *c)
 {
-    P(int32_t, c, 0xc) = P(cond_fn, c, 0x14)(player);
+    P(int32_t, c, 0xc) = PP(cond_fn, c, 0x14)(player);
 }
 
 /* 0x1006f7be: a condition that is always true */
@@ -121,7 +121,7 @@ int32_t __cdecl ai_squad_flag_ec(int32_t player, int32_t kind) { return squad_fl
  * bytes each) */
 uint32_t __cdecl event_player_bit(int32_t event, uint8_t player)
 {
-    return P(uint8_t, I(uint8_t *, 0xc2eb), 0x19 + event * 0x1e) & (1u << (player & 0x1f));
+    return P(uint8_t, IP(uint8_t *, 0xc2eb), 0x19 + event * 0x1e) & (1u << (player & 0x1f));
 }
 
 /* 0x1006fd8f: the condition "event `event` has the player's bit" */

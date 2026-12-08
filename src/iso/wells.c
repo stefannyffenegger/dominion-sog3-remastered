@@ -21,29 +21,29 @@ void __cdecl wells_appear_tick(void)
             continue;
         if (P(uint8_t, w, 0x15) == 5) {
             uint32_t f = well_fill_frame(w, 0, 1);
-            SpriteEmptyQueue(I(void *, 0x181e), P(void *, w, 0));
+            SpriteEmptyQueue(IP(void *, 0x181e), PP(void *, w, 0));
             uint32_t first = f * 7 - 1;
-            SpriteSendMessage(I(void *, 0x181e), P(void *, w, 0), 1, (uint32_t *)ORIG_PTR(0x10157334));
+            SpriteSendMessage(IP(void *, 0x181e), PP(void *, w, 0), 1, (uint32_t *)ORIG_PTR(0x10157334));
             MSG[1] = first;
             MSG[2] = first + 6;
             MSG[3] = 0x60;
-            SpritePostMessage(I(void *, 0x181e), P(void *, w, 0), 4, MSG);
-            SpritePostMessage(I(void *, 0x181e), P(void *, w, 0), 4, (uint32_t *)ORIG_PTR(0x10157338));
+            SpritePostMessage(IP(void *, 0x181e), PP(void *, w, 0), 4, MSG);
+            SpritePostMessage(IP(void *, 0x181e), PP(void *, w, 0), 4, (uint32_t *)ORIG_PTR(0x10157338));
             P(uint8_t, w, 0x14) = 2;
             P(uint8_t, w, 0x15) = 9;
             if (I(int32_t, ISO_HAVE_SPRITES))
                 radar_plot_object(w, 0, 1);
-            if (P(void *, w, 0x1f)) {
-                SpriteEmptyQueue(I(void *, 0x181e), P(void *, w, 0x1f));
-                SpriteHide(I(void *, 0x181e), P(void *, w, 0x1f), 1);
-                RtDelete(I(void *, ISO_APP), P(uint32_t, w, 0x23));
+            if (PP(void *, w, 0x1f)) {
+                SpriteEmptyQueue(IP(void *, 0x181e), PP(void *, w, 0x1f));
+                SpriteHide(IP(void *, 0x181e), PP(void *, w, 0x1f), 1);
+                RtDelete(IP(void *, ISO_APP), P(uint32_t, w, 0x23));
                 P(uint32_t, w, 0x23) = 0;
-                P(void *, w, 0x1f) = 0;
+                PP_SET(void *, w, 0x1f, 0);
             }
         } else {
             P(uint32_t, w, 0x17) = I(uint32_t, 0x17dd) + P(uint32_t, w, 0x1b);
             P(uint8_t, w, 0x15)++;
-            SpriteShow(I(void *, 0x181e), P(void *, w, 0), P(uint8_t, w, 0x15), 1);
+            SpriteShow(IP(void *, 0x181e), PP(void *, w, 0), P(uint8_t, w, 0x15), 1);
         }
     }
 }
@@ -70,11 +70,11 @@ int32_t __cdecl IsoFindActiveEnergyWellC(uint8_t *iso, int32_t x, int32_t y, uin
  * frames, moved to the structure's position and level when it changes */
 void __cdecl well_info_update(uint8_t *u, uint8_t *w)
 {
-    uint8_t *s = P(uint8_t *, u, 0x102);
+    uint8_t *s = PP(uint8_t *, u, 0x102);
     if (!s)
         return;
     if (P(int32_t, u, 0xfa) < 0) {
-        SpriteShow(I(void *, 0x181e), s, 0, 1);
+        SpriteShow(IP(void *, 0x181e), s, 0, 1);
         return;
     }
     uint32_t n = P(int32_t, s, 0x8c) - 1;
@@ -85,9 +85,9 @@ void __cdecl well_info_update(uint8_t *u, uint8_t *w)
     uint32_t *msg = (uint32_t *)ORIG_PTR(0x10157278);
     msg[1] = P(int16_t, u, 0x52);
     msg[2] = P(int16_t, u, 0x54);
-    SpriteSendMessage(I(void *, 0x181e), s, 4, msg);
-    SpriteSetLevel(I(void *, 0x181e), s, P(int16_t, u, 0x66) + 1);
-    SpriteShow(I(void *, 0x181e), s, f, 1);
+    SpriteSendMessage(IP(void *, 0x181e), s, 4, msg);
+    SpriteSetLevel(IP(void *, 0x181e), s, P(int16_t, u, 0x66) + 1);
+    SpriteShow(IP(void *, 0x181e), s, f, 1);
 }
 
 /* IsoGetPlayerId: the local player */

@@ -72,7 +72,7 @@ uint32_t __cdecl net_player_left(int32_t player)
             if (I(uint8_t, 0x180))
                 I(uint8_t, 0x180) = 0;
             for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
-                uint16_t id = (uint16_t)I(uint32_t *, 0xd67a)[i];
+                uint16_t id = (uint16_t)IP(uint32_t *, 0xd67a)[i];
                 uint8_t *u = id ? iso_unit(id) : 0;
                 if (u && P(uint8_t, u, U_PLAYER) != (uint32_t)LOCAL)
                     unit_kill(id, 0x20, 0, 0);

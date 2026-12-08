@@ -14,9 +14,9 @@
 #include "aigroup.h"
 #include "squadmerge.h"
 
-#define SQUAD(k) (G(uint8_t *, 0x1018b608) + (k) * 0x130)
-#define TASK(t) (G(uint8_t *, 0x1018b600) + (t) * 0x74)
-#define PLAYER(p) (G(uint8_t *, 0x1018b604) + (p) * 0x143)
+#define SQUAD(k) (GP(uint8_t *, 0x1018b608) + (k) * 0x130)
+#define TASK(t) (GP(uint8_t *, 0x1018b600) + (t) * 0x74)
+#define PLAYER(p) (GP(uint8_t *, 0x1018b604) + (p) * 0x143)
 
 /* 0x100c179d: unit (target) `t` joins squad `s`; from an attacking squad (lists 4 and 5)
  * it is first dropped from the player's targets, otherwise from its old squad. `s` */
@@ -126,7 +126,7 @@ int32_t __cdecl squad_fill(int32_t from, int32_t s, uint32_t strength, uint32_t 
     int32_t player = P(int32_t, SQUAD(from), 0x20);
     while (P(uint16_t, SQUAD(from), 0x34) && have < want) {
         int32_t t = P(int32_t, SQUAD(from), 0x24);
-        while (t != -1 && P(int32_t, G(uint8_t *, 0x1018b610) + t * 0x120, 0x24) == 4)
+        while (t != -1 && P(int32_t, GP(uint8_t *, 0x1018b610) + t * 0x120, 0x24) == 4)
             t = target_next(player, t);
         if (t == -1)
             break;

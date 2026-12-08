@@ -78,12 +78,12 @@ void __stdcall IsoInitBuildStartC(uint8_t *iso, int32_t player, uint32_t kind, i
 {
     g_iso = iso;
     iso_debug_print();
-    uint8_t *rt = I(uint8_t *, 0x197c), *econ = I(uint8_t *, 0x18ec);
-    uint8_t slot = (uint8_t)P(int32_t *, rt, 0)[P(int32_t, rt, 0x2c) * (int32_t)kind + 0x33];
+    uint8_t *rt = IP(uint8_t *, 0x197c), *econ = IP(uint8_t *, 0x18ec);
+    uint8_t slot = (uint8_t)PP(int32_t *, rt, 0)[P(int32_t, rt, 0x2c) * (int32_t)kind + 0x33];
     uint8_t *rec = g_iso + 0x2ca + slot * 0x31 + player * 0xc4;
     memset(rec, 0, 0x31);
     P(int32_t, rec, 0) = -1;
-    int32_t *ev = P(int32_t *, econ, 0) + P(int32_t, econ, 0x2c) * (int32_t)kind;
+    int32_t *ev = PP(int32_t *, econ, 0) + P(int32_t, econ, 0x2c) * (int32_t)kind;
     if (G(int32_t, 0x10153bd0)) {
         P(int32_t, rec, 4) = 1;
     } else if (time == -1) {
@@ -94,8 +94,8 @@ void __stdcall IsoInitBuildStartC(uint8_t *iso, int32_t player, uint32_t kind, i
             int32_t seen = 0;
             if (upgrade_base(&base, &level, (uint8_t)player))
                 for (int32_t k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
-                    uint16_t id = (uint16_t)I(int32_t *, ISO_UNIT_LIST)[k];
-                    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+                    uint16_t id = (uint16_t)IP(int32_t *, ISO_UNIT_LIST)[k];
+                    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
                     if (!u || P(uint8_t, u, 0x14) != player || P(int32_t, u, 0x10) != base)
                         continue;
                     if (level > 1 && P(uint8_t, u, 0x30) == 1)
@@ -128,17 +128,17 @@ void __stdcall IsoInitBuildStartC(uint8_t *iso, int32_t player, uint32_t kind, i
  * tech tier, or has 10 prerequisites */
 int32_t __cdecl upgrade_base(int32_t *kind, uint8_t *level, uint8_t player)
 {
-    uint8_t *up = I(uint8_t *, 0x18dc), *tt = I(uint8_t *, 0x1968), *pre = I(uint8_t *, 0x18e4);
+    uint8_t *up = IP(uint8_t *, 0x18dc), *tt = IP(uint8_t *, 0x1968), *pre = IP(uint8_t *, 0x18e4);
     for (int32_t i = 0; i < 0x28; i++) {
-        int32_t *row = P(int32_t *, up, 0) + P(int32_t, up, 0x2c) * i;
+        int32_t *row = PP(int32_t *, up, 0) + P(int32_t, up, 0x2c) * i;
         if (row[0] == -666 || *kind != row[2])
             continue;
         int32_t v = row[2] >> 2;
         uint8_t tier = I(uint8_t, player * ISO_PLAYER_SIZE + 0x1baa);
-        if (!P(int32_t *, tt, 0)[P(int32_t, tt, 0x2c) * v + tier])
+        if (!PP(int32_t *, tt, 0)[P(int32_t, tt, 0x2c) * v + tier])
             return 0;
         for (int32_t j = 0; j < 10; j++) {
-            int32_t r = P(int32_t *, pre, 0)[P(int32_t, pre, 0x2c) * v + j];
+            int32_t r = PP(int32_t *, pre, 0)[P(int32_t, pre, 0x2c) * v + j];
             if (r != -1) {
                 *kind = r;
                 continue;
@@ -170,5 +170,5 @@ int32_t __cdecl build_script_run(uint8_t slot, uint8_t how, uint8_t player)
     P(int32_t, msg, 0xa) = P(int32_t, rec, 0x29);
     P(int32_t, msg, 0xe) = P(int32_t, rec, 0x2d);
     P(int32_t, msg, 0x12) = how;
-    return RtRunMsg(I(void *, 0x180e), msg);
+    return RtRunMsg(IP(void *, 0x180e), msg);
 }

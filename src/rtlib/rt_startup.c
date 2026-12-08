@@ -14,7 +14,7 @@ typedef uint32_t U;
 
 #define g_static_rt ((uint8_t *)ORIG_PTR(0x1007cef8)) /* the first state block */
 #define g_static_used G(U, 0x1007ceec)
-#define g_module G(HMODULE, 0x1007cef0)
+#define g_module GP(HMODULE, 0x1007cef0)
 #define RT_SIZE 0x9dd6
 
 #define RT_WNDPROC 0x0c8c

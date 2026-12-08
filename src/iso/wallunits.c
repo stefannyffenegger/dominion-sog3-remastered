@@ -10,7 +10,7 @@
 #include "pathsmooth.h"
 #include "display.h"
 
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 
 typedef struct {
     volatile float a[2], b[2], hx, hy;
@@ -60,7 +60,7 @@ int32_t __cdecl posts_too_close(uint8_t *pa, uint8_t *pb)
     line_init(&w, pa, pb);
     int32_t n = I(int32_t, 0x1b43);
     for (int32_t i = 0; i < n; i++) {
-        uint8_t *o = UNIT(I(int32_t *, 0xd67a)[i]);
+        uint8_t *o = UNIT(IP(int32_t *, 0xd67a)[i]);
         if (!o || o == pa || o == pb || ignores_marks(o))
             continue;
         if (players_allied(P(uint8_t, o, 0x14), P(uint8_t, pa, 0x14)) != 1)
@@ -82,7 +82,7 @@ int32_t __cdecl units_between(uint8_t *pa, uint8_t *pb, int32_t *ids)
     line_init(&w, pa, pb);
     int32_t n = I(int32_t, 0x1b43);
     for (int32_t i = 0; i < n; i++) {
-        int32_t id = I(int32_t *, 0xd67a)[i];
+        int32_t id = IP(int32_t *, 0xd67a)[i];
         uint8_t *o = UNIT(id);
         if (!o || (P(uint16_t, o, 0x28) != 3 && P(uint16_t, o, 0x28) != 1) || ignores_marks(o))
             continue;

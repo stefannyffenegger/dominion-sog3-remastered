@@ -16,10 +16,10 @@
 #include "targets.h"
 #include "platform.h"
 
-#define AI G(uint8_t *, 0x1018b604)
-#define TASKS G(uint8_t *, 0x1018b600)
-#define SQUADS G(uint8_t *, 0x1018b608)
-#define TARGETS G(uint8_t *, 0x1018b610)
+#define AI GP(uint8_t *, 0x1018b604)
+#define TASKS GP(uint8_t *, 0x1018b600)
+#define SQUADS GP(uint8_t *, 0x1018b608)
+#define TARGETS GP(uint8_t *, 0x1018b610)
 #define BUILD_LIST ((const uint8_t *)ORIG_PTR(0x10152418)) /* per race 0x90 bytes: 18 x {kind, count} */
 
 #define ai_reserve ((void(__cdecl *)(int32_t, int32_t, int32_t))(void *)&ai_set_wanted)
@@ -124,7 +124,7 @@ void __cdecl ai_rebuild_lost(int32_t player, int32_t task)
         int32_t id = P(int32_t, TARGETS, t * 0x120 + 0x20);
         if (!id)
             continue;
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (can_rebuild(player, P(int32_t, TARGETS, t * 0x120 + 0x24), P(uint8_t, AI, player * 0x143 + 0xd)) &&
             !unit_repair_blocked((uint16_t)id) && u && !P(uint8_t, u, 0xf1))
             task_new_upgrade(player, t, task, 10);

@@ -7,7 +7,7 @@
 #include "netcargo.h"
 #include "netping.h"
 
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 #define NET I(int32_t, 0x175)
 #define HW(u, off) (((uint32_t)(uintptr_t)(u) & 0xffff0000) | P(uint16_t, u, off))
 
@@ -15,7 +15,7 @@
 static int own_carrier(uint32_t target)
 {
     uint8_t *n = (target & 0xffff) ? UNIT(target & 0xffff) : 0;
-    return n && (int32_t)P(uint8_t, n, 0x14) == I(int32_t, 0x1b65) && P(int32_t, P(uint8_t *, n, 0x32), 0xe0);
+    return n && (int32_t)P(uint8_t, n, 0x14) == I(int32_t, 0x1b65) && P(int32_t, PP(uint8_t *, n, 0x32), 0xe0);
 }
 
 /* 0x100dcabd: unit `id` changes its target (+0x17d). Leaving a friendly unit with seats
@@ -37,7 +37,7 @@ void __cdecl unit_set_target(uint32_t id, uint32_t target)
             P(uint16_t, u, 0x17d) = 0;
             return;
         }
-        if (!(P(uint8_t, u, 0x10e) & 1) && P(int32_t, P(uint8_t *, u, 0x32), 0x74) != 5) {
+        if (!(P(uint8_t, u, 0x10e) & 1) && P(int32_t, PP(uint8_t *, u, 0x32), 0x74) != 5) {
             uint32_t mine = P(uint8_t, u, 0x14), its = P(uint8_t, t, 0x14);
             int friendly = its == mine || (I(uint8_t, 0x1ba0 + mine * 0x1461) & (1u << (its & 0x1f)));
             if (friendly && P(uint16_t, t, 0xfa)) {

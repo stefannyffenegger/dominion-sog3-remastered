@@ -5,7 +5,7 @@
 #include "crt.h"
 #include "imports.h"
 
-#define UNIT(id) (I(uint8_t **, ISO_UNITS)[(id) & 0xffff])
+#define UNIT(id) (IPA(uint8_t *, ISO_UNITS, (id) & 0xffff))
 #define get_angle ((int32_t(__stdcall *)(int32_t, int32_t))imp_GetAngle)
 
 /* 0x100d9b26: whether unit `tid` is within unit `id`'s weapon range (500 without one), with
@@ -15,8 +15,8 @@ int32_t __cdecl unit_weapon_reach(uint32_t id, uint32_t tid)
     uint8_t *u = UNIT(id);
     if (!u)
         return 0;
-    int32_t range = P(int32_t, P(uint8_t *, I(uint8_t *, 0x1990), 0),
-                      P(int32_t, I(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4 + 4);
+    int32_t range = P(int32_t, PP(uint8_t *, IP(uint8_t *, 0x1990), 0),
+                      P(int32_t, IP(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4 + 4);
     uint8_t *t = UNIT(tid);
     int32_t dx = P(int16_t, u, 0x52) - P(int16_t, t, 0x52);
     int32_t dy = (P(int16_t, u, 0x54) - P(int16_t, t, 0x54)) * 2;

@@ -27,7 +27,7 @@ static int entry_free(const uint8_t *t, int32_t i, int32_t base, int32_t ox, int
  * Returns the cell, or 0 or less */
 int32_t __cdecl ring_find_cell(int32_t k, int32_t ux, int32_t uy, int32_t *x, int32_t *y, int32_t n, int32_t mode)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[k];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, k);
     unit_free_links(k);
     int32_t ox = *x, oy = *y, row;
     int32_t base = tile_corner(x, y, &row);
@@ -64,7 +64,7 @@ int32_t __cdecl ring_find_cell(int32_t k, int32_t ux, int32_t uy, int32_t *x, in
         if (mode == 3) {
             P(int32_t, u, 0x3a5) = cell;
             if (I(int32_t, 0x1a98) * I(int32_t, 0x1a9c) > cell)
-                I(uint32_t *, 0x1934)[cell] |= 0x10000000;
+                IP(uint32_t *, 0x1934)[cell] |= 0x10000000;
         }
     }
     return cell;

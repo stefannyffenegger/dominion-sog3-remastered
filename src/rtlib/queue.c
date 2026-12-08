@@ -15,7 +15,7 @@
 #include "display.h"
 #include "strfmt.h"
 
-#define g_hsl G(uint8_t *, 0x10089e24)
+#define g_hsl GP(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
 #define S(type, s, off) (*(type *)((uint8_t *)(s) + (off)))
 #define C(type, c, off) (*(type *)((uint8_t *)(c) + (off)))

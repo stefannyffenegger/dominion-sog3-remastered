@@ -8,7 +8,7 @@
 #include "legbox.h"
 #include "crt.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define LEG(u, i) ((u) + 0x1e9 + (i) * 25)
 
 /* whether a leg's end lies on the map (|x| and |y| within half the map's size) */
@@ -119,7 +119,7 @@ void __cdecl patrol_reset(uint8_t *u)
  * 0x8300) and 0x100cb37a. The original indexes the unit table with the whole argument. */
 void __cdecl unit_moved(uint32_t unit)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit);
     if (!u)
         return;
     P(uint32_t, u, 0x10e) &= 0xfffffffb;

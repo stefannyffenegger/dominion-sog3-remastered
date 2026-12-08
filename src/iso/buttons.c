@@ -41,7 +41,7 @@
 
 /* per unit type: what its "special" button does (entry 13 of the type's 17) */
 typedef void(__cdecl *SpecialHandler)(uint32_t id);
-#define unit_special_handler(type) G(SpecialHandler, 0x101545f4 + (type) * 0x44)
+#define unit_special_handler(type) GP(SpecialHandler, 0x101545f4 + (type) * 0x44)
 
 #define ISO_FOCUS_UNIT 0xdac6 /* short: the unit the interface shows */
 #define ISO_WEAPONS 0x1990    /* weapon table: +0 rows, +0x2c row width in ints */
@@ -161,7 +161,7 @@ int __cdecl unit_show_range(uint16_t id)
     int16_t weapon = P(int16_t, u, U_WEAPON);
     if (slot == -1 || weapon == -1)
         return 0;
-    int32_t *w = I(int32_t *, ISO_WEAPONS);
+    int32_t *w = IP(int32_t *, ISO_WEAPONS);
     int32_t range = ((int32_t *)(uintptr_t)w[0])[w[0xb] * weapon + 1];
     P(int16_t, u, U_RING_SLOT) = slot;
     ring_show((int16_t)id, 0xfffffffeu, (int16_t)range);
@@ -314,7 +314,7 @@ void __stdcall IsoProcessAction(uint8_t *iso, int action)
  * reached by a test. */
 void __cdecl give_to_ally(uint8_t to, uint16_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     uint32_t me = I(uint32_t, 0x1b65);
     if (!id || !u || !(1u << (to & 0x1f) & I(uint8_t, me * ISO_PLAYER_SIZE + 0x1ba0)) || !(power_player_reach(u) & 1u << (to & 0x1f)))
         return;

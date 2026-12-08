@@ -52,7 +52,7 @@ static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 
 static uint8_t *weapon_record(int16_t w)
 {
-    int32_t *t = I(int32_t *, 0x1990);
+    int32_t *t = IP(int32_t *, 0x1990);
     return (uint8_t *)(uintptr_t)(t[0] + t[0xb] * w * 4);
 }
 
@@ -64,7 +64,7 @@ void __cdecl unit_hit(uint32_t id)
     if (!u)
         return;
     P(uint32_t, u, 0x1c5) = I(uint32_t, ISO_TICK) + 6;
-    switch (P(int32_t, P(uint8_t *, u, U_TYPEINFO), 0x74)) {
+    switch (P(int32_t, PP(uint8_t *, u, U_TYPEINFO), 0x74)) {
     case 3:
         if ((P(int32_t, u, U_ID_TYPE) < 0x30 || P(int32_t, u, U_ID_TYPE) > 0x37) && !P(uint8_t, u, 0x147))
             unit_set_anim(id, 0x1f, 1, 0);
@@ -89,7 +89,7 @@ void __cdecl unit_hit(uint32_t id)
 void __cdecl hit_effect(uint32_t id)
 {
     uint8_t *u = iso_unit((int)(id & 0xffff));
-    uint8_t *ti = P(uint8_t *, u, U_TYPEINFO);
+    uint8_t *ti = PP(uint8_t *, u, U_TYPEINFO);
     int level = 0, x = P(int16_t, u, U_X), y = P(int16_t, u, U_Y);
     switch (P(int16_t, u, 0x28)) {
     case 1:
@@ -104,9 +104,9 @@ void __cdecl hit_effect(uint32_t id)
             P(int16_t, u, 0x1c3) = (int16_t)slot;
             if (P(int32_t, u, U_ID_TYPE) > 0x2f && P(int32_t, u, U_ID_TYPE) < 0x38) {
                 x = P(int16_t, u, U_X);
-                y = P(int16_t, u, U_Y) - (int16_t)ftol(P(float, P(uint8_t *, u, 0x39d), 0x20));
+                y = P(int16_t, u, U_Y) - (int16_t)ftol(P(float, PP(uint8_t *, u, 0x39d), 0x20));
             }
-            effect_start(P(void *, I(uint8_t *, 0xd6e9) + 6 + slot * 0xe, 0), P(int16_t, u, 0x66) + level, x, y,
+            effect_start(PP(void *, IP(uint8_t *, 0xd6e9) + 6 + slot * 0xe, 0), P(int16_t, u, 0x66) + level, x, y,
                          P(uint32_t, ti, 0x58), P(int32_t, ti, 0x5c), 0, 0, 0, 0x40, 0);
         }
     }
@@ -126,7 +126,7 @@ void __cdecl call_for_help(uint32_t id, uint32_t attacker)
     if (!a || (1u << (P(uint8_t, a, U_PLAYER) & 0x1f) & I(uint8_t, P(uint8_t, u, U_PLAYER) * ISO_PLAYER_SIZE + 0x1ba0)) ||
         sector == -1 || (uint32_t)(int)sector >= I(uint32_t, 0xc2f1))
         return;
-    uint16_t v = P(uint16_t, I(uint8_t *, 0xc2eb) + sector * 0x1e, 2);
+    uint16_t v = P(uint16_t, IP(uint8_t *, 0xc2eb) + sector * 0x1e, 2);
     while (v) {
         uint8_t *w = iso_unit(v);
         if (w && v != (id & 0xffff) && P(uint8_t, u, U_PLAYER) == P(uint8_t, w, U_PLAYER) &&
@@ -134,7 +134,7 @@ void __cdecl call_for_help(uint32_t id, uint32_t attacker)
             uint8_t k = P(uint8_t, w, U_KIND);
             if (((player_is_ai(P(uint8_t, w, U_PLAYER)) && k != 0x14) || k == 0x1e || k == 0x1f || k == 0x17) &&
                 k != 0xf && P(uint8_t, w, U_KIND2) != 0xf && k != 0x1a && !P(int16_t, w, 0x9a) &&
-                P(int32_t, P(uint8_t *, w, U_TYPEINFO), 0x74) != 4 && k != 0x23 && unit_can_reach(v, attacker, 0, 0))
+                P(int32_t, PP(uint8_t *, w, U_TYPEINFO), 0x74) != 4 && k != 0x23 && unit_can_reach(v, attacker, 0, 0))
                 unit_attack_target(v, (uint16_t)attacker, 0, 1);
         }
         v = w ? P(uint16_t, iso_unit(v), U_SECTOR_NEXT) : 0;
@@ -156,8 +156,8 @@ void __cdecl unit_hit_by(uint32_t id, uint16_t attacker, uint32_t effect, int16_
     uint8_t *w;
     uint16_t from;
     if (!attacker) {
-        uint8_t *e = I(uint8_t *, 0xd6db) + (effect & 0xffff) * 0x44;
-        w = P(uint8_t *, e, 0x16);
+        uint8_t *e = IP(uint8_t *, 0xd6db) + (effect & 0xffff) * 0x44;
+        w = PP(uint8_t *, e, 0x16);
         from = P(uint16_t, e, 8);
     } else {
         w = weapon_record(P(int16_t, iso_unit(attacker), 0xe6));
@@ -173,7 +173,7 @@ void __cdecl unit_hit_by(uint32_t id, uint16_t attacker, uint32_t effect, int16_
             radius *= 2;
             int32_t d = P(int32_t, w, 0x5c);
             uint8_t *a = iso_unit(from);
-            int32_t most = P(int32_t, P(uint8_t *, a, U_TYPEINFO), 0x10);
+            int32_t most = P(int32_t, PP(uint8_t *, a, U_TYPEINFO), 0x10);
             if (most / 2 < P(int16_t, a, 0xd6))
                 d += d / 2;
             else if (most / 4 >= P(int16_t, a, 0xd6))
@@ -234,7 +234,7 @@ void __cdecl unit_hit_by(uint32_t id, uint16_t attacker, uint32_t effect, int16_
             /* original: the player byte with the upper half of the attacker's address */
             iso_reveal(P(int16_t, u, U_X), P(int16_t, u, U_Y),
                           ((uint32_t)(uintptr_t)a & 0xffff0000) | P(uint8_t, a, U_PLAYER),
-                          P(int32_t, P(uint8_t *, u, U_TYPEINFO), 0x74) < 4 ? 2 : 5, 0xffffffff, 0, 0);
+                          P(int32_t, PP(uint8_t *, u, U_TYPEINFO), 0x74) < 4 ? 2 : 5, 0xffffffff, 0, 0);
         }
         if (P(uint8_t, u, 0x148) == 'L' || P(uint8_t, u, 0x148) == ' ')
             return;
@@ -288,7 +288,7 @@ void __cdecl unit_hit_by(uint32_t id, uint16_t attacker, uint32_t effect, int16_
     if (iso_unit(from) && !busy && !(P(uint16_t, u, 0x1cd) >> 1 & 1) && !(P(uint16_t, u, 0x193) >> 7 & 1) && k != 0x13 &&
         k != 0xf && P(uint8_t, u, U_KIND2) != 0xf && k != '8' && k != '9' && k != ':' && k != ';' &&
         (P(int16_t, u, 0x11b) < 1 ||
-         !(P(uint16_t, I(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12, 10) >> 8 & 1)) &&
+         !(P(uint16_t, IP(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12, 10) >> 8 & 1)) &&
         P(uint8_t, iso_unit(from), U_PLAYER) != P(uint8_t, u, U_PLAYER)) {
         type = P(int32_t, u, U_ID_TYPE);
         if ((type < 0x50 || type > 0x9f) && (type < 0x40 || type > 0x43)) {
@@ -303,7 +303,7 @@ void __cdecl unit_hit_by(uint32_t id, uint16_t attacker, uint32_t effect, int16_
  * quiet: no score (kept in flags bit 17). Structures are wrecked instead. */
 void __cdecl unit_kill(uint32_t id, uint32_t anim, int sync, uint32_t quiet)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     DebugStr((const char *)ORIG_PTR(0x10118c60), id, anim, sync, quiet);
     if (!u || (I(int, 0x175) && !I(int, 0x148) && sync))
         return;
@@ -351,7 +351,7 @@ static void occupants(uint32_t id, uint16_t event, uint32_t step, uint32_t handl
     uint32_t tick = I(uint32_t, ISO_TICK);
     for (int list = 0; list < 2; list++) {
         uint16_t link = list ? U_ON_TOP : U_INSIDE;
-        uint16_t v = P(uint16_t, I(uint8_t **, ISO_UNITS)[id], link);
+        uint16_t v = P(uint16_t, IPA(uint8_t *, ISO_UNITS, id), link);
         if (list)
             tick = I(uint32_t, ISO_TICK);
         while (v) {
@@ -372,7 +372,7 @@ static void occupants(uint32_t id, uint16_t event, uint32_t step, uint32_t handl
             P(uint16_t, w, U_INSIDE) = 0;
             P(uint16_t, w, U_ON_TOP) = 0;
         }
-        P(uint16_t, I(uint8_t **, ISO_UNITS)[id], link) = 0;
+        P(uint16_t, IPA(uint8_t *, ISO_UNITS, id), link) = 0;
     }
 }
 
@@ -380,7 +380,7 @@ static void occupants(uint32_t id, uint16_t event, uint32_t step, uint32_t handl
  * killed one after another (8 ticks apart) */
 void __cdecl structure_kill(uint32_t id, uint32_t anim, int sync)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u) {
         DebugStr((const char *)ORIG_PTR(0x10118cb0), id);
         return;
@@ -401,7 +401,7 @@ void __cdecl structure_kill(uint32_t id, uint32_t anim, int sync)
  * one after another (16 ticks apart) */
 void __cdecl occupant_eject(int id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u) {
         DebugStr((const char *)ORIG_PTR(0x10118cc8), id);
         return;
@@ -423,8 +423,8 @@ void __cdecl occupant_eject(int id)
 /* 0x1000fe89 */
 void __cdecl kill_units_on_id(int id, int building, int keep_units)
 {
-    if (I(uint8_t **, ISO_UNITS)[id])
-        kill_units_on(I(uint8_t **, ISO_UNITS)[id], building, keep_units);
+    if (IPA(uint8_t *, ISO_UNITS, id))
+        kill_units_on(IPA(uint8_t *, ISO_UNITS, id), building, keep_units);
 }
 
 /* the unit's screen bounds in +0xc6 (a RECT) */
@@ -433,7 +433,7 @@ static void unit_bounds(uint8_t *u)
     if (!(P(uint32_t, u, U_FLAGS) >> 6 & 1))
         unit_update_bounds(((uint32_t)(uintptr_t)u & 0xffff0000) | P(uint16_t, u, 0x1cb));
     else
-        SpriteGetBounds(I(void *, ISO_HSL), P(void *, u, 4), (RECT *)(u + 0xc6));
+        SpriteGetBounds(IP(void *, ISO_HSL), PP(void *, u, 4), (RECT *)(u + 0xc6));
 }
 
 /* 0x1000fed3: a bridge destroyed or a structure built (`building`): the units under it
@@ -452,12 +452,12 @@ void __cdecl kill_units_on(uint8_t *u, int building, int keep_units)
     int sy = P(int16_t, u, U_Y) + (I(int32_t, 0xd6f5) >> 1);
     int sector = ((sy >> 8) << (I(uint8_t, 0xc2f5) & 0x1f)) + (sx >> 8);
     for (int k = 0; k < 9; k++) {
-        int s = k == 0 ? sector : P(int16_t, I(uint8_t *, 0xc2eb), k * 2 + 4 + sector * 0x1e);
+        int s = k == 0 ? sector : P(int16_t, IP(uint8_t *, 0xc2eb), k * 2 + 4 + sector * 0x1e);
         if (s < 0)
             continue;
         RECT tmp;
         if (!keep_units) {
-            uint16_t v = P(uint16_t, I(uint8_t *, 0xc2eb) + s * 0x1e, 2);
+            uint16_t v = P(uint16_t, IP(uint8_t *, 0xc2eb) + s * 0x1e, 2);
             while (v) {
                 uint8_t *w = iso_unit(v);
                 if (!w) {
@@ -468,7 +468,7 @@ void __cdecl kill_units_on(uint8_t *u, int building, int keep_units)
                 int16_t ws = P(int16_t, w, U_SECTOR);
                 int32_t cls = P(int32_t, w, U_CLASS), t = P(int32_t, w, U_ID_TYPE);
                 if ((ws == s || ws == -1) && (cls < 0x88 || cls > 0x9f)) {
-                    int32_t top = t > 0x2f && t < 0x38 ? P(int32_t, P(uint8_t *, w, 0x39d), 0xc4) : 0;
+                    int32_t top = t > 0x2f && t < 0x38 ? P(int32_t, PP(uint8_t *, w, 0x39d), 0xc4) : 0;
                     if (!(t > 0x2f && t < 0x38) || top == 10 || top == 9 || top == 5) {
                         unit_bounds(w);
                         if (rc_intersect(&tmp, area, (RECT *)(w + 0xc6))) {
@@ -488,15 +488,15 @@ void __cdecl kill_units_on(uint8_t *u, int building, int keep_units)
         DebugStr((const char *)ORIG_PTR(0x10118d1c), building);
         DebugStr((const char *)ORIG_PTR(0x10118d2c), P(int32_t, u, U_CLASS));
         RECT all = {0, 0, 0, 0}, r;
-        uint8_t *rec = I(uint8_t *, 0xc2eb) + s * 0x1e;
+        uint8_t *rec = IP(uint8_t *, 0xc2eb) + s * 0x1e;
         for (int o = P(int16_t, rec, 4); o >= 0;) {
-            uint8_t *ob = I(uint8_t *, 0x192c) + o * 0x12;
+            uint8_t *ob = IP(uint8_t *, 0x192c) + o * 0x12;
             int next = P(int16_t, ob, 0xe);
             uint16_t ot = P(uint16_t, ob, 8);
             if (P(uint32_t, ob, 0) && (ot < 0x6f || ot > 0x77) && (ot < 0xb4 || ot > 0x103) &&
                 (ot < 0x104 || ot > 0x107) && (ot < 0x78 || ot > 0x7b) && (ot < 0xaa || ot > 0xb1) &&
                 (ot < 300 || ot > 0x15d) && (ot < 0x15e || ot > 0x185)) {
-                SpriteGetBounds(I(void *, ISO_HSL), RtGetResource(I(void *, ISO_APP), P(uint32_t, ob, 0))[1], &r);
+                SpriteGetBounds(IP(void *, ISO_HSL), RtGetResource(IP(void *, ISO_APP), P(uint32_t, ob, 0))[1], &r);
                 if (rc_intersect(&tmp, area, &r)) {
                     rc_union(&all, &all, &r);
                     object_kill(g_iso, (uint32_t)o, keep_units, 1);
@@ -505,11 +505,11 @@ void __cdecl kill_units_on(uint8_t *u, int building, int keep_units)
             o = next;
         }
         rc_inflate(&all, 0x20, 0x10);
-        for (int o = P(int16_t, rec, 4); o >= 0; o = P(int16_t, I(uint8_t *, 0x192c) + o * 0x12, 0xe)) {
-            uint8_t *ob = I(uint8_t *, 0x192c) + o * 0x12;
+        for (int o = P(int16_t, rec, 4); o >= 0; o = P(int16_t, IP(uint8_t *, 0x192c) + o * 0x12, 0xe)) {
+            uint8_t *ob = IP(uint8_t *, 0x192c) + o * 0x12;
             if (!P(uint32_t, ob, 0))
                 continue;
-            SpriteGetBounds(I(void *, ISO_HSL), RtGetResource(I(void *, ISO_APP), P(uint32_t, ob, 0))[1], &r);
+            SpriteGetBounds(IP(void *, ISO_HSL), RtGetResource(IP(void *, ISO_APP), P(uint32_t, ob, 0))[1], &r);
             RECT tmp2;
             if (rc_intersect(&tmp2, &all, &r))
                 IsoRedrawObject(g_iso, (uint32_t)o);
@@ -521,7 +521,7 @@ void __cdecl kill_units_on(uint8_t *u, int building, int keep_units)
 BOOL __cdecl sprites_overlap(void *a, void *b)
 {
     RECT ra, rb, tmp;
-    SpriteGetBounds(I(void *, ISO_HSL), a, &ra);
-    SpriteGetBounds(I(void *, ISO_HSL), b, &rb);
+    SpriteGetBounds(IP(void *, ISO_HSL), a, &ra);
+    SpriteGetBounds(IP(void *, ISO_HSL), b, &rb);
     return rc_intersect(&tmp, &ra, &rb);
 }

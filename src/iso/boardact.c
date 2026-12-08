@@ -11,9 +11,9 @@
 #include "pathnodes.h"
 #include "boardact.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 
-static uint8_t *U(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
+static uint8_t *U(uint32_t id) { return IPA(uint8_t *, ISO_UNITS, id & 0xffff); }
 static int32_t iabs(int32_t v) { return v < 0 ? -v : v; }
 
 /* stops unit `u` (`id`) going for its target */
@@ -51,7 +51,7 @@ int32_t __cdecl board_approach(uint32_t id, uint32_t target)
         return board_give_up(id, u);
     P(uint32_t, u, 0x10e) |= 1;
     int32_t px, py;
-    if (P(int32_t, P(uint8_t *, u, 0x32), 0xb0)) {
+    if (P(int32_t, PP(uint8_t *, u, 0x32), 0xb0)) {
         int32_t off[2];
         table_10150d68_get(0, (int16_t)(P(uint32_t, u, 0x10e) >> 10 & 3), off);
         px = P(int16_t, t, 0x52) + (int16_t)off[0];
@@ -75,7 +75,7 @@ int32_t __cdecl board_approach(uint32_t id, uint32_t target)
         return 1;
     }
     if (P(int32_t, u, 0x5a)) {
-        uint32_t *c = I(uint32_t *, 0x1934) + P(int32_t, u, 0x5a);
+        uint32_t *c = IP(uint32_t *, 0x1934) + P(int32_t, u, 0x5a);
         *c = ((*c >> 4 & ~(1u << (P(uint32_t, u, 0x10e) >> 28 & 3)) & 0xf) << 4) | (*c & 0xffffff0f);
         P(int32_t, u, 0x5a) = 0;
     }

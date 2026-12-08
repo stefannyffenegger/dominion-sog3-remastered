@@ -81,13 +81,13 @@ uint32_t __stdcall IsoInitNetProcess(uint8_t *iso, uint32_t arg)
     I(int32_t, 0xd918) = 0;
     I(uint8_t, 0xd949) = 0;
     I(int32_t, 0xd94e) = 0;
-    if (!I(void *, 0x1ac7))
-        I(void *, 0x1ac7) = winmalloc(0x20000, 1);
+    if (!IP(void *, 0x1ac7))
+        IP_SET(void *, 0x1ac7, winmalloc(0x20000, 1));
     I(uint32_t, 0x1aed) = 0;
     I(uint32_t, 0x1ae9) = 0;
-    I(PlatEvent, 0xd807) = dp_player_event(I(uint32_t, 0x1816));
-    I(PlatEvent, 0xd80b) = plat_event_create(1);
-    I(PlatEvent, 0xd80f) = plat_event_create(1);
+    IP_SET(PlatEvent, 0xd807, dp_player_event(I(uint32_t, 0x1816)));
+    IP_SET(PlatEvent, 0xd80b, plat_event_create(1));
+    IP_SET(PlatEvent, 0xd80f, plat_event_create(1));
     I(uint32_t, 0x1add) = arg;
     I(uint32_t, 0xd8bf) = 0;
     I(uint32_t, 0xd86b) = 0;
@@ -107,10 +107,10 @@ uint32_t __stdcall IsoInitNetProcess(uint8_t *iso, uint32_t arg)
 void __stdcall IsoInitChat(uint8_t *iso, uint32_t windows, uint32_t value, uint32_t font)
 {
     g_iso = iso;
-    if (!RtLoad(I(void *, ISO_APP), windows))
+    if (!RtLoad(IP(void *, ISO_APP), windows))
         return;
-    uint32_t *t = *(uint32_t **)RtGetResource(I(void *, ISO_APP), windows);
-    if (!RtLoad(I(void *, ISO_APP), font))
+    uint32_t *t = *(uint32_t **)RtGetResource(IP(void *, ISO_APP), windows);
+    if (!RtLoad(IP(void *, ISO_APP), font))
         return;
     memset(g_iso + 0xa22, 0, 0x3c0);
     for (uint32_t i = 0; i < 5; i++) {
@@ -118,11 +118,11 @@ void __stdcall IsoInitChat(uint8_t *iso, uint32_t windows, uint32_t value, uint3
         P(uint32_t, w, 4) = 0;
         P(int32_t, w, 8) = table_get(t, (int)i, 0);
         P(int32_t, w, 0xc) = table_get(t, (int)i, 1);
-        P(void *, w, 0) = *(void **)((uint8_t *)RtGetResource(I(void *, ISO_APP), P(uint32_t, w, 8)) + 4);
-        SpriteSetLevel(I(void *, ISO_HSL), P(void *, w, 0), 0x6018);
+        PP_SET(void *, w, 0, *(void **)((uint8_t *)RtGetResource(IP(void *, ISO_APP), P(uint32_t, w, 8)) + 4));
+        SpriteSetLevel(IP(void *, ISO_HSL), PP(void *, w, 0), 0x6018);
         I(uint16_t, 0xae0 + i * 0xc0) = 0xffff;
     }
-    I(uint32_t, 0xd9a2) = *(uint32_t *)RtGetResource(I(void *, ISO_APP), font);
+    I(uint32_t, 0xd9a2) = *(uint32_t *)RtGetResource(IP(void *, ISO_APP), font);
     I(uint32_t, 0xd9a6) = value;
 }
 

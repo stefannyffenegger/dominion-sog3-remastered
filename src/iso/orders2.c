@@ -13,14 +13,14 @@
 #include "unitorder.h"
 
 
-static uint8_t *unit_ptr(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id]; }
+static uint8_t *unit_ptr(uint32_t id) { return IPA(uint8_t *, ISO_UNITS, id); }
 
 /* 0x10075f93: unit `a` follows unit `b` (not a unit of action 0x10, nor one flagged +0x3e
  * bit 25): action 0x1f, +0x1ab the unit followed, +0x193 bit 2 set and bit 3 cleared, `flag`
  * to bit 6; `b` gets +0x193 bit 1. The ids index the unit table unmasked */
 void __cdecl unit_follow(uint32_t a, int32_t b, uint16_t flag)
 {
-    uint8_t *ua = I(uint8_t **, ISO_UNITS)[a], *ub = I(uint8_t **, ISO_UNITS)[b];
+    uint8_t *ua = IPA(uint8_t *, ISO_UNITS, a), *ub = IPA(uint8_t *, ISO_UNITS, b);
     if (!ua || !ub || P(uint8_t, ua, 0x196) == 0x10 || (P(uint32_t, ua, 0x3e) >> 25 & 1))
         return;
     unit_set_action(a, 0x1f, 1, 0);
@@ -169,7 +169,7 @@ int32_t __cdecl structure_set_anim(uint32_t unit, int32_t state)
 int32_t __cdecl structure_anim_step(uint32_t unit)
 {
     uint8_t *u = unit_ptr(unit & 0xffff);
-    if (!u || P(int32_t, u, 0x3a) < 1 || P(int32_t, P(uint8_t *, P(uint8_t *, u, 4), 0x34), 0x28))
+    if (!u || P(int32_t, u, 0x3a) < 1 || P(int32_t, PP(uint8_t *, PP(uint8_t *, u, 4), 0x34), 0x28))
         return -1;
     int32_t r = P(int32_t, u, 0x3a) == 2;
     if (P(uint8_t, u, 0x2d) == 1)
@@ -184,8 +184,8 @@ int32_t __cdecl structure_anim_step(uint32_t unit)
 void __cdecl targets_forget(uint32_t id, uint32_t player)
 {
     for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
-        uint32_t k = I(uint32_t *, 0xd67a)[i];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[k & 0xffff];
+        uint32_t k = IP(uint32_t *, 0xd67a)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, k & 0xffff);
         if (!u)
             continue;
         if (P(uint16_t, u, 0x17d) == id && (P(uint8_t, u, 0x14) == player || player == 0xffffffff))

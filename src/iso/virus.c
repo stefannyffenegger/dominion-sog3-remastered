@@ -19,7 +19,7 @@
 #include "vecscore.h"
 #include "virus.h"
 
-#define UNIT(id) I(uint8_t **, ISO_UNITS)[(id) & 0xffff]
+#define UNIT(id) IPA(uint8_t *, ISO_UNITS, (id) & 0xffff)
 
 /* 0x100bcfde: a virus put into structure `id` (+0x3e bit 12), by unit `by` (its virus bit
  * cleared; only walls and structures 0x40-0x87 take it) or, with `direct`, by player `by`.
@@ -55,7 +55,7 @@ void __cdecl virus_implant(uint32_t by, uint32_t id, int32_t direct)
             power_grid_sum(owner);
         int32_t at = I(int32_t, 0x17dd) + 0x10;
         for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
-            uint32_t o = I(uint32_t *, 0xd67a)[i];
+            uint32_t o = IP(uint32_t *, 0xd67a)[i];
             uint8_t *u = UNIT(o);
             if (!u || P(uint8_t, u, 0x14) != owner)
                 continue;
@@ -170,7 +170,7 @@ void __cdecl IsoInstantVirusC(uint8_t *iso)
         }
     if (p == -1)
         return;
-    uint16_t id = I(uint16_t *, 0x193c + p * 4)[0];
+    uint16_t id = IP(uint16_t *, 0x193c + p * 4)[0];
     uint8_t *u = id ? UNIT(id) : NULL;
     if (!u || P(int32_t, u, 0x10) <= 0x3f || P(int32_t, u, 0x10) >= 0xa0)
         return;

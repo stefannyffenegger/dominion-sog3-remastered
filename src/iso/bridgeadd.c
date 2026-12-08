@@ -28,11 +28,11 @@
 
 #define FAIL G(uint8_t, 0x1017df58)
 #define NETBUILT G(int32_t, 0x1017df50)
-#define TYPES I(uint8_t *, 0x197c)
-#define TYPE_VALUE(kind, off) P(uint32_t, P(uint8_t *, TYPES, 0), (off) + P(int32_t, TYPES, 0x2c) * (kind) * 4)
+#define TYPES IP(uint8_t *, 0x197c)
+#define TYPE_VALUE(kind, off) P(uint32_t, PP(uint8_t *, TYPES, 0), (off) + P(int32_t, TYPES, 0x2c) * (kind) * 4)
 typedef void(__cdecl *setup_fn)(uint32_t, uint32_t, uint32_t, int32_t, int32_t, uint32_t, uint32_t, uint32_t);
 
-static uint8_t *U(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
+static uint8_t *U(uint32_t id) { return IPA(uint8_t *, ISO_UNITS, id & 0xffff); }
 
 /* `placed` (bit 0 of the create flags): built in the game rather than by the map. `next`
  * is 1 for the later segments, which get `len` (what is left of the length, two per
@@ -94,8 +94,8 @@ uint32_t __cdecl bridge_add(uint32_t player, uint32_t kind, uint32_t a3, int32_t
         FAIL = 1;
         return 0xfffffff6;
     }
-    if (!I(uint8_t **, ISO_UNITS)[id])
-        I(uint8_t **, ISO_UNITS)[id] = winmalloc(0x3a9, 1);
+    if (!IPA(uint8_t *, ISO_UNITS, id))
+        IPA_SET(uint8_t *, ISO_UNITS, id, winmalloc(0x3a9, 1));
     I(uint32_t, 0x1ad1) = unit_id_free() & 0xffff;
     if (!U(id)) {
         FAIL = 0x14;
@@ -122,23 +122,23 @@ uint32_t __cdecl bridge_add(uint32_t player, uint32_t kind, uint32_t a3, int32_t
     }
     P(uint32_t, u, 0xc) = kind;
     P(uint32_t, u, 0x10) = kind & 0xfffffffc;
-    P(uint8_t *, u, 0x32) = P(uint8_t *, TYPES, 0) + P(uint32_t, u, 0xc) * P(int32_t, TYPES, 0x2c) * 4;
+    PP_SET(uint8_t *, u, 0x32, PP(uint8_t *, TYPES, 0) + P(uint32_t, u, 0xc) * P(int32_t, TYPES, 0x2c) * 4);
     P(int32_t, u, 0x149) = (!a14 && time && placed) ? time : 0;
-    int32_t anim = P(int32_t, P(uint8_t *, u, 0x32), 0);
-    if (anim < 1 || !RtLoad(I(void *, ISO_APP), (uint32_t)anim)) {
+    int32_t anim = P(int32_t, PP(uint8_t *, u, 0x32), 0);
+    if (anim < 1 || !RtLoad(IP(void *, ISO_APP), (uint32_t)anim)) {
         FAIL = 4;
         return 0xffffffb0;
     }
-    if (!I(uint32_t, 0xc33b) || !RtLoad(I(void *, ISO_APP), I(uint32_t, 0xc33b))) {
+    if (!I(uint32_t, 0xc33b) || !RtLoad(IP(void *, ISO_APP), I(uint32_t, 0xc33b))) {
         FAIL = 5;
         return 0xffffffb0;
     }
-    P(uint32_t, u, 0) = RtCopy(I(void *, ISO_APP), I(uint32_t, 0xc33b));
-    RtLoad(I(void *, ISO_APP), P(uint32_t, u, 0));
-    P(void *, u, 8) = ((void **)RtGetResource(I(void *, ISO_APP), (uint32_t)anim))[1];
-    P(void *, u, 4) = ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, u, 0)))[1];
-    unsigned type = RtGetResType(I(void *, ISO_APP), P(uint32_t, u, 0));
-    if (!P(uint32_t, u, 0) || !P(void *, u, 4) || !P(void *, u, 8) || type != 0x14) {
+    P(uint32_t, u, 0) = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0xc33b));
+    RtLoad(IP(void *, ISO_APP), P(uint32_t, u, 0));
+    PP_SET(void *, u, 8, ((void **)RtGetResource(IP(void *, ISO_APP), (uint32_t)anim))[1]);
+    PP_SET(void *, u, 4, ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, u, 0)))[1]);
+    unsigned type = RtGetResType(IP(void *, ISO_APP), P(uint32_t, u, 0));
+    if (!P(uint32_t, u, 0) || !PP(void *, u, 4) || !PP(void *, u, 8) || type != 0x14) {
         FAIL = 6;
         return 0xffffffa6;
     }
@@ -148,7 +148,7 @@ uint32_t __cdecl bridge_add(uint32_t player, uint32_t kind, uint32_t a3, int32_t
     unit_list_add(id);
     I(int32_t, 0xd65a + player * 4)++;
     P(uint8_t, u, 0xf1) = !placed;
-    setup_fn setup = G(setup_fn, 0x101545b8 + kind * 0x44);
+    setup_fn setup = GP(setup_fn, 0x101545b8 + kind * 0x44);
     if (setup)
         setup(id, a3, player, x, (int32_t)y, 0, level, a10);
     P(uint16_t, u, 0xf8) = (uint16_t)prev;
@@ -180,12 +180,12 @@ uint32_t __cdecl bridge_add(uint32_t player, uint32_t kind, uint32_t a3, int32_t
     }
     if (!I(int32_t, 0x154)) {
         uint8_t *rec = winmalloc(10, 1);
-        P(uint8_t *, u, 0x3a1) = rec;
+        PP_SET(uint8_t *, u, 0x3a1, rec);
         rec[0] = 0;
         P(uint32_t, rec, 1) = 0;
         P(uint8_t, u, 0x15) = 1;
         I(int32_t, 0xdab2)++;
-        P(int32_t, P(uint8_t *, u, 0x3a1), 6) = I(int32_t, 0xdab2);
+        P(int32_t, PP(uint8_t *, u, 0x3a1), 6) = I(int32_t, 0xdab2);
     } else {
         P(uint8_t, u, 0x15) = 0;
     }
@@ -219,15 +219,15 @@ uint32_t __stdcall IsoCheckBridgeFootprint(uint8_t *iso, uint32_t type, int32_t 
     char open[8] = {0};
     uint8_t len[9] = {0};
     int32_t blocked = 0, in_reach = 0, horizontal = 0;
-    if (I(int32_t, 0x154) && *I(int32_t *, 0x182a) != -1) {
+    if (I(int32_t, 0x154) && *IP(int32_t *, 0x182a) != -1) {
         if (I(uint8_t, 0x17d) && !placing && I(int8_t, 0x174) >= 0) {
-            SpriteHide(I(void *, ISO_HSL), ((void **)RtGetResource(I(void *, ISO_APP), *I(uint32_t *, 0x182a)))[1], 1);
+            SpriteHide(IP(void *, ISO_HSL), ((void **)RtGetResource(IP(void *, ISO_APP), *IP(uint32_t *, 0x182a)))[1], 1);
             return 0xffffffff;
         }
         if (!placing) {
-            void *spr = ((void **)RtGetResource(I(void *, ISO_APP), *I(uint32_t *, 0x182a)))[1];
+            void *spr = ((void **)RtGetResource(IP(void *, ISO_APP), *IP(uint32_t *, 0x182a)))[1];
             P(uint32_t, spr, 0xec) = 0;
-            SpriteShow(I(void *, ISO_HSL), spr, P(uint32_t, spr, 0x74), 1);
+            SpriteShow(IP(void *, ISO_HSL), spr, P(uint32_t, spr, 0x74), 1);
         }
     }
     int32_t x0 = 0x20 - I(int32_t, 0xd709), y0 = 0x10 - I(int32_t, 0xd71e), x1 = I(int32_t, 0xd709) - 0x20, y1 = I(int32_t, 0xd71e) - 0x10;
@@ -240,9 +240,9 @@ uint32_t __stdcall IsoCheckBridgeFootprint(uint8_t *iso, uint32_t type, int32_t 
         open[5] = open[1] = 1;
         horizontal = 1;
     }
-    uint8_t *ft = I(uint8_t *, 0x197c), *fp = I(uint8_t *, 0x18f8);
-    int32_t row = P(int32_t, P(uint8_t *, ft, 0), 0x88 + P(int32_t, ft, 0x2c) * (int32_t)type * 4);
-#define FOOT(r, c) P(int32_t, P(uint8_t *, fp, 0), P(int32_t, fp, 0x30) * (r) * 4 + P(int32_t, fp, 0x2c) * P(int32_t, fp, 0x30) * row * 4 + (c) * 4)
+    uint8_t *ft = IP(uint8_t *, 0x197c), *fp = IP(uint8_t *, 0x18f8);
+    int32_t row = P(int32_t, PP(uint8_t *, ft, 0), 0x88 + P(int32_t, ft, 0x2c) * (int32_t)type * 4);
+#define FOOT(r, c) P(int32_t, PP(uint8_t *, fp, 0), P(int32_t, fp, 0x30) * (r) * 4 + P(int32_t, fp, 0x2c) * P(int32_t, fp, 0x30) * row * 4 + (c) * 4)
     int32_t oy = 0, ox = 0;
     for (int32_t r = 0; r < 9; r++)
         for (int32_t c = 0; c < 5; c++)
@@ -281,11 +281,11 @@ uint32_t __stdcall IsoCheckBridgeFootprint(uint8_t *iso, uint32_t type, int32_t 
             }
             int32_t cell = IsoVTilePos(iso, &cx, &cy, &a, &b);
             if (I(uint32_t, 0x1b65) == player && I(int32_t, 0x154) &&
-                !((uint8_t)(I(uint32_t *, 0x1904)[cell] >> 24) & (uint8_t)(1 << (pl & 0x1f)))) {
+                !((uint8_t)(IP(uint32_t *, 0x1904)[cell] >> 24) & (uint8_t)(1 << (pl & 0x1f)))) {
                 status_text((const char *)ORIG_PTR(0x1015bc10), 0);
                 return 0;
             }
-            uint32_t f = I(uint32_t *, 0x1934)[((uint32_t)cy << (I(uint8_t, 0x1aa0) & 0x1f)) + cx];
+            uint32_t f = IP(uint32_t *, 0x1934)[((uint32_t)cy << (I(uint8_t, 0x1aa0) & 0x1f)) + cx];
             if ((f & 1) || (f >> 1 & 1) || (f >> 16 & 0xfff) || (f >> 2 & 1) || (f >> 12 & 1) || (f >> 14 & 1) || (f >> 13 & 1)) {
                 status_text((const char *)ORIG_PTR(0x1015bc34), 0);
                 return 0;
@@ -307,12 +307,12 @@ uint32_t __stdcall IsoCheckBridgeFootprint(uint8_t *iso, uint32_t type, int32_t 
                 wy = (uint32_t)((int32_t)wy + step[(wy & 1) * 2 + d * 4 + 1]);
                 if (wx < 0 || wx >= I(int32_t, 0x1a9c) || (int32_t)wy < 0 || (int32_t)wy >= I(int32_t, 0x1a98))
                     continue;
-                uint32_t g = I(uint32_t *, 0x1934)[(wy << (I(uint8_t, 0x1aa0) & 0x1f)) + wx];
+                uint32_t g = IP(uint32_t *, 0x1934)[(wy << (I(uint8_t, 0x1aa0) & 0x1f)) + wx];
                 len[8]++;
-                uint32_t tile = I(uint32_t *, 0x1904)[(wy << (I(uint8_t, 0x1aa0) & 0x1f)) + wx] & 0x7fff;
+                uint32_t tile = IP(uint32_t *, 0x1904)[(wy << (I(uint8_t, 0x1aa0) & 0x1f)) + wx] & 0x7fff;
                 uint32_t who = g >> 16 & 0xfff;
                 int in_way = (g >> 12 & 1) || (g >> 13 & 1) ||
-                             (who && I(uint8_t **, ISO_UNITS)[who] && P(int32_t, I(uint8_t **, ISO_UNITS)[who], 0x10) > 0x3f);
+                             (who && IPA(uint8_t *, ISO_UNITS, who) && P(int32_t, IPA(uint8_t *, ISO_UNITS, who), 0x10) > 0x3f);
                 if (!(g & 1)) {
                     if (!water) {
                         dry_first = 1;

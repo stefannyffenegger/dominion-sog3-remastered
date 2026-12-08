@@ -18,10 +18,10 @@
 #include "debugtime.h"
 #include "platform.h"
 
-#define TASKS G(uint8_t *, 0x1018b600)
-#define AI G(uint8_t *, 0x1018b604)
-#define SQUADS G(uint8_t *, 0x1018b608)
-#define TARGETS G(uint8_t *, 0x1018b610)
+#define TASKS GP(uint8_t *, 0x1018b600)
+#define AI GP(uint8_t *, 0x1018b604)
+#define SQUADS GP(uint8_t *, 0x1018b608)
+#define TARGETS GP(uint8_t *, 0x1018b610)
 #define TASK(i, off) P(int32_t, TASKS, (i) * 0x74 + (off))
 #define SQUAD(s, off) P(int32_t, SQUADS, (s) * 0x130 + (off))
 #define SQUAD_UNITS(s) P(uint16_t, SQUADS, (s) * 0x130 + 0x34)

@@ -20,13 +20,13 @@
 #define g_fseek crt_fseek
 #define g_fgets crt_fgets
 #define g_fclose crt_fclose
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 
 /* the text in `line`, written out; the number of bytes written */
 static LONG put(PlatMmio f, const char *line) { return plat_mmio_write(f, line, (LONG)g_strlen(line)); }
 
 /* a C string field (+off) of the game state, or `none` */
-static const char *or_none(int32_t off, uint32_t none) { return I(const char *, off) ? I(const char *, off) : S(none); }
+static const char *or_none(int32_t off, uint32_t none) { return IP(const char *, off) ? IP(const char *, off) : S(none); }
 
 /* 0x10028308: the order units are written in (a qsort comparison of unit ids): empty slots
  * last, mobile units (+0x10 below 0x40) after structures, then by player (+0x14), group
@@ -49,7 +49,7 @@ int32_t __cdecl unit_save_order(const int16_t *a, const int16_t *b)
         return P(uint8_t, ua, 0x14) < P(uint8_t, ub, 0x14) ? -1 : 1;
     if (P(uint8_t, ua, 0x15) != P(uint8_t, ub, 0x15))
         return P(uint8_t, ua, 0x15) < P(uint8_t, ub, 0x15) ? -1 : 1;
-    uint32_t ka = P(uint32_t, P(uint8_t *, ua, 0x3a1), 6), kb = P(uint32_t, P(uint8_t *, ub, 0x3a1), 6);
+    uint32_t ka = P(uint32_t, PP(uint8_t *, ua, 0x3a1), 6), kb = P(uint32_t, PP(uint8_t *, ub, 0x3a1), 6);
     return ka < kb ? -1 : kb < ka ? 1 : 0;
 }
 
@@ -113,7 +113,7 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
         put(f, line);
     }
     for (int32_t i = 1; i < lines; i++) {
-        const char *t = I(const char *, 0x1860 + i * 4);
+        const char *t = IP(const char *, 0x1860 + i * 4);
         str_printf(line, S(0x10134b70), g_strcmp(t, S(0x10134b68)) ? t : S(0x10134b6c));
         put(f, line);
     }
@@ -122,14 +122,14 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
     str_printf(line, S(0x10134b88), map);
     put(f, line);
     if (I(int32_t, 0x1928)) {
-        str_printf(line, S(0x10134b9c), I(const char *, 0x1928));
+        str_printf(line, S(0x10134b9c), IP(const char *, 0x1928));
         put(f, line);
     }
     str_printf(line, S(0x10134bbc), players);
     put(f, line);
     for (int32_t p = 1; p < players; p++) {
         static const uint32_t postures[4] = {0x10134bfc, 0x10134c10, 0x10134c24, 0x10134c38};
-        uint8_t k = *I(uint8_t *, p * ISO_PLAYER_SIZE + 0x2dfd);
+        uint8_t k = *IP(uint8_t *, p * ISO_PLAYER_SIZE + 0x2dfd);
         if (k < 4)
             g_strcpy(posture, S(postures[k]));
         str_printf(line, S(0x10134c4c), p, posture);
@@ -172,11 +172,11 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
     }
     str_printf(line, S(0x10134e9c));
     put(f, line);
-    g_qsort(I(void *, 0xd67a), I(uint32_t, 0x1b43), 4, unit_save_order);
+    g_qsort(IP(void *, 0xd67a), I(uint32_t, 0x1b43), 4, unit_save_order);
     uint32_t prev_group = 1, group = 1, prev_owner = 0xffffffff, owner = 0;
     int moving = 0, first_moving = 0;
     for (uint16_t k = 0; (int32_t)k < I(int32_t, 0x1b43); k++) {
-        uint16_t id = (uint16_t)I(uint32_t *, 0xd67a)[k];
+        uint16_t id = (uint16_t)IP(uint32_t *, 0xd67a)[k];
         uint8_t *u;
         if (!id || !(u = UNIT(id)))
             continue;
@@ -210,13 +210,13 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
         prev_group = group;
         prev_owner = owner;
         static const uint32_t diffs[6] = {0x1013500c, 0x10134fe8, 0x10134ffc, 0x10134fa0, 0x10134fb8, 0x10134fd0};
-        uint8_t dk = *P(uint8_t *, u, 0x3a1);
+        uint8_t dk = *PP(uint8_t *, u, 0x3a1);
         g_strcpy(difficulty, S(dk >= 1 && dk <= 5 ? diffs[dk] : diffs[0]));
         if (P(uint8_t, u, 0x30) == 1)
             g_strcpy(level, S(0x10135028));
         else if (P(uint8_t, u, 0x30) == 2)
             g_strcpy(level, S(0x1013501c));
-        uint8_t ak = P(uint8_t, P(uint8_t *, u, 0x3a1), 5);
+        uint8_t ak = P(uint8_t, PP(uint8_t *, u, 0x3a1), 5);
         g_strcpy(act, S(ak == 1 ? 0x10135030 : ak == 2 ? 0x1013503c : 0x10135048));
         g_strcpy(pad, S(P(uint32_t, u, 0x3e) >> 11 & 1 ? 0x1013504c : 0x1013505c));
         str_printf(line, S(0x10135060), P(uint8_t, u, 0x14), P(int32_t, u, 0xc), P(uint8_t, u, 0x79), P(uint8_t, u, 0x2b), act, pad, P(int16_t, u, 0x52), P(int16_t, u, 0x54), level, difficulty);

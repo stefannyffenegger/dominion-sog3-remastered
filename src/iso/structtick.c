@@ -27,9 +27,9 @@
 #include "weapons.h"
 #include "imports.h"
 
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 #define NET I(int32_t, 0x175)
-#define INFO(u) P(uint8_t *, u, 0x32)
+#define INFO(u) PP(uint8_t *, u, 0x32)
 #define TYPE(u) P(int32_t, u, 0xc)
 #define CLASS(u) P(int32_t, u, 0x10)
 #define FLAGS3E(u) P(uint32_t, u, 0x3e)
@@ -42,7 +42,7 @@
 #define HW(u, off) (((uint32_t)(uintptr_t)(u) & 0xffff0000) | P(uint16_t, u, off))
 #define HB(u, off) (((uint32_t)(uintptr_t)(u) & 0xffffff00) | P(uint8_t, u, off))
 #define COST(u, off)                                                                         \
-    P(uint32_t, P(uint8_t *, I(uint8_t *, 0x18ec), 0), P(int32_t, I(uint8_t *, 0x18ec), 0x2c) * TYPE(u) * 4 + (off))
+    P(uint32_t, PP(uint8_t *, IP(uint8_t *, 0x18ec), 0), P(int32_t, IP(uint8_t *, 0x18ec), 0x2c) * TYPE(u) * 4 + (off))
 #define IS_WALL(u) (CLASS(u) >= 0x88 && CLASS(u) <= 0x9f)
 
 #define res_get ((uint32_t *(__cdecl *)(uint32_t, uint32_t))imp_RtGetResource)
@@ -55,7 +55,7 @@
 /* the sprite of map object `obj` */
 static uint32_t object_sprite(int32_t obj)
 {
-    return res_get(I(uint32_t, 0x180e), P(uint32_t, I(uint8_t *, 0x192c), obj * 0x12))[1];
+    return res_get(I(uint32_t, 0x180e), P(uint32_t, IP(uint8_t *, 0x192c), obj * 0x12))[1];
 }
 
 /* a kind-9 unit carried by a plant of types 0x60-0x63 (+0x108) goes down with it */
@@ -97,8 +97,8 @@ static void pose_running(uint32_t id, uint8_t *u, uint32_t old_frame)
     int32_t top;
     if (!I(int32_t, 0x11c) || !(FLAGS3E(u) >> 9 & 1) || !(top = P(int32_t, INFO(u), 0xdc)))
         return;
-    uint32_t rec = P(uint32_t, P(uint8_t *, I(uint8_t *, 0x1930), 0),
-                     P(int32_t, I(uint8_t *, 0x1930), 0x2c) * top * 4 + 0xc);
+    uint32_t rec = P(uint32_t, PP(uint8_t *, IP(uint8_t *, 0x1930), 0),
+                     P(int32_t, IP(uint8_t *, 0x1930), 0x2c) * top * 4 + 0xc);
     P(int32_t, u, 0x1c) = IsoAddObjectC(g_iso, top, P(int16_t, u, 0x52) - 0x20, P(int16_t, u, 0x54) - 0x10, rec, -1,
                                         P(int16_t, u, 0x66) + 1);
     FLAGS3E(u) &= 0xfffffdff;
@@ -329,7 +329,7 @@ void __cdecl structure_tick(uint32_t id)
         }
         P(uint32_t, u, 0x10e) &= 0xffff7fff;
     }
-    P(uint8_t, u, 0x2f) = (uint8_t)(I(uint32_t *, 0x1904)[P(int32_t, u, 0x56)] >> 24);
+    P(uint8_t, u, 0x2f) = (uint8_t)(IP(uint32_t *, 0x1904)[P(int32_t, u, 0x56)] >> 24);
     unit_power_icon(id);
     uint32_t old_frame = FRAME(u);
     switch (POSE(u)) {
@@ -383,24 +383,24 @@ void __cdecl structure_tick(uint32_t id)
  * (+0x145); then the structure is shown again (mode 2) */
 void __cdecl struct_attachments_adjust(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     DebugStr((const char *)ORIG_PTR(0x1015b91c), id & 0xffff);
     if (P(uint8_t, u, 0x30) > 1) {
         if (P(int32_t, u, 0x24) != -1) {
-            void *s = ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, I(uint8_t *, 0x192c), P(int32_t, u, 0x24) * 0x12)))[1];
+            void *s = ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), P(int32_t, u, 0x24) * 0x12)))[1];
             if (s) {
-                SpriteEmptyQueue(I(void *, 0x181e), s);
-                SpriteHide(I(void *, 0x181e), s, 1);
+                SpriteEmptyQueue(IP(void *, 0x181e), s);
+                SpriteHide(IP(void *, 0x181e), s, 1);
             }
         }
         if (P(int32_t, u, 0x20) != -1) {
-            void *s = ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, I(uint8_t *, 0x192c), P(int32_t, u, 0x20) * 0x12)))[1];
+            void *s = ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), P(int32_t, u, 0x20) * 0x12)))[1];
             if (s) {
                 uint32_t *msg = (uint32_t *)ORIG_PTR(0x101572c0);
                 msg[1] = P(uint16_t, u, 0x145);
                 msg[2] = P(uint16_t, u, 0x145);
                 msg[3] = 0;
-                SpriteSendMessage(I(void *, 0x181e), s, 4, msg);
+                SpriteSendMessage(IP(void *, 0x181e), s, 4, msg);
             }
         }
     }

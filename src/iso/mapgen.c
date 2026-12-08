@@ -56,7 +56,7 @@ void __stdcall mapgen_clear_groups(int w, int h)
             int x, y, a, b;
             cell_pixels(c, r, &x, &y);
             int32_t cell = IsoVTilePos(g_iso, &x, &y, &a, &b);
-            I(uint32_t *, ISO_OBJECT_MAP)[cell] &= 0xf000ffff;
+            IP(uint32_t *, ISO_OBJECT_MAP)[cell] &= 0xf000ffff;
         }
 }
 
@@ -162,7 +162,7 @@ void __cdecl mapgen_cell_info(int x, int y, uint32_t *taken, uint32_t *group)
 {
     int a[3], b;
     int32_t cell = IsoVTilePos(g_iso, &x, &y, a, &b);
-    uint32_t m = I(uint32_t *, ISO_OBJECT_MAP)[cell];
+    uint32_t m = IP(uint32_t *, ISO_OBJECT_MAP)[cell];
     *taken = m & 1;
     *group = (m >> 16) & 0xfff;
 }

@@ -21,9 +21,9 @@
 #define target_known ((void(__cdecl *)(int32_t, int32_t))(void *)&target_unlink_other)
 #define unit_can_hit ((int32_t(__cdecl *)(uint8_t *, uint8_t *))(void *)&units_near_sectors)
 
-#define SQ(i, type, off) P(type, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
-#define TG(i, type, off) P(type, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
-#define AI G(uint8_t *, 0x1018b604)
+#define SQ(i, type, off) P(type, GP(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
+#define TG(i, type, off) P(type, GP(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
+#define AI GP(uint8_t *, 0x1018b604)
 
 static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 
@@ -173,7 +173,7 @@ int32_t __cdecl unit_tile_value(uint16_t id)
     uint8_t *u;
     if (!id || !(u = iso_unit(id)) || P(int16_t, u, 0xe6) < 0)
         return 0;
-    uint8_t *lib = I(uint8_t *, 0x1990);
+    uint8_t *lib = IP(uint8_t *, 0x1990);
     uint8_t *rec = *(uint8_t **)lib + P(int16_t, u, 0xe6) * P(int32_t, lib, 0x2c) * 4;
     if (!rec)
         return 0;
@@ -211,18 +211,18 @@ int32_t __cdecl ai_set_lethality(int32_t player, int32_t value)
     return value;
 }
 
-#define TGT(i, off) P(int32_t, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
-#define SQD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
+#define TGT(i, off) P(int32_t, GP(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
+#define SQD(i, off) P(int32_t, GP(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
 
 /* 0x1004d392: the target AI player `player` has for the first unit of another player in
  * `sector` (that unit's target record +0x1b1, its entry for the player at +0x90), or a new
  * one (`target_assign`); -1 without such a unit */
 int32_t __cdecl sector_enemy_target(uint32_t player, int32_t sector)
 {
-    uint16_t id = P(uint16_t, I(uint8_t *, 0xc2eb), sector * 0x1e + 2);
+    uint16_t id = P(uint16_t, IP(uint8_t *, 0xc2eb), sector * 0x1e + 2);
     uint8_t *u;
     for (;;) {
-        if (!id || !(u = I(uint8_t **, ISO_UNITS)[id]))
+        if (!id || !(u = IPA(uint8_t *, ISO_UNITS, id)))
             return -1;
         if (P(uint8_t, u, 0x14) != player)
             break;
@@ -245,23 +245,23 @@ int32_t __cdecl base_threat(int32_t s)
 {
     ai_timing_start();
     uint32_t player = (uint32_t)SQD(s, 0x20);
-    int32_t range = P(int32_t, G(uint8_t *, 0x1018b604), player * 0x143 + 0x6a), found = -1, outer = 0;
+    int32_t range = P(int32_t, GP(uint8_t *, 0x1018b604), player * 0x143 + 0x6a), found = -1, outer = 0;
     SQD(s, 0xe0) = 0;
     SQD(s, 0xe8) = 0;
     SQD(s, 0xec) = 0;
     for (int32_t t = SQD(s, 0x24); t != -1 && TGT(t, 0x20); t = target_next((int32_t)player, t)) {
         int32_t unit = TGT(t, 0x20);
-        if (!unit || !I(uint8_t **, ISO_UNITS)[unit]) {
+        if (!unit || !IPA(uint8_t *, ISO_UNITS, unit)) {
             unit_target_free((uint16_t)t, 1);
             return -1;
         }
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[unit];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit);
         uint16_t enemy = (uint16_t)unit_valid_target((uint32_t)unit);
         if (!enemy) {
-            if ((uint8_t)~(1u << (player & 0x1f)) & P(uint8_t, I(uint8_t *, 0xc2eb), P(int16_t, u, 0x1a1) * 0x1e + 0x19))
+            if ((uint8_t)~(1u << (player & 0x1f)) & P(uint8_t, IP(uint8_t *, 0xc2eb), P(int16_t, u, 0x1a1) * 0x1e + 0x19))
                 found = sector_enemy_target(player, P(int16_t, u, 0x1a1));
         } else {
-            found = TGT(P(int16_t, I(uint8_t **, ISO_UNITS)[enemy], 0x1b1), (int32_t)(player * 4) + 0x90);
+            found = TGT(P(int16_t, IPA(uint8_t *, ISO_UNITS, enemy), 0x1b1), (int32_t)(player * 4) + 0x90);
         }
         if (found != -1) {
             SQD(s, 0xe0) = 1;
@@ -287,7 +287,7 @@ int32_t __cdecl base_threat(int32_t s)
     return found;
 }
 
-#define SECT(k) (I(uint8_t *, 0xc2eb) + (k) * 0x1e) /* +6.. the 8 neighbours, +0x19 the players in it */
+#define SECT(k) (IP(uint8_t *, 0xc2eb) + (k) * 0x1e) /* +6.. the 8 neighbours, +0x19 the players in it */
 
 /* 0x1009d258: the 5 by 5 sectors around sector `s` (`out[12]` itself) from the neighbour
  * links (+6 north, +8 north-east, +10 east, +0xc south-east, +0xe south, +0x10 south-west,
@@ -355,12 +355,12 @@ int32_t __cdecl sector_near_enemy(int32_t s, uint8_t player)
  * without a unit. Not reached by a test. */
 int32_t __cdecl near_sector_a(uint16_t id)
 {
-    uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+    uint8_t *u = id ? IPA(uint8_t *, ISO_UNITS, id) : NULL;
     return u ? sector_square_enemy(P(int16_t, u, 0x1a1), P(uint8_t, u, 0x14)) : 0;
 }
 int32_t __cdecl near_sector_b(uint16_t id)
 {
-    uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+    uint8_t *u = id ? IPA(uint8_t *, ISO_UNITS, id) : NULL;
     return u ? sector_near_enemy(P(int16_t, u, 0x1a1), P(uint8_t, u, 0x14)) : 0;
 }
 #undef SECT

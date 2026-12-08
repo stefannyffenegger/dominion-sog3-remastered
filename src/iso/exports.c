@@ -13,7 +13,7 @@ static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 int32_t __stdcall IsoGetUnitString(uint8_t *iso, int32_t type, int32_t player, uint32_t var)
 {
     g_iso = iso;
-    orig_strcpy((char *)RtGetVariableString(I(void *, 0x180e), var),
+    orig_strcpy((char *)RtGetVariableString(IP(void *, 0x180e), var),
                 (const char *)ORIG_PTR(0x1013bee8 + I(uint8_t, player * 0x1461 + 0x1b9f) * 0x520 + type * 0x20));
     return 1;
 }
@@ -44,9 +44,9 @@ int32_t __stdcall IsoCalcSliderStartItem(uint8_t *iso, uint32_t size, int32_t a,
 int32_t __stdcall IsoGetDibDimensions(uint8_t *iso, uint32_t res, int32_t *w, int32_t *h)
 {
     g_iso = iso;
-    if (!RtLoad(I(void *, 0x180e), res))
+    if (!RtLoad(IP(void *, 0x180e), res))
         return 0;
-    uint8_t *d = RtGetResource(I(void *, 0x180e), res)[0];
+    uint8_t *d = RtGetResource(IP(void *, 0x180e), res)[0];
     if (!d)
         return 0;
     *w = P(int32_t, d, 4) + 1;

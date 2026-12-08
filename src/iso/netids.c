@@ -42,7 +42,7 @@ uint32_t __cdecl net_send_unit_info(uint8_t *iso, int32_t to, uint32_t after)
         id++;
         if (id > 1999)
             return 0;
-    } while (!(u = I(uint8_t **, ISO_UNITS)[id]));
+    } while (!(u = IPA(uint8_t *, ISO_UNITS, id)));
     uint8_t m[0x1c] = {0};
     P(uint32_t, m, 8) = P(uint8_t, u, 0x14);
     P(uint16_t, m, 0xc) = id;
@@ -80,7 +80,7 @@ uint32_t __cdecl net_send_units_done(uint8_t *iso, int32_t to)
 uint32_t __cdecl net_in_unit_info(uint8_t *iso, int32_t from, const uint8_t *m)
 {
     g_iso = iso;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[P(uint16_t, m, 0xc)];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, P(uint16_t, m, 0xc));
     if (!u)
         return 0;
     if (P(uint32_t, u, 0xc) != m[0xe]) {
@@ -107,5 +107,5 @@ void __cdecl net_in_units_done(uint8_t *iso, int32_t from, const uint32_t *m)
     uint8_t msg[0x22] = {0};
     P(uint32_t, msg, 2) = I(uint32_t, 0x1add);
     msg[9] = 0;
-    RtRunMsg(I(void *, ISO_APP), msg);
+    RtRunMsg(IP(void *, ISO_APP), msg);
 }

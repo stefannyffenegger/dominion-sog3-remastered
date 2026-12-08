@@ -17,11 +17,11 @@
 /* not rewritten yet (names ours, provisional) */
 #define own_target_next ((int32_t(__cdecl *)(int32_t, int32_t))(void *)&target_next_by_player)
 
-#define TASKS G(uint8_t *, 0x1018b600)
-#define AI G(uint8_t *, 0x1018b604)
+#define TASKS GP(uint8_t *, 0x1018b600)
+#define AI GP(uint8_t *, 0x1018b604)
 #define TASK(i, off) P(int32_t, TASKS, (i) * 0x74 + (off))
-#define SQUAD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
-#define TARGET(i, off) P(int32_t, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
+#define SQUAD(i, off) P(int32_t, GP(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
+#define TARGET(i, off) P(int32_t, GP(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
 #define PLAYER(p, type, off) P(type, AI, (p) * 0x143 + (off))
 
 /* 0x1004baf0 */

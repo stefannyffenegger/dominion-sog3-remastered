@@ -9,9 +9,9 @@
 #include "pathlink.h"
 #include "pathnodes.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 /* the original reads the unit record anew each time */
-#define U (I(uint8_t **, ISO_UNITS)[unit & 0xffff])
+#define U (IPA(uint8_t *, ISO_UNITS, unit & 0xffff))
 
 /* the player byte, with the record pointer's upper half above it as the original passes it */
 static uint32_t owner_arg(const uint8_t *u)
@@ -28,7 +28,7 @@ int32_t __cdecl unit_face(uint32_t unit, uint32_t dir, int32_t any, int32_t forc
         return 1;
     if (P(uint32_t, U, 0x10e) >> 12 & 1)
         return 0;
-    if (P(int32_t, P(uint8_t *, U, 0x32), 0xb4) && !any)
+    if (P(int32_t, PP(uint8_t *, U, 0x32), 0xb4) && !any)
         return 0;
     if (P(int16_t, U, 0x113) > 0)
         return 0;

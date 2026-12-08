@@ -2,14 +2,14 @@
 #include "iso_core.h"
 #include "ailists.h"
 
-#define PLAYER(k) (G(uint8_t *, 0x1018b604) + (k) * 0x143 + 0xc)
+#define PLAYER(k) (GP(uint8_t *, 0x1018b604) + (k) * 0x143 + 0xc)
 #define LIST_FIRST(k, i) P(int32_t, PLAYER(k), 0x16 + (i) * 4)
 #define LIST_LAST(k, i) P(int32_t, PLAYER(k), 0x3a + (i) * 4)
 
 /* 0x100e2df0: whether player `k` is set up and run by the computer */
 int32_t __cdecl player_is_ai(int32_t k)
 {
-    if (!G(uint8_t *, 0x1018b604))
+    if (!GP(uint8_t *, 0x1018b604))
         return 0;
     return P(int32_t, PLAYER(k), 2) && P(int32_t, PLAYER(k), 6);
 }

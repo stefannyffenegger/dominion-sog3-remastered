@@ -21,7 +21,7 @@
 #define g_memset memset
 #define HAS(m, i) (((m) >> (i) & 1) != 0)
 #define RECT_OF(i) (&I(int32_t, 0xdb08 + (i) * 16))
-#define DIB(off) I(uint8_t *, off)
+#define DIB(off) IP(uint8_t *, off)
 #define NAMES(k) ((char *)ORIG_PTR(0x101804c0) + (k) * 0x16)
 #define SELECTED I(int32_t, 0x1b23 + I(int32_t, 0x1b65) * 4)
 
@@ -48,7 +48,7 @@ void __stdcall IsoShowPopupMenuC(uint8_t *iso, uint64_t mask, uint64_t enabled, 
                                  int32_t py, uint32_t id)
 {
     g_iso = iso;
-    uint8_t *u = id & 0xffff ? I(uint8_t **, ISO_UNITS)[id & 0xffff] : 0;
+    uint8_t *u = id & 0xffff ? IPA(uint8_t *, ISO_UNITS, id & 0xffff) : 0;
     int32_t y = 0, items = 0, toggles = 0, divided = 0;
     char buf[0x40], hp[0x44];
     if (u && (P(uint32_t, u, 0x3e) >> 25 & 1))
@@ -62,7 +62,7 @@ void __stdcall IsoShowPopupMenuC(uint8_t *iso, uint64_t mask, uint64_t enabled, 
     I(int32_t, 0xdafc) = py;
 
     uint8_t *dib = DIB(0xdad0), *src = DIB(0xdad4);
-    g_memset(P(void *, dib, 0x20), 0, P(int32_t, dib, 8) * P(int32_t, dib, 0xc));
+    g_memset(PP(void *, dib, 0x20), 0, P(int32_t, dib, 8) * P(int32_t, dib, 0xc));
     merge_at(dib, src, y);
     if (SELECTED > 1)
         g_strncpy(buf, STR(0x101591bc), 0x40);
@@ -107,8 +107,8 @@ void __stdcall IsoShowPopupMenuC(uint8_t *iso, uint64_t mask, uint64_t enabled, 
         } else if (u && (i == 0x10 || i == 0x12)) {
             int32_t a, b;
             if (i == 0x12) {
-                int32_t k = P(int32_t, I(uint8_t *, 0x18ec), 0x2c) * P(int32_t, u, 0xc);
-                uint8_t *t = P(uint8_t *, I(uint8_t *, 0x18ec), 0);
+                int32_t k = P(int32_t, IP(uint8_t *, 0x18ec), 0x2c) * P(int32_t, u, 0xc);
+                uint8_t *t = PP(uint8_t *, IP(uint8_t *, 0x18ec), 0);
                 a = P(int32_t, t, k * 4 + 0x28);
                 b = P(int32_t, t, k * 4 + 0x2c);
                 str_printf(buf, STR(0x10159214), a, b);

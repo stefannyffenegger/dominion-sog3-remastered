@@ -7,7 +7,7 @@
 
 typedef void(__cdecl *click_hook)(uint32_t, int32_t, int32_t, uint32_t, uint32_t, int);
 
-#define HOOK I(click_hook, 0xc303)
+#define HOOK IP(click_hook, 0xc303)
 
 /* IsoActivateSelectionMode: 1000 picking, 1010 (ends the previous mode first), 1020-1100
  * the other modes (their handlers 0x10073f47-0x100758b9); anything else switches the modes
@@ -17,8 +17,8 @@ void __cdecl IsoActivateSelectionMode(uint8_t *iso, int mode, uint32_t a, uint32
     static const uint32_t handlers[] = { 0x10073f47, 0x10073f90, 0x10074692, 0x100749fb, 0x10074b32, 0x10075606,
                                          0x10074fa6, 0x1007564f, 0x100758b9, 0x100751ed, 0x100751dd };
     g_iso = iso;
-    if (!mode && P(int, iso, 0x134) && P(click_hook, iso, 0xc303))
-        P(click_hook, iso, 0xc303)(0, 0, 0, 0, 0, 3000);
+    if (!mode && P(int, iso, 0x134) && PP(click_hook, iso, 0xc303))
+        PP(click_hook, iso, 0xc303)(0, 0, 0, 0, 0, 3000);
     I(int, 0x134) = 1;
     I(uint32_t, 0xc30f) = 0;
     I(uint32_t, 0xc307) = a;

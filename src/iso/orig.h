@@ -13,6 +13,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "wintypes.h"
+#include "ptr32.h"
 
 #define ORIG_BASE 0x10000000u
 

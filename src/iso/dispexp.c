@@ -37,7 +37,7 @@ void __stdcall IsoGetDisplayModeC(uint8_t *iso, uint32_t *w, uint32_t *h, uint32
 {
     g_iso = iso;
     uint32_t r;
-    RtGetDisplayMode(I(void *, ISO_APP), w, h, bpp, &r);
+    RtGetDisplayMode(IP(void *, ISO_APP), w, h, bpp, &r);
     *refresh = r;
 }
 
@@ -62,9 +62,9 @@ int32_t __stdcall IsoSetScreenResC(uint8_t *iso, int32_t w, int32_t h, uint32_t 
     iso_debug_print();
     if (!set)
         return 1;
-    if (!RtSetDisplayMode(I(void *, ISO_APP), (uint32_t)w, (uint32_t)h, bpp, I(uint32_t, 0xd79f), 0, 0, I(int32_t, 0xd79f)))
+    if (!RtSetDisplayMode(IP(void *, ISO_APP), (uint32_t)w, (uint32_t)h, bpp, I(uint32_t, 0xd79f), 0, 0, I(int32_t, 0xd79f)))
         return 0;
-    RtGetDirectDrawStats(I(void *, ISO_APP), g_iso + 0x1087, g_iso + 0x108b, g_iso + 0x108f);
+    RtGetDirectDrawStats(IP(void *, ISO_APP), g_iso + 0x1087, g_iso + 0x108b, g_iso + 0x108f);
     return 1;
 }
 
@@ -87,7 +87,7 @@ int32_t __stdcall IsoSetDisplayModeC(uint8_t *iso, int32_t w, int32_t h, uint32_
     iso_debug_print();
     if (!change)
         return 1;
-    return RtSetDisplayMode(I(void *, ISO_APP), (uint32_t)w, (uint32_t)h, bpp, (uint32_t)flags, 0, 0, I(int32_t, 0xd79f));
+    return RtSetDisplayMode(IP(void *, ISO_APP), (uint32_t)w, (uint32_t)h, bpp, (uint32_t)flags, 0, 0, I(int32_t, 0xd79f));
 }
 
 /* IsoGetScreenPos: the view's position on the map */

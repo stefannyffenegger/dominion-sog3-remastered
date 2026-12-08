@@ -21,19 +21,19 @@
  * (+0xba), and, unless it is a bridge, the view shakes by its size and health. 1 */
 int32_t __cdecl structure_blow_up(uint16_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     DebugStr((const char *)ORIG_PTR(0x1015b77c), id);
     unit_voice(u, 2, 0, 0);
     int32_t slot = (int32_t)effect_slot_take(0, 0);
     if (slot >= 0 && slot < (int32_t)I(uint16_t, 0xd6e7)) {
         int32_t flip = crt_rand() % 2;
-        effect_start(P(void *, I(uint8_t *, 0xd6e9) + 6 + slot * 0xe, 0), P(uint16_t, u, 0xba) + P(int16_t, u, 0x66),
-                     P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(uint32_t, P(uint8_t *, u, 0x32), 0x68),
-                     P(int32_t, P(uint8_t *, u, 0x32), 0x6c), flip, 0, 0, 0x18, 0);
+        effect_start(PP(void *, IP(uint8_t *, 0xd6e9) + 6 + slot * 0xe, 0), P(uint16_t, u, 0xba) + P(int16_t, u, 0x66),
+                     P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(uint32_t, PP(uint8_t *, u, 0x32), 0x68),
+                     P(int32_t, PP(uint8_t *, u, 0x32), 0x6c), flip, 0, 0, 0x18, 0);
     }
     if (P(int32_t, u, 0x10) < 0x88 || P(int32_t, u, 0x10) > 0x9f) {
         RECT r;
-        SpriteGetBounds(I(void *, 0x181e), P(void *, u, 4), &r);
+        SpriteGetBounds(IP(void *, 0x181e), PP(void *, u, 4), &r);
         int32_t health = (int16_t)unit_max_health(u, 0);
         view_shake(((r.right - r.left) + (r.bottom - r.top)) / 0x18, health / 0xfa);
     }
@@ -50,7 +50,7 @@ int32_t __cdecl structure_blow_up(uint16_t id)
  * damaged (3) */
 void __cdecl structure_damaged(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     uint8_t a = P(uint8_t, u, 0x147), b = P(uint8_t, u, 0x148);
     if (b == 0x14 || a == 0x14 || b == 0x16 || a == 0x16 || b == 0x4c || b == 0x4f || a == 0x4c)
         return;
@@ -71,12 +71,12 @@ void __cdecl structure_damaged(uint32_t id)
     if ((int16_t)unit_health_share(u, 0) < P(int16_t, u, 0xd6)) {
         if (P(uint8_t, u, 0x148) != 1) {
             if (P(uint8_t, u, 0x30) > 1 && P(int32_t, u, 0x20) != -1) {
-                void *s = ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, I(uint8_t *, 0x192c), P(int32_t, u, 0x20) * 0x12)))[1];
+                void *s = ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), P(int32_t, u, 0x20) * 0x12)))[1];
                 if (s) {
                     MSG[1] = 7;
                     MSG[2] = 7;
                     MSG[3] = 0;
-                    SpritePostMessage(I(void *, 0x181e), s, 4, MSG);
+                    SpritePostMessage(IP(void *, 0x181e), s, 4, MSG);
                 }
             }
             if (P(int16_t, u, 0x42) || P(int32_t, u, 0x10) == 0x50)

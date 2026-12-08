@@ -6,7 +6,7 @@
 #include "crt.h"
 
 
-static uint8_t *U(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
+static uint8_t *U(uint32_t id) { return IPA(uint8_t *, ISO_UNITS, id & 0xffff); }
 
 /* 0x100d99ca: whether unit `id` is within `times` of its range (the range table iso+0x1990
  * by +0xe6, column 1; at least 0xe1) of unit `other`'s target point (+0x70/+0x72), or of
@@ -21,8 +21,8 @@ int32_t __cdecl unit_within(uint32_t id, uint32_t other, uint32_t times)
         x = P(int16_t, o, 0x52);
         y = P(int16_t, o, 0x54);
     }
-    uint8_t *t = I(uint8_t *, 0x1990);
-    int32_t range = P(int32_t, P(uint8_t *, t, 0), 4 + P(int32_t, t, 0x2c) * P(int16_t, u, 0xe6) * 4);
+    uint8_t *t = IP(uint8_t *, 0x1990);
+    int32_t range = P(int32_t, PP(uint8_t *, t, 0), 4 + P(int32_t, t, 0x2c) * P(int16_t, u, 0xe6) * 4);
     if (range <= 0xe1)
         range = 0xe1;
     range *= (int32_t)(times & 0xffff);
@@ -38,7 +38,7 @@ int32_t __cdecl unit_aim_target(uint32_t id, int32_t *want, int32_t slack)
     uint8_t *u = U(id);
     if (!u)
         return 0;
-    uint8_t *t = I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x17d)];
+    uint8_t *t = IPA(uint8_t *, ISO_UNITS, P(uint16_t, u, 0x17d));
     if (!t)
         return 0;
     *want = iso_angle(g_iso, P(int16_t, t, 0x52) - P(int16_t, u, 0x52), P(int16_t, t, 0x54) - P(int16_t, u, 0x54)) / 0x4b;

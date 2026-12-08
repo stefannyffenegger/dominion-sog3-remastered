@@ -101,7 +101,7 @@ void __stdcall IsoPauseGame(uint8_t *iso, uint32_t paused, uint32_t unused)
 static void unit_tick(uint32_t id, uint8_t *u)
 {
     int32_t type = P(int32_t, u, 0xc);
-    unit_fn tick = P(unit_fn, UNIT_TICK, type * 0x44);
+    unit_fn tick = PP(unit_fn, UNIT_TICK, type * 0x44);
     if (I(int32_t, 0x114) && tick) {
         if (type < 0x40 && P(int8_t, u, 0x198) > 0) {
             P(int8_t, u, 0x198)--;
@@ -115,10 +115,10 @@ static void unit_tick(uint32_t id, uint8_t *u)
             } else {
                 int flagged;
                 if (P(int16_t, u, 0x11b) > 0)
-                    flagged = P(uint16_t, I(uint8_t *, 0x1984), P(int16_t, u, 0x11b) * 0x12 + 10) >> 8 & 1;
+                    flagged = P(uint16_t, IP(uint8_t *, 0x1984), P(int16_t, u, 0x11b) * 0x12 + 10) >> 8 & 1;
                 else
                     flagged = P(int16_t, u, 0x119) > 0 &&
-                              (P(uint16_t, I(uint8_t *, 0x1984), P(int16_t, u, 0x119) * 0x12 + 10) >> 8 & 1);
+                              (P(uint16_t, IP(uint8_t *, 0x1984), P(int16_t, u, 0x119) * 0x12 + 10) >> 8 & 1);
                 busy = flagged || (P(uint16_t, u, 0x193) >> 7 & 1);
             }
             if (!busy && !(P(uint16_t, u, 0x1cd) >> 3 & 1) && !P(uint16_t, u, 0x9a) && !P(uint16_t, u, 0xf4) &&
@@ -126,8 +126,8 @@ static void unit_tick(uint32_t id, uint8_t *u)
                 P(uint8_t, u, 0x196) != 0x23) {
                 int32_t range = 0;
                 if (P(int16_t, u, 0xe6) >= 0) {
-                    uint8_t *w = I(uint8_t *, 0x1990);
-                    range = P(int32_t, P(uint8_t *, w, 0), P(int32_t, w, 0x2c) * P(int16_t, u, 0xe6) * 4 + 4);
+                    uint8_t *w = IP(uint8_t *, 0x1990);
+                    range = P(int32_t, PP(uint8_t *, w, 0), P(int32_t, w, 0x2c) * P(int16_t, u, 0xe6) * 4 + 4);
                 }
                 uint32_t sector = ((uint32_t)(uintptr_t)u & 0xffff0000) | P(uint16_t, u, 0x1a1);
                 unit_scan_targets(id, sector, range < 0x140 ? 9 : 0x11, 0);
@@ -138,7 +138,7 @@ static void unit_tick(uint32_t id, uint8_t *u)
     }
     /* the type is read again: the tick may have changed it */
     /* reloading: while the weapon's timer (+0xdc) is below its type's full time (+0x28) */
-    if ((int32_t)P(uint16_t, u, 0xdc) < P(int32_t, P(uint8_t *, u, 0x32), 0x28)) {
+    if ((int32_t)P(uint16_t, u, 0xdc) < P(int32_t, PP(uint8_t *, u, 0x32), 0x28)) {
         if (!P(uint8_t, u, 0xed) || !P(int16_t, u, 0x17d)) {
             if (P(uint8_t, u, 0xef)) {
                 P(uint8_t, u, 0xef)--;
@@ -168,7 +168,7 @@ static void unit_tick(uint32_t id, uint8_t *u)
     }
     if ((P(int32_t, u, 0xc) < 0x84 || P(int32_t, u, 0xc) > 0x87) && (P(uint32_t, u, 0x3e) >> 21 & 1))
         ring_tick(id);
-    unit_fn after = P(unit_fn, UNIT_AFTER, P(int32_t, u, 0xc) * 0x44);
+    unit_fn after = PP(unit_fn, UNIT_AFTER, P(int32_t, u, 0xc) * 0x44);
     if (after)
         after(id);
 }
@@ -199,8 +199,8 @@ void __stdcall IsoMovementLoop(uint8_t *iso)
         I(uint32_t, 0xbee2) = (I(uint32_t, 0xbee2) + (t1 - t0)) >> 1;
         if (I(int32_t, 0xd94a) && I(uint32_t, 0x17dd) % 5 == 0)
             sell_marked();
-        if (I(uint32_t *, 0xcd9e))
-            for (uint32_t at = *I(uint32_t *, 0xcd9e); at && at <= I(uint32_t, 0x17dd); at = *I(uint32_t *, 0xcd9e))
+        if (IP(uint32_t *, 0xcd9e))
+            for (uint32_t at = *IP(uint32_t *, 0xcd9e); at && at <= I(uint32_t, 0x17dd); at = *IP(uint32_t *, 0xcd9e))
                 timer_fire(0);
         I(uint32_t, 0x17dd)++;
         I(int32_t, 0x1093) += I(int32_t, 0xd863);
@@ -211,8 +211,8 @@ void __stdcall IsoMovementLoop(uint8_t *iso)
             I(uint32_t, 0xbed2) = (I(uint32_t, 0xbed2) + (t1 - t0)) >> 1;
         }
         for (uint16_t k = 0; (int32_t)k < I(int32_t, ISO_UNIT_COUNT); k++) {
-            uint32_t id = (uint16_t)I(uint32_t *, ISO_UNIT_LIST)[k];
-            uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+            uint32_t id = (uint16_t)IP(uint32_t *, ISO_UNIT_LIST)[k];
+            uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
             if (u)
                 unit_tick(id, u);
         }
@@ -233,8 +233,8 @@ void __stdcall IsoMovementLoop(uint8_t *iso)
  * type's full time (+0x28), and the type's pause (+0xfc) starts (+0xef) */
 void __cdecl unit_reload_step(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
-    uint8_t *type = P(uint8_t *, u, 0x32);
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
+    uint8_t *type = PP(uint8_t *, u, 0x32);
     if ((int32_t)(P(uint16_t, u, 0xe0) + P(uint16_t, u, 0xdc)) < P(int32_t, type, 0x28))
         P(int16_t, u, 0xdc) = (int16_t)(P(int16_t, u, 0xe0) + P(int16_t, u, 0xdc));
     else
@@ -245,14 +245,14 @@ void __cdecl unit_reload_step(uint32_t id)
 /* 0x1008de00: allocates the 4000-byte buffer at 0x1014946c (once). 1 if it did */
 int32_t __cdecl move_buffer_alloc(void)
 {
-    if (G(void *, 0x1014946c))
+    if (GP(void *, 0x1014946c))
         return 0;
-    G(void *, 0x1014946c) = winmalloc(4000, 0);
-    if (!G(void *, 0x1014946c)) {
+    GP_SET(void *, 0x1014946c, winmalloc(4000, 0));
+    if (!GP(void *, 0x1014946c)) {
         plat_debug_print((const char *)ORIG_PTR(0x1014948c));
         return 0;
     }
-    memset(G(void *, 0x1014946c), 0, 4000);
+    memset(GP(void *, 0x1014946c), 0, 4000);
     return 1;
 }
 
@@ -281,16 +281,16 @@ uint32_t __cdecl paused_clock(void)
  * (+0xdc at least its type's +0x28) takes off on its drop pass. Not reached by a test. */
 void __cdecl turret_step(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
-    uint8_t *r = P(uint8_t *, u, 0x39d);
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
+    uint8_t *r = PP(uint8_t *, u, 0x39d);
     if (!r || P(int32_t, r, 0xc4) != 9)
         return;
-    if (P(int16_t, u, 0x108) && !(P(uint32_t, I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x108)], 0x3e) >> 12 & 1)) {
+    if (P(int16_t, u, 0x108) && !(P(uint32_t, IPA(uint8_t *, ISO_UNITS, P(uint16_t, u, 0x108)), 0x3e) >> 12 & 1)) {
         unit_reload_step(id);
         unit_health_bar(id, 0);
     }
-    if (P(uint8_t, u, 0x196) == 0x18 && I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x17d)] &&
-        P(int32_t, P(uint8_t *, u, 0x32), 0x28) <= (int32_t)P(uint16_t, u, 0xdc))
+    if (P(uint8_t, u, 0x196) == 0x18 && IPA(uint8_t *, ISO_UNITS, P(uint16_t, u, 0x17d)) &&
+        P(int32_t, PP(uint8_t *, u, 0x32), 0x28) <= (int32_t)P(uint16_t, u, 0xdc))
         flight_unload(id, 0);
 }
 
@@ -298,8 +298,8 @@ void __cdecl turret_step(uint32_t id)
  * Not reached by a test. */
 void __cdecl move_buffer_free(void)
 {
-    winfree(G(void *, 0x1014946c));
-    G(void *, 0x1014946c) = 0;
+    winfree(GP(void *, 0x1014946c));
+    GP_SET(void *, 0x1014946c, 0);
     G(int32_t, 0x10149474) = 0;
     G(int32_t, 0x10149480) = 0;
     G(int32_t, 0x10149484) = 0;

@@ -12,13 +12,13 @@
 uint16_t __cdecl refinery_at(int32_t x, int32_t y, uint32_t player, int32_t pad_only)
 {
     for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
-        int32_t id = I(int32_t *, 0xd67a)[i];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        int32_t id = IP(int32_t *, 0xd67a)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (!u || P(uint8_t, u, 0x14) != player || P(int32_t, u, 0xc) < 100 || P(int32_t, u, 0xc) >= 0x68)
             continue;
         if (pad_only && !(P(uint32_t, u, 0x3e) >> 11 & 1))
             continue;
-        sprite_bounds(I(void *, 0x181e), P(void *, u, 4), u + 0xc6);
+        sprite_bounds(IP(void *, 0x181e), PP(void *, u, 4), u + 0xc6);
         if (P(int32_t, u, 0xc6) <= x && x < P(int32_t, u, 0xce) && P(int32_t, u, 0xca) <= y && y < P(int32_t, u, 0xd2))
             return (uint16_t)id;
     }
@@ -31,8 +31,8 @@ int32_t __cdecl group_middle(int32_t *x, int32_t *y, int32_t group, int32_t no_a
 {
     int32_t n = 0, sx = 0, sy = 0;
     for (int32_t i = 0; i < I(int32_t, 0x1b23 + group * 4); i++) {
-        uint16_t id = I(uint16_t *, 0x193c + group * 4)[i];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        uint16_t id = IP(uint16_t *, 0x193c + group * 4)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (!id || !u || (no_aircraft && P(int32_t, u, 0xc) >= 0x30 && P(int32_t, u, 0xc) <= 0x37))
             continue;
         sx += P(int16_t, u, 0x52);

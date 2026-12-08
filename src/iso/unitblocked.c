@@ -9,7 +9,7 @@
 #include "soldiercheck.h"
 #include "crt.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define S(u) P(uint16_t, u, 0x1cd)
 
 /* 0x100d2319: unit `unit` plans its legs along its new path. 0 when it is already at the
@@ -19,7 +19,7 @@
  * +0x360/+0x362) and waits (unit_wait); 1 then. */
 int32_t __cdecl unit_blocked(uint32_t unit)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[(int16_t)unit];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, (int16_t)unit);
     if (!u)
         return 0;
     uint8_t rec[0x12];

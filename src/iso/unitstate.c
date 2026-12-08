@@ -37,7 +37,7 @@
 #include "imports.h"
 #include "strfmt.h"
 
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 #define NET I(int32_t, 0x175)
 #define F(u) P(uint32_t, u, 0x10e)
 #define S193(u) P(uint16_t, u, 0x193)
@@ -47,8 +47,8 @@
 #define HW(u, off) (((uint32_t)(uintptr_t)(u) & 0xffff0000) | P(uint16_t, u, off))
 /* a field of the unit's weapon record */
 #define WEAPON(u, off)                                                                       \
-    P(int32_t, P(uint8_t *, I(uint8_t *, 0x1990), 0),                                        \
-      P(int32_t, I(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4 + (off))
+    P(int32_t, PP(uint8_t *, IP(uint8_t *, 0x1990), 0),                                        \
+      P(int32_t, IP(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4 + (off))
 #define ACT(a) unit_set_action(id, (a), 1, 0)
 #define IDLE_ACT 0x1e
 
@@ -83,8 +83,8 @@ static void state_board(uint32_t id, uint8_t *u, uint8_t *target)
     if (target || (P(int32_t, u, 0xc) >= 0x10 && P(int32_t, u, 0xc) <= 0x13)) {
         uint32_t w = P(uint16_t, u, 0xf4);
         uint8_t *c = UNIT(w);
-        if (c && P(int32_t, P(uint8_t *, u, 0x32), 0xe4) + P(uint8_t, c, 0xf3) <=
-                     P(int32_t, P(uint8_t *, c, 0x32), 0xe0)) {
+        if (c && P(int32_t, PP(uint8_t *, u, 0x32), 0xe4) + P(uint8_t, c, 0xf3) <=
+                     P(int32_t, PP(uint8_t *, c, 0x32), 0xe0)) {
             RECT r = {P(int16_t, c, 0x52) - 0x20, P(int16_t, c, 0x54) - 0x20, P(int16_t, c, 0x52) + 0x20,
                       P(int16_t, c, 0x54) + 0x20};
             POINT pt = {P(int16_t, u, 0x52), P(int16_t, u, 0x54)};
@@ -155,7 +155,7 @@ static void state_aim(uint32_t id, uint8_t *u, uint8_t *target, uint32_t tid)
             if (F(u) >> 23 & 1)
                 unit_order(id, 0x4a, 1, 0);
             ACT(0xb);
-        } else if (P(int32_t, P(uint8_t *, u, 0x32), 0x28) <= (int32_t)P(uint16_t, u, 0xdc)) {
+        } else if (P(int32_t, PP(uint8_t *, u, 0x32), 0x28) <= (int32_t)P(uint16_t, u, 0xdc)) {
             P(uint8_t, u, 0xed) = 1;
             P(uint8_t, u, 0xee) = 0;
         }
@@ -289,7 +289,7 @@ void __cdecl unit_ai_state(uint32_t id)
     P(uint8_t, u, 0x196) = P(uint8_t, u, 0x197);
     uint8_t state = P(uint8_t, u, 0x196);
     if (prev == 0x1e && state != 0x1e && (CLASS(u) < 0x40 || CLASS(u) > 0x9f)) {
-        int32_t k = P(int32_t, P(uint8_t *, u, 0x32), 4);
+        int32_t k = P(int32_t, PP(uint8_t *, u, 0x32), 4);
         if (k >= 0 && G(uint32_t, 0x10118d90 + k * 12))
             ((void(__cdecl *)(uint8_t *))(uintptr_t)G(uint32_t, 0x10118d90 + k * 12))(u);
     }
@@ -387,15 +387,15 @@ void __cdecl unit_ai_state(uint32_t id)
         ACT(IDLE_ACT);
         break;
     case 0x41:
-        if (target && P(int32_t, P(uint8_t *, u, 0x32), 0x78))
+        if (target && P(int32_t, PP(uint8_t *, u, 0x32), 0x78))
             board_approach(id, tid);
         break;
     case 0x42:
-        if (target && P(int32_t, P(uint8_t *, u, 0x32), 0x78) && (!NET || unit_is_local(id)))
+        if (target && P(int32_t, PP(uint8_t *, u, 0x32), 0x78) && (!NET || unit_is_local(id)))
             board_arrive(id, tid);
         break;
     case 0x43:
-        if (target && P(int32_t, P(uint8_t *, u, 0x32), 0x78) && (!NET || unit_is_local(id))) {
+        if (target && P(int32_t, PP(uint8_t *, u, 0x32), 0x78) && (!NET || unit_is_local(id))) {
             uint8_t *o = UNIT(tid);
             if (o && P(uint8_t, o, 0x14) == P(uint8_t, u, 0x14) && !(P(uint32_t, o, 0x3e) >> 12 & 1) &&
                 P(int16_t, o, 0xd6) == (int16_t)unit_max_health(o, 0))
@@ -432,7 +432,7 @@ void __cdecl unit_ai_state(uint32_t id)
  * takes action 0x1e: 0. Otherwise 1. Not reached by a test. */
 int32_t __cdecl unit_go_into_plant(uint32_t id, uint16_t plant)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff], *pl = I(uint8_t **, ISO_UNITS)[plant];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff), *pl = IPA(uint8_t *, ISO_UNITS, plant);
     if (I(int32_t, 0x175) && !unit_is_local(id))
         return 1;
     if (P(uint16_t, pl, 0x9a) && P(uint16_t, pl, 0x9a) != (id & 0xffff))
@@ -466,7 +466,7 @@ int32_t __cdecl unit_go_into_plant(uint32_t id, uint16_t plant)
  * Not reached by a test. */
 int32_t __cdecl unit_reach_plant(uint32_t id, uint32_t plant)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff], *pl = I(uint8_t **, ISO_UNITS)[plant & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff), *pl = IPA(uint8_t *, ISO_UNITS, plant & 0xffff);
     if (!u || !pl)
         return 0;
     if ((!I(int16_t, 0xd6f9 + P(uint8_t, u, 0x14) * 2) && !(P(uint32_t, pl, 0x3e) >> 27 & 1) && !(P(uint32_t, pl, 0x3e) >> 26 & 1)) ||
@@ -486,7 +486,7 @@ int32_t __cdecl unit_reach_plant(uint32_t id, uint32_t plant)
     if (!(P(uint32_t, pl, 0x3e) >> 6 & 1))
         unit_update_bounds(plant);
     else
-        SpriteGetBounds(I(void *, ISO_HSL), P(void *, pl, 4), (RECT *)(pl + 0xc6));
+        SpriteGetBounds(IP(void *, ISO_HSL), PP(void *, pl, 4), (RECT *)(pl + 0xc6));
     int16_t x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54);
     if (x < P(int32_t, pl, 0xc6) || P(int32_t, pl, 0xce) <= x || y < P(int32_t, pl, 0xca) || P(int32_t, pl, 0xd2) <= y) {
         P(uint16_t, pl, 0x9a) = 0;

@@ -49,7 +49,7 @@ int32_t __stdcall IsoCheckCheatCodesC(uint8_t *iso, uint32_t var, uint32_t playe
             return 0;
     }
     DebugStr(S(0x1013d800), player);
-    const char *text = RtGetVariableString(I(void *, ISO_APP), var);
+    const char *text = RtGetVariableString(IP(void *, ISO_APP), var);
     int32_t ok = 0;
     uint32_t code;
     for (code = 0; code < 0x1e; code++)
@@ -114,9 +114,9 @@ int32_t __stdcall IsoCheckCheatCodesC(uint8_t *iso, uint32_t var, uint32_t playe
             break;
         case 8:
             for (uint8_t k = 0; (int32_t)k < I(int32_t, 0x1b43); k++) {
-                uint32_t id = I(uint32_t *, 0xd67a)[k];
+                uint32_t id = IP(uint32_t *, 0xd67a)[k];
                 uint8_t *u;
-                if (id && (u = I(uint8_t **, ISO_UNITS)[id]) && P(uint8_t, u, 0x14) == player)
+                if (id && (u = IPA(uint8_t *, ISO_UNITS, id)) && P(uint8_t, u, 0x14) == player)
                     P(uint8_t, u, 0x148) = 0x20;
             }
             str_printf(msg, S(0x1013d920));
@@ -124,9 +124,9 @@ int32_t __stdcall IsoCheckCheatCodesC(uint8_t *iso, uint32_t var, uint32_t playe
         case 9:
             if (!I(int32_t, 0x175))
                 for (uint8_t k = 0; (int32_t)k < I(int32_t, 0x1b43); k++) {
-                    uint32_t id = I(uint32_t *, 0xd67a)[k];
+                    uint32_t id = IP(uint32_t *, 0xd67a)[k];
                     uint8_t *u;
-                    if (!id || !(u = I(uint8_t **, ISO_UNITS)[id]) || P(uint8_t, u, 0x14) == player)
+                    if (!id || !(u = IPA(uint8_t *, ISO_UNITS, id)) || P(uint8_t, u, 0x14) == player)
                         continue;
                     unit_kill(id, 0x20, 1, 0);
                     if (!(P(uint32_t, u, 0x3e) >> 30 & 1)) {
@@ -192,11 +192,11 @@ int32_t __stdcall IsoCheckCheatCodesC(uint8_t *iso, uint32_t var, uint32_t playe
             game_over(0, 0);
             break;
         case 0x1d: {
-            uint8_t *t = I(uint8_t *, 0x18ec);
+            uint8_t *t = IP(uint8_t *, 0x18ec);
             uint8_t side = I(uint8_t, player * ISO_PLAYER_SIZE + 0x1b9f);
             uint8_t at = (uint8_t)((uint8_t)(side + 0x50) * (uint8_t)P(int32_t, t, 0x2c) + 2);
-            P(uint32_t *, t, 0)[at] = 0x2f;
-            I(uint32_t, 0xd8f8) = table_sum(P(void *, t, 0), (uint32_t)(P(int32_t, t, 0x2c) * P(int32_t, t, 0x28)));
+            PP(uint32_t *, t, 0)[at] = 0x2f;
+            I(uint32_t, 0xd8f8) = table_sum(PP(void *, t, 0), (uint32_t)(P(int32_t, t, 0x2c) * P(int32_t, t, 0x28)));
             break;
         }
         }

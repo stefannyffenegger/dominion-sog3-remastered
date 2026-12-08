@@ -14,7 +14,7 @@
 #include "patrol.h"
 #include "pathnodes.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 
 static void copy_flag(uint8_t *to, const uint8_t *from, int bit)
 {
@@ -29,7 +29,7 @@ int32_t __cdecl unit_move_order(uint32_t unit, int16_t x, int16_t y, uint32_t ho
     (void)a6;
     (void)a7;
     int16_t result = -1;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     if (!u || (P(int32_t, u, 0xc) >= 0x30 && P(int32_t, u, 0xc) <= 0x37))
         return 0;
     if (I(int32_t, 0x175) && !unit_is_local(unit) && !forced)
@@ -119,7 +119,7 @@ int32_t __cdecl unit_move_order(uint32_t unit, int16_t x, int16_t y, uint32_t ho
             vector_free((uint16_t)v);
         }
     }
-    if (!I(uint8_t *, 0xe113)) {
+    if (!IP(uint8_t *, 0xe113)) {
         if ((P(uint32_t, u, 0x10e) >> 14 & 1) && !spread && path_start(unit, how == 1, a8, 0) < 1)
             return 0;
     } else {

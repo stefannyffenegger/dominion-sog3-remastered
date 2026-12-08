@@ -18,7 +18,7 @@
 #define STEPS ((const int8_t *)ORIG_PTR(0x1013b468))
 #define SDX(d, row) STEPS[(d) * 4 + ((row) & 1) * 2]
 #define SDY(d, row) STEPS[(d) * 4 + ((row) & 1) * 2 + 1]
-#define OCC(x, y) I(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
+#define OCC(x, y) IP(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
 
 /* 0x100e761b: a way out of plant `plant` from the map point (*x, *y): up to `tries` rays
  * from the plant's cell, starting in direction *dir and turning by `turn` each time
@@ -132,7 +132,7 @@ int32_t __cdecl unit_leave_plant(uint32_t id)
         return 1;
     }
     int32_t dir = 0, x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54), cell, r;
-    int pads = P(int32_t, P(uint8_t *, u, 0x32), 0x74) == 1;
+    int pads = P(int32_t, PP(uint8_t *, u, 0x32), 0x74) == 1;
     if (P(uint8_t, pl, 0x147) == 0x45 || (P(int32_t, pl, 0xc) >= 100 && P(int32_t, pl, 0xc) < 0x68)) {
         if (I(uint16_t, 0xd6cb + P(uint8_t, u, 0x14) * 2) == P(uint16_t, u, 0x9a) && unit_send_back(id, 0))
             return 1;
@@ -171,14 +171,14 @@ int32_t __cdecl unit_leave_plant(uint32_t id)
  * no spot). In a network game another player's unit only clears bit 18. 1 */
 int32_t __cdecl unit_exit_plant(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (I(int32_t, 0x175) && !unit_is_local(id)) {
         P(uint32_t, u, 0x10e) &= 0xfffbffff;
         return 1;
     }
     int32_t dir = P(uint8_t, u, 0x79), x = P(int16_t, u, 0x52), y = P(int16_t, u, 0x54), cell, r;
     if (!PL(u, 0x2dbf)) {
-        r = plant_exit_point(P(uint16_t, u, 0x9a), &x, &y, &dir, 8, 1, 1, P(int32_t, P(uint8_t *, u, 0x32), 0x74) == 1);
+        r = plant_exit_point(P(uint16_t, u, 0x9a), &x, &y, &dir, 8, 1, 1, P(int32_t, PP(uint8_t *, u, 0x32), 0x74) == 1);
     } else {
         x = PL(u, 0x2db7);
         y = PL(u, 0x2dbb);
@@ -199,7 +199,7 @@ int32_t __cdecl unit_exit_plant(uint32_t id)
         P(uint32_t, u, 0x1a7) = 0x10;
     } else {
         if (P(int16_t, u, 0x9a)) {
-            P(uint16_t, I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x9a)], 0x9a) = 0;
+            P(uint16_t, IPA(uint8_t *, ISO_UNITS, P(uint16_t, u, 0x9a)), 0x9a) = 0;
             P(uint16_t, u, 0x9a) = 0;
         }
         P(uint32_t, u, 0x10e) &= 0xfffbffff;

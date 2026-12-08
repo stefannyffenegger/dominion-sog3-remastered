@@ -101,7 +101,7 @@ int __cdecl net_send_table_sums(void)
     if (I(int32_t, 0x148))
         return 0;
     for (int i = 0; i < 5; i++) {
-        const uint8_t *t = I(uint8_t *, tables[i]);
+        const uint8_t *t = IP(uint8_t *, tables[i]);
         m[1 + i] = table_sum(*(void *const *)t, P(uint32_t, t, 0x2c) * P(uint32_t, t, 0x28));
     }
     m[0] = I(uint32_t, 0x17dd);

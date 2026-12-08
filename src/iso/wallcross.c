@@ -10,7 +10,7 @@
 #include "pathsmooth.h"
 #include "walls.h"
 
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 #define LEG(u, i) ((u) + 0x1e9 + (i) * 25)
 #define fn_1007abf1 ((int(__cdecl *)(uint32_t, uint32_t))(void *)&wall_drop_unless_down)
 
@@ -24,7 +24,7 @@ static uint32_t hi(const void *p, uint16_t v)
 void __cdecl walls_check_patrols(void)
 {
     for (int32_t i = 0; i < I(int32_t, 0xe11f); i++) {
-        uint8_t *seg = I(uint8_t *, 0xe123) + i * 0x86;
+        uint8_t *seg = IP(uint8_t *, 0xe123) + i * 0x86;
         if (!P(int32_t, seg, 0))
             continue;
         int16_t a = P(int16_t, seg, 4), b = P(int16_t, seg, 6);
@@ -49,7 +49,7 @@ int32_t __cdecl wall_cuts_patrols(uint8_t *pa, uint8_t *pb)
     b[1] = (float)P(int16_t, pb, 0x54);
     int32_t n = I(int32_t, 0x1b43);
     for (int32_t i = 0; i < n; i++) {
-        uint8_t *u = UNIT(I(int32_t *, 0xd67a)[i]);
+        uint8_t *u = UNIT(IP(int32_t *, 0xd67a)[i]);
         if (!u || (P(uint32_t, u, 0x10e) >> 15 & 1) || P(int16_t, u, 0x1e7) <= 0)
             continue;
         if (P(uint16_t, u, 0x28) != 3 && P(uint16_t, u, 0x28) != 1)
@@ -102,7 +102,7 @@ int32_t __cdecl wall_cuts_patrols(uint8_t *pa, uint8_t *pb)
 int32_t __cdecl sectors_near(uint8_t *u, uint8_t *o)
 {
     int32_t su = P(int16_t, u, 0x1a1), so = P(int16_t, o, 0x1a1);
-    uint8_t *sec = I(uint8_t *, 0xc2eb) + su * 0x1e;
+    uint8_t *sec = IP(uint8_t *, 0xc2eb) + su * 0x1e;
     if (so == su)
         return 1;
     for (int k = 6; k <= 0x14; k += 2)

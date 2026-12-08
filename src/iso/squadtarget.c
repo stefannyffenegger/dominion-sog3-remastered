@@ -8,9 +8,9 @@
 #include "aisquads.h"
 #include "unitinfo.h"
 
-#define SQUAD(k) (G(uint8_t *, 0x1018b608) + (k) * 0x130)
-#define TARGET(t) (G(uint8_t *, 0x1018b610) + (t) * 0x120)
-#define PLAYER(p) (G(uint8_t *, 0x1018b604) + (p) * 0x143)
+#define SQUAD(k) (GP(uint8_t *, 0x1018b608) + (k) * 0x130)
+#define TARGET(t) (GP(uint8_t *, 0x1018b610) + (t) * 0x120)
+#define PLAYER(p) (GP(uint8_t *, 0x1018b604) + (p) * 0x143)
 
 /* 0x100c0eab: adds target `t`'s unit to squad `s`'s totals (`add`), or takes it off: the
  * count, its health (+0xd6), its value (0x1004d14f, also kept for its own player, +0x76),
@@ -30,7 +30,7 @@ void __cdecl squad_target_changed(int32_t s, int32_t t, int32_t add)
     /* the kind is used whole as an index, as the original does */
     int16_t *of_kind = (int16_t *)(uintptr_t)((uintptr_t)SQUAD(s) + 0x38 + kind * 2);
     P(int16_t, SQUAD(s), 0x34) += (int16_t)sign;
-    P(int32_t, SQUAD(s), 0x118) += sign * P(int16_t, I(uint8_t **, ISO_UNITS)[unit], 0xd6);
+    P(int32_t, SQUAD(s), 0x118) += sign * P(int16_t, IPA(uint8_t *, ISO_UNITS, unit), 0xd6);
     P(int32_t, SQUAD(s), 0x114) += sign * value;
     P(int32_t, SQUAD(s), 0x11c) += sign * unit_type_value0(unit);
     *of_kind += (int16_t)sign;
@@ -55,8 +55,8 @@ int32_t __cdecl squad_health_total(int32_t s)
     int32_t kind = P(int32_t, SQUAD(s), 0xc);
     while (t != -1) {
         int32_t unit = P(int32_t, TARGET(t), 0x20);
-        if (unit && I(uint8_t **, ISO_UNITS)[unit])
-            total += P(int16_t, I(uint8_t **, ISO_UNITS)[unit], 0xd6);
+        if (unit && IPA(uint8_t *, ISO_UNITS, unit))
+            total += P(int16_t, IPA(uint8_t *, ISO_UNITS, unit), 0xd6);
         switch (kind) {
         case 2:
         case 3:

@@ -8,9 +8,9 @@
 
 
 #define STEP ((const int8_t *)ORIG_PTR(0x1013b468)) /* per direction: dx, dy on even rows, then odd */
-#define CELL(x, y) I(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
+#define CELL(x, y) IP(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
 
-static uint8_t *unit_ptr(int32_t id) { return I(uint8_t **, ISO_UNITS)[id]; }
+static uint8_t *unit_ptr(int32_t id) { return IPA(uint8_t *, ISO_UNITS, id); }
 
 /* 0x100772d9: called with each cell a line visits; empty (a debug hook) */
 void __cdecl line_visit(int32_t x, int32_t y)
@@ -77,23 +77,23 @@ uint32_t __cdecl units_on_line(uint32_t a, uint32_t b, int32_t *ids)
  * returned all the same); 0 when a sprite fails to load */
 int32_t __cdecl pieces_grow(int32_t from)
 {
-    I(void *, 0x1b13) = winrealloc(I(void *, 0x1b13), (SIZE_T)(I(int32_t, 0xe11b) * 0xe), 1);
-    if (!I(void *, 0x1b13)) {
+    IP_SET(void *, 0x1b13, winrealloc(IP(void *, 0x1b13), (SIZE_T)(I(int32_t, 0xe11b) * 0xe), 1));
+    if (!IP(void *, 0x1b13)) {
         I(int32_t, 0xe11b) -= 0x32;
         return 1;
     }
     uint32_t res = I(uint32_t, 0xd6c7);
     for (int16_t k = (int16_t)from; k < I(int32_t, 0xe11b); k++) {
-        uint8_t *e = I(uint8_t *, 0x1b13) + k * 0xe;
-        P(uint32_t, e, 2) = RtCopy(I(void *, ISO_APP), res);
-        RtLoad(I(void *, ISO_APP), P(uint32_t, e, 2));
-        P(void *, e, 6) = ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, e, 2)))[1];
-        if (!P(void *, e, 6) || RtGetResType(I(void *, ISO_APP), P(uint32_t, e, 2)) != 0x14)
+        uint8_t *e = IP(uint8_t *, 0x1b13) + k * 0xe;
+        P(uint32_t, e, 2) = RtCopy(IP(void *, ISO_APP), res);
+        RtLoad(IP(void *, ISO_APP), P(uint32_t, e, 2));
+        PP_SET(void *, e, 6, ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, e, 2)))[1]);
+        if (!PP(void *, e, 6) || RtGetResType(IP(void *, ISO_APP), P(uint32_t, e, 2)) != 0x14)
             return 0;
-        SpriteSetProcessMsgs(I(void *, ISO_HSL), P(void *, e, 6), 0);
+        SpriteSetProcessMsgs(IP(void *, ISO_HSL), PP(void *, e, 6), 0);
         I(uint32_t, 0x1858) = P(uint32_t, e, 2);
     }
-    P(uint32_t, I(uint8_t *, 0x1b13), 10 + from * 0xe) |= 1;
+    P(uint32_t, IP(uint8_t *, 0x1b13), 10 + from * 0xe) |= 1;
     return 1;
 }
 
@@ -128,7 +128,7 @@ void __cdecl cells_unmark_beside(int32_t x, uint32_t y, int16_t dir)
 static int32_t route_kind(int16_t unit, int16_t dir, int32_t kind)
 {
     int32_t r = P(int16_t, unit_ptr(unit), 0x372 + dir * 2);
-    return r >= 0 && r < I(int32_t, 0xe11f) && P(int32_t, I(uint8_t *, 0xe123), r * 0x86) == kind;
+    return r >= 0 && r < I(int32_t, 0xe11f) && P(int32_t, IP(uint8_t *, 0xe123), r * 0x86) == kind;
 }
 
 /* 0x100778fb, 0x10077aa1: whether the unit's route record for a direction (+0x372) is of
@@ -143,7 +143,7 @@ uint32_t __cdecl route_neighbour(int16_t unit, int16_t dir)
 {
     int32_t r = P(int16_t, unit_ptr(unit), 0x372 + dir * 2);
     if (r >= 0 && r < I(int32_t, 0xe11f)) {
-        uint8_t *rec = I(uint8_t *, 0xe123) + r * 0x86;
+        uint8_t *rec = IP(uint8_t *, 0xe123) + r * 0x86;
         if (P(int32_t, rec, 0)) {
             if (P(int16_t, rec, 4) == unit)
                 return P(uint16_t, rec, 6);
@@ -280,7 +280,7 @@ int32_t __cdecl unit_fire_line_clear(uint32_t unit, uint32_t target)
 int32_t __cdecl wall_pair_linked(int16_t a, int16_t b)
 {
     for (int32_t i = 0; i < I(int32_t, 0xe11f); i++) {
-        uint8_t *g = I(uint8_t *, 0xe123) + i * 0x86;
+        uint8_t *g = IP(uint8_t *, 0xe123) + i * 0x86;
         if (P(int32_t, g, 0) && (P(int16_t, g, 4) == a || P(int16_t, g, 6) == a) &&
             (P(int16_t, g, 4) == b || P(int16_t, g, 6) == b))
             return 1;

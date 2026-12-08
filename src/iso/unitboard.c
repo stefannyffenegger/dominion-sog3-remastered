@@ -18,9 +18,9 @@
 #include "playerinfo.h"
 #include "unitboard.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 
-static uint8_t *U(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
+static uint8_t *U(uint32_t id) { return IPA(uint8_t *, ISO_UNITS, id & 0xffff); }
 
 /* 0x100b9c83: sends unit `id` to `target` to board it: a vector 5 pixels above the target
  * (or at the type's docking offset, +0xb0, for the facing in +0x10e bits 10-11), marked
@@ -46,7 +46,7 @@ int32_t __cdecl board_start(uint32_t id, uint32_t target, int32_t enter, int32_t
     if (v < 1)
         return 0;
     int16_t x, y;
-    if (P(int32_t, P(uint8_t *, U(id), 0x32), 0xb0)) {
+    if (P(int32_t, PP(uint8_t *, U(id), 0x32), 0xb0)) {
         int32_t off[2];
         table_10150d68_get(0, (int16_t)(P(uint32_t, U(id), 0x10e) >> 10 & 3), off);
         x = (int16_t)(P(int16_t, U(target), 0x52) + (int16_t)off[0]);
@@ -90,7 +90,7 @@ int32_t __cdecl board_start(uint32_t id, uint32_t target, int32_t enter, int32_t
     if (I(int32_t, 0xdaf0) && P(uint8_t, u, 0x2e))
         IsoHidePopupMenuC(g_iso);
     selection_remove(id & 0xffff, P(uint8_t, u, 0x14), 1);
-    SpriteShow(I(void *, 0x181e), P(void *, u, 4), 0, 1);
+    SpriteShow(IP(void *, 0x181e), PP(void *, u, 4), 0, 1);
     return 1;
 }
 

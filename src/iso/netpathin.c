@@ -16,7 +16,7 @@
 #include "unitpose.h"
 #include "pathnodes.h"
 
-#define WP(i) (I(uint8_t *, 0x1984) + (int32_t)(i) * 0x12)
+#define WP(i) (IP(uint8_t *, 0x1984) + (int32_t)(i) * 0x12)
 #define TURN(a, b) G(int8_t, 0x1015b620 + (a) * 8 + (b))
 
 /* the unit a message names, or 0 when it is gone, dead, a structure or the local player's */
@@ -168,7 +168,7 @@ uint32_t __cdecl net_receive_waypoint_at(uint8_t *iso, int32_t from, const Waypo
         if (P(int16_t, u, 0x113) == k) {
             P(uint16_t, u, 0x6c) = m->at.x;
             P(uint16_t, u, 0x6e) = m->at.y;
-            if (P(int32_t, P(uint8_t *, u, 0x32), 0xb0)) {
+            if (P(int32_t, PP(uint8_t *, u, 0x32), 0xb0)) {
                 P(uint8_t, u, 0x7b) = m->at.kind;
                 P(uint8_t, u, 0x7a) = P(uint8_t, u, 0x7b);
                 P(uint8_t, u, 0x79) = P(uint8_t, u, 0x7a);
@@ -213,7 +213,7 @@ uint32_t __cdecl net_receive_waypoint_at(uint8_t *iso, int32_t from, const Waypo
         P(int16_t, u, 0x123) = (int16_t)path_steps_to(
             id, (uint32_t)P(int16_t, u, U_X), (uint32_t)P(int16_t, u, U_Y), P(uint8_t, u, 0x79), P(uint8_t, u, 0x7a),
             P(uint8_t, u, 0x147), (uint32_t)P(int16_t, u, 0x113), P(uint8_t, u, 0x15a), P(uint8_t, u, 0x158),
-            P(const uint8_t *, u, 0x163), P(int16_t, u, 0x123), (int16_t *)(u + 0x127), &frames);
+            PP(const uint8_t *, u, 0x163), P(int16_t, u, 0x123), (int16_t *)(u + 0x127), &frames);
         path_step(id, frames, (int16_t *)(u + 0x123), (int16_t *)(u + 0x127), (int16_t *)(u + 0x133),
                   (int16_t *)(u + 0x12b), (int16_t *)(u + 0x12f));
         if (P(int16_t, u, 0x123) < 1) {

@@ -21,7 +21,7 @@ void __cdecl time_split(uint32_t ms, uint32_t *h, uint32_t *m, uint32_t *s)
 void __cdecl IsoGetElapsedTimeStringC(uint8_t *iso, uint32_t var, int32_t seconds)
 {
     g_iso = iso;
-    char *out = RtGetVariableString(I(void *, ISO_APP), var);
+    char *out = RtGetVariableString(IP(void *, ISO_APP), var);
     uint32_t h = 0, m = 0, s = 0;
     char t[9];
     time_split(I(uint32_t, 0x1093), &h, &m, &s);
@@ -50,7 +50,7 @@ void __cdecl IsoGetElapsedTimeStringC(uint8_t *iso, uint32_t var, int32_t second
 void __cdecl IsoFormatCommaNumberStringC(uint8_t *iso, uint32_t var, int32_t n)
 {
     g_iso = iso;
-    char *out = RtGetVariableString(I(void *, ISO_APP), var);
+    char *out = RtGetVariableString(IP(void *, ISO_APP), var);
     if (!out)
         return;
     char buf[16] = {0};

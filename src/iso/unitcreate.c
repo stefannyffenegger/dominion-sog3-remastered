@@ -37,7 +37,7 @@
 #define FAIL G(uint8_t, 0x1017df58)
 #define IsoSnapTilePos ((int32_t(__stdcall *)(uint8_t *, int *, uint32_t *, int *, int *))(void *)&IsoSnapTilePosC)
 
-static uint8_t *U(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
+static uint8_t *U(uint32_t id) { return IPA(uint8_t *, ISO_UNITS, id & 0xffff); }
 #define PLANT(p) I(uint16_t, 0xd6cb + (p) * 2)
 
 uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32_t a4, int32_t x, uint32_t y,
@@ -63,14 +63,14 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
         if (a10) {
             int32_t k = (int32_t)(kind & 0xfffffffc);
             int32_t last = I(int32_t, 0xd9de);
-            if (k >= 0x88 && k <= 0x9f && (int32_t)t > 1 && last > 0 && I(uint8_t **, ISO_UNITS)[last]) {
-                int32_t o = P(int32_t, I(uint8_t **, ISO_UNITS)[last], 0x10);
+            if (k >= 0x88 && k <= 0x9f && (int32_t)t > 1 && last > 0 && IPA(uint8_t *, ISO_UNITS, last)) {
+                int32_t o = P(int32_t, IPA(uint8_t *, ISO_UNITS, last), 0x10);
                 if (((k >= 0x88 && k <= 0x90 && o >= 0x88 && o <= 0x90) || (k >= 0x94 && k <= 0x9c && o >= 0x94 && o <= 0x9c)) &&
                     (k == 0x88 || k == 0x94 || o == 0x88 || o == 0x94)) {
                     /* the two halves of a two-part transport are linked */
-                    P(int16_t, I(uint8_t **, ISO_UNITS)[t], 0xf8) = (int16_t)I(int32_t, 0xd9de);
-                    P(int16_t, I(uint8_t **, ISO_UNITS)[t], 0xf6) = 0;
-                    P(int16_t, I(uint8_t **, ISO_UNITS)[I(int32_t, 0xd9de)], 0xf6) = (int16_t)t;
+                    P(int16_t, IPA(uint8_t *, ISO_UNITS, t), 0xf8) = (int16_t)I(int32_t, 0xd9de);
+                    P(int16_t, IPA(uint8_t *, ISO_UNITS, t), 0xf6) = 0;
+                    P(int16_t, IPA(uint8_t *, ISO_UNITS, I(int32_t, 0xd9de)), 0xf6) = (int16_t)t;
                 }
             }
             if (k >= 0x88 && k <= 0x9c)
@@ -103,7 +103,7 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
         y = (uint32_t)(int32_t)P(int16_t, U(PLANT(player)), 0x54);
         if (P(int32_t, U(PLANT(player)), 0x10) == 0x50) {
             RECT r;
-            SpriteGetBounds(I(void *, 0x181e), P(void *, U(PLANT(player)), 4), &r);
+            SpriteGetBounds(IP(void *, 0x181e), PP(void *, U(PLANT(player)), 4), &r);
             int32_t d = r.bottom - (int32_t)y;
             uint32_t ad = (uint32_t)(d < 0 ? -d : d);
             y = (ad >> 1) + y;
@@ -138,7 +138,7 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
         if ((int32_t)kind >= 0x40 && !IsoCheckFootprintC(g_iso, kind, x, y, 0, player, 1, 1)) {
             DebugStr((const char *)ORIG_PTR(0x10157910));
             winfree(U(id));
-            I(uint8_t **, ISO_UNITS)[id & 0xffff] = 0;
+            IPA_SET(uint8_t *, ISO_UNITS, id & 0xffff, 0);
             return 0;
         }
         DebugStr((const char *)ORIG_PTR(0x1015792c), id & 0xffff);
@@ -157,7 +157,7 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
         return r;
     if ((int32_t)kind >= 0x40 && (int32_t)kind <= 0x4f) {
         IsoHideBeaconDirections(g_iso);
-        uint32_t m = I(uint32_t *, 0x1934)[((uint32_t)ty << (I(uint8_t, 0x1aa0) & 0x1f)) + (uint32_t)tx];
+        uint32_t m = IP(uint32_t *, 0x1934)[((uint32_t)ty << (I(uint8_t, 0x1aa0) & 0x1f)) + (uint32_t)tx];
         if ((m >> 14 & 1) && !(m >> 15 & 1))
             wall_cell_mark(id, tx, (uint32_t)ty);
     }
@@ -187,7 +187,7 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
     }
     if (P(int32_t, U(id), 0x10) >= 0x40) {
         power_mark_all(1);
-        if (!(flags & 1) && P(int32_t, P(uint8_t *, U(id), 0x32), 0xdc))
+        if (!(flags & 1) && P(int32_t, PP(uint8_t *, U(id), 0x32), 0xdc))
             P(uint32_t, U(id), 0x3e) |= 0x200;
     }
     if (I(int32_t, ISO_HAVE_SPRITES) && (flags & 1) && (int32_t)kind < 0x40 &&
@@ -219,11 +219,11 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
         power_grid_update_x(P(uint8_t, U(id), 0x14));
     if (!I(int32_t, ISO_HAVE_SPRITES)) {
         uint8_t *e = winmalloc(10, 1);
-        P(uint8_t *, U(id), 0x3a1) = e;
+        PP_SET(uint8_t *, U(id), 0x3a1, e);
         e[0] = 0;
         *(uint32_t *)(e + 1) = 0;
         P(uint8_t, U(id), 0x15) = 1;
-        *(uint32_t *)(P(uint8_t *, U(id), 0x3a1) + 6) = 0;
+        *(uint32_t *)(PP(uint8_t *, U(id), 0x3a1) + 6) = 0;
     } else {
         P(uint8_t, U(id), 0x15) = 0;
     }

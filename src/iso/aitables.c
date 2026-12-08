@@ -10,10 +10,10 @@
 #include "imports.h"
 #include "platform.h"
 
-#define AI G(uint8_t *, 0x1018b604)
-#define TABLE_A G(uint8_t *, 0x1018b610)
-#define TABLE_B G(uint8_t *, 0x1018b608)
-#define TABLE_C G(uint8_t *, 0x1018b600)
+#define AI GP(uint8_t *, 0x1018b604)
+#define TABLE_A GP(uint8_t *, 0x1018b610)
+#define TABLE_B GP(uint8_t *, 0x1018b608)
+#define TABLE_C GP(uint8_t *, 0x1018b600)
 #define COUNT 2000
 #define orig_malloc ((uint8_t *(__stdcall *)(uint32_t, int32_t))imp_winmalloc)
 
@@ -83,17 +83,17 @@ int32_t __cdecl ai_tables_init(void)
  * test. */
 void __cdecl ai_tables_free(void)
 {
-    if (G(void *, 0x1018b610))
-        winfree(G(void *, 0x1018b610));
-    if (G(void *, 0x1018b600))
-        winfree(G(void *, 0x1018b600));
-    if (G(void *, 0x1018b608))
-        winfree(G(void *, 0x1018b608));
+    if (GP(void *, 0x1018b610))
+        winfree(GP(void *, 0x1018b610));
+    if (GP(void *, 0x1018b600))
+        winfree(GP(void *, 0x1018b600));
+    if (GP(void *, 0x1018b608))
+        winfree(GP(void *, 0x1018b608));
     ai_records_free();
     groups_free();
-    if (G(void *, 0x1018b604)) {
-        winfree(G(void *, 0x1018b604));
-        G(void *, 0x1018b604) = 0;
+    if (GP(void *, 0x1018b604)) {
+        winfree(GP(void *, 0x1018b604));
+        GP_SET(void *, 0x1018b604, 0);
     }
 }
 
@@ -106,8 +106,8 @@ void __cdecl ai_shutdown(void) { ai_tables_free(); }
 int32_t __cdecl ai_data_write(int32_t f)
 {
     PlatMmio h = (PlatMmio)(uintptr_t)f;
-    return plat_mmio_write(h, G(char *, 0x1018b604), 0xa4c) >= 1 && plat_mmio_write(h, G(char *, 0x1018b610), 0x8ca00) >= 1 &&
-           plat_mmio_write(h, G(char *, 0x1018b600), 0x38a40) >= 1 && plat_mmio_write(h, G(char *, 0x1018b608), 0x94700) >= 1 &&
+    return plat_mmio_write(h, GP(char *, 0x1018b604), 0xa4c) >= 1 && plat_mmio_write(h, GP(char *, 0x1018b610), 0x8ca00) >= 1 &&
+           plat_mmio_write(h, GP(char *, 0x1018b600), 0x38a40) >= 1 && plat_mmio_write(h, GP(char *, 0x1018b608), 0x94700) >= 1 &&
            ai_records_write(h) && groups_write(h);
 }
 
@@ -115,9 +115,9 @@ int32_t __cdecl ai_data_write(int32_t f)
 int32_t __cdecl ai_data_read(int32_t f)
 {
     PlatMmio h = (PlatMmio)(uintptr_t)f;
-    if (!G(char *, 0x1018b604))
+    if (!GP(char *, 0x1018b604))
         ai_map_loaded();
-    return plat_mmio_read(h, G(char *, 0x1018b604), 0xa4c) >= 1 && plat_mmio_read(h, G(char *, 0x1018b610), 0x8ca00) >= 1 &&
-           plat_mmio_read(h, G(char *, 0x1018b600), 0x38a40) >= 1 && plat_mmio_read(h, G(char *, 0x1018b608), 0x94700) >= 1 &&
+    return plat_mmio_read(h, GP(char *, 0x1018b604), 0xa4c) >= 1 && plat_mmio_read(h, GP(char *, 0x1018b610), 0x8ca00) >= 1 &&
+           plat_mmio_read(h, GP(char *, 0x1018b600), 0x38a40) >= 1 && plat_mmio_read(h, GP(char *, 0x1018b608), 0x94700) >= 1 &&
            ai_records_read(h) && groups_read(h);
 }

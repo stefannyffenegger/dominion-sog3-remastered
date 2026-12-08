@@ -46,9 +46,9 @@ void __cdecl rings_free(void)
         uint8_t *r = (uint8_t *)ORIG_PTR(0x10181328) + i * 0x10;
         P(uint32_t, r, 0) = 0;
         P(uint32_t, r, 4) = 0;
-        winfree(P(void *, r, 8));
-        P(void *, r, 8) = 0;
-        winfree(P(void *, r, 0xc));
-        P(void *, r, 0xc) = 0;
+        winfree(PP(void *, r, 8));
+        PP_SET(void *, r, 8, 0);
+        winfree(PP(void *, r, 0xc));
+        PP_SET(void *, r, 0xc, 0);
     }
 }

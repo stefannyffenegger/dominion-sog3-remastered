@@ -19,13 +19,13 @@
 #include "strfmt.h"
 #include "platform.h"
 
-#define g_hsl G(uint8_t *, 0x10089e24)
+#define g_hsl GP(uint8_t *, 0x10089e24)
 #define H(type, off) (*(type *)(g_hsl + (off)))
 #define S(type, s, off) (*(type *)((uint8_t *)(s) + (off)))
 #define INFO(type, s, off) S(type, S(uint8_t *, s, 0x34), off)
 
 #define g_draw_rect G(RECT, 0x10089e58) /* area of the current drawing pass */
-#define g_last_drawn G(uint8_t *, 0x1007b3b4)
+#define g_last_drawn GP(uint8_t *, 0x1007b3b4)
 
 /* HSL fields */
 #define HSL_HEAD 0x000
@@ -171,7 +171,7 @@ void __stdcall fx_blend_asm(uint8_t *d, const uint8_t *s, uint32_t n, const uint
 
 void __stdcall fx_blend_cmap_asm(uint8_t *d, const uint8_t *s, uint32_t n, const uint8_t *blend, const uint32_t *cmap)
 {
-    G(const uint32_t *, 0x1007bd38) = cmap; /* the original keeps it there */
+    GP_SET(const uint32_t *, 0x1007bd38, cmap); /* the original keeps it there */
     fx_blend_cmap(d, s, n, blend, cmap);
 }
 
@@ -588,7 +588,7 @@ int __stdcall dib_setup_coded(uint8_t *src, uint8_t *dst, int sx, int sy, int dx
         clip++;
     int row = (flip & 0xff00) ? S(int32_t, src, 0xc) - h - sy : sy;
     const uint8_t *bits = S(const uint8_t *, src, 0x20);
-    G(const uint8_t *, 0x1008f8d8) = bits;
+    GP_SET(const uint8_t *, 0x1008f8d8, bits);
     const uint8_t *t = bits + (h + row) * 2 - 2;
     *table = t;
     *ps = bits + *(const uint16_t *)t;

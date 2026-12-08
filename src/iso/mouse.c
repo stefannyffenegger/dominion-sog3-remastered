@@ -19,7 +19,7 @@
 #define BF_BlastText                                                                         \
     ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
 
-#define APP I(void *, ISO_APP)
+#define APP IP(void *, ISO_APP)
 #define SEL_CAN I(uint16_t, 0xe099) /* what the selection can do (selection_abilities) */
 #define CUR_OP I(int32_t, 0xd77d)
 #define MOUSE_X I(int32_t, 0xd76d)
@@ -41,8 +41,8 @@ int __cdecl cell_free_for_cursor(int x, uint32_t y, int building)
     int n = I(int32_t, ISO_MAP_H) * I(int32_t, ISO_MAP_W);
     if (cell < 0 || cell >= n)
         return 0;
-    uint32_t c = I(uint32_t *, 0x1934)[((uint32_t)ty << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)tx];
-    int seen = (uint8_t)(I(uint32_t *, ISO_MAP)[cell] >> 24) & (uint8_t)(1u << (local_player() & 0x1f));
+    uint32_t c = IP(uint32_t *, 0x1934)[((uint32_t)ty << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)tx];
+    int seen = (uint8_t)(IP(uint32_t *, ISO_MAP)[cell] >> 24) & (uint8_t)(1u << (local_player() & 0x1f));
     return (!(c & 1) || (SEL_CAN & 0x800)) && !(c & 2) && !(c & 8) && !(c >> 8 & 0xf) && !(c & 4) && !(c >> 0xc & 1) &&
            !(c >> 0xd & 1) && !(c >> 0xe & 1) && (seen || (!building && !(SEL_CAN & 0x1000)));
 }
@@ -181,8 +181,8 @@ static int popup_text(uint32_t id, uint8_t *u)
     uint8_t *dib = *(uint8_t **)RtGetResource(APP, I(uint32_t, 0xd682));
     if (!dib)
         return 0;
-    memset(P(void *, dib, 0x20), 0, P(uint32_t, dib, 8) * P(uint32_t, dib, 0xc));
-    BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, -1, 0, text, 0);
+    memset(PP(void *, dib, 0x20), 0, P(uint32_t, dib, 8) * P(uint32_t, dib, 0xc));
+    BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, -1, 0, text, 0);
     unit_name_popup(id);
     return 1;
 }
@@ -196,7 +196,7 @@ uint32_t __cdecl cursor_for_unit(uint32_t id, int unused, int selected_any, int 
         return cursor;
     if (CUR_OP == 99)
         return 99;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     uint32_t local = local_player();
     uint8_t player = P(uint8_t, u, U_PLAYER);
     uint32_t allied = allies_of(local) & (1u << (player & 0x1f));
@@ -204,7 +204,7 @@ uint32_t __cdecl cursor_for_unit(uint32_t id, int unused, int selected_any, int 
     int cell = IsoVTilePos(g_iso, &x, &y, &a, &b);
     if (cell < 0 || cell >= I(int32_t, ISO_MAP_H) * I(int32_t, ISO_MAP_W))
         return cursor;
-    if (!(I(uint32_t *, ISO_MAP)[cell] >> 24 & (1u << (local & 0x1f))))
+    if (!(IP(uint32_t *, ISO_MAP)[cell] >> 24 & (1u << (local & 0x1f))))
         return cursor; /* not seen */
     int32_t type = P(int32_t, u, U_ID_TYPE), cls = P(int32_t, u, U_CLASS);
     int enemy = player != local && !((1u << (player & 0x1f)) & allies_of(local));
@@ -228,7 +228,7 @@ uint32_t __cdecl cursor_for_unit(uint32_t id, int unused, int selected_any, int 
                         (I(int, 0xd797) || (unit_repairing((uint16_t)id) && power_unit_counts(u))))
                         return 8;
                 } else if (cursor == 0xb && P(uint8_t, u, 0x30) == 1) {
-                    int32_t *t = I(int32_t *, 0x1980);
+                    int32_t *t = IP(int32_t *, 0x1980);
                     if (P(int32_t, (uintptr_t)t[0], t[0xb] * (type - 0x40) * 4) != -1 &&
                         can_repair((char)cls, (uint8_t)local))
                         return 10;
@@ -256,7 +256,7 @@ uint32_t __cdecl cursor_for_unit(uint32_t id, int unused, int selected_any, int 
         if (I(int, 0xd692)) {
             void *s = RtGetResource(APP, I(uint32_t, 0xd686))[1];
             if (s)
-                SpriteHide(I(void *, ISO_HSL), s, 1);
+                SpriteHide(IP(void *, ISO_HSL), s, 1);
             I(uint32_t, 0xd692) = 0;
         }
     }
@@ -277,7 +277,7 @@ uint32_t __cdecl cursor_for_unit(uint32_t id, int unused, int selected_any, int 
         return (SEL_CAN & 0x400) ? 0x1a : 0x1b;
     if ((!friendly || I(int, 0xd797)) && I(int, 0xd79b))
         return (SEL_CAN & 0x200) ? 0x14 : 0x15;
-    uint8_t *ti = P(uint8_t *, u, 0x32);
+    uint8_t *ti = PP(uint8_t *, u, 0x32);
     if (nsel == 1 && P(uint8_t, u, U_SELECTED) && own) {
         if (P(int32_t, ti, 0xe0) && P(uint8_t, u, 0xf3))
             return 0x2e;
@@ -376,11 +376,11 @@ void __cdecl unit_name_popup(uint32_t id)
     uint8_t *u = iso_unit((int)(id & 0xffff));
     G(int32_t, 0x1015727c) = P(int16_t, u, U_X);
     G(int32_t, 0x10157280) = (P(uint16_t, u, 0xba) >> 1) + P(int16_t, u, U_Y) + 10;
-    SpriteSendMessage(I(void *, ISO_HSL), s, 4, ORIG_PTR(0x10157278));
+    SpriteSendMessage(IP(void *, ISO_HSL), s, 4, ORIG_PTR(0x10157278));
     G(uint32_t, 0x101572c4) = 0;
     G(uint32_t, 0x101572c8) = 0;
     G(uint32_t, 0x101572cc) = 0;
-    SpriteSendMessage(I(void *, ISO_HSL), s, 4, ORIG_PTR(0x101572c0));
+    SpriteSendMessage(IP(void *, ISO_HSL), s, 4, ORIG_PTR(0x101572c0));
 }
 
 /* 0x100145d0: the scroll cursor: state's first cell plus the arrow for the direction of
@@ -388,22 +388,22 @@ void __cdecl unit_name_popup(uint32_t id)
 void __cdecl cursor_scroll(int state, int dx, int dy)
 {
     int sx = dx > 0 ? 1 : dx < 0 ? -1 : 0, sy = dy > 0 ? 1 : dy < 0 ? -1 : 0;
-    int32_t *t = I(int32_t *, 0xd765);
+    int32_t *t = IP(int32_t *, 0xd765);
     int32_t first = P(int32_t, (uintptr_t)t[0], t[0xb] * state * 4);
     int32_t cell = first + G(int8_t, 0x10118f34 + sx * 3 + sy);
-    int32_t cur = *I(int32_t *, 0x182a);
+    int32_t cur = *IP(int32_t *, 0x182a);
     if (cur != -1)
-        SpriteHide(I(void *, ISO_HSL), RtGetResource(APP, (unsigned)cur)[1], 1);
-    SpriteEmptyQueue(I(void *, ISO_HSL), I(void *, 0xd761));
+        SpriteHide(IP(void *, ISO_HSL), RtGetResource(APP, (unsigned)cur)[1], 1);
+    SpriteEmptyQueue(IP(void *, ISO_HSL), IP(void *, 0xd761));
     G(int32_t, 0x101572cc) = first;
     G(int32_t, 0x101572c4) = cell;
     G(int32_t, 0x101572c8) = cell;
-    SpriteSendMessage(I(void *, ISO_HSL), I(void *, 0xd761), 4, ORIG_PTR(0x101572c0));
+    SpriteSendMessage(IP(void *, ISO_HSL), IP(void *, 0xd761), 4, ORIG_PTR(0x101572c0));
 }
 
 /* 0x10014745: the cursor sprite follows the mouse */
 void __cdecl cursor_follow(void)
 {
     if (I(int, 0xd761) && I(int, 0xd759) && I(int32_t, 0xd779) != 99)
-        SpriteSetPosition(I(void *, ISO_HSL), I(void *, 0xd761), MOUSE_X, MOUSE_Y, 0);
+        SpriteSetPosition(IP(void *, ISO_HSL), IP(void *, 0xd761), MOUSE_X, MOUSE_Y, 0);
 }

@@ -14,21 +14,21 @@
 void __cdecl IsoHideTextSprites(uint8_t *iso)
 {
     g_iso = iso;
-    if (I(void *, 0xd9b6)) {
-        SpriteEmptyQueue(I(void *, 0x181e), I(void *, 0xd9b6));
-        SpriteHide(I(void *, 0x181e), I(void *, 0xd9b6), 1);
+    if (IP(void *, 0xd9b6)) {
+        SpriteEmptyQueue(IP(void *, 0x181e), IP(void *, 0xd9b6));
+        SpriteHide(IP(void *, 0x181e), IP(void *, 0xd9b6), 1);
     }
     I(int32_t, 0xd9aa) = 0;
-    if (I(void *, 0xd9c2)) {
-        SpriteEmptyQueue(I(void *, 0x181e), I(void *, 0xd9c2));
-        SpriteHide(I(void *, 0x181e), I(void *, 0xd9c2), 1);
+    if (IP(void *, 0xd9c2)) {
+        SpriteEmptyQueue(IP(void *, 0x181e), IP(void *, 0xd9c2));
+        SpriteHide(IP(void *, 0x181e), IP(void *, 0xd9c2), 1);
     }
     I(int32_t, 0xd9ae) = 0;
     if (I(int32_t, 0x175))
         for (int i = 0; i < 5; i++) {
-            if (I(void *, i * 0x10 + 0xd952)) {
-                SpriteEmptyQueue(I(void *, 0x181e), I(void *, i * 0x10 + 0xd952));
-                SpriteHide(I(void *, 0x181e), I(void *, i * 0x10 + 0xd952), 1);
+            if (IP(void *, i * 0x10 + 0xd952)) {
+                SpriteEmptyQueue(IP(void *, 0x181e), IP(void *, i * 0x10 + 0xd952));
+                SpriteHide(IP(void *, 0x181e), IP(void *, i * 0x10 + 0xd952), 1);
             }
             I(int32_t, i * 0x10 + 0xd956) = 0;
         }
@@ -43,13 +43,13 @@ int32_t __cdecl player_preload_units(int32_t player)
         return 1;
     for (int i = 0; i < 0x40; i += 4) {
         int32_t t = I(uint8_t, player * 0x1461 + 0x1b9f) + i;
-        uint8_t *techs = I(uint8_t *, 0x1968), *res = I(uint8_t *, 0x197c);
+        uint8_t *techs = IP(uint8_t *, 0x1968), *res = IP(uint8_t *, 0x197c);
         if (!P(int32_t, *(uint8_t **)techs,
                P(int32_t, techs, 0x2c) * (t >> 2) * 4 + I(uint8_t, player * 0x1461 + 0x1baa) * 4))
             continue;
         int32_t *r = (int32_t *)(*(uint8_t **)res + P(int32_t, res, 0x2c) * t * 4);
         if (r && *r > 0)
-            RtLoad(I(void *, 0x180e), (uint32_t)*r);
+            RtLoad(IP(void *, 0x180e), (uint32_t)*r);
     }
     return 1;
 }
@@ -62,7 +62,7 @@ static void special_replace(uint32_t id, uint32_t player, int slot, int32_t lo, 
     if (*s != id)
         return;
     for (int i = 0; i < I(int32_t, 0x1b43); i++) {
-        uint32_t o = I(uint32_t *, 0xd67a)[i];
+        uint32_t o = IP(uint32_t *, 0xd67a)[i];
         uint8_t *u;
         if ((int32_t)o > 0 && (u = iso_unit((int)o)) && P(uint8_t, u, U_PLAYER) == player &&
             P(int32_t, u, U_ID_TYPE) > lo && P(int32_t, u, U_ID_TYPE) < hi &&
@@ -103,7 +103,7 @@ void __cdecl IsoBriefingScreen(uint8_t *iso, int32_t on)
     g_iso = iso;
     I(uint8_t, 0xd90c) = (uint8_t)on;
     I(uint8_t, 0x181) = (uint8_t)on;
-    RtSetBriefingScreenStatus(I(void *, 0x180e), on);
+    RtSetBriefingScreenStatus(IP(void *, 0x180e), on);
 }
 
 /* 0x1005b486 */

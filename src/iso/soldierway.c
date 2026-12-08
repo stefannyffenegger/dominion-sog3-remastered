@@ -43,7 +43,7 @@ int32_t __cdecl patrols_collide(uint8_t *u)
     int32_t r = 0;
     int32_t n = I(int32_t, 0x1b43);
     for (int32_t i = 0; i < n; i++) {
-        uint8_t *o = I(uint8_t **, ISO_UNITS)[I(int32_t *, 0xd67a)[i]];
+        uint8_t *o = IPA(uint8_t *, ISO_UNITS, IP(int32_t *, 0xd67a)[i]);
         if (!o || o == u || !(P(uint16_t, o, 0x1cd) & 1) || !P(int16_t, o, 0x1e7) || P(uint16_t, o, 0x28) == 1)
             continue;
         if (!sectors_near(u, o))

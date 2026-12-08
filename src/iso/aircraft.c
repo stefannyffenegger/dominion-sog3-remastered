@@ -28,8 +28,8 @@
 
 #define UNITS I(uint8_t **, ISO_UNITS)
 #define UNIT(id) (UNITS[(id) & 0xffff])
-#define REC(u) P(uint8_t *, u, 0x39d)
-#define HSL I(void *, ISO_HSL)
+#define REC(u) PP(uint8_t *, u, 0x39d)
+#define HSL IP(void *, ISO_HSL)
 #define TICK I(uint32_t, 0x17dd)
 #define U_FLAGS2 0x10e
 #define U_FRAME 0x145 /* short: the sprite cell */
@@ -132,7 +132,7 @@ void __cdecl aircraft_tick(uint32_t id)
         map_point_inside(P(int16_t, u, U_X), P(int16_t, u, U_Y)) == 1)
         unit_sector_update(id, 1, 1);
     typedef void(__cdecl * TypeHandler)(uint32_t, int);
-    TypeHandler h = G(TypeHandler, 0x101545ec + P(int32_t, u, U_ID_TYPE) * 0x44);
+    TypeHandler h = GP(TypeHandler, 0x101545ec + P(int32_t, u, U_ID_TYPE) * 0x44);
     if (h && !(P(uint32_t, u, U_FLAGS2) >> 0xf & 1))
         h(id, 1);
     int16_t full = (int16_t)unit_max_health(u, 0);
@@ -237,7 +237,7 @@ void __cdecl aircraft_ai(uint32_t id)
         }
         break;
     case 0x3a:
-        if (P(int32_t, P(uint8_t *, u, 0x32), 0xe0) <= (int32_t)P(uint8_t, u, 0xf3) || !P(uint16_t, u, 0xfa)) {
+        if (P(int32_t, PP(uint8_t *, u, 0x32), 0xe0) <= (int32_t)P(uint8_t, u, 0xf3) || !P(uint16_t, u, 0xfa)) {
             unit_order(id, 0x48, 1, 0);
             unit_set_action(id, 0x1e, 1, 0);
             P(uint8_t, u, U_SEL_STATE) = 4;
@@ -270,7 +270,7 @@ void __cdecl aircraft_ai(uint32_t id)
 int32_t __cdecl aircraft_cargo_centre(uint32_t id, int32_t *x, int32_t *y)
 {
     uint8_t *u = UNIT(id);
-    if (!u || !P(int32_t, P(uint8_t *, u, 0x32), 0xe0))
+    if (!u || !P(int32_t, PP(uint8_t *, u, 0x32), 0xe0))
         return 0;
     int32_t sx = 0, sy = 0, n = 0;
     uint16_t c = P(uint16_t, u, 0xfa);
@@ -311,19 +311,19 @@ void __cdecl aircraft_sprite_update(uint32_t id)
             return;
         P(uint8_t, u, U_SEL_STATE) = 4;
     }
-    void *s = P(void *, u, 4);
+    void *s = PP(void *, u, 4);
     int32_t level = (int16_t)ftol(P(float, REC(u), 0x20)) + P(int16_t, u, U_Y) + 0x2747;
     int32_t shadow = P(int16_t, u, U_Y) + 0x2742;
     if (P(int32_t, REC(u), 8) != shadow && (P(uint32_t, u, U_FLAGS) >> 3 & 1)) {
         P(int32_t, REC(u), 8) = shadow;
-        SpriteSetLevel(HSL, P(void *, REC(u), 4), shadow);
+        SpriteSetLevel(HSL, PP(void *, REC(u), 4), shadow);
     }
     if (P(int16_t, u, 0x66) != level && (P(uint32_t, u, U_FLAGS) >> 3 & 1)) {
         P(int16_t, u, 0x66) = (int16_t)level;
         SpriteSetLevel(HSL, s, level);
     }
     SpriteSetRedraw(HSL, s, 0, 0);
-    SpriteSetRedraw(HSL, P(void *, REC(u), 4), 0, 0);
+    SpriteSetRedraw(HSL, PP(void *, REC(u), 4), 0, 0);
     int32_t cell = P(uint16_t, u, U_FRAME);
     int16_t mirror = ((const int16_t *)ORIG_PTR(0x10149090))[cell];
     if (mirror < 0) {
@@ -339,13 +339,13 @@ void __cdecl aircraft_sprite_update(uint32_t id)
     if (P(uint32_t, u, U_FLAGS2) >> 8 & 1) {
         int flip = P(uint8_t, u, 0x159) == 1;
         SpriteSetFlip(HSL, s, flip, 0);
-        SpriteSetFlip(HSL, P(void *, REC(u), 4), flip, 0);
+        SpriteSetFlip(HSL, PP(void *, REC(u), 4), flip, 0);
         P(uint32_t, u, U_FLAGS2) &= 0xfffffeff;
     }
-    SpriteReplaceCellRange(HSL, P(void *, u, 8), P(void *, REC(u), 4),
-                           P(int32_t, P(uint8_t *, u, 0x32), 0x7c) * 8 + cell, 0, 1);
-    SpriteReplaceCellRange(HSL, P(void *, u, 8), s, cell, 0, 1);
-    SpriteSetPosition(HSL, P(void *, REC(u), 4), P(int16_t, u, U_X), P(int16_t, u, U_Y), 0);
+    SpriteReplaceCellRange(HSL, PP(void *, u, 8), PP(void *, REC(u), 4),
+                           P(int32_t, PP(uint8_t *, u, 0x32), 0x7c) * 8 + cell, 0, 1);
+    SpriteReplaceCellRange(HSL, PP(void *, u, 8), s, cell, 0, 1);
+    SpriteSetPosition(HSL, PP(void *, REC(u), 4), P(int16_t, u, U_X), P(int16_t, u, U_Y), 0);
     SpriteSetPosition(HSL, s, P(int16_t, u, U_X), P(int16_t, u, U_Y) - (int16_t)ftol(P(float, REC(u), 0x20)), 0);
     if (!P(uint8_t, u, U_SELECTED)) {
         G(uint32_t, 0x1015728c) = 0;
@@ -358,7 +358,7 @@ void __cdecl aircraft_sprite_update(uint32_t id)
         G(int32_t, 0x10157294) = P(int16_t, u, 0x8c + P(uint8_t, u, 0x159) * 2);
     }
     G(uint32_t, 0x10157298) = (I(uint8_t, 0xeea) & 8) ? 0xb : 0xffffffff;
-    SpriteSendMessage(HSL, P(void *, REC(u), 4), 7, ORIG_PTR(0x10157288));
+    SpriteSendMessage(HSL, PP(void *, REC(u), 4), 7, ORIG_PTR(0x10157288));
     G(uint32_t, 0x1015728c) = 0;
     G(uint32_t, 0x10157290) = 0xffffffff;
     G(uint32_t, 0x10157294) = 0xffffffff;
@@ -383,7 +383,7 @@ int __stdcall IsoHoverPadAvailable(uint8_t *iso)
     (void)iso;
     int n = 0;
     for (int i = 0; i < I(int32_t, 0x1b43); i++) {
-        uint8_t *p = UNITS[I(int32_t *, 0xd67a)[i]];
+        uint8_t *p = UNITS[IP(int32_t *, 0xd67a)[i]];
         if (is_pad(p) && P(uint8_t, p, U_PLAYER) == I(uint32_t, ISO_LOCAL_PLAYER) &&
             allied_to(I(uint32_t, ISO_LOCAL_PLAYER), p) && !P(uint16_t, p, 0x108))
             n++;
@@ -399,7 +399,7 @@ uint16_t __cdecl pad_find(uint32_t player, int32_t *x, int32_t *y, int32_t allie
     int found = 0;
     uint16_t alt = 0;
     for (int i = 0; i < I(int32_t, 0x1b43); i++) {
-        uint32_t id = I(uint32_t *, 0xd67a)[i];
+        uint32_t id = IP(uint32_t *, 0xd67a)[i];
         uint8_t *p = UNITS[id];
         if (!is_pad(p))
             continue;
@@ -487,7 +487,7 @@ void __cdecl pad_link(uint32_t unit, uint32_t pad, int32_t update)
     uint8_t *p = UNIT(pad);
     P(uint16_t, u, 0x108) = (uint16_t)pad;
     P(uint16_t, p, 0x108) = (uint16_t)unit;
-    P(float, r, 0xec) = (float)P(int32_t, P(uint8_t *, p, 0x32), 200);
+    P(float, r, 0xec) = (float)P(int32_t, PP(uint8_t *, p, 0x32), 200);
     P(int32_t, r, 0xf0) = P(int16_t, p, U_X);
     P(int32_t, r, 0xf4) = P(int16_t, p, U_Y) - ftol(P(float, r, 0xec));
     if (update && I(int32_t, 0x154))
@@ -522,7 +522,7 @@ int32_t __cdecl pad_door_step(uint32_t id)
  * Not reached by a test. */
 void __cdecl aircraft_wait(uint32_t unit)
 {
-    uint8_t *r = P(uint8_t *, I(uint8_t **, ISO_UNITS)[unit & 0xffff], 0x39d);
+    uint8_t *r = PP(uint8_t *, IPA(uint8_t *, ISO_UNITS, unit & 0xffff), 0x39d);
     flight_set_state(r, 0xb);
     uint32_t per = 1000 / I(uint32_t, 0xd863);
     flight_set_f8(r, I(int32_t, 0x17dd) + ((int32_t)per + net_delay()) * 3);
@@ -538,8 +538,8 @@ int32_t __cdecl free_cell_near(int32_t *x, uint32_t *y, int32_t ring)
     for (; ring < 0xc; ring++) {
         uint8_t *rg = ring_entry(ring);
         for (int32_t i = 0; i < P(int32_t, rg, 4); i++) {
-            uint8_t *pt = P(uint8_t *, rg, 8) + i * 8;
-            uint32_t f = I(uint32_t *, 0x1934)[P(int32_t, pt, 0) + c];
+            uint8_t *pt = PP(uint8_t *, rg, 8) + i * 8;
+            uint32_t f = IP(uint32_t *, 0x1934)[P(int32_t, pt, 0) + c];
             if (!(f & 1) && !(f >> 16 & 0xfff)) {
                 *x += P(int16_t, pt, 4);
                 *y += (uint32_t)(int32_t)P(int16_t, pt, 6);
@@ -559,21 +559,21 @@ int32_t __cdecl aircraft_to_cargo(uint32_t unit)
 {
     if (unit_is_local(unit) != 1)
         return 0;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     int32_t x;
     uint32_t y;
     if (!aircraft_cargo_centre(unit, &x, (int32_t *)&y))
         return 0;
     int tx = x, ty = (int)y, a, b;
-    uint32_t f = I(uint32_t *, 0x1934)[IsoVTilePos(g_iso, &tx, &ty, &a, &b)];
+    uint32_t f = IP(uint32_t *, 0x1934)[IsoVTilePos(g_iso, &tx, &ty, &a, &b)];
     if (((f & 1) || (f >> 16 & 0xfff)) && !free_cell_near(&x, &y, 1)) {
-        uint8_t *s = I(uint8_t **, ISO_UNITS)[*I(int16_t *, 0x193c + I(int32_t, 0x1b65) * 4)];
+        uint8_t *s = IPA(uint8_t *, ISO_UNITS, *IP(int16_t *, 0x193c + I(int32_t, 0x1b65) * 4));
         x = P(int16_t, s, 0x52);
         y = (uint32_t)(int32_t)P(int16_t, s, 0x54);
     }
     int32_t pt[2] = {x, (int32_t)y};
     int32_t when = net_delay() + I(int32_t, 0x17dd);
-    uint8_t *r = P(uint8_t *, u, 0x39d);
+    uint8_t *r = PP(uint8_t *, u, 0x39d);
     flight_set_24(r, (float)pt[0], (float)(int32_t)pt[1]);
     flight_set_target(unit, pt, 2, when);
     if (I(int32_t, 0x175))
@@ -588,14 +588,14 @@ int32_t __cdecl aircraft_to_drop(uint32_t unit)
 {
     if (unit_is_local(unit) != 1)
         return 0;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     int32_t x = P(int16_t, u, 0x52);
     uint32_t y = (uint32_t)(int32_t)P(int16_t, u, 0x54);
     if (!free_cell_near(&x, &y, 5))
         return 0;
     int32_t pt[2] = {x, (int32_t)y};
     int32_t when = I(int32_t, 0x17dd) + net_delay();
-    flight_set_24(P(uint8_t *, u, 0x39d), (float)pt[0], (float)pt[1]);
+    flight_set_24(PP(uint8_t *, u, 0x39d), (float)pt[0], (float)pt[1]);
     flight_set_target(unit, pt, 3, when);
     if (I(int32_t, 0x175))
         net_send_transport((uint16_t)unit, (const uint32_t *)pt, 3, (uint32_t)when);

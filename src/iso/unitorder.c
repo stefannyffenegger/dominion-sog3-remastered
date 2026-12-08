@@ -7,11 +7,11 @@
 #include "playerstate.h"
 
 typedef void(__cdecl *order_fn)(uint32_t unit, uint32_t order, uint32_t arg, uint32_t flag);
-#define ORDER_FN(o) G(order_fn, 0x10136610 + (o) * 8)
+#define ORDER_FN(o) GP(order_fn, 0x10136610 + (o) * 8)
 typedef void(__cdecl *leave_fn)(uint8_t *u);
-#define LEAVE_FN(k) G(leave_fn, 0x10118d90 + (k) * 12)
+#define LEAVE_FN(k) GP(leave_fn, 0x10118d90 + (k) * 12)
 
-static uint8_t *unit_ptr(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
+static uint8_t *unit_ptr(uint32_t id) { return IPA(uint8_t *, ISO_UNITS, id & 0xffff); }
 
 /* 0x1009cc60: sets the unit's order lock */
 void __cdecl unit_set_order_lock(uint32_t unit, uint8_t lock) { P(uint8_t, unit_ptr(unit), 0x147) = lock; }
@@ -45,7 +45,7 @@ void __cdecl unit_set_state(uint32_t unit, uint8_t state)
 {
     uint8_t *u = unit_ptr(unit);
     if (P(uint8_t, u, 0x196) == 0x1e && state != 0x1e && (P(int32_t, u, 0x10) < 0x40 || P(int32_t, u, 0x10) > 0x9f)) {
-        int32_t k = P(int32_t, P(uint8_t *, u, 0x32), 4);
+        int32_t k = P(int32_t, PP(uint8_t *, u, 0x32), 4);
         if (k >= 0 && LEAVE_FN(k))
             LEAVE_FN(k)(u);
     }
@@ -53,7 +53,7 @@ void __cdecl unit_set_state(uint32_t unit, uint8_t state)
 }
 
 typedef void(__cdecl *action_fn)(uint32_t action, uint32_t unit, uint32_t arg, int, int, int, int, uint32_t, int);
-#define ACTION_FN(a) G(action_fn, 0x101368a8 + (a) * 8)
+#define ACTION_FN(a) GP(action_fn, 0x101368a8 + (a) * 8)
 
 /* 0x1009cf5b: sets the unit's action (+0x197), unless in a network game an action 0xb or
  * 0x18 is still waiting for its time (+0x199). A unit leaving state '#' (being built) counts

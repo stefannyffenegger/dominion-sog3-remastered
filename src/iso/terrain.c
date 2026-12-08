@@ -28,8 +28,8 @@
 #define ta_corridor G(uint32_t, 0x10139e74)
 #define ta_min G(int32_t, 0x10139e78)
 #define ta_done G(int32_t, 0x10139e7c)
-#define ta_aoas G(void *, 0x10139e80)     /* list of AOAs (0x24 bytes) */
-#define ta_kts G(void *, 0x10139e84)      /* list of key terrains (0xc bytes) */
+#define ta_aoas GP(void *, 0x10139e80)     /* list of AOAs (0x24 bytes) */
+#define ta_kts GP(void *, 0x10139e84)      /* list of key terrains (0xc bytes) */
 
 #define SECTOR_ROW(s) ((uint32_t)(s) >> (I(uint8_t, 0xc2f5) & 0x1f))
 #define SECTOR_COL(s) ((I(uint16_t, 0xc2fd) - 1u) & (uint32_t)(s))
@@ -499,7 +499,7 @@ int32_t __cdecl point_blocked(int32_t x, int32_t y)
     int a, b, tx = x;
     uint32_t ty = (uint32_t)y;
     int32_t c = IsoVTilePosC(g_iso, &tx, &ty, &a, &b);
-    uint32_t v = I(uint32_t *, 0x1934)[c];
+    uint32_t v = IP(uint32_t *, 0x1934)[c];
     return (v & 1) || (v >> 1 & 1);
 }
 
@@ -542,7 +542,7 @@ int32_t __cdecl open_neighbour(uint32_t sector, uint32_t most)
     uint32_t s = sector & 0xffff;
     if ((int32_t)s > I(int32_t, 0xc2f1))
         return -1;
-    uint8_t *r = I(uint8_t *, 0xc2eb) + s * 0x1e;
+    uint8_t *r = IP(uint8_t *, 0xc2eb) + s * 0x1e;
     if (!r)
         return -1;
     for (int k = 0; k < 8; k++)
@@ -726,7 +726,7 @@ void __cdecl sector_threats_log(void)
 {
     uint8_t me = I(uint8_t, 0x1b65);
     for (uint32_t c = 0; c < ta_cells; c++) {
-        int16_t n = P(int16_t, I(uint8_t *, 0xc2eb), c * 0x1e);
+        int16_t n = P(int16_t, IP(uint8_t *, 0xc2eb), c * 0x1e);
         if (n)
             DebugStr((const char *)ORIG_PTR(0x1013a37c), c, SECTOR_ROW(c), SECTOR_COL(c), n,
                      sector_balance((int32_t)c, me));

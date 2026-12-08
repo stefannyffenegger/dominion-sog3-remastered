@@ -7,9 +7,9 @@
 #include "dlist.h"
 #include "crt.h"
 
-#define ta_kts G(void *, 0x10139e84) /* list of key terrains: type, sector, value */
-#define SECTOR(s) (I(uint8_t *, 0xc2eb) + (s) * 0x1e) /* the sector records */
-#define UNIT(id) (I(uint8_t **, 0xd656)[id])
+#define ta_kts GP(void *, 0x10139e84) /* list of key terrains: type, sector, value */
+#define SECTOR(s) (IP(uint8_t *, 0xc2eb) + (s) * 0x1e) /* the sector records */
+#define UNIT(id) (IPA(uint8_t *, 0xd656, id))
 #define KT_TYPE_SKIPPED 2
 
 /* 0x1004a5d1: the strength of the player's units in the sector less that of the other
@@ -21,7 +21,7 @@ int32_t __cdecl sector_balance(int32_t sector, uint8_t player)
     while (id) {
         uint8_t *u = UNIT(id);
         if (u && (P(uint8_t, u, 0x2f) & (1u << (player & 0x1f)))) {
-            uint8_t *types = I(uint8_t *, 0x197c);
+            uint8_t *types = IP(uint8_t *, 0x197c);
             int32_t value = P(int32_t, *(uint8_t **)types,
                               (P(int32_t, UNIT(id), 0xc) * P(int32_t, types, 0x2c)) * 4 + 0xec);
             if (P(uint8_t, u, 0x14) == player)

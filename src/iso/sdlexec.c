@@ -41,13 +41,13 @@
 
 #define S(addr) ((const char *)ORIG_PTR(addr))
 #define TEXT_BUF ((char *)(g_iso + 0xdea))
-#define REC(i) (I(uint8_t *, 0xc2e5) + (i) * 0x5a)
+#define REC(i) (IP(uint8_t *, 0xc2e5) + (i) * 0x5a)
 #define V(r, n) P(int32_t, r, 10 + (n) * 4) /* the record's n-th value */
 #define TITLE S(0x101351fc)                 /* "IsoLoadSDLFile() Error" */
 
 static const char *designer(uint32_t fallback)
 {
-    return I(char *, 0x1918) ? I(char *, 0x1918) : S(fallback);
+    return IP(char *, 0x1918) ? IP(char *, 0x1918) : S(fallback);
 }
 
 
@@ -57,9 +57,9 @@ int32_t __stdcall unit_by_place(uint8_t *iso, int32_t x, int32_t y)
 {
     g_iso = iso;
     for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
-        int32_t id = I(int32_t *, 0xd67a)[i];
+        int32_t id = IP(int32_t *, 0xd67a)[i];
         uint8_t *u;
-        if (id > 0 && (u = I(uint8_t **, ISO_UNITS)[id]) && P(int16_t, u, 0x52) == x && P(int16_t, u, 0x54) == y)
+        if (id > 0 && (u = IPA(uint8_t *, ISO_UNITS, id)) && P(int16_t, u, 0x52) == x && P(int16_t, u, 0x54) == y)
             return id;
     }
     return -1;
@@ -104,7 +104,7 @@ static int main_record(uint32_t i, uint8_t *r, int32_t type)
                 str_printf(TEXT_BUF, S(0x101352ac), id, player, kind, s, designer(0x10135298));
                 return bad();
             }
-            P(uint8_t, I(uint8_t *, 0xc2eb) + s * 0x1e, 0x1a) |= (uint8_t)(1 << (player & 0x1f));
+            P(uint8_t, IP(uint8_t *, 0xc2eb) + s * 0x1e, 0x1a) |= (uint8_t)(1 << (player & 0x1f));
             DebugStr(S(0x1013527c), s, player);
         }
         break;
@@ -121,19 +121,19 @@ static int main_record(uint32_t i, uint8_t *r, int32_t type)
         DebugStr(S(0x10135350));
         break;
     case 0x46: /* the three cinematics */
-        I(uint8_t *, 0x1908) = r + 10;
-        I(uint8_t *, 0x190c) = r + 0x1e;
-        I(uint8_t *, 0x1910) = r + 0x32;
+        IP_SET(uint8_t *, 0x1908, r + 10);
+        IP_SET(uint8_t *, 0x190c, r + 0x1e);
+        IP_SET(uint8_t *, 0x1910, r + 0x32);
         break;
     case 0x50: /* the briefing's wave */
         DebugStr(S(0x10135370));
         DebugStr(S(0x10135388), r + 10);
-        I(uint8_t *, 0x18d8) = r + 10;
+        IP_SET(uint8_t *, 0x18d8, r + 10);
         break;
     case 0x5a: /* designer, version, date */
-        I(uint8_t *, 0x1918) = r + 10;
-        I(uint8_t *, 0x191c) = r + 0x1e;
-        I(uint8_t *, 0x1914) = r + 0x32;
+        IP_SET(uint8_t *, 0x1918, r + 10);
+        IP_SET(uint8_t *, 0x191c, r + 0x1e);
+        IP_SET(uint8_t *, 0x1914, r + 0x32);
         break;
     default:
         str_printf(TEXT_BUF, S(0x101353a8), i & 0xffff, type, 0, designer(0x10135394));
@@ -145,7 +145,7 @@ static int main_record(uint32_t i, uint8_t *r, int32_t type)
 /* subtype 10: ADD_UNIT player, type, dir, a, mode, damage, x, y [, count, difficulty, b] */
 static int add_unit(uint8_t *r)
 {
-    if (!I(void *, ISO_MAP)) {
+    if (!IP(void *, ISO_MAP)) {
         str_printf(TEXT_BUF, S(0x10135414), designer(0x10135400));
         return bad();
     }
@@ -231,8 +231,8 @@ static int add_unit(uint8_t *r)
             unit_set_action((uint32_t)id, (uint32_t)mode, 1, 0);
         }
     }
-    if (!I(int32_t, ISO_HAVE_SPRITES) && P(uint8_t *, iso_unit(id), 0x3a1))
-        P(uint8_t, P(uint8_t *, iso_unit(id), 0x3a1), 5) = mode == 0x1f ? 2 : mode == 0x23 ? 1 : 0;
+    if (!I(int32_t, ISO_HAVE_SPRITES) && PP(uint8_t *, iso_unit(id), 0x3a1))
+        P(uint8_t, PP(uint8_t *, iso_unit(id), 0x3a1), 5) = mode == 0x1f ? 2 : mode == 0x23 ? 1 : 0;
     /* walls: a new piece links to the last one when both are of one kind */
     int32_t kind = (int32_t)(type & 0xfffffffc), last = I(int32_t, 0xd9de);
     if (kind >= 0x88 && kind <= 0x9f && id > 1 && last > 0 && iso_unit(last)) {
@@ -251,7 +251,7 @@ static int add_unit(uint8_t *r)
             bridge_link((uint32_t)id, 0);
     }
     if (!I(int32_t, ISO_HAVE_SPRITES)) {
-        *P(uint8_t *, iso_unit(id), 0x3a1) = difficulty;
+        *PP(uint8_t *, iso_unit(id), 0x3a1) = difficulty;
         P(uint8_t, iso_unit(id), 0x15) =
             (uint8_t)(P(int32_t, iso_unit(id), U_CLASS) < 0x40 ? G(int32_t, 0x1017bb5c) : G(int32_t, 0x1017bb30));
         G(int32_t, 0x1017bb60) = player;
@@ -262,7 +262,7 @@ static int add_unit(uint8_t *r)
 /* subtype 20: ADD_APC_UNIT, a unit with fewer settings */
 static int add_apc_unit(uint8_t *r)
 {
-    if (!I(void *, ISO_MAP)) {
+    if (!IP(void *, ISO_MAP)) {
         str_printf(TEXT_BUF, S(0x101354f8), designer(0x101354e4));
         return bad();
     }
@@ -303,7 +303,7 @@ static int add_apc_unit(uint8_t *r)
 /* subtype 30: ADD_OBJECT type, x, y, flags (three values or-ed) */
 static int add_object(uint8_t *r)
 {
-    if (!I(void *, ISO_MAP)) {
+    if (!IP(void *, ISO_MAP)) {
         str_printf(TEXT_BUF, S(0x101355cc), designer(0x101355b8));
         return bad();
     }
@@ -396,7 +396,7 @@ static int set_computer_player(uint8_t *r)
             ai_player_computer((uint32_t)p, PLB(p, 0x1b9f), posture, -1);
     }
     if (!I(int32_t, ISO_HAVE_SPRITES))
-        *I(uint8_t *, 0x2dfd + p * ISO_PLAYER_SIZE) = (uint8_t)posture;
+        *IP(uint8_t *, 0x2dfd + p * ISO_PLAYER_SIZE) = (uint8_t)posture;
     return 1;
 }
 
@@ -645,8 +645,8 @@ static int change_player(uint8_t *r)
     }
     int n = 0;
     for (int k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
-        uint32_t v = I(uint32_t *, ISO_UNIT_LIST)[k];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[v];
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[k];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, v);
         if (u && (P(uint8_t, u, 0x2b) == obj || P(uint8_t, u, 0x2c) == obj)) {
             unit_change_player(v, (int32_t)p, 1);
             n++;
@@ -678,8 +678,8 @@ static int uncover(uint8_t *r)
     }
     int n = 0;
     for (int k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
-        uint32_t v = I(uint32_t *, ISO_UNIT_LIST)[k];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[v];
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[k];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, v);
         if (u && (P(uint8_t, u, 0x2b) == obj || P(uint8_t, u, 0x2c) == obj)) {
             /* the high half of the player argument is the unit's address, as in the original */
             iso_reveal(P(int16_t, u, U_X), P(int16_t, u, U_Y), ((uint32_t)(uintptr_t)u & 0xffff0000u) | P(uint8_t, u, U_PLAYER),
@@ -704,7 +704,7 @@ static int change_objective(uint8_t *r)
     int32_t type = V(r, 1), na = V(r, 4), nb = V(r, 5);
     int n = 0;
     for (int k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[I(int32_t *, ISO_UNIT_LIST)[k]];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, IP(int32_t *, ISO_UNIT_LIST)[k]);
         if (u && P(uint8_t, u, U_PLAYER) == p && P(int32_t, u, U_ID_TYPE) == type && P(uint8_t, u, 0x2b) == a &&
             P(uint8_t, u, 0x2c) == b) {
             P(uint8_t, u, 0x2b) = (uint8_t)na;
@@ -722,7 +722,7 @@ static int change_objective(uint8_t *r)
 /* subtype 600: ADD_ENERGYWELL x, y, a, b, c */
 static int add_energy_well(uint8_t *r)
 {
-    if (!I(void *, ISO_MAP)) {
+    if (!IP(void *, ISO_MAP)) {
         str_printf(TEXT_BUF, S(0x10135648), designer(0x10135634));
         return bad();
     }
@@ -765,20 +765,20 @@ static int entry_point(uint8_t *r)
 /* subtype 650: show the countdown for n seconds (sprite resource 0xcd8e, its image +1) */
 static int countdown_show(uint8_t *r)
 {
-    RtLoad(I(void *, ISO_APP), I(uint32_t, 0xcd8e));
-    I(void *, 0xcd96) = RtGetResource(I(void *, ISO_APP), I(uint32_t, 0xcd8e))[1];
-    if (!I(void *, 0xcd96)) {
+    RtLoad(IP(void *, ISO_APP), I(uint32_t, 0xcd8e));
+    IP_SET(void *, 0xcd96, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xcd8e))[1]);
+    if (!IP(void *, 0xcd96)) {
         I(int32_t, 0xcd8a) = 0;
         return 1;
     }
-    SpriteSetLevel(I(void *, ISO_HSL), I(void *, 0xcd96), 0x6144);
-    I(void *, 0xcd92) = *RtGetResource(I(void *, ISO_APP), I(uint32_t, 0xcd8e) + 1);
-    if (!I(void *, 0xcd92)) {
+    SpriteSetLevel(IP(void *, ISO_HSL), IP(void *, 0xcd96), 0x6144);
+    IP_SET(void *, 0xcd92, *RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xcd8e) + 1));
+    if (!IP(void *, 0xcd92)) {
         I(int32_t, 0xcd8a) = 0;
         return 1;
     }
-    int32_t x = (int32_t)((P(uint32_t, I(uint8_t *, 0xcd92), 0xc) >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1)) + 2;
-    SpriteSetPosition(I(void *, ISO_HSL), I(void *, 0xcd96), 0, x, 0);
+    int32_t x = (int32_t)((P(uint32_t, IP(uint8_t *, 0xcd92), 0xc) >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1)) + 2;
+    SpriteSetPosition(IP(void *, ISO_HSL), IP(void *, 0xcd96), 0, x, 0);
     I(int32_t, 0xcd9a) = V(r, 0) * 1000 + I(int32_t, 0x1093);
     I(int32_t, 0xcd8a) = 1;
     return 1;
@@ -789,10 +789,10 @@ static int countdown_hide(void)
 {
     I(int32_t, 0xcd8a) = 0;
     I(int32_t, 0xcd9a) = 0;
-    SpriteHide(I(void *, ISO_HSL), I(void *, 0xcd96), 1);
-    I(void *, 0xcd96) = NULL;
-    I(void *, 0xcd92) = NULL;
-    RtUnload(I(void *, ISO_APP), I(uint32_t, 0xcd8e));
+    SpriteHide(IP(void *, ISO_HSL), IP(void *, 0xcd96), 1);
+    IP_SET(void *, 0xcd96, NULL);
+    IP_SET(void *, 0xcd92, NULL);
+    RtUnload(IP(void *, ISO_APP), I(uint32_t, 0xcd8e));
     return 1;
 }
 
@@ -851,7 +851,7 @@ int __cdecl sdl_exec(uint32_t i)
     case 190: /* SET_NEXT_SCENARIO name */
         DebugStr(S(0x10135a68));
         DebugStr(S(0x10135a80), r + 10);
-        I(uint8_t *, 0x1928) = r + 10;
+        IP_SET(uint8_t *, 0x1928, r + 10);
         return 1;
     case 200:
         return set_debug_level(r);

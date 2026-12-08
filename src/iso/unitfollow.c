@@ -3,7 +3,7 @@
 #include "pathlink.h"
 #include "unitfollow.h"
 
-#define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define NODE(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define NEXT(k) P(int16_t, NODE(k), 0xe)
 #define NODE_FLAGS(k) P(uint16_t, NODE(k), 0xa)
 #define F(u) P(uint32_t, u, 0x10e)
@@ -19,7 +19,7 @@ static void node_take_slot(const uint8_t *u, int32_t k)
  * and `flag` (bit 8); the list ends in -3. A destination path (+0x11b) moves to the last node */
 void __cdecl unit_path_follow(uint32_t id, int32_t node, uint32_t flag)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     P(uint8_t, NODE(node), 8)++;
     P(int16_t, u, 0x68) = P(int16_t, u, 0x52);
     P(int16_t, u, 0x6a) = P(int16_t, u, 0x54);
@@ -57,7 +57,7 @@ void __cdecl unit_path_follow(uint32_t id, int32_t node, uint32_t flag)
  * (+0x10e bits 24 and 31 off, bit 25 on; +0x15a, +0x123 cleared; +0x7d = 1) */
 void __cdecl unit_wait(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     P(int16_t, u, 0x68) = P(int16_t, u, 0x52);
     P(int16_t, u, 0x6a) = P(int16_t, u, 0x54);
     P(int16_t, u, 0x6c) = P(int16_t, u, 0x52);

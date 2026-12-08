@@ -97,19 +97,19 @@ int __stdcall IsoCreateMap(uint8_t *iso, uint32_t w, uint32_t h, int scenario, i
     I(int32_t, 0xd71e) = I(int32_t, 0xd6f5) >> 1;
     radar_set_scale();
     IsoDeleteAllUnitsC(iso);
-    if (I(void *, ISO_MAP))
+    if (IP(void *, ISO_MAP))
         map_free();
     int32_t size = (int32_t)(h * w * 4);
     str_printf(TEXT_BUF, (const char *)ORIG_PTR(0x10131198), size);
     plat_debug_print(TEXT_BUF);
-    I(void *, ISO_MAP) = winmalloc((SIZE_T)size, 1);
-    if (!I(void *, ISO_MAP))
+    IP_SET(void *, ISO_MAP, winmalloc((SIZE_T)size, 1));
+    if (!IP(void *, ISO_MAP))
         return -30;
     size = (int32_t)(h * w * 4);
     str_printf(TEXT_BUF, (const char *)ORIG_PTR(0x101311c4), size);
     plat_debug_print(TEXT_BUF);
-    I(void *, 0x1934) = winmalloc((SIZE_T)size, 1);
-    if (!I(void *, 0x1934))
+    IP_SET(void *, 0x1934, winmalloc((SIZE_T)size, 1));
+    if (!IP(void *, 0x1934))
         return -30;
     if (load_tiles) {
         if (from_file) {
@@ -127,9 +127,9 @@ int __stdcall IsoCreateMap(uint8_t *iso, uint32_t w, uint32_t h, int scenario, i
         rc = tilelib_background(iso, w, h, I(int32_t, 0xcda2));
         if (!rc) {
             tilelib_free();
-            if (I(void *, 0x1974)) {
-                winfree(I(void *, 0x1974));
-                I(void *, 0x1974) = NULL;
+            if (IP(void *, 0x1974)) {
+                winfree(IP(void *, 0x1974));
+                IP_SET(void *, 0x1974, NULL);
             }
             memset(g_iso + 0x1994, 0, 0x104);
             map_free();

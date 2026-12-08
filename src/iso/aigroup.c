@@ -5,7 +5,7 @@
 #include "debugtime.h"
 #include "squadlist.h"
 
-#define AI G(uint8_t *, 0x1018b604)
+#define AI GP(uint8_t *, 0x1018b604)
 #define PLAYER(k) (AI + (k) * 0x143 + 0xc)
 
 /* 0x100e487c: squad `s` becomes player `k`'s current one (+0x119, the old one kept in +0x11b)
@@ -50,7 +50,7 @@ int32_t __cdecl ai_group_done(int32_t k)
     P(uint16_t, p, 0x119) = (uint16_t)s;
     P(uint16_t, p, 0x11b) = 0xffff;
     if (s != -1) {
-        P(int32_t, AI, 0xa28) = P(int32_t, G(uint8_t *, 0x1018b608) + s * 0x130, 0x20);
+        P(int32_t, AI, 0xa28) = P(int32_t, GP(uint8_t *, 0x1018b608) + s * 0x130, 0x20);
         iso_debug_print(0x10, (const char *)ORIG_PTR(0x1015b540), s);
     }
     ai_adding(k, 0);
@@ -62,7 +62,7 @@ void __cdecl ai_unit_noted(uint32_t unit, int32_t v)
 {
     if (!unit)
         return;
-    int32_t t = P(int16_t, I(uint8_t **, ISO_UNITS)[unit], 0x1b1);
+    int32_t t = P(int16_t, IPA(uint8_t *, ISO_UNITS, unit), 0x1b1);
     if (t != -1)
-        P(int32_t, G(uint8_t *, 0x1018b610) + t * 0x120, 0x10) = v;
+        P(int32_t, GP(uint8_t *, 0x1018b610) + t * 0x120, 0x10) = v;
 }

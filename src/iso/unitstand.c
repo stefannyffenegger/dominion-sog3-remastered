@@ -12,7 +12,7 @@
 #include "ringstart.h"
 #include "unitsettarget.h"
 
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 #define NET I(int32_t, 0x175)
 #define S193(u) P(uint16_t, u, 0x193)
 #define fn_1008a1e1 ((void(__cdecl *)(uint32_t))(void *)&flight_release)
@@ -47,10 +47,10 @@ void __cdecl unit_end_attack(uint32_t id, int32_t clear)
     P(uint8_t, u, 0x177) = 0xff;
     P(uint32_t, u, 0x3e) &= 0xff7fffff;
     if (P(int16_t, u, 0xe6) >= 0)
-        P(uint16_t, u, 0xea) = (uint16_t)P(int32_t, P(uint8_t *, I(uint8_t *, 0x1990), 0),
-                                           P(int32_t, I(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4 + 0x58);
+        P(uint16_t, u, 0xea) = (uint16_t)P(int32_t, PP(uint8_t *, IP(uint8_t *, 0x1990), 0),
+                                           P(int32_t, IP(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4 + 0x58);
     unit_path_suspend(id, 0, 0);
-    if ((!NET || unit_is_local_u(u)) && P(int32_t, P(uint8_t *, u, 0x32), 0x74) == 1 &&
+    if ((!NET || unit_is_local_u(u)) && P(int32_t, PP(uint8_t *, u, 0x32), 0x74) == 1 &&
         (P(uint32_t, u, 0x10e) >> 23 & 1))
         unit_order(id, 0x4a, 1, 0);
     if (P(int32_t, u, 0x10) >= 0xc && P(int32_t, u, 0x10) <= 0xf)
@@ -66,7 +66,7 @@ void __cdecl unit_end_attack(uint32_t id, int32_t clear)
  * no path), and +0x1ab and +0x193 bits 2, 3, 5 and 6 are cleared */
 void __cdecl unit_stop_attack(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return;
     if ((P(uint16_t, u, 0x193) >> 2 & 1) || (P(uint16_t, u, 0x193) >> 3 & 1))
@@ -83,7 +83,7 @@ void __cdecl unit_stop_attack(uint32_t id)
  * 1. The stance, or 0 for any other request. Not reached by a test. */
 int32_t __cdecl unit_stance_set(uint32_t id, int32_t want)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (want == 2) {
         if (P(int32_t, u, 0x7e) != 1) {
             if (I(int32_t, 0x175) && unit_is_local(id) && P(int32_t, u, 0x7e) != 2)

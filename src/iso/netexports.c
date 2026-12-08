@@ -13,7 +13,7 @@
 #define dp_player_event ((PlatEvent(__cdecl *)(uint32_t))imp_DPGetPlayerEvent) /* DPGetPlayerEvent */
 #define CS(a) ((PlatMutex *)ORIG_PTR(a))
 #define BF_BlastText ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
-#define HSL I(void *, 0x181e)
+#define HSL IP(void *, 0x181e)
 #define STATS_IN G(uint8_t, 0x1017bcbc) /* players whose statistics came */
 
 /* 0x10042bf3: the host's .ini settings were never loaded here; does nothing */
@@ -130,15 +130,15 @@ void __stdcall IsoStopNetProcessC(uint8_t *iso)
     if (!I(int32_t, 0xd813))
         return;
     I(int32_t, 0xd803) = 1;
-    plat_event_set(I(PlatEvent, 0xd80f));
+    plat_event_set(IP(PlatEvent, 0xd80f));
     plat_event_set(dp_player_event(I(uint32_t, 0x1816)));
-    while (!plat_thread_exit_code(I(PlatThread, 0xd813), &code)) /* spins, as the original does */
+    while (!plat_thread_exit_code(IP(PlatThread, 0xd813), &code)) /* spins, as the original does */
         ;
-    plat_thread_close(I(PlatThread, 0xd813));
+    plat_thread_close(IP(PlatThread, 0xd813));
     I(int32_t, 0xd813) = 0;
-    if (I(void *, 0x1ac7)) {
-        winfree(I(void *, 0x1ac7));
-        I(void *, 0x1ac7) = 0;
+    if (IP(void *, 0x1ac7)) {
+        winfree(IP(void *, 0x1ac7));
+        IP_SET(void *, 0x1ac7, 0);
     }
     plat_mutex_destroy(CS(0x1017bc28));
     plat_mutex_destroy(CS(0x1017bcc0));
@@ -156,7 +156,7 @@ void __stdcall IsoSendChatC(uint8_t *iso, int32_t allies, uint32_t text_id)
     uint16_t me = I(uint16_t, I(int32_t, 0x1b65) * ISO_PLAYER_SIZE + 0x2fc7);
     if ((me >> 8 & 1) || (me >> 3 & 1))
         return;
-    const char *text = RtGetString(I(void *, ISO_APP), text_id);
+    const char *text = RtGetString(IP(void *, ISO_APP), text_id);
     int32_t n = I(int32_t, 0x1b1f);
     for (int32_t p = 0; p < n; p++) {
         uint16_t f = I(uint16_t, p * ISO_PLAYER_SIZE + 0x2fc7);
@@ -173,7 +173,7 @@ static void window_msg(uint32_t open)
     P(uint32_t, m, 2) = I(uint32_t, 0x1b0d);
     m[9] = 1;
     P(uint32_t, m, 0xa) = open;
-    RtRunMsg(I(void *, ISO_APP), m);
+    RtRunMsg(IP(void *, ISO_APP), m);
 }
 
 /* 0x10046d25 (exported): the "Reconnecting to" window (sprites +0x1af5 and +0x1af9,
@@ -186,56 +186,56 @@ void __stdcall IsoNetWindowC(uint8_t *iso, int32_t how, int32_t player, int32_t 
     if (!I(uint32_t, 0x1af5) || !I(uint32_t, 0x1af9))
         return;
     if (!I(int32_t, 0x1af1)) {
-        RtLoad(I(void *, ISO_APP), I(uint32_t, 0x1af5));
-        RtLoad(I(void *, ISO_APP), I(uint32_t, 0x1af9));
-        I(void *, 0x1afd) = RtGetResource(I(void *, ISO_APP), I(uint32_t, 0x1af5))[1];
-        I(void *, 0x1b01) = RtGetResource(I(void *, ISO_APP), I(uint32_t, 0x1af9))[1];
+        RtLoad(IP(void *, ISO_APP), I(uint32_t, 0x1af5));
+        RtLoad(IP(void *, ISO_APP), I(uint32_t, 0x1af9));
+        IP_SET(void *, 0x1afd, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1af5))[1]);
+        IP_SET(void *, 0x1b01, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1af9))[1]);
     }
-    if (!I(void *, 0x1afd) || !I(void *, 0x1b01))
+    if (!IP(void *, 0x1afd) || !IP(void *, 0x1b01))
         return;
     if (how == 0) {
         I(int32_t, 0x1af1) = 1;
         I(int32_t, 0x1b05) = player;
         I(int32_t, 0x1b09) = seconds;
-        SpriteSetPosition(HSL, I(void *, 0x1afd), 0, 0, 0);
-        SpriteSetPosition(HSL, I(void *, 0x1b01), 0, 0, 0);
-        SpriteSetLevel(HSL, I(void *, 0x1afd), 0x6176);
-        SpriteSetLevel(HSL, I(void *, 0x1b01), 0x6177);
-        SpriteShow(HSL, I(void *, 0x1afd), 0, 1);
-        SpriteShow(HSL, I(void *, 0x1b01), 0, 1);
+        SpriteSetPosition(HSL, IP(void *, 0x1afd), 0, 0, 0);
+        SpriteSetPosition(HSL, IP(void *, 0x1b01), 0, 0, 0);
+        SpriteSetLevel(HSL, IP(void *, 0x1afd), 0x6176);
+        SpriteSetLevel(HSL, IP(void *, 0x1b01), 0x6177);
+        SpriteShow(HSL, IP(void *, 0x1afd), 0, 1);
+        SpriteShow(HSL, IP(void *, 0x1b01), 0, 1);
         window_msg(1);
     } else if (how == 1) {
-        SpriteHide(HSL, I(void *, 0x1afd), 1);
-        SpriteHide(HSL, I(void *, 0x1b01), 1);
-        RtUnload(I(void *, ISO_APP), I(uint32_t, 0x1af5));
-        RtUnload(I(void *, ISO_APP), I(uint32_t, 0x1af9));
+        SpriteHide(HSL, IP(void *, 0x1afd), 1);
+        SpriteHide(HSL, IP(void *, 0x1b01), 1);
+        RtUnload(IP(void *, ISO_APP), I(uint32_t, 0x1af5));
+        RtUnload(IP(void *, ISO_APP), I(uint32_t, 0x1af9));
         I(int32_t, 0x1af1) = 0;
         I(int32_t, 0x1b05) = -1;
         I(int32_t, 0x1b09) = -1;
-        I(void *, 0x1afd) = 0;
-        I(void *, 0x1b01) = 0;
+        IP_SET(void *, 0x1afd, 0);
+        IP_SET(void *, 0x1b01, 0);
         window_msg(0);
     } else if (how == 2) {
-        uint8_t *dib = *(uint8_t **)RtGetResource(I(void *, ISO_APP), I(uint32_t, 0x1af9) + 1);
+        uint8_t *dib = *(uint8_t **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0x1af9) + 1);
         if (!dib)
             return;
         char line[80];
-        memset(P(void *, dib, 0x20), 0, (size_t)(P(int32_t, dib, 8) * P(int32_t, dib, 0xc)));
+        memset(PP(void *, dib, 0x20), 0, (size_t)(P(int32_t, dib, 8) * P(int32_t, dib, 0xc)));
         int32_t y = (int32_t)(P(uint32_t, dib, 0xc) / 5);
         void *map = ORIG_PTR(0x101418d8);
         str_printf(line, (const char *)ORIG_PTR(0x10139d2c), (const char *)(g_iso + I(int32_t, 0x1b05) * ISO_PLAYER_SIZE + 0x1b6d));
-        BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, -1, y, line, 0);
+        BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, -1, y, line, 0);
         str_printf(line, (const char *)ORIG_PTR(0x10139d40), I(int32_t, 0x1b09));
-        BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, -1, y + 0x1c, line, 0);
+        BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, -1, y + 0x1c, line, 0);
         if (I(int32_t, 0x148)) {
             str_printf(line, (const char *)ORIG_PTR(0x10139d50));
-            BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, -1, y + 0x38, line, 0);
+            BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, -1, y + 0x38, line, 0);
         }
         G(uint32_t, 0x101572c4) = 0;
         G(uint32_t, 0x101572c8) = 0;
         G(uint32_t, 0x101572cc) = 0;
-        SpriteSendMessage(HSL, I(void *, 0x1afd), 4, (const uint32_t *)ORIG_PTR(0x101572c0));
-        SpriteSendMessage(HSL, I(void *, 0x1b01), 4, (const uint32_t *)ORIG_PTR(0x101572c0));
+        SpriteSendMessage(HSL, IP(void *, 0x1afd), 4, (const uint32_t *)ORIG_PTR(0x101572c0));
+        SpriteSendMessage(HSL, IP(void *, 0x1b01), 4, (const uint32_t *)ORIG_PTR(0x101572c0));
     }
 }
 
@@ -250,10 +250,10 @@ void __cdecl net_info_draw(int32_t full)
     if (full) {
         I(uint32_t, 0xbec1) = I(uint32_t, 0x17dd) + 5000u / I(uint32_t, 0xd863);
         stats_update(1);
-        uint8_t *dib = *(uint8_t **)RtGetResource(I(void *, ISO_APP), I(uint32_t, 0xbe75) + 1);
+        uint8_t *dib = *(uint8_t **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xbe75) + 1);
         if (!dib)
             return;
-        memset(P(void *, dib, 0x20), 0, (size_t)(P(int32_t, dib, 8) * P(int32_t, dib, 0xc)));
+        memset(PP(void *, dib, 0x20), 0, (size_t)(P(int32_t, dib, 8) * P(int32_t, dib, 0xc)));
         void *map = ORIG_PTR(0x10142cd8);
         uint8_t row = 0;
         int32_t base = P(int32_t, dib, 0xc) - 0x21, icon_y = P(int32_t, dib, 0xc) - 0x1c;
@@ -270,25 +270,25 @@ void __cdecl net_info_draw(int32_t full)
                 else
                     map = NULL;
             } else {
-                map = G(void *, 0x101450d8 + I(int32_t, p * ISO_PLAYER_SIZE + 0x1ba2) * 4);
+                map = GP(void *, 0x101450d8 + I(int32_t, p * ISO_PLAYER_SIZE + 0x1ba2) * 4);
             }
             if (I(uint16_t, p * ISO_PLAYER_SIZE + 0x2fc7) >> 8 & 1)
                 map = ORIG_PTR(0x10141cd8);
             int32_t y = base + (int32_t)((uint32_t)row * (uint32_t)-0x13);
             str_printf(line, (const char *)ORIG_PTR(0x10139d98), name);
-            BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0x18, y, line, 0);
+            BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0x18, y, line, 0);
             str_printf(line, (const char *)ORIG_PTR(0x10139d9c), I(uint16_t, p * ISO_PLAYER_SIZE + 0x2fb9));
             if (!I(int32_t, 0x175)) {
-                BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0xe2, y, line, 0);
+                BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0xe2, y, line, 0);
             } else {
-                BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0xb1, y, line, 0);
+                BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0xb1, y, line, 0);
                 str_printf(line, (const char *)ORIG_PTR(0x10139da4));
-                BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0xec, y, line, 0);
+                BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0xec, y, line, 0);
                 str_printf(line, (const char *)ORIG_PTR(0x10139da8), I(int32_t, p * ISO_PLAYER_SIZE + 0x2fc0));
-                BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0xf6, y, line, 0);
+                BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0xf6, y, line, 0);
             }
             uint32_t res = I(uint8_t, p * ISO_PLAYER_SIZE + 0x1b9f) + I(uint32_t, 0xbe7d) + 1;
-            uint8_t *icon = *(uint8_t **)RtGetResource(I(void *, ISO_APP), res);
+            uint8_t *icon = *(uint8_t **)RtGetResource(IP(void *, ISO_APP), res);
             if (!icon)
                 return;
             SpriteDibMerge((RtDib *)dib, (RtDib *)icon, P(int32_t, icon, 4), P(int32_t, icon, 0xc), 0, icon_y, 0, 0);
@@ -299,7 +299,7 @@ void __cdecl net_info_draw(int32_t full)
     G(uint32_t, 0x101572c4) = 0;
     G(uint32_t, 0x101572c8) = 0;
     G(uint32_t, 0x101572cc) = 0;
-    SpriteSendMessage(HSL, I(void *, 0xbe79), 4, (const uint32_t *)ORIG_PTR(0x101572c0));
+    SpriteSendMessage(HSL, IP(void *, 0xbe79), 4, (const uint32_t *)ORIG_PTR(0x101572c0));
 }
 
 /* 0x10047322 (exported): the network player info window opens or closes. Opening loads
@@ -314,33 +314,33 @@ void __stdcall IsoActivateNetPlayerInfoWindowC(uint8_t *iso)
         I(int32_t, 0xbe71) = 0;
         I(int32_t, 0xbec1) = 0;
         for (int i = 0; i < 8; i++) {
-            RtDelete(I(void *, ISO_APP), I(uint32_t, 0xbe81 + i * 4));
-            I(void *, 0xbea1 + i * 4) = 0;
+            RtDelete(IP(void *, ISO_APP), I(uint32_t, 0xbe81 + i * 4));
+            IP_SET(void *, 0xbea1 + i * 4, 0);
         }
-        SpriteHide(HSL, I(void *, 0xbe79), 1);
-        I(void *, 0xbe79) = 0;
-        RtUnload(I(void *, ISO_APP), I(uint32_t, 0xbe75));
-        RtUnload(I(void *, ISO_APP), I(uint32_t, 0xbe7d));
+        SpriteHide(HSL, IP(void *, 0xbe79), 1);
+        IP_SET(void *, 0xbe79, 0);
+        RtUnload(IP(void *, ISO_APP), I(uint32_t, 0xbe75));
+        RtUnload(IP(void *, ISO_APP), I(uint32_t, 0xbe7d));
         return;
     }
-    RtLoad(I(void *, ISO_APP), I(uint32_t, 0xbe75));
-    I(void *, 0xbe79) = RtGetResource(I(void *, ISO_APP), I(uint32_t, 0xbe75))[1];
-    if (!I(void *, 0xbe79)) {
+    RtLoad(IP(void *, ISO_APP), I(uint32_t, 0xbe75));
+    IP_SET(void *, 0xbe79, RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xbe75))[1]);
+    if (!IP(void *, 0xbe79)) {
         I(int32_t, 0xbe71) = 0;
         return;
     }
-    SpriteSetLevel(HSL, I(void *, 0xbe79), 0x6144);
-    uint8_t *dib = *(uint8_t **)RtGetResource(I(void *, ISO_APP), I(uint32_t, 0xbe75) + 1);
+    SpriteSetLevel(HSL, IP(void *, 0xbe79), 0x6144);
+    uint8_t *dib = *(uint8_t **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xbe75) + 1);
     if (!dib)
         return;
-    SpriteSetPosition(HSL, I(void *, 0xbe79), (I(int32_t, 0xd70e) >> 1) - (int32_t)(P(uint32_t, dib, 8) >> 1),
+    SpriteSetPosition(HSL, IP(void *, 0xbe79), (I(int32_t, 0xd70e) >> 1) - (int32_t)(P(uint32_t, dib, 8) >> 1),
                       (I(int32_t, 0xd722) >> 1) + I(int32_t, 0xd72e) - (int32_t)(P(uint32_t, dib, 0xc) >> 1) - 1, 0);
     for (int i = 0; i < 8; i++) {
-        uint32_t c = RtCopy(I(void *, ISO_APP), I(uint32_t, 0xbe7d));
-        RtLoad(I(void *, ISO_APP), c);
+        uint32_t c = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0xbe7d));
+        RtLoad(IP(void *, ISO_APP), c);
         I(uint32_t, 0xbe81 + i * 4) = c;
-        I(void *, 0xbea1 + i * 4) = RtGetResource(I(void *, ISO_APP), c)[1];
-        if (!I(void *, 0xbea1 + i * 4)) {
+        IP_SET(void *, 0xbea1 + i * 4, RtGetResource(IP(void *, ISO_APP), c)[1]);
+        if (!IP(void *, 0xbea1 + i * 4)) {
             I(int32_t, 0xbe71) = 0;
             return;
         }

@@ -20,7 +20,7 @@
 #define repair_start ((void(__cdecl *)(uint32_t))(void *)&repair_setup)
 #define wall_auto_repair ((void(__cdecl *)(uint32_t, uint32_t))(void *)&unit_auto_repair_anim)
 
-#define UNIT(id) I(uint8_t **, 0xd656)[(id) & 0xffff]
+#define UNIT(id) IPA(uint8_t *, 0xd656, (id) & 0xffff)
 #define FLAGS(u) P(uint32_t, u, U_FLAGS)
 #define REPAIRING(u) (FLAGS(u) & 1)
 #define AUTO(u) (FLAGS(u) >> 1 & 1)
@@ -111,7 +111,7 @@ int __cdecl struct_upgrade(uint32_t id)
     uint8_t *u = UNIT(id);
     if (net_sale_pending(id) || P(int32_t, u, U_ID_TYPE) <= 0x3f || (FLAGS(u) >> 8 & 1) || P(uint8_t, u, 0x30) != 1)
         return 0;
-    uint8_t *t = I(uint8_t *, 0x1980);
+    uint8_t *t = IP(uint8_t *, 0x1980);
     if (P(int32_t, *(uint8_t **)t, P(int32_t, t, 0x2c) * (P(int32_t, u, U_ID_TYPE) - 0x40) * 4) == -1)
         return 0;
     if (!can_repair((char)P(int32_t, u, U_CLASS), (uint8_t)LOCAL))

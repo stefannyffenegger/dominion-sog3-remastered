@@ -22,8 +22,8 @@
 #define sector_seen hotspot_entered
 #define unit_remove unit_kill
 
-#define HSL I(void *, ISO_HSL)
-#define APP I(void *, ISO_APP)
+#define HSL IP(void *, ISO_HSL)
+#define APP IP(void *, ISO_APP)
 #define U_FLAGS2 0x10e
 #define U_TYPEINFO 0x32 /* the unit type's record */
 #define U_CELL 0x56     /* its map cell (index), 0 off the map */
@@ -68,14 +68,14 @@ int __cdecl unit_apply_upgrade(uint32_t id)
 int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int16_t y, uint8_t dir,
                        uint8_t a30, int loaded)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     uint8_t *ti;
     P(uint8_t, u, 0x2a) = 0;
     int tx = x, ty = y, ox, oy;
     P(int32_t, u, U_CELL) = IsoVTilePos(g_iso, &tx, &ty, &ox, &oy);
     if ((uint32_t)tx >= I(uint32_t, ISO_MAP_W) || (uint32_t)ty >= I(uint32_t, ISO_MAP_H))
         P(int32_t, u, U_CELL) = 0;
-    if (!P(int32_t, u, U_CELL) || !P(uint8_t, u, 0xf1) || P(int32_t, P(uint8_t *, u, U_TYPEINFO), 0x74) != 1) {
+    if (!P(int32_t, u, U_CELL) || !P(uint8_t, u, 0xf1) || P(int32_t, PP(uint8_t *, u, U_TYPEINFO), 0x74) != 1) {
         P(uint32_t, u, U_FLAGS2) &= 0xffffff7f;
     } else {
         /* one of four places on the cell */
@@ -95,7 +95,7 @@ int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int1
         }
         P(uint32_t, u, U_FLAGS2) |= 0x80;
     }
-    ti = P(uint8_t *, u, U_TYPEINFO);
+    ti = PP(uint8_t *, u, U_TYPEINFO);
     P(int16_t, u, U_X) = x;
     P(int16_t, u, U_Y) = y;
     P(int16_t, u, 0x6c) = x;
@@ -145,7 +145,7 @@ int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int1
     P(uint8_t, u, 0xef) = P(uint8_t, ti, 0xfc);
     P(uint8_t, u, 0xed) = 1;
     if (I(int, ISO_HAVE_SPRITES) && P(int16_t, u, 0xe6) >= 0) {
-        int32_t *wt = I(int32_t *, 0x1990); /* the weapon table */
+        int32_t *wt = IP(int32_t *, 0x1990); /* the weapon table */
         P(int16_t, u, 0xea) = (int16_t)P(int32_t, (uintptr_t)wt[0], wt[0xb] * P(int16_t, u, 0xe6) * 4 + 0x58);
     }
     if (!I(int, ISO_HAVE_SPRITES) || I(int, 0x17f5) == 1)
@@ -169,8 +169,8 @@ int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int1
         if (P(uint8_t, u, 0xf1) && !I(int, ISO_HAVE_SPRITES))
             P(uint16_t, u, 0x145) = dir;
     }
-    P(void *, u, 0x15f) = G(void *, 0x1012fe70 + P(int32_t, ti, 4) * 4);
-    P(void *, u, 0x163) = P(void *, u, 0x15f);
+    PP_SET(void *, u, 0x15f, GP(void *, 0x1012fe70 + P(int32_t, ti, 4) * 4));
+    PP_SET(void *, u, 0x163, PP(void *, u, 0x15f));
     unit_set_target((uint16_t)id, 0);
     P(uint16_t, u, 0x18b) = 0;
     P(uint8_t, u, 0x198) = 2;
@@ -178,10 +178,10 @@ int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int1
         iso_reveal(P(int16_t, u, U_X), P(int16_t, u, U_Y), P(uint8_t, u, U_PLAYER), 6, 0xffffffff, (uint16_t)id, 0);
     unit_sector_update(id, 1, !loaded);
     typedef void(__cdecl * PlacedHandler)(uint32_t, int);
-    PlacedHandler placed = G(PlacedHandler, 0x101545ec + P(int32_t, u, U_ID_TYPE) * 0x44);
+    PlacedHandler placed = GP(PlacedHandler, 0x101545ec + P(int32_t, u, U_ID_TYPE) * 0x44);
     if (placed)
         placed(id, 1);
-    void *spr = P(void *, u, 4), *src = P(void *, u, 8);
+    void *spr = PP(void *, u, 4), *src = PP(void *, u, 8);
     type = P(int32_t, u, U_ID_TYPE);
     if (type < 0x30 || type > 0x37) {
         SpriteReplaceCellRange(HSL, src, spr, P(uint16_t, u, 0x145), 0, 1);
@@ -189,11 +189,11 @@ int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int1
         SpriteReplaceCellRange(HSL, src, spr, P(uint32_t, ti, 0x80), 0xb, 1);
     }
     if (P(int32_t, ti, 0xb4)) {
-        P(void *, u, 0x36) = winmalloc(0x40, 1);
-        if (!P(void *, u, 0x36))
-            P(void *, u, 0x36) = NULL;
+        PP_SET(void *, u, 0x36, winmalloc(0x40, 1));
+        if (!PP(void *, u, 0x36))
+            PP_SET(void *, u, 0x36, NULL);
         else
-            SpriteSetExtOffsets(HSL, spr, P(void *, u, 0x36));
+            SpriteSetExtOffsets(HSL, spr, PP(void *, u, 0x36));
         SpriteReplaceCellRange(HSL, src, spr, P(uint32_t, ti, 0x90), 0xe, 1);
     }
     type = P(int32_t, u, U_ID_TYPE);
@@ -209,7 +209,7 @@ int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int1
     P(uint32_t, u, 0x14f) = I(uint32_t, 0x17dd);
     P(uint32_t, u, 0x1a3) = I(uint32_t, 0x17dd);
     typedef void(__cdecl * KindHandler)(uint8_t *);
-    KindHandler kind = G(KindHandler, 0x10118d88 + P(int32_t, ti, 4) * 12);
+    KindHandler kind = GP(KindHandler, 0x10118d88 + P(int32_t, ti, 4) * 12);
     if (kind)
         kind(u);
     P(uint32_t, u, 0x1a7) = 0;
@@ -276,11 +276,11 @@ int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int1
         P(uint32_t, u, U_FLAGS2) &= 0xfffffdff;
     else
         P(uint32_t, u, U_FLAGS2) |= 0x200;
-    P(uint8_t *, u, U_TOP) = NULL;
+    PP_SET(uint8_t *, u, U_TOP, NULL);
     if (P(uint32_t, u, U_FLAGS2) >> 9 & 1) {
         /* the turret on top */
         uint8_t *top = turret_new(id);
-        P(uint8_t *, u, U_TOP) = top;
+        PP_SET(uint8_t *, u, U_TOP, top);
         if (!top)
             return 0;
         P(float, top, 0x18) = (float)P(int16_t, u, U_X);
@@ -288,18 +288,18 @@ int __cdecl unit_place(uint32_t id, uint8_t a16, uint8_t player, int16_t x, int1
         P(uint32_t, top, 0x14) = 0x30;
         P(uint32_t, top, 0) = RtCopy(APP, I(uint32_t, 0xc33b));
         RtLoad(APP, P(uint32_t, top, 0));
-        P(void *, top, 4) = RtGetResource(APP, P(uint32_t, top, 0))[1];
+        PP_SET(void *, top, 4, RtGetResource(APP, P(uint32_t, top, 0))[1]);
         unsigned restype = RtGetResType(APP, P(uint32_t, top, 0));
-        if (!P(uint32_t, top, 0) || !P(void *, top, 4) || restype != 0x14)
+        if (!P(uint32_t, top, 0) || !PP(void *, top, 4) || restype != 0x14)
             return -0x5a;
         I(uint32_t, 0x1858) = P(uint32_t, u, 0);
         if (I(int, 0x175))
             sprite_color_set(P(uint32_t, top, 4), (uint8_t)I(uint32_t, player * ISO_PLAYER_SIZE + 0x1ba2),
                             P(int32_t, u, U_ID_TYPE), 0, 0);
         SpriteReplaceCellRange(HSL, src, spr, P(uint16_t, u, 0x145), 0, 1);
-        SpriteReplaceCellRange(HSL, src, P(void *, top, 4), P(uint16_t, u, 0x145), 0, 1);
-        SpriteReplaceCellRange(HSL, src, P(void *, top, 4), P(uint32_t, ti, 0x84), 1, 10);
-        SpriteReplaceCellRange(HSL, src, P(void *, top, 4), P(uint32_t, ti, 0x80), 0xb, 1);
+        SpriteReplaceCellRange(HSL, src, PP(void *, top, 4), P(uint16_t, u, 0x145), 0, 1);
+        SpriteReplaceCellRange(HSL, src, PP(void *, top, 4), P(uint32_t, ti, 0x84), 1, 10);
+        SpriteReplaceCellRange(HSL, src, PP(void *, top, 4), P(uint32_t, ti, 0x80), 0xb, 1);
     }
     if (I(int, ISO_HAVE_SPRITES)) {
         uint8_t d = P(uint8_t, u, 0x79);
@@ -343,7 +343,7 @@ void __cdecl unit_sector_update(uint32_t id, int16_t mode, int reveal)
     if (reveal && P(int8_t, u, 0x196) != '#' && P(int8_t, u, 0x197) != '#') {
         int sq = ((gy >> 5) << (I(uint8_t, 0x17b1) & 0x1f)) + (gx >> 5);
         if (sq >= 0 && sq < I(int, 0x17ad) && P(int16_t, u, 0x19d) != sq) {
-            uint8_t *seen = I(uint8_t *, 0x17a7);
+            uint8_t *seen = IP(uint8_t *, 0x17a7);
             if (!((1u << (player & 0x1f)) & seen[sq])) {
                 if (!I(int, 0xd79f)) {
                     seen[sq] |= (uint8_t)(1u << (player & 0x1f));
@@ -369,7 +369,7 @@ void __cdecl unit_sector_update(uint32_t id, int16_t mode, int reveal)
         sector_leave(u);
     if (mode == 1) {
         P(uint16_t, u, 0x1a1) = 0xffff;
-        int16_t *s = (int16_t *)(I(uint8_t *, 0xc2eb) + sector * 0x1e);
+        int16_t *s = (int16_t *)(IP(uint8_t *, 0xc2eb) + sector * 0x1e);
         P(uint8_t, s, 0x1c) |= (uint8_t)(1u << (player & 0x1f));
         if (P(uint8_t, s, 0x1a) & (1u << (player & 0x1f)))
             sector_seen(sector, id);
@@ -384,7 +384,7 @@ void __cdecl unit_sector_update(uint32_t id, int16_t mode, int reveal)
 void __cdecl unit_sprite_update(uint32_t id)
 {
     uint8_t *u = iso_unit((int)(id & 0xffff));
-    void *s = P(void *, u, 4);
+    void *s = PP(void *, u, 4);
     int level = P(int16_t, u, U_Y) + 10000;
     if (P(uint8_t, u, U_SEL_STATE) == 1)
         return;
@@ -399,7 +399,7 @@ void __cdecl unit_sprite_update(uint32_t id)
         SpriteSetFlip(HSL, s, P(uint8_t, u, 0x159) == 1, 0);
         P(uint32_t, u, U_FLAGS2) &= 0xfffffeff;
     }
-    SpriteReplaceCellRange(HSL, P(void *, u, 8), s, P(uint16_t, u, 0x145), 0, 1);
+    SpriteReplaceCellRange(HSL, PP(void *, u, 8), s, P(uint16_t, u, 0x145), 0, 1);
     SpriteSetPosition(HSL, s, P(int16_t, u, U_X), P(int16_t, u, U_Y), 0);
     if (!P(uint8_t, u, U_SELECTED)) {
         G(uint32_t, 0x1015728c) = 0;
@@ -428,12 +428,12 @@ int __cdecl unit_clear_ground(uint32_t id)
     int x = P(int16_t, u, U_X), tx, ty;
     int y = P(int16_t, u, U_Y);
     RECT r;
-    SpriteGetBounds(HSL, P(void *, u, 4), &r);
+    SpriteGetBounds(HSL, PP(void *, u, 4), &r);
     int h = r.bottom - y;
     h = h < 0 ? -h : h;
     int cy = y + h / 2, cx = x;
     int cell = IsoVTilePos(g_iso, &cx, &cy, &tx, &ty);
-    uint32_t c = I(uint32_t *, 0x1934)[((uint32_t)cy << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)cx];
+    uint32_t c = IP(uint32_t *, 0x1934)[((uint32_t)cy << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)cx];
     uint32_t other = c >> 16 & 0xfff;
     if (other && other != (id & 0xffff) && iso_unit((int)other)) {
         unit_remove(other, 0x20, 1, 0);
@@ -444,7 +444,7 @@ int __cdecl unit_clear_ground(uint32_t id)
     int sx = (I(int32_t, 0xd6f1) >> 1) + P(int16_t, u, U_X);
     int sy = P(int16_t, u, U_Y) + (I(int32_t, 0xd6f5) >> 1);
     int sector = ((sy >> 8) << (I(uint8_t, 0xc2f5) & 0x1f)) + (sx >> 8);
-    uint16_t v = P(uint16_t, I(uint8_t *, 0xc2eb) + sector * 0x1e, 2);
+    uint16_t v = P(uint16_t, IP(uint8_t *, 0xc2eb) + sector * 0x1e, 2);
     while (v) {
         uint16_t next = P(uint16_t, iso_unit(v), 0x393);
         if (P(int32_t, iso_unit(v), U_CELL) == cell)

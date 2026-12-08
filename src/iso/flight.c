@@ -26,8 +26,8 @@
 #include "crt.h"
 
 
-#define UNIT(id) (I(uint8_t **, ISO_UNITS)[(id) & 0xffff])
-#define REC(u) P(uint8_t *, u, 0x39d)
+#define UNIT(id) (IPA(uint8_t *, ISO_UNITS, (id) & 0xffff))
+#define REC(u) PP(uint8_t *, u, 0x39d)
 #define F(r, o) P(float, r, o)
 #define N(r, o) P(int32_t, r, o)
 #define TENTH 0x3dcccccd
@@ -54,7 +54,7 @@ void __cdecl flight_reset(uint32_t unit)
 {
     uint8_t *u = UNIT(unit);
     uint8_t *r = REC(u);
-    uint8_t *type = P(uint8_t *, u, 0x32);
+    uint8_t *type = PP(uint8_t *, u, 0x32);
     float div = G(float, 0x101130fc);
     N(r, 0x10) = 0;
     N(r, 0x14) = 0;
@@ -922,7 +922,7 @@ int32_t __cdecl flight_set_target(uint32_t unit, int32_t *pt, int32_t how, int32
 int32_t __cdecl flight_carries(uint32_t unit)
 {
     uint8_t *u = UNIT(unit);
-    return u && P(int32_t, P(uint8_t *, u, 0x32), 0xe0) >= 1;
+    return u && P(int32_t, PP(uint8_t *, u, 0x32), 0xe0) >= 1;
 }
 
 /* 0x10089eb7, 0x10089ed9 */
@@ -970,12 +970,12 @@ void __cdecl flight_set_frame(uint32_t unit, int32_t frame)
 /* 0x10085da0: an aircraft's flight record's +0xc4 (6 without one). Not reached by a test. */
 int32_t __cdecl hover_pad_c4(uint32_t id)
 {
-    uint8_t *h = P(uint8_t *, I(uint8_t **, ISO_UNITS)[id & 0xffff], 0x39d);
+    uint8_t *h = PP(uint8_t *, IPA(uint8_t *, ISO_UNITS, id & 0xffff), 0x39d);
     return h ? P(int32_t, h, 0xc4) : 6;
 }
 
 /* 0x10085ec1: an aircraft's flight record is freed. Not reached by a test. */
-void __cdecl hover_pad_free(uint32_t id) { winfree(P(uint8_t *, I(uint8_t **, ISO_UNITS)[id & 0xffff], 0x39d)); }
+void __cdecl hover_pad_free(uint32_t id) { winfree(PP(uint8_t *, IPA(uint8_t *, ISO_UNITS, id & 0xffff), 0x39d)); }
 
 /* 0x10087157, 0x1008717f: two fields of a flight record (+0x110/+0x114, +0x118). Not reached
  * by a test. */
@@ -1034,8 +1034,8 @@ void __cdecl flight_circle_pad(uint32_t unit)
 /* the unit's weapon row (+0xe6) of table 0x1990 */
 static uint8_t *weapon_row(const uint8_t *u)
 {
-    uint8_t *t = I(uint8_t *, 0x1990);
-    return P(uint8_t *, t, 0) + P(int32_t, t, 0x2c) * P(int16_t, u, 0xe6) * 4;
+    uint8_t *t = IP(uint8_t *, 0x1990);
+    return PP(uint8_t *, t, 0) + P(int32_t, t, 0x2c) * P(int16_t, u, 0xe6) * 4;
 }
 
 /* 0x100884ed: the shots left: +0xdc over the weapon's +0x1c. Not reached by a test. */
@@ -1077,8 +1077,8 @@ void __cdecl flight_fire(uint32_t unit)
     int16_t y = (int16_t)(int32_t)F(r, 0x10c), x = (int16_t)(int32_t)F(r, 0x108);
     weapon_fire_at_unit(g_iso, (int32_t)unit, P(uint16_t, u, 0x17d), (uint32_t)(int32_t)x, (uint32_t)(int32_t)y);
     unit_health_bar(unit, 0);
-    uint8_t *t = I(uint8_t **, ISO_UNITS)[target];
-    if (t && !I(uint8_t **, ISO_UNITS)[P(uint16_t, t, 0x18b)])
+    uint8_t *t = IPA(uint8_t *, ISO_UNITS, target);
+    if (t && !IPA(uint8_t *, ISO_UNITS, P(uint16_t, t, 0x18b)))
         P(int16_t, t, 0x18b) = (int16_t)unit;
     P(uint8_t, u, 0xed) = 0;
 }
@@ -1102,7 +1102,7 @@ void __cdecl flight_attack_net(uint32_t unit)
 void __cdecl flight_seek_target(uint32_t unit)
 {
     uint8_t *u = UNIT(unit), *r = REC(u);
-    if (!I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x17d)]) {
+    if (!IPA(uint8_t *, ISO_UNITS, P(uint16_t, u, 0x17d))) {
         flight_release(unit);
         return;
     }
@@ -1167,8 +1167,8 @@ void __cdecl flight_release(uint32_t unit)
  * Not reached by a test. */
 uint32_t __cdecl HOVER_GetHoverPadOffsetC(uint32_t type)
 {
-    uint8_t *t = I(uint8_t *, 0x197c);
-    return P(uint32_t, P(uint8_t *, t, 0), P(int32_t, t, 0x2c) * (type & 0xffff) * 4 + 200);
+    uint8_t *t = IP(uint8_t *, 0x197c);
+    return P(uint32_t, PP(uint8_t *, t, 0), P(int32_t, t, 0x2c) * (type & 0xffff) * 4 + 200);
 }
 
 /* 0x10089291: the aircraft picks its turn towards its target: the angle to it (+0x48, from
@@ -1228,7 +1228,7 @@ int32_t __cdecl home_point(uint32_t unit, int32_t *pt)
     uint8_t *u = UNIT((uint16_t)unit);
     if (!P(int16_t, u, 0x108))
         return 0;
-    uint8_t *pad = I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x108)];
+    uint8_t *pad = IPA(uint8_t *, ISO_UNITS, P(uint16_t, u, 0x108));
     if (!pad || P(uint16_t, pad, 0x108) != (uint16_t)unit) {
         P(int16_t, u, 0x108) = 0;
         return 0;
@@ -1263,7 +1263,7 @@ int32_t __cdecl aircraft_send(uint32_t unit, int32_t *a, int32_t *b, uint32_t wh
 void __cdecl flight_unload(uint32_t unit, int32_t force)
 {
     uint8_t *u = UNIT(unit), *r = REC(u);
-    uint8_t *t = I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x17d)];
+    uint8_t *t = IPA(uint8_t *, ISO_UNITS, P(uint16_t, u, 0x17d));
     if (!I(int32_t, 0x175)) {
         int32_t pt[2] = {P(int16_t, t, 0x52), P(int16_t, t, 0x54)};
         flight_net_move(unit, pt);

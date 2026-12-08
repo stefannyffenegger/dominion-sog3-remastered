@@ -13,11 +13,11 @@
 #define score_unit_lost ((void(__cdecl *)(uint32_t, uint8_t, uint8_t))(void *)&score_unit_killed)
 #define unit_remove unit_kill
 
-#define EFFECT_TYPE(e) P(uint8_t *, I(uint8_t *, 0xd6db) + (e) * 0x44, 0x16)
+#define EFFECT_TYPE(e) PP(uint8_t *, IP(uint8_t *, 0xd6db) + (e) * 0x44, 0x16)
 /* a weapon's armour piercing */
 static int32_t weapon_value(int16_t w, int off)
 {
-    int32_t *t = I(int32_t *, 0x1990);
+    int32_t *t = IP(int32_t *, 0x1990);
     return P(int32_t, (uintptr_t)t[0], t[0xb] * w * 4 + off);
 }
 
@@ -62,7 +62,7 @@ void __cdecl unit_take_damage(uint8_t *u, uint32_t attacker, int16_t percent)
         P(uint32_t, u, U_FLAGS) |= 0x40000000;
     }
     iso_reveal(P(int16_t, u, U_X), P(int16_t, u, U_Y), attacker,
-                  P(int32_t, P(uint8_t *, u, 0x32), 0x74) < 4 ? 2 : 5, 0xffffffff, 0, 0);
+                  P(int32_t, PP(uint8_t *, u, 0x32), 0x74) < 4 ? 2 : 5, 0xffffffff, 0, 0);
     if (P(uint8_t, u, 0x148) != 'L' && P(uint8_t, u, 0x148) != ' ') {
         unit_remove(P(uint16_t, u, 0x1cb), 0x20, 1, 0);
         if (!(P(uint32_t, u, U_FLAGS) >> 0x1e & 1)) {

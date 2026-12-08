@@ -106,7 +106,7 @@ void __cdecl net_lag_out(void)
         *(uint32_t *)(msg + 0xa) = 2;
         *(uint32_t *)(msg + 0xe) = 0;
         *(uint32_t *)(msg + 0x12) = 1;
-        RtRunMsg(I(void *, ISO_APP), msg);
+        RtRunMsg(IP(void *, ISO_APP), msg);
     }
 }
 #define IsoQuickSaveGame ((void(__cdecl *)(uint8_t *, int))(void *)&IsoQuickSaveGameC)
@@ -179,7 +179,7 @@ void __stdcall main_loop(uint8_t *iso)
     g_iso = iso;
     if (!iso)
         return;
-    RtDominionService(I(void *, ISO_APP));
+    RtDominionService(IP(void *, ISO_APP));
     if (I(uint32_t, 0xd936)) {
         if (!I(int32_t, 0xd813)) {
             /* a script message at an interval (iso+0xd93a) */
@@ -194,7 +194,7 @@ void __stdcall main_loop(uint8_t *iso)
                 memset(ORIG_PTR(0x1017df60), 0, 0x22);
                 G(uint32_t, 0x1017df62) = I(uint32_t, 0xd936);
                 G(uint8_t, 0x1017df69) = 0;
-                RtRunMsg(I(void *, ISO_APP), ORIG_PTR(0x1017df60));
+                RtRunMsg(IP(void *, ISO_APP), ORIG_PTR(0x1017df60));
             }
             I(uint32_t, 0xd93e) = now;
         } else {
@@ -311,8 +311,8 @@ void __stdcall main_loop(uint8_t *iso)
             if (I(int32_t, 0xd79f)) {
                 IsoDisplayLoop(iso);
                 cursor_follow();
-                SpriteAnimate(I(void *, 0x181e));
-                SpriteAnimate(I(void *, 0x181e));
+                SpriteAnimate(IP(void *, 0x181e));
+                SpriteAnimate(IP(void *, 0x181e));
             }
         }
     } else if (I(int32_t, 0xd79f)) {
@@ -328,7 +328,7 @@ void __stdcall main_loop(uint8_t *iso)
                 IsoDisplayLoop(iso);
                 I(int32_t, 0x17c9)++;
             } else {
-                uint32_t f = RtFlipPages(I(void *, ISO_APP));
+                uint32_t f = RtFlipPages(IP(void *, ISO_APP));
                 if (!f) {
                     cursor_follow();
                 } else {
@@ -353,9 +353,9 @@ void __stdcall main_loop(uint8_t *iso)
         uint32_t e = since(iso_time_ms(), I(uint32_t, 0xd843));
         cursor_follow();
         if (I(uint32_t, 0xd83f) < e) {
-            SpriteAnimate(I(void *, 0x181e));
-            SpriteAnimate(I(void *, 0x181e));
-            RtFlipPages(I(void *, ISO_APP));
+            SpriteAnimate(IP(void *, 0x181e));
+            SpriteAnimate(IP(void *, 0x181e));
+            RtFlipPages(IP(void *, ISO_APP));
             I(uint32_t, 0xd843) = iso_time_ms();
         }
     }
@@ -386,12 +386,12 @@ void __stdcall main_loop(uint8_t *iso)
                 orig_sprintf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10157e98), I(uint32_t, 0xbeda),
                              I(uint32_t, 0xbede), I(uint32_t, 0xbed2), I(uint32_t, 0xbed6), I(uint32_t, 0xbece),
                              I(uint32_t, 0xbeea));
-            BF_DrawTextShadow(I(void *, 0x1812), I(uint32_t, 0xf0e), I(uint32_t, 0x17c5), -1, 0, 0, 0x22,
+            BF_DrawTextShadow(IP(void *, 0x1812), I(uint32_t, 0xf0e), I(uint32_t, 0x17c5), -1, 0, 0, 0x22,
                               (const char *)(g_iso + 0xdea), 0, 0);
             MSG[1] = 0;
             MSG[2] = 0;
             MSG[3] = 0;
-            SpriteSendMessage(I(void *, 0x181e), I(void *, 0xeee), 4, MSG);
+            SpriteSendMessage(IP(void *, 0x181e), IP(void *, 0xeee), 4, MSG);
             I(uint32_t, 0xbee6) = t;
         }
     }

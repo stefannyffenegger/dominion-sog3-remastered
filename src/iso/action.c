@@ -56,12 +56,12 @@
 #define g_step_y G(int32_t, 0x10118b24)
 
 /* the order record of a unit (I(0x1984), 0x12 bytes each): due tick, ... +0xe state */
-#define ORDER(i) (I(uint8_t *, 0x1984) + (i) * 0x12)
+#define ORDER(i) (IP(uint8_t *, 0x1984) + (i) * 0x12)
 
 /* the facing of a unit at rest: back to its stored direction (for some types) */
 static void face_stored(uint8_t *u, uint32_t id, int second_too)
 {
-    if (P(int32_t, P(uint8_t *, u, U_TYPEINFO), 0x74) == 1 && P(uint8_t, u, 0x2a) == 1 && P(int8_t, u, 0x78) >= 0) {
+    if (P(int32_t, PP(uint8_t *, u, U_TYPEINFO), 0x74) == 1 && P(uint8_t, u, 0x2a) == 1 && P(int8_t, u, 0x78) >= 0) {
         P(uint8_t, u, 0x7b) = P(uint8_t, u, 0x78);
         if (second_too) {
             P(uint8_t, iso_unit((int)(id & 0xffff)), 0x7a) = P(uint8_t, u, 0x7b);
@@ -127,7 +127,7 @@ void __cdecl unit_action_tick(uint32_t id)
         if (P(uint32_t, u, U_FLAGS2) >> 0x1b & 1) {
             P(uint32_t, u, U_FLAGS2) &= 0xf7ffffff;
             typedef void(__cdecl * Arrived)(uint32_t, int, int);
-            Arrived arrived = G(Arrived, 0x101545f8 + P(int32_t, u, U_ID_TYPE) * 0x44);
+            Arrived arrived = GP(Arrived, 0x101545f8 + P(int32_t, u, U_ID_TYPE) * 0x44);
             if (!(P(uint16_t, u, 0x1cd) >> 1 & 1) && arrived) {
                 int done = 0;
                 if (P(int16_t, u, 0x119) > 0 && P(int16_t, u, 0x11b) > 0 &&
@@ -198,7 +198,7 @@ void __cdecl unit_action_tick(uint32_t id)
         uint8_t was = P(uint8_t, u, U_ACTION);
         if (P(uint32_t, u, U_FLAGS2) >> 0xd & 1) {
             typedef int(__cdecl * Moving)(uint32_t, int);
-            Moving moving = G(Moving, 0x101545d4 + P(int32_t, u, U_ID_TYPE) * 0x44);
+            Moving moving = GP(Moving, 0x101545d4 + P(int32_t, u, U_ID_TYPE) * 0x44);
             if (moving(id, 1)) {
                 P(uint32_t, u, U_FLAGS2) |= 0x1000000;
                 if (P(int16_t, u, 0x6c) == P(int16_t, u, U_X) && P(int16_t, u, 0x6e) == P(int16_t, u, U_Y)) {
@@ -228,7 +228,7 @@ void __cdecl unit_action_tick(uint32_t id)
                 P(uint32_t, u, U_FLAGS2) &= 0xffff7fff;
                 P(uint32_t, u, 0x1a7) = 0;
             }
-            if (P(int32_t, P(uint8_t *, u, U_TYPEINFO), 0x74) == 1) {
+            if (P(int32_t, PP(uint8_t *, u, U_TYPEINFO), 0x74) == 1) {
                 if (P(int16_t, u, 0x6c) == P(int16_t, u, U_X) && P(int16_t, u, 0x6e) == P(int16_t, u, U_Y)) {
                     P(uint32_t, u, U_FLAGS2) |= 0x2000;
                     P(uint8_t, u, 0x7b) = P(uint8_t, u, 0x7a);
@@ -268,20 +268,20 @@ void __cdecl unit_action_tick(uint32_t id)
             P(uint8_t, u, U_ACTION) = P(uint8_t, u, U_NEXT);
         }
         P(uint8_t, u, 0x79) = P(uint8_t, iso_unit((int)(id & 0xffff)), 0x7a);
-        P(uint8_t *, u, U_ANIM) = P(uint8_t, u, U_ACTION) * 0x2c + P(uint8_t *, u, 0x15f);
-        P(uint8_t, u, 0x156) = *P(uint8_t *, u, U_ANIM);
+        PP_SET(uint8_t *, u, U_ANIM, P(uint8_t, u, U_ACTION) * 0x2c + PP(uint8_t *, u, 0x15f));
+        P(uint8_t, u, 0x156) = *PP(uint8_t *, u, U_ANIM);
         P(uint8_t, u, U_FRAMES) = P(uint8_t, u, 0x156);
-        P(uint8_t, u, 0x155) = P(uint8_t *, u, U_ANIM)[1];
+        P(uint8_t, u, 0x155) = PP(uint8_t *, u, U_ANIM)[1];
         P(uint8_t, u, U_FRAME) = 0;
         uint16_t cell_was = P(uint16_t, u, 0x145);
-        P(uint16_t, u, 0x145) = P(uint16_t, P(uint8_t *, u, U_ANIM), 0xc + P(uint8_t, u, U_FRAME) * 2);
+        P(uint16_t, u, 0x145) = P(uint16_t, PP(uint8_t *, u, U_ANIM), 0xc + P(uint8_t, u, U_FRAME) * 2);
         if ((P(uint32_t, u, U_FLAGS2) >> 0x18 & 1) && !(P(uint32_t, u, U_FLAGS2) >> 0x1e & 1)) {
             /* a new path step */
             int next;
             P(int16_t, u, U_STEPS) = (int16_t)path_steps_to(
                 id, P(int16_t, u, U_X), P(int16_t, u, U_Y), P(uint8_t, u, 0x79), P(uint8_t, u, 0x7a),
                 P(uint8_t, u, U_ACTION), P(int16_t, u, 0x113), P(uint8_t, u, 0x15a), P(uint8_t, u, U_FRAMES),
-                P(const uint8_t *, u, U_ANIM), P(int16_t, u, U_STEPS), (int16_t *)(u + 0x127), &next);
+                PP(const uint8_t *, u, U_ANIM), P(int16_t, u, U_STEPS), (int16_t *)(u + 0x127), &next);
             path_step(id, next, (int16_t *)(u + U_STEPS), (int16_t *)(u + 0x127), (int16_t *)(u + 0x133),
                       (int16_t *)(u + 299), (int16_t *)(u + 0x12f));
             P(uint32_t, u, U_FLAGS2) &= 0xfeffffff;
@@ -311,9 +311,9 @@ void __cdecl unit_action_tick(uint32_t id)
             face_stored(u, id, 1);
             unit_set_flag_2a(u, 0);
             unit_set_anim(id, 0, 1, 0);
-            int32_t kind = P(int32_t, P(uint8_t *, u, U_TYPEINFO), 4);
+            int32_t kind = P(int32_t, PP(uint8_t *, u, U_TYPEINFO), 4);
             KindAction idle;
-            if (kind >= 0 && (idle = G(KindAction, 0x10118d8c + kind * 12)))
+            if (kind >= 0 && (idle = GP(KindAction, 0x10118d8c + kind * 12)))
                 idle(u);
             if (P(uint8_t, u, U_SEL_STATE) > 1)
                 P(uint8_t, u, U_SEL_STATE) = 2;
@@ -436,9 +436,9 @@ void __cdecl unit_action_tick(uint32_t id)
             break;
         default:
             if (a > 0x27 && a < 0x40) { /* the unit kind's own actions */
-                int32_t kind = P(int32_t, P(uint8_t *, u, U_TYPEINFO), 4);
+                int32_t kind = P(int32_t, PP(uint8_t *, u, U_TYPEINFO), 4);
                 KindAction act;
-                if (kind >= 0 && (act = G(KindAction, 0x10118d8c + kind * 12)) && !act(u))
+                if (kind >= 0 && (act = GP(KindAction, 0x10118d8c + kind * 12)) && !act(u))
                     unit_set_anim(id, 0, 1, 0);
                 unit_fire_at(u);
             }
@@ -458,12 +458,12 @@ void __cdecl unit_action_tick(uint32_t id)
         if (a != 0 && a != '"' && a != 0xb && a != 'K')
             P(uint8_t, u, U_SEL_STATE) = 4;
     } else {
-        P(uint16_t, u, 0x145) = P(uint16_t, P(uint8_t *, u, U_ANIM), 0xc + P(uint8_t, u, U_FRAME) * 2);
+        P(uint16_t, u, 0x145) = P(uint16_t, PP(uint8_t *, u, U_ANIM), 0xc + P(uint8_t, u, U_FRAME) * 2);
     }
 
     /* one step of the action */
     uint8_t d = P(uint8_t, u, 0x79);
-    const int8_t *anim = P(int8_t *, u, U_ANIM);
+    const int8_t *anim = PP(int8_t *, u, U_ANIM);
     if (!P(uint8_t, u, 0x15a)) {
         g_step_x = anim[G(int8_t, 0x1015b580 + d) + 4] * G(int8_t, 0x1015b568 + d);
         g_step_y = anim[G(int8_t, 0x1015b588 + d) + 4] * G(int8_t, 0x1015b570 + d);
@@ -490,20 +490,20 @@ void __cdecl unit_action_tick(uint32_t id)
             if (P(uint8_t, u, 0x159))
                 P(uint32_t, u, U_FLAGS2) |= 0x100;
             P(uint8_t, u, 0x159) = 0;
-            P(uint16_t, u, 0x145) = (uint16_t)((int16_t)P(int32_t, P(uint8_t *, u, U_TYPEINFO), 0x7c) * (uint16_t)d +
+            P(uint16_t, u, 0x145) = (uint16_t)((int16_t)P(int32_t, PP(uint8_t *, u, U_TYPEINFO), 0x7c) * (uint16_t)d +
                                                P(int16_t, u, 0x145));
         } else {
             if (!P(uint8_t, u, 0x159))
                 P(uint32_t, u, U_FLAGS2) |= 0x100;
             P(uint8_t, u, 0x159) = 1;
-            P(int16_t, u, 0x145) = (int16_t)(G(int8_t, 0x1015b578 + d) * (int16_t)P(int32_t, P(uint8_t *, u, U_TYPEINFO), 0x7c) +
+            P(int16_t, u, 0x145) = (int16_t)(G(int8_t, 0x1015b578 + d) * (int16_t)P(int32_t, PP(uint8_t *, u, U_TYPEINFO), 0x7c) +
                                              P(int16_t, u, 0x145));
         }
     }
     if ((g_step_x || g_step_y || P(int16_t, u, 0x1a1) == -1) && !(P(uint32_t, u, U_FLAGS2) >> 0xf & 1))
         unit_sector_update(id, 1, 1);
     typedef void(__cdecl * PlacedHandler)(uint32_t, int);
-    PlacedHandler moved = G(PlacedHandler, 0x101545ec + P(int32_t, u, U_ID_TYPE) * 0x44);
+    PlacedHandler moved = GP(PlacedHandler, 0x101545ec + P(int32_t, u, U_ID_TYPE) * 0x44);
     if (moved && !(P(uint32_t, u, U_FLAGS2) >> 0xf & 1))
         moved(id, 1);
 }

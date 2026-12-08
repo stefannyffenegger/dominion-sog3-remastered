@@ -33,7 +33,7 @@
 #define MAX_EVENTS 40
 #define EVENT_SIZE 0x22
 
-#define g_module G(HMODULE, 0x1007cef0)
+#define g_module GP(HMODULE, 0x1007cef0)
 
 /* 0x10025a6a: string variable n (1-based; bit 31 marks a constant: none here) */
 char *__stdcall string_var(U n)
@@ -44,7 +44,7 @@ char *__stdcall string_var(U n)
     uint8_t *scene = R(uint8_t *, RT_SCENES) + RU(RT_SCENE) * 0x10c;
     if (i >= P(U, scene, 0x104))
         return NULL;
-    return P(char *, scene, 0x108) + i * 0x201;
+    return PP(char *, scene, 0x108) + i * 0x201;
 }
 
 /* 0x100259a6: a string variable, or with bit 31 a constant from the resource file */

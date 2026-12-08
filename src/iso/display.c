@@ -16,17 +16,17 @@
 int32_t __cdecl cell_passable(int32_t x, uint32_t y, uint16_t dir, uint16_t player)
 {
     const int8_t *step = (const int8_t *)ORIG_PTR(0x1013b468);
-#define CELLAT(cx, cy) I(uint32_t *, 0x1934)[((uint32_t)(cy) << (I(uint8_t, 0x1aa0) & 0x1f)) + (cx)]
+#define CELLAT(cx, cy) IP(uint32_t *, 0x1934)[((uint32_t)(cy) << (I(uint8_t, 0x1aa0) & 0x1f)) + (cx)]
     uint32_t c = CELLAT(x, y);
     int16_t id = (int16_t)(c >> 16 & 0xfff);
     if (c >> 14 & 1) {
-        int16_t d = (int16_t)(P(uint32_t, I(uint8_t *, 0x1b13), 10 + id * 0xe) >> 9 & 7);
+        int16_t d = (int16_t)(P(uint32_t, IP(uint8_t *, 0x1b13), 10 + id * 0xe) >> 9 & 7);
         return ((int16_t)dir == d || d == (int16_t)((dir - 4) & 7)) ? 0 : (int16_t)0x8000;
     }
     if (!(c & 1) && !(c >> 1 & 1))
         return 0;
     uint8_t *u;
-    if (!(c & 0xfff0000) || !(u = I(uint8_t **, ISO_UNITS)[id]))
+    if (!(c & 0xfff0000) || !(u = IPA(uint8_t *, ISO_UNITS, id)))
         return (int16_t)0x8000;
     int16_t type = (int16_t)P(int32_t, u, 0xc);
     if (type < 0x40 || type > 0x4f || P(uint8_t, u, 0x14) != player)
@@ -41,7 +41,7 @@ int32_t __cdecl cell_passable(int32_t x, uint32_t y, uint16_t dir, uint16_t play
         uint32_t n = CELLAT(dx + x, dy + y);
         uint16_t nid = (uint16_t)(n >> 16 & 0xfff);
         if ((n & 0xfff0000) && nid < 2000 && (n >> 3 & 1)) {
-            int16_t nt = (int16_t)P(int32_t, I(uint8_t **, ISO_UNITS)[(int16_t)nid], 0xc);
+            int16_t nt = (int16_t)P(int32_t, IPA(uint8_t *, ISO_UNITS, (int16_t)nid), 0xc);
             if (nt > 0x3f && nt < 0x50)
                 return 0;
         }
@@ -55,22 +55,22 @@ int32_t __cdecl cell_passable(int32_t x, uint32_t y, uint16_t dir, uint16_t play
 #define BF_BlastText                                                                         \
     ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
 
-#define HSL I(void *, ISO_HSL)
-#define APP I(void *, ISO_APP)
+#define HSL IP(void *, ISO_HSL)
+#define APP IP(void *, ISO_APP)
 #define ISO_DEBUG_SPRITES 0x0eee /* four sprites (IsoSetDebugSprite) */
 
 /* 0x10005bb1 */
 void __cdecl debug_sprite_show(int i)
 {
     if (i < 4)
-        SpriteShow(HSL, I(void *, ISO_DEBUG_SPRITES + i * 4), 0, 1);
+        SpriteShow(HSL, IP(void *, ISO_DEBUG_SPRITES + i * 4), 0, 1);
 }
 
 /* 0x10005bf1 */
 void __cdecl debug_sprite_hide(int i)
 {
     if (i < 4)
-        SpriteSendMessage(HSL, I(void *, ISO_DEBUG_SPRITES + i * 4), 1, g_msg_hide);
+        SpriteSendMessage(HSL, IP(void *, ISO_DEBUG_SPRITES + i * 4), 1, g_msg_hide);
 }
 
 /* 0x10005c34: would show a number (0-999) on a debug sprite; the original jumps past its body */
@@ -169,12 +169,12 @@ void __cdecl messages_draw(void)
                 uint32_t w = P(uint32_t, dib, 8), h = P(uint32_t, dib, 0xc);
                 G(uint32_t, 0x10157280) = ((h >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1)) + (h + 2) * (uint32_t)n;
                 G(uint32_t, 0x1015727c) = ((w >> 1) - (uint32_t)(I(int32_t, 0xd70e) >> 1)) + 2;
-                void *sprite = I(void *, LINE_SPRITE(n));
+                void *sprite = IP(void *, LINE_SPRITE(n));
                 SpriteSendMessage(HSL, sprite, 4, ORIG_PTR(0x10157278));
                 int colours = I(int32_t, I(uint16_t, MSG(m, MSG_PLAYER)) * ISO_PLAYER_SIZE + 0x1ba2);
-                void *map = G(void *, 0x101450d8 + colours * 4);
-                memset(P(void *, dib, 0x20), 0, h * w);
-                BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0, 0, text, 0);
+                void *map = GP(void *, 0x101450d8 + colours * 4);
+                memset(PP(void *, dib, 0x20), 0, h * w);
+                BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), map, 0, 0, text, 0);
                 G(uint32_t, 0x101572c4) = 0;
                 G(uint32_t, 0x101572c8) = 0;
                 G(uint32_t, 0x101572cc) = 0;
@@ -195,7 +195,7 @@ void __cdecl messages_draw(void)
         I(uint8_t, ISO_MSG_LAST) = 0xff;
     for (; n < 5; n++)
         if (I(int32_t, LINE_SHOWN(n))) {
-            SpriteSendMessage(HSL, I(void *, LINE_SPRITE(n)), 1, g_msg_hide);
+            SpriteSendMessage(HSL, IP(void *, LINE_SPRITE(n)), 1, g_msg_hide);
             I(int32_t, LINE_SHOWN(n)) = 0;
         }
 }

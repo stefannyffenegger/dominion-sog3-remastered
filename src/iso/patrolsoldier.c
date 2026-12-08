@@ -24,8 +24,8 @@ void __cdecl soldiers_patrol_update(void)
 {
     int32_t n = I(int32_t, 0x1b43);
     for (int32_t i = 0; i < n; i++) {
-        int32_t id = I(int32_t *, 0xd67a)[i];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        int32_t id = IP(int32_t *, 0xd67a)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (id <= 0 || id >= 0x7d0 || !u)
             continue;
         if ((P(uint32_t, u, 0x10e) >> 15 & 1) || P(uint16_t, u, 0x28) != 1)
@@ -66,8 +66,8 @@ void __cdecl soldiers_patrol_update(void)
     }
     int32_t cnt = 0;
     for (int32_t i = 0; i < n && cnt < 0x1e; i++) {
-        int32_t id = I(int32_t *, 0xd67a)[i];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        int32_t id = IP(int32_t *, 0xd67a)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (!u || (P(uint32_t, u, 0x10e) >> 15 & 1) || P(uint16_t, u, 0x28) != 1 || !(S(u) >> 1 & 1))
             continue;
         if (patrol_is_ours(u) == 1)
@@ -77,7 +77,7 @@ void __cdecl soldiers_patrol_update(void)
         return;
     orig_qsort(STUCK, cnt, 8, FN(0x100cb254));
     for (int32_t i = 0; i < cnt; i++) {
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[STUCK[i * 2]];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, STUCK[i * 2]);
         if (!soldier_way_clear(u)) {
             soldier_unstick(u, 1);
             break;

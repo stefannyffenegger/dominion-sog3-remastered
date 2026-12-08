@@ -21,7 +21,7 @@
 #define g_strcpy crt_strcpy
 #define g_strcat crt_strcat
 
-static char *var(uint32_t v) { return RtGetVariableString(I(void *, ISO_APP), v); }
+static char *var(uint32_t v) { return RtGetVariableString(IP(void *, ISO_APP), v); }
 
 /* 0x1002c74e: briefing line n (0-29) into variable `v` */
 int __cdecl IsoGetBriefTextLine(uint8_t *iso, uint32_t n, uint32_t v)
@@ -30,9 +30,9 @@ int __cdecl IsoGetBriefTextLine(uint8_t *iso, uint32_t n, uint32_t v)
     if (n >= 0x1e)
         return 0;
     char *s = var(v);
-    if (!s || !I(char *, 0x1860 + n * 4))
+    if (!s || !IP(char *, 0x1860 + n * 4))
         return 0;
-    g_strcpy(s, I(char *, 0x1860 + n * 4));
+    g_strcpy(s, IP(char *, 0x1860 + n * 4));
     return 1;
 }
 
@@ -41,9 +41,9 @@ int __cdecl IsoGetBriefWav(uint8_t *iso, uint32_t v)
 {
     g_iso = iso;
     char *s = var(v);
-    if (!s || !I(char *, 0x18d8))
+    if (!s || !IP(char *, 0x18d8))
         return 0;
-    g_strcpy(s, I(char *, 0x18d8));
+    g_strcpy(s, IP(char *, 0x18d8));
     return 1;
 }
 
@@ -51,12 +51,12 @@ int __cdecl IsoGetBriefWav(uint8_t *iso, uint32_t v)
 int __cdecl IsoGetMissionCine(uint8_t *iso, int n, uint32_t v)
 {
     g_iso = iso;
-    if (!I(void *, 0xc2e5))
+    if (!IP(void *, 0xc2e5))
         return 0;
     char *s = var(v);
-    if (!s || !I(char *, 0x1908 + n * 4))
+    if (!s || !IP(char *, 0x1908 + n * 4))
         return 0;
-    g_strcat(s, I(char *, 0x1908 + n * 4));
+    g_strcat(s, IP(char *, 0x1908 + n * 4));
     return 1;
 }
 
@@ -65,9 +65,9 @@ int __cdecl IsoGetNextSDLFilename(uint8_t *iso, uint32_t v)
 {
     g_iso = iso;
     char *s = var(v);
-    if (!s || !I(char *, 0x1928))
+    if (!s || !IP(char *, 0x1928))
         return 0;
-    g_strcpy(s, I(char *, 0x1928));
+    g_strcpy(s, IP(char *, 0x1928));
     return 1;
 }
 
@@ -79,9 +79,9 @@ void __cdecl energywall_link(int x1, int y1, int x2, int y2)
         return;
     uint32_t first = 0;
     for (int i = 0; i < I(int32_t, ISO_UNIT_COUNT); i++) {
-        uint32_t v = I(uint32_t *, ISO_UNIT_LIST)[i];
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
         uint8_t *u;
-        if (!v || !(u = I(uint8_t **, ISO_UNITS)[v]))
+        if (!v || !(u = IPA(uint8_t *, ISO_UNITS, v)))
             continue;
         int32_t t = P(int32_t, u, U_ID_TYPE);
         if (t < 0x40 || t >= 0x50)
@@ -123,14 +123,14 @@ void __cdecl energywall_link(int x1, int y1, int x2, int y2)
  * or -0xc4. Not reached by a test. */
 int32_t __cdecl sdc_save(char *file, int32_t keep)
 {
-    if (!I(uint8_t *, 0xc2e5) || !I(uint16_t, 0xc2e9))
+    if (!IP(uint8_t *, 0xc2e5) || !I(uint16_t, 0xc2e9))
         return -0xc4;
     PlatMmio f = plat_mmio_open(file, 0x1001);
     if (!f)
         return -0xc4;
     char *map = 0, path[260];
     for (int32_t i = 0; i < I(uint16_t, 0xc2e9); i++) {
-        uint8_t *r = I(uint8_t *, 0xc2e5) + i * 0x5a;
+        uint8_t *r = IP(uint8_t *, 0xc2e5) + i * 0x5a;
         if (P(int32_t, r, 4) == 0x46 && !map) {
             DebugStr((const char *)ORIG_PTR(0x101361c4), (char *)r + 10);
             map = (char *)r + 10;
@@ -159,7 +159,7 @@ int32_t __cdecl sdc_save(char *file, int32_t keep)
     uint32_t n = I(uint16_t, 0xc2e9);
     P(uint32_t, h, 0x14) = n;
     LONG written = plat_mmio_write(f, (const char *)h, 0x18);
-    written += plat_mmio_write(f, I(const char *, 0xc2e5), (LONG)(n * 0x5a));
+    written += plat_mmio_write(f, IP(const char *, 0xc2e5), (LONG)(n * 0x5a));
     plat_mmio_close(f);
     if (n * 0x5a + 0x18 != (uint32_t)written) {
         DebugStr((const char *)ORIG_PTR(0x10136204));
@@ -173,7 +173,7 @@ int32_t __cdecl sdc_save(char *file, int32_t keep)
 int32_t __cdecl IsoSaveSDCFile(uint8_t *iso, uint32_t file_id, int32_t keep)
 {
     g_iso = iso;
-    char *file = (char *)RtGetString(I(void *, ISO_APP), file_id);
+    char *file = (char *)RtGetString(IP(void *, ISO_APP), file_id);
     return file ? sdc_save(file, keep) : -0xc4;
 }
 
@@ -202,18 +202,18 @@ int __cdecl sdc_load(char *file, char *dir, int run)
         return 0;
     }
     I(int16_t, 0xc2e9) = (int16_t)h.count;
-    if (I(void *, 0xc2e5)) {
-        winfree(I(void *, 0xc2e5));
-        I(void *, 0xc2e5) = NULL;
+    if (IP(void *, 0xc2e5)) {
+        winfree(IP(void *, 0xc2e5));
+        IP_SET(void *, 0xc2e5, NULL);
     }
-    I(void *, 0xc2e5) = winmalloc((SIZE_T)(I(uint16_t, 0xc2e9) * 0x5a), 1);
-    if (!I(void *, 0xc2e5)) {
+    IP_SET(void *, 0xc2e5, winmalloc((SIZE_T)(I(uint16_t, 0xc2e9) * 0x5a), 1));
+    if (!IP(void *, 0xc2e5)) {
         plat_mmio_close(f);
         return 0;
     }
-    if (plat_mmio_read(f, I(HPSTR, 0xc2e5), h.count * 0x5a) != h.count * 0x5a) {
-        winfree(I(void *, 0xc2e5));
-        I(void *, 0xc2e5) = NULL;
+    if (plat_mmio_read(f, IP(HPSTR, 0xc2e5), h.count * 0x5a) != h.count * 0x5a) {
+        winfree(IP(void *, 0xc2e5));
+        IP_SET(void *, 0xc2e5, NULL);
         plat_mmio_close(f);
         return 0;
     }
@@ -226,7 +226,7 @@ int __cdecl sdc_load(char *file, char *dir, int run)
     I(int32_t, 0x18d8) = 0;
     I(int32_t, 0x1928) = 0;
     for (uint32_t i = 0; (int)i < (int)I(uint16_t, 0xc2e9); i++) {
-        uint8_t *r = I(uint8_t *, 0xc2e5) + i * 0x5a;
+        uint8_t *r = IP(uint8_t *, 0xc2e5) + i * 0x5a;
         int32_t type = P(int32_t, r, 0), sub = P(int32_t, r, 4);
         if (!run)
             continue;
@@ -234,8 +234,8 @@ int __cdecl sdc_load(char *file, char *dir, int run)
              type == 0x46 || type == 0x50) &&
             sub != 5) {
             if (!sdl_exec(i)) {
-                winfree(I(void *, 0xc2e5));
-                I(void *, 0xc2e5) = NULL;
+                winfree(IP(void *, 0xc2e5));
+                IP_SET(void *, 0xc2e5, NULL);
                 plat_mmio_close(f);
                 return 0;
             }
@@ -243,7 +243,7 @@ int __cdecl sdc_load(char *file, char *dir, int run)
             g_brief_lines--;
             DebugStr((const char *)ORIG_PTR(0x10136348), g_brief_lines, i, r + 10);
             if (g_strlen((const char *)r + 10)) {
-                I(uint8_t *, 0x1860 + brief * 4) = r + 10;
+                IP_SET(uint8_t *, 0x1860 + brief * 4, r + 10);
                 brief++;
             }
         }
@@ -262,10 +262,10 @@ int __cdecl sdc_load(char *file, char *dir, int run)
 int __cdecl IsoLoadSDCFile(uint8_t *iso, uint32_t file_id, uint32_t dir_id, int run)
 {
     g_iso = iso;
-    char *file = (char *)RtGetString(I(void *, ISO_APP), file_id);
+    char *file = (char *)RtGetString(IP(void *, ISO_APP), file_id);
     if (!file)
         return 0;
-    char *dir = (char *)RtGetString(I(void *, ISO_APP), dir_id);
+    char *dir = (char *)RtGetString(IP(void *, ISO_APP), dir_id);
     if (!dir)
         return 0;
     DebugStr((const char *)ORIG_PTR(0x10136390), file);
@@ -282,7 +282,7 @@ int32_t __cdecl IsoProcessSDCRecord(uint8_t *iso, int32_t type, int32_t want)
     int done = 0;
     g_iso = iso;
     for (int i = 0; i < (int)I(uint16_t, 0xc2e9) && !done; i++) {
-        uint8_t *r = I(uint8_t *, 0xc2e5) + i * 0x5a;
+        uint8_t *r = IP(uint8_t *, 0xc2e5) + i * 0x5a;
         int32_t sub = P(int32_t, r, 4);
         if (P(int32_t, r, 0) != type)
             continue;
@@ -294,14 +294,14 @@ int32_t __cdecl IsoProcessSDCRecord(uint8_t *iso, int32_t type, int32_t want)
                         done = 1;
                 }
             } else if (sub == 0xbe) {
-                I(uint8_t *, 0x1928) = r + 10;
+                IP_SET(uint8_t *, 0x1928, r + 10);
                 if (want == 0xbe)
                     done = 1;
             }
         } else if (type == 0x46) {
-            I(uint8_t *, 0x1908) = r + 10;
-            I(uint8_t *, 0x190c) = r + 0x1e;
-            I(uint8_t *, 0x1910) = r + 0x32;
+            IP_SET(uint8_t *, 0x1908, r + 10);
+            IP_SET(uint8_t *, 0x190c, r + 0x1e);
+            IP_SET(uint8_t *, 0x1910, r + 0x32);
             done = 1;
         }
     }

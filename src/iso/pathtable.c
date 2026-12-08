@@ -18,7 +18,7 @@
 #include "platform.h"
 #include "strfmt.h"
 
-#define TABLE I(uint8_t *, 0xe113)
+#define TABLE IP(uint8_t *, 0xe113)
 #define SECTOR_SIZE 0x46c
 
 /* 0x100983ee: the open (0xfe) and blocked (0xff) cells: blocked cells (bit 0) count as
@@ -29,7 +29,7 @@ void __cdecl path_table_fill(uint8_t *cells)
     for (int32_t r = 0; r < P(int16_t, t, 0x18); r++)
         for (int32_t c = 0; c < P(int16_t, t, 0x1a); c++) {
             int32_t k = P(int16_t, t, 0x1a) * r + c;
-            uint32_t m = I(uint32_t *, 0x1934)[k];
+            uint32_t m = IP(uint32_t *, 0x1934)[k];
             if (!(m & 1)) {
                 cells[k] = 0xfe;
                 continue;
@@ -37,7 +37,7 @@ void __cdecl path_table_fill(uint8_t *cells)
             cells[k] = 0xff;
             uint32_t id = m >> 16 & 0xfff;
             if (id) {
-                uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+                uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
                 cells[k] = (!u || P(int32_t, u, 0x10) < 0x88 || P(int32_t, u, 0x10) > 0x9f) ? 0xfe : 0xff;
             }
         }
@@ -62,7 +62,7 @@ int32_t __cdecl path_table_init(void)
         t[7] = (uint32_t)(uintptr_t)winmalloc(t[5], 0);
         ok = t[7] != 0;
         if (ok)
-            path_table_fill(P(uint8_t *, TABLE, 0x1c));
+            path_table_fill(PP(uint8_t *, TABLE, 0x1c));
         else
             plat_debug_print((const char *)ORIG_PTR(0x10153268));
     }
@@ -87,16 +87,16 @@ uint32_t __cdecl path_cell_at(int32_t x, uint32_t y)
         int tx = x, ty = (int)y, a, b;
         int32_t c = IsoVTilePos(g_iso, &tx, &ty, &a, &b);
         if (c >= 0 && c < P(int32_t, TABLE, 0x14))
-            return P(uint8_t *, TABLE, 0x1c)[c];
+            return PP(uint8_t *, TABLE, 0x1c)[c];
     }
     return 0xff;
 }
 
 /* 0x100988d9: area n (0x2a bytes: a count, then 20 sector numbers, -1 when free) */
-uint8_t *__cdecl path_area(int32_t n) { return P(uint8_t *, TABLE, 0x10) + n * 0x2a; }
+uint8_t *__cdecl path_area(int32_t n) { return PP(uint8_t *, TABLE, 0x10) + n * 0x2a; }
 
 /* 0x10098905: sector n (0x46c bytes, see above) */
-uint8_t *__cdecl path_sector(int32_t n) { return P(uint8_t *, TABLE, 8) + n * SECTOR_SIZE; }
+uint8_t *__cdecl path_sector(int32_t n) { return PP(uint8_t *, TABLE, 8) + n * SECTOR_SIZE; }
 
 /* 0x10098952: the number of sector records */
 int32_t __cdecl path_sector_count(void) { return P(int32_t, TABLE, 4); }
@@ -114,9 +114,9 @@ static int32_t line_probe(int32_t x, int32_t y)
     int32_t c = IsoVTilePos(g_iso, &tx, &ty, &a, &b);
     if (c < 0 || P(int32_t, TABLE, 0x14) <= c)
         return 1;
-    uint32_t m = I(uint32_t *, 0x1934)[c];
+    uint32_t m = IP(uint32_t *, 0x1934)[c];
     if (!(m & 1) || (m >> 16 & 0xfff)) {
-        uint32_t v = P(uint8_t *, TABLE, 0x1c)[c];
+        uint32_t v = PP(uint8_t *, TABLE, 0x1c)[c];
         if (v < 0x80 || v >= 0xfe)
             return 0;
     }
@@ -354,13 +354,13 @@ int32_t __cdecl sector_edge_nearest(int32_t cell, uint8_t *s)
  * reached by a test. */
 void *__cdecl path_buffer_alloc(void)
 {
-    G(void *, 0x10152f6c) = winmalloc(0x20000, 0);
-    return G(void *, 0x10152f6c);
+    GP_SET(void *, 0x10152f6c, winmalloc(0x20000, 0));
+    return GP(void *, 0x10152f6c);
 }
 void __cdecl path_buffer_free(void)
 {
-    winfree(G(void *, 0x10152f6c));
-    G(void *, 0x10152f6c) = 0;
+    winfree(GP(void *, 0x10152f6c));
+    GP_SET(void *, 0x10152f6c, 0);
 }
 
 /* 0x1009b81b (exported): the map editor's path editing ends (0x1017c9e8 cleared, the old
@@ -371,27 +371,27 @@ void __cdecl EDITPATH_EndEditModeC(void)
     if (I(int32_t, 0x154))
         return;
     G(int32_t, 0x1017c9e8) = 0;
-    SpriteSetPaintHook_(I(void *, ISO_HSL), I(uint32_t, 0xd7db), I(uint32_t, 0xd7d7), 0);
+    SpriteSetPaintHook_(IP(void *, ISO_HSL), I(uint32_t, 0xd7db), I(uint32_t, 0xd7d7), 0);
     RECT r;
-    SpriteGetScrollableClipBox_(I(void *, ISO_HSL), &r);
-    SpriteRefreshRect(I(void *, ISO_HSL), &r);
+    SpriteGetScrollableClipBox_(IP(void *, ISO_HSL), &r);
+    SpriteRefreshRect(IP(void *, ISO_HSL), &r);
 }
 
 /* 0x100986d3: the path table (+0xe113) freed with its three tables (+8, +0x10, +0x1c);
  * without sprites the edit mode ends and the path buffer goes too. Not reached by a test. */
 void __cdecl path_table_free(void)
 {
-    uint8_t *t = I(uint8_t *, 0xe113);
+    uint8_t *t = IP(uint8_t *, 0xe113);
     if (!t)
         return;
-    winfree(P(void *, t, 8));
-    P(void *, t, 8) = 0;
-    winfree(P(void *, t, 0x10));
-    P(void *, t, 0x10) = 0;
-    winfree(P(void *, t, 0x1c));
-    P(void *, t, 0x1c) = 0;
+    winfree(PP(void *, t, 8));
+    PP_SET(void *, t, 8, 0);
+    winfree(PP(void *, t, 0x10));
+    PP_SET(void *, t, 0x10, 0);
+    winfree(PP(void *, t, 0x1c));
+    PP_SET(void *, t, 0x1c, 0);
     winfree(t);
-    I(uint8_t *, 0xe113) = 0;
+    IP_SET(uint8_t *, 0xe113, 0);
     if (!I(int32_t, 0x154)) {
         EDITPATH_EndEditModeC();
         path_buffer_free();
@@ -409,7 +409,7 @@ void __cdecl path_link_remove(int16_t x1, int16_t y1, int16_t x2, int16_t y2)
     uint8_t *e = NULL;
     int32_t k = 0;
     for (int32_t i = P(int32_t, TABLE, 0); i < P(int32_t, TABLE, 4); i++) {
-        uint8_t *q = P(uint8_t *, TABLE, 8) + i * 0x46c;
+        uint8_t *q = PP(uint8_t *, TABLE, 8) + i * 0x46c;
         if (P(int32_t, q, 0) == 1 && P(int16_t, q, 4) == x1 && P(int16_t, q, 6) == y1 && P(int16_t, q, 8) == x2 && P(int16_t, q, 10) == y2) {
             k = i;
             e = q;
@@ -432,7 +432,7 @@ void __cdecl path_link_remove(int16_t x1, int16_t y1, int16_t x2, int16_t y2)
         path_sector((int32_t)c - 0x80);
         int16_t *first = NULL, *second = NULL;
         for (int32_t i = 0; i < P(int32_t, TABLE, 0xc) && !second; i++) {
-            int16_t *l = (int16_t *)(P(uint8_t *, TABLE, 0x10) + i * 0x2a);
+            int16_t *l = (int16_t *)(PP(uint8_t *, TABLE, 0x10) + i * 0x2a);
             for (int j = 0; j < 0x14; j++)
                 if (l[j + 1] == k) {
                     if (!first) {
@@ -452,7 +452,7 @@ void __cdecl path_link_remove(int16_t x1, int16_t y1, int16_t x2, int16_t y2)
         int32_t n = P(int16_t, e, i * 4 + 0x1a);
         if (n < 0 || n >= P(int32_t, TABLE, 4))
             continue;
-        uint8_t *q = P(uint8_t *, TABLE, 8) + n * 0x46c;
+        uint8_t *q = PP(uint8_t *, TABLE, 8) + n * 0x46c;
         for (int j = 0; j < 0x14; j++)
             if (P(int16_t, q, 0x1a + j * 4) == k) {
                 P(int16_t, q, 0x1a + j * 4) = -1;
@@ -466,7 +466,7 @@ void __cdecl path_link_remove(int16_t x1, int16_t y1, int16_t x2, int16_t y2)
  * reached by a test. */
 void __cdecl sector_remove_pair(int16_t x1, int16_t y1, int16_t x2, int16_t y2)
 {
-    if (!I(void *, 0xe113))
+    if (!IP(void *, 0xe113))
         return;
     path_link_remove(x1, y1, x1, y1);
     path_link_remove(x2, y2, x2, y2);
@@ -478,13 +478,13 @@ void __cdecl sector_remove_pair(int16_t x1, int16_t y1, int16_t x2, int16_t y2)
 void __cdecl PATH_NextRegionC(uint8_t *iso)
 {
     g_iso = iso;
-    uint8_t *cells = P(uint8_t *, TABLE, 0x1c);
+    uint8_t *cells = PP(uint8_t *, TABLE, 0x1c);
     int16_t rows = P(int16_t, TABLE, 0x18), cols = P(int16_t, TABLE, 0x1a);
     for (int32_t r = 0; r < rows; r++)
         for (int32_t c = 0; c < cols; c++) {
             int32_t i = cols * r + c;
             if ((uint32_t)cells[i] == G(uint32_t, 0x10152f70))
-                I(uint32_t *, 0x1934)[i] &= 0xfffff0ff;
+                IP(uint32_t *, 0x1934)[i] &= 0xfffff0ff;
         }
     G(uint32_t, 0x10152f70)++;
     if (P(int32_t, TABLE, 0xc) <= (int32_t)G(uint32_t, 0x10152f70))
@@ -493,7 +493,7 @@ void __cdecl PATH_NextRegionC(uint8_t *iso)
         for (int32_t c = 0; c < cols; c++) {
             int32_t i = cols * r + c;
             if ((uint32_t)cells[i] == G(uint32_t, 0x10152f70))
-                I(uint32_t *, 0x1934)[i] = (I(uint32_t *, 0x1934)[i] & 0xfffff1ff) | 0x100;
+                IP(uint32_t *, 0x1934)[i] = (IP(uint32_t *, 0x1934)[i] & 0xfffff1ff) | 0x100;
         }
 }
 
@@ -507,12 +507,12 @@ uint32_t __cdecl sector_cell_near(int32_t x, uint32_t y)
     for (int32_t r = 1; r < 0xc; r++) {
         uint8_t *ring = ring_entry(r);
         for (int32_t i = 0; i < P(int32_t, ring, 4); i++) {
-            int32_t n = P(int32_t, P(uint8_t *, ring, 8), i * 8) + c;
+            int32_t n = P(int32_t, PP(uint8_t *, ring, 8), i * 8) + c;
             if (n < 0 || n >= P(int32_t, TABLE, 0x14))
                 continue;
-            uint8_t v = P(uint8_t *, TABLE, 0x1c)[n];
+            uint8_t v = PP(uint8_t *, TABLE, 0x1c)[n];
             if (v < 0xfe) {
-                P(uint8_t *, TABLE, 0x1c)[c] = v;
+                PP(uint8_t *, TABLE, 0x1c)[c] = v;
                 return v;
             }
         }
@@ -526,9 +526,9 @@ void __cdecl sector_table_grow(void)
 {
     int32_t i = P(int32_t, TABLE, 4);
     P(int32_t, TABLE, 4) += 0x14;
-    P(void *, TABLE, 8) = winrealloc(P(void *, TABLE, 8), (SIZE_T)(P(int32_t, TABLE, 4) * 0x46c), 1);
+    PP_SET(void *, TABLE, 8, winrealloc(PP(void *, TABLE, 8), (SIZE_T)(P(int32_t, TABLE, 4) * 0x46c), 1));
     for (; i < P(int32_t, TABLE, 4); i++) {
-        uint8_t *e = P(uint8_t *, TABLE, 8) + i * 0x46c;
+        uint8_t *e = PP(uint8_t *, TABLE, 8) + i * 0x46c;
         P(int32_t, e, 0) = 0;
         for (int j = 0; j < 0x14; j++) {
             P(int16_t, e, j * 4 + 0x1a) = -1;
@@ -546,11 +546,11 @@ uint32_t __cdecl RtRestoreFromGDISurface(void *rt);
 int32_t __cdecl path_error(const char *file, int32_t line, const char *msg, const char *title, UINT flags)
 {
     char where[128];
-    RtShowGDISurface(I(void *, ISO_APP));
+    RtShowGDISurface(IP(void *, ISO_APP));
     str_printf(where, (const char *)ORIG_PTR(0x1015310c), file, line);
     g_strcat(where, msg);
     int32_t r = plat_message_box(plat_window_active(), msg, title, flags);
-    RtRestoreFromGDISurface(I(void *, ISO_APP));
+    RtRestoreFromGDISurface(IP(void *, ISO_APP));
     return r;
 }
 
@@ -562,9 +562,9 @@ static int mark_cell(int32_t k, uint32_t on, long double fx, long double fy)
     int32_t c = IsoVTilePos(g_iso, &x, &y, &a, &b);
     if (c < 0 || P(int32_t, TABLE, 0x14) <= c)
         return 0;
-    uint32_t *f = I(uint32_t *, 0x1934) + c;
+    uint32_t *f = IP(uint32_t *, 0x1934) + c;
     if (!(*f & 1) || ((*f >> 16 & 0xfff) && (*f & 1))) {
-        P(uint8_t *, TABLE, 0x1c)[c] = (uint8_t)(k + 0x80);
+        PP(uint8_t *, TABLE, 0x1c)[c] = (uint8_t)(k + 0x80);
         *f = (*f & 0xefffffff) | (on & 1) << 28;
     }
     return 1;
@@ -577,11 +577,11 @@ static int mark_cell(int32_t k, uint32_t on, long double fx, long double fy)
 int32_t __cdecl path_mark_link(int32_t k, uint32_t on)
 {
     uint8_t *t = TABLE;
-    if (!P(void *, t, 8) || !P(void *, t, 0x1c)) {
+    if (!PP(void *, t, 8) || !PP(void *, t, 0x1c)) {
         path_error((const char *)ORIG_PTR(0x10152fa8), 0x229, (const char *)ORIG_PTR(0x10152f7c), (const char *)ORIG_PTR(0x10152f74), 0);
         return 0;
     }
-    uint8_t *e = P(uint8_t *, t, 8) + k * 0x46c;
+    uint8_t *e = PP(uint8_t *, t, 8) + k * 0x46c;
     float a[2] = {(float)P(int16_t, e, 4), (float)P(int16_t, e, 6)};
     float b[2] = {(float)P(int16_t, e, 8), (float)P(int16_t, e, 10)};
     float dir[2], left[2], right[2];
@@ -635,8 +635,8 @@ int32_t __cdecl path_mark_all(void)
  * original. Not reached by a test. */
 void __cdecl path_nodes_free(int16_t n)
 {
-    for (int32_t i = n; i > 0; i = P(int16_t, I(uint8_t *, 0x1984), i * 0x12 + 0xe)) {
-        uint8_t *q = I(uint8_t *, 0x1984) + i * 0x12;
+    for (int32_t i = n; i > 0; i = P(int16_t, IP(uint8_t *, 0x1984), i * 0x12 + 0xe)) {
+        uint8_t *q = IP(uint8_t *, 0x1984) + i * 0x12;
         if (P(int8_t, q, 8) > 0) {
             P(int16_t, q, 0xe) = (int16_t)I(int32_t, 0x1ad9);
             P(int8_t, q, 8) = 0;
@@ -653,7 +653,7 @@ int16_t __cdecl path_nodes_length(uint32_t from, int16_t n)
 {
     int16_t total = 0, x = (int16_t)from, y = (int16_t)(from >> 16);
     while (n > 0) {
-        uint8_t *q = I(uint8_t *, 0x1984) + n * 0x12;
+        uint8_t *q = IP(uint8_t *, 0x1984) + n * 0x12;
         int32_t dx = x - P(int16_t, q, 4), dy = y - P(int16_t, q, 6);
         int16_t d = (int16_t)(int32_t)crt_sqrt((double)(dx * dx + dy * dy));
         total = (int16_t)(total + (int16_t)aim_round((float)d));
@@ -668,15 +668,15 @@ int16_t __cdecl path_nodes_length(uint32_t from, int16_t n)
  * nodes moved to their cells' centres; the first node, or -1. Not reached by a test. */
 int16_t __cdecl path_link_way(int16_t a, int16_t b)
 {
-    uint8_t *e = P(uint8_t *, TABLE, 8);
+    uint8_t *e = PP(uint8_t *, TABLE, 8);
     uint8_t *ea = e + a * 0x46c, *eb = e + b * 0x46c;
     int16_t head;
     int32_t n = path_find_band(P(int16_t, ea, 0x14), (uint32_t)(int32_t)P(int16_t, ea, 0x16), P(int16_t, eb, 0x14),
                                (uint32_t)(int32_t)P(int16_t, eb, 0x16), &head);
     if (n < 1)
         return -1;
-    for (int16_t k = head; k > 0; k = P(int16_t, I(uint8_t *, 0x1984), k * 0x12 + 0xe)) {
-        uint8_t *q = I(uint8_t *, 0x1984) + k * 0x12;
+    for (int16_t k = head; k > 0; k = P(int16_t, IP(uint8_t *, 0x1984), k * 0x12 + 0xe)) {
+        uint8_t *q = IP(uint8_t *, 0x1984) + k * 0x12;
         int x = P(int16_t, q, 4), y = P(int16_t, q, 6), sx, sy;
         IsoVTilePos(g_iso, &x, &y, &sx, &sy);
         P(int16_t, q, 4) = (int16_t)(sx + 0x20);
@@ -689,7 +689,7 @@ int16_t __cdecl path_link_way(int16_t a, int16_t b)
  * or none */
 int16_t *__cdecl path_link_slot(int16_t a, int16_t b)
 {
-    int16_t *l = (int16_t *)(P(uint8_t *, TABLE, 8) + b * 0x46c + 0x1a);
+    int16_t *l = (int16_t *)(PP(uint8_t *, TABLE, 8) + b * 0x46c + 0x1a);
     for (int i = 0; i < 0x14; i++)
         if (l[i * 2] == a)
             return l + i * 2;
@@ -732,7 +732,7 @@ int32_t __cdecl path_link_all(void)
                 if (!path_mark_link_on(j))
                     return build_error(0x10153098, 0x3ed, 0x10153074, 0x1015306c);
                 if (n > -1) {
-                    int16_t len = path_nodes_length(P(uint32_t, P(uint8_t *, TABLE, 8), 0x14 + k * 0x46c), n);
+                    int16_t len = path_nodes_length(P(uint32_t, PP(uint8_t *, TABLE, 8), 0x14 + k * 0x46c), n);
                     found[cnt * 2] = (int16_t)j;
                     found[cnt * 2 + 1] = len;
                     cnt++;
@@ -743,7 +743,7 @@ int32_t __cdecl path_link_all(void)
         if (!path_mark_link_on(k))
             return build_error(0x101530e8, 0x415, 0x101530c4, 0x101530bc);
         if (cnt > 0) {
-            uint8_t *e = P(uint8_t *, TABLE, 8) + k * 0x46c;
+            uint8_t *e = PP(uint8_t *, TABLE, 8) + k * 0x46c;
             P(int16_t, e, 0x18) = (int16_t)cnt;
             for (int32_t i = 0; i < cnt; i++) {
                 P(int16_t, e, 0x1a + i * 4) = found[i * 2];
@@ -761,8 +761,8 @@ int32_t __cdecl region_cell_valid(int32_t x, int32_t y)
     int32_t i = P(int16_t, TABLE, 0x1a) * y + x;
     return i >= 0 && i < P(int32_t, TABLE, 0x14);
 }
-uint8_t __cdecl region_cell_get(int32_t x, int32_t y) { return P(uint8_t *, TABLE, 0x1c)[P(int16_t, TABLE, 0x1a) * y + x]; }
-void __cdecl region_cell_set(int32_t x, int32_t y, uint8_t v) { P(uint8_t *, TABLE, 0x1c)[P(int16_t, TABLE, 0x1a) * y + x] = v; }
+uint8_t __cdecl region_cell_get(int32_t x, int32_t y) { return PP(uint8_t *, TABLE, 0x1c)[P(int16_t, TABLE, 0x1a) * y + x]; }
+void __cdecl region_cell_set(int32_t x, int32_t y, uint8_t v) { PP(uint8_t *, TABLE, 0x1c)[P(int16_t, TABLE, 0x1a) * y + x] = v; }
 
 #define REGION(r) ((int16_t *)ORIG_PTR(0x1017c9f0 + (r) * 0x2a)) /* the count, then 20 links */
 
@@ -851,7 +851,7 @@ static int32_t *fill_corner(int32_t *sp, int32_t x, int32_t y)
  * here such a cell ends the run. Not reached by a test. */
 int32_t __cdecl region_fill(int32_t x, int32_t y, int32_t r)
 {
-    int32_t *base = G(int32_t *, 0x10152f6c), *sp = fill_push(base, x, y);
+    int32_t *base = GP(int32_t *, 0x10152f6c), *sp = fill_push(base, x, y);
     int32_t n = 0;
     while (sp > base) {
         int32_t px, py;
@@ -887,7 +887,7 @@ static int link_end_walk(float px, float py, const float *dir, int16_t *at)
         int32_t c = IsoVTilePos(g_iso, &tx, &ty, &sx, &sy);
         if (c < 0 || P(int32_t, TABLE, 0x14) <= c)
             return 0;
-        if (P(uint8_t *, TABLE, 0x1c)[c] != 0xff) {
+        if (PP(uint8_t *, TABLE, 0x1c)[c] != 0xff) {
             at[0] = (int16_t)(sx + 0x20);
             at[1] = (int16_t)(sy + 0x10);
             return 1;
@@ -901,7 +901,7 @@ static int link_end_walk(float px, float py, const float *dir, int16_t *at)
 int32_t __cdecl path_link_ends(void)
 {
     for (int32_t k = 0; k < *(int32_t *)TABLE; k++) {
-        uint8_t *e = P(uint8_t *, TABLE, 8) + k * 0x46c;
+        uint8_t *e = PP(uint8_t *, TABLE, 8) + k * 0x46c;
         int16_t x1 = P(int16_t, e, 4), y1 = P(int16_t, e, 6), x2 = P(int16_t, e, 8), y2 = P(int16_t, e, 10);
         P(int16_t, e, 0x14) = (int16_t)(((int32_t)x2 + x1) / 2);
         P(int16_t, e, 0x16) = (int16_t)(((int32_t)y2 + y1) / 2);
@@ -975,7 +975,7 @@ done:
 int32_t __cdecl path_links_cells(void)
 {
     for (int32_t k = 0; k < *(int32_t *)TABLE; k++)
-        if (!path_link_cells(P(uint8_t *, TABLE, 8) + k * 0x46c))
+        if (!path_link_cells(PP(uint8_t *, TABLE, 8) + k * 0x46c))
             return 0;
     return 1;
 }
@@ -987,11 +987,11 @@ int32_t __cdecl path_links_cells(void)
 int32_t __cdecl path_regions(void)
 {
     uint8_t *t = TABLE;
-    if (!t || !P(void *, t, 0x1c))
+    if (!t || !PP(void *, t, 0x1c))
         return 0;
-    if (P(void *, t, 0x10)) {
-        winfree(P(void *, t, 0x10));
-        P(void *, t, 0x10) = NULL;
+    if (PP(void *, t, 0x10)) {
+        winfree(PP(void *, t, 0x10));
+        PP_SET(void *, t, 0x10, NULL);
     }
     for (int32_t r = 0; r < 0x80; r++) {
         REGION(r)[0] = 0;
@@ -999,7 +999,7 @@ int32_t __cdecl path_regions(void)
             REGION(r)[i + 1] = -1;
     }
     int32_t n = 0;
-    uint8_t *cells = P(uint8_t *, t, 0x1c);
+    uint8_t *cells = PP(uint8_t *, t, 0x1c);
     for (int32_t row = 0; row < P(int16_t, t, 0x18); row++)
         for (int32_t col = 0; col < P(int16_t, t, 0x1a); col++)
             if (cells[P(int16_t, t, 0x1a) * row + col] == 0xfe) {
@@ -1008,13 +1008,13 @@ int32_t __cdecl path_regions(void)
                 n++;
             }
     P(int32_t, t, 0xc) = n;
-    P(uint8_t *, t, 0x10) = winmalloc((uint32_t)(n * 0x2a), 0);
-    if (!P(void *, t, 0x10)) {
+    PP_SET(uint8_t *, t, 0x10, winmalloc((uint32_t)(n * 0x2a), 0));
+    if (!PP(void *, t, 0x10)) {
         plat_debug_print((const char *)ORIG_PTR(0x10153120));
         return 0;
     }
     for (int32_t r = 0; r < n; r++) {
-        uint8_t *d = P(uint8_t *, t, 0x10) + r * 0x2a;
+        uint8_t *d = PP(uint8_t *, t, 0x10) + r * 0x2a;
         P(int16_t, d, 0) = REGION(r)[0];
         memcpy(d + 2, REGION(r) + 1, 0x28);
         if (P(int16_t, d, 0) > 0x13) {

@@ -79,7 +79,7 @@ int32_t __stdcall net_pump(uint8_t *iso)
         *(uint32_t *)(msg + 0xa) = 2;
         *(uint32_t *)(msg + 0xe) = 0;
         *(uint32_t *)(msg + 0x12) = 1;
-        return RtRunMsg(I(void *, 0x180e), msg);
+        return RtRunMsg(IP(void *, 0x180e), msg);
     }
     if (I(int32_t, 0xd803) || !I(int32_t, 0x1ac7) || I(int32_t, 0x1ae9) == I(int32_t, 0x1aed))
         return 1;
@@ -97,10 +97,10 @@ int32_t __stdcall net_pump(uint8_t *iso)
         }
         if (I(int32_t, 0xd813))
             plat_mutex_unlock(MSG_LOCK);
-        uint8_t *m = I(uint8_t *, 0x1ac7) + I(int32_t, 0x1ae9);
+        uint8_t *m = IP(uint8_t *, 0x1ac7) + I(int32_t, 0x1ae9);
         int32_t ok;
-        net_deliver(iso, *(int32_t *)m, *(uint32_t *)(I(uint8_t *, 0x1ac7) + I(int32_t, 0x1ae9) + 6),
-                       I(uint8_t *, 0x1ac7) + I(int32_t, 0x1ae9) + 10, (uint32_t *)&ok);
+        net_deliver(iso, *(int32_t *)m, *(uint32_t *)(IP(uint8_t *, 0x1ac7) + I(int32_t, 0x1ae9) + 6),
+                       IP(uint8_t *, 0x1ac7) + I(int32_t, 0x1ae9) + 10, (uint32_t *)&ok);
         if (!ok || !I(int32_t, 0x1ac7))
             break;
         if (I(int32_t, 0xd813))
@@ -119,10 +119,10 @@ void __stdcall IsoInitSDLShowText(uint8_t *iso, uint32_t res1, int32_t a, uint32
 {
     g_iso = iso;
     I(uint32_t, 0xd9b2) = res1;
-    I(void *, 0xd9b6) = RtGetResource(I(void *, 0x180e), res1)[1];
+    IP_SET(void *, 0xd9b6, RtGetResource(IP(void *, 0x180e), res1)[1]);
     I(int32_t, 0xd9ba) = a;
     I(uint32_t, 0xd9be) = res2;
-    I(void *, 0xd9c2) = RtGetResource(I(void *, 0x180e), res2)[1];
+    IP_SET(void *, 0xd9c2, RtGetResource(IP(void *, 0x180e), res2)[1]);
     I(int32_t, 0xd9c6) = b;
     I(int32_t, 0xd9a6) = c;
 }
@@ -152,11 +152,11 @@ int32_t __stdcall IsoInitCRCCheck(uint8_t *iso, int32_t which)
 {
     g_iso = iso;
     switch (which) {
-    case 1: I(uint32_t, 0xd8f0) = lib_crc(I(uint8_t *, 0x197c), 0); break;
-    case 2: I(uint32_t, 0xd8f4) = lib_crc(I(uint8_t *, 0x1990), 0); break;
-    case 3: I(uint32_t, 0xd8f8) = lib_crc(I(uint8_t *, 0x18ec), 1); break;
-    case 4: I(uint32_t, 0xd8fc) = lib_crc(I(uint8_t *, 0x1968), 1); break;
-    case 5: I(uint32_t, 0xd900) = lib_crc(I(uint8_t *, 0x18e4), 0); break;
+    case 1: I(uint32_t, 0xd8f0) = lib_crc(IP(uint8_t *, 0x197c), 0); break;
+    case 2: I(uint32_t, 0xd8f4) = lib_crc(IP(uint8_t *, 0x1990), 0); break;
+    case 3: I(uint32_t, 0xd8f8) = lib_crc(IP(uint8_t *, 0x18ec), 1); break;
+    case 4: I(uint32_t, 0xd8fc) = lib_crc(IP(uint8_t *, 0x1968), 1); break;
+    case 5: I(uint32_t, 0xd900) = lib_crc(IP(uint8_t *, 0x18e4), 0); break;
     }
     return 1;
 }

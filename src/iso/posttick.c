@@ -25,7 +25,7 @@
 #include "weapons.h"
 #include "imports.h"
 
-#define INFO(u) P(uint8_t *, u, 0x32)
+#define INFO(u) PP(uint8_t *, u, 0x32)
 #define TYPE(u) P(int32_t, u, 0xc)
 #define FLAGS3E(u) P(uint32_t, u, 0x3e)
 #define FRAME(u) P(uint16_t, u, 0x145)
@@ -35,7 +35,7 @@
 #define NOW I(uint32_t, 0x17dd)
 #define HB14(u) (((uint32_t)(uintptr_t)(u) & 0xffffff00) | P(uint8_t, u, 0x14))
 #define OBJ_FLAGS(t) \
-    P(uint32_t, P(uint8_t *, I(uint8_t *, 0x1930), 0), P(int32_t, I(uint8_t *, 0x1930), 0x2c) * (t) * 4 + 0xc)
+    P(uint32_t, PP(uint8_t *, IP(uint8_t *, 0x1930), 0), P(int32_t, IP(uint8_t *, 0x1930), 0x2c) * (t) * 4 + 0xc)
 
 #define res_get ((uint32_t *(__cdecl *)(uint32_t, uint32_t))imp_RtGetResource)
 #define sprite_process ((void(__cdecl *)(uint32_t, uint32_t, int32_t))imp_SpriteSetProcessMsgs)
@@ -52,7 +52,7 @@ static void pose_running(uint32_t id, uint8_t *u)
     P(int32_t, u, 0x1c) = IsoAddObjectC(g_iso, top, P(int16_t, u, 0x52) - 0x20, P(int16_t, u, 0x54) - 0x10,
                                         OBJ_FLAGS(top), -1, P(int16_t, u, 0x66) + 1);
     FLAGS3E(u) &= 0xfffffdff;
-    uint32_t s = res_get(I(uint32_t, 0x180e), P(uint32_t, I(uint8_t *, 0x192c), P(int32_t, u, 0x1c) * 0x12))[1];
+    uint32_t s = res_get(I(uint32_t, 0x180e), P(uint32_t, IP(uint8_t *, 0x192c), P(int32_t, u, 0x1c) * 0x12))[1];
     if (s)
         sprite_process(I(uint32_t, 0x181e), s, 1);
     if (I(int32_t, 0x175))
@@ -151,7 +151,7 @@ static void turn_gun(uint32_t id, uint8_t *u)
 {
     if (!P(int32_t, INFO(u), 0xb4))
         return;
-    uint8_t *target = I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x17d)];
+    uint8_t *target = IPA(uint8_t *, ISO_UNITS, P(uint16_t, u, 0x17d));
     if (!target)
         return;
     int32_t want = 0;
@@ -168,7 +168,7 @@ static void turn_gun(uint32_t id, uint8_t *u)
 /* 0x100f223a: one tick of wall post `id` */
 void __cdecl post_tick(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return;
     int starting = 0;
@@ -202,7 +202,7 @@ void __cdecl post_tick(uint32_t id)
             P(uint32_t, u, 0x10e) &= 0xffff7fff;
         }
     }
-    P(uint8_t, u, 0x2f) = (uint8_t)(I(uint32_t *, 0x1904)[P(int32_t, u, 0x56)] >> 24);
+    P(uint8_t, u, 0x2f) = (uint8_t)(IP(uint32_t *, 0x1904)[P(int32_t, u, 0x56)] >> 24);
     unit_power_icon(id);
     switch (POSE(u)) {
     case 0:

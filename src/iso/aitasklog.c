@@ -7,8 +7,8 @@
 #include "playerinfo.h"
 #include "aitasks.h"
 
-#define T(t, off) P(int32_t, G(uint8_t *, 0x1018b600) + (t) * 0x74, off)
-#define TARGET_TYPE(k) P(int32_t, G(uint8_t *, 0x1018b610) + (k) * 0x120, 0x24)
+#define T(t, off) P(int32_t, GP(uint8_t *, 0x1018b600) + (t) * 0x74, off)
+#define TARGET_TYPE(k) P(int32_t, GP(uint8_t *, 0x1018b610) + (k) * 0x120, 0x24)
 #define STR(a) ((const char *)ORIG_PTR(a))
 #define LOG(...) iso_debug_print(0x10, __VA_ARGS__)
 
@@ -48,7 +48,7 @@ void __cdecl ai_log_tasks(int32_t k)
             LOG(STR(0x1015ad54), T(t, 0x38), tn, T(t, 0x44), T(t, 0x40));
         }
         if (T(t, 0x30) == 7) {
-            int32_t v = T(t, 0x38) == -1 ? -2 : P(int32_t, G(uint8_t *, 0x1018b608) + T(t, 0x38) * 0x130, 0xdc);
+            int32_t v = T(t, 0x38) == -1 ? -2 : P(int32_t, GP(uint8_t *, 0x1018b608) + T(t, 0x38) * 0x130, 0xdc);
             LOG(STR(0x1015ad9c), T(t, 0x38), v);
         }
         if (T(t, 0x30) == 0xf || T(t, 0x30) == 0x10) {

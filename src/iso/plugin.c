@@ -23,7 +23,7 @@
 #define LIB_WAVEPLAY 0x181a
 
 #define S(a) ((const char *)ORIG_PTR(a))
-#define g_module G(HMODULE, 0x1017c580)
+#define g_module GP(HMODULE, 0x1017c580)
 #define g_game_info (*(RtGameInfo *)ORIG_PTR(0x1017c578))
 #define calc_crc32 ((uint32_t(__cdecl *)(const void *, uint32_t))imp_calc_crc32) /* WAVEPLAY ordinal 48 */
 #define DPSetGameData ((void(__cdecl *)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))imp_DPSetGameData)
@@ -40,10 +40,10 @@ uint32_t __cdecl plugin_free(void)
 {
     if (g_iso) {
         g_game_info.hook = 0;
-        RtSetGameInfo(I(void *, ISO_APP), &g_game_info);
-        SpriteSetPaintHook(I(void *, ISO_HSL), I(uint32_t, OLD_PAINT_HOOK), I(uint32_t, OLD_PAINT_DATA), 0);
+        RtSetGameInfo(IP(void *, ISO_APP), &g_game_info);
+        SpriteSetPaintHook(IP(void *, ISO_HSL), I(uint32_t, OLD_PAINT_HOOK), I(uint32_t, OLD_PAINT_DATA), 0);
         if (I(PlatWndProc, OLD_PROC))
-            plat_window_set_proc(I(PlatWindow, WINDOW), I(PlatWndProc, OLD_PROC));
+            plat_window_set_proc(IP(PlatWindow, WINDOW), I(PlatWndProc, OLD_PROC));
         if (I(int, 0x175))
             IsoStopNetProcess(g_iso);
         IsoStopMoveProcess(g_iso);
@@ -68,19 +68,19 @@ int __stdcall plugin_setup(void *app, uint8_t *info)
 
     init_tables();
     P(uint32_t, info, 0x10) = (uint32_t)FN(0x10060166); /* rubber_hook_off */
-    I(void *, ISO_APP) = app;
-    I(HWND, WINDOW) = RtGetWindow(app);
-    I(void *, DRAG_DC) = RtGetDC(app); /* (was the window's DC for the GDI drag box; unused since step 3b) */
-    I(void *, ISO_HSL) = RtGetHSL(app);
-    I(uint32_t, OLD_PAINT_HOOK) = SpriteSetPaintHook(I(void *, ISO_HSL), (uint32_t)FN(0x10060191),
+    IP_SET(void *, ISO_APP, app);
+    IP_SET(HWND, WINDOW, RtGetWindow(app));
+    IP_SET(void *, DRAG_DC, RtGetDC(app)); /* (was the window's DC for the GDI drag box; unused since step 3b) */
+    IP_SET(void *, ISO_HSL, RtGetHSL(app));
+    I(uint32_t, OLD_PAINT_HOOK) = SpriteSetPaintHook(IP(void *, ISO_HSL), (uint32_t)FN(0x10060191),
                                                      (uint32_t)g_iso, (uint32_t)(g_iso + OLD_PAINT_DATA));
     I(uint32_t, DIRECTDRAW) = RtGetDirectDrawMode(app);
-    I(PlatWndProc, OLD_PROC) = plat_window_set_proc(I(PlatWindow, WINDOW), (PlatWndProc)FN(0x1005e5e0));
+    I(PlatWndProc, OLD_PROC) = plat_window_set_proc(IP(PlatWindow, WINDOW), (PlatWndProc)FN(0x1005e5e0));
     I(int, 0x148) = 0;
     I(int, 0x175) = 0;
-    I(uint32_t, LIB_WAVEPLAY) = RtGetLibraryState(I(void *, ISO_APP), S(0x1013f854));
-    I(uint32_t, LIB_NETPLAY) = RtGetLibraryState(I(void *, ISO_APP), S(0x1013f860));
-    I(uint32_t, LIB_BMPFONT) = RtGetLibraryState(I(void *, ISO_APP), S(0x1013f868));
+    I(uint32_t, LIB_WAVEPLAY) = RtGetLibraryState(IP(void *, ISO_APP), S(0x1013f854));
+    I(uint32_t, LIB_NETPLAY) = RtGetLibraryState(IP(void *, ISO_APP), S(0x1013f860));
+    I(uint32_t, LIB_BMPFONT) = RtGetLibraryState(IP(void *, ISO_APP), S(0x1013f868));
     if (I(uint32_t, LIB_NETPLAY)) {
         if (I(uint32_t, LIB_WAVEPLAY)) {
             /* the build's checksum: games only connect with the same build */
@@ -106,7 +106,7 @@ int __stdcall plugin_setup(void *app, uint8_t *info)
     crt_srand((uint32_t)crt_time(0));
     init_state(g_iso);
     I(uint32_t, 0xd7fb) = iso_time_ms();
-    plat_window_set_title(I(PlatWindow, WINDOW), S(0x1013f984));
+    plat_window_set_title(IP(PlatWindow, WINDOW), S(0x1013f984));
     return I(PlatWndProc, OLD_PROC) != 0;
 }
 
@@ -119,10 +119,10 @@ uint8_t *__cdecl lib_init(void *app, uint8_t *info)
     g_iso = iso;
     if (!plugin_setup(app, info))
         return (uint8_t *)(uintptr_t)plugin_free();
-    I(void *, ISO_HSL) = RtGetHSL(I(void *, ISO_APP));
+    IP_SET(void *, ISO_HSL, RtGetHSL(IP(void *, ISO_APP)));
     I(uint32_t, 0x184e) = 0x5a;
     P(uint32_t, info, 0xc) = 0;
     RtGameInfo gi = { iso, (void(__stdcall *)(void *))FN(0x100af179) };
-    RtSetGameInfo(I(void *, ISO_APP), &gi);
+    RtSetGameInfo(IP(void *, ISO_APP), &gi);
     return iso;
 }

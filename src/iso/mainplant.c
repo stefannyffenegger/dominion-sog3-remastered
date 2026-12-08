@@ -13,7 +13,7 @@
  * takes that place; with `send` a network game hears of it */
 void __cdecl main_plant_set(uint32_t id, int32_t send, uint32_t player)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     uint8_t kind = P(uint8_t, u, 0xc);
     if (player == 0xffffffff)
         player = I(uint32_t, 0x1b65);
@@ -35,7 +35,7 @@ void __cdecl main_plant_set(uint32_t id, int32_t send, uint32_t player)
  * main plant entries for it are found again. Not reached by a test. */
 void __cdecl unit_set_flag1a(uint32_t id, int32_t send, uint32_t on)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     uint8_t t = P(uint8_t, u, 0xc);
     if (P(int32_t, u, 0xc) <= 0x3f || P(int32_t, u, 0xc) >= 0xa0 || (I(int32_t, 0x175) && !unit_is_local(id)) || t <= 99 || t >= 0x68)
         return;
@@ -54,7 +54,7 @@ void __cdecl unit_set_flag1a(uint32_t id, int32_t send, uint32_t on)
  * `send` in a network game, 0xc3d). Not reached by a test. */
 void __cdecl unit_set_d6f9(uint32_t id, int32_t send)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     uint8_t t = P(uint8_t, u, 0xc);
     if ((P(int32_t, u, 0xc) >= 0x40 && P(int32_t, u, 0xc) <= 0x9f) || (I(int32_t, 0x175) && !unit_is_local(id)) || t <= 0x37 ||
         t >= 0x3c)

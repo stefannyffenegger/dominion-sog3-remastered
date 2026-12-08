@@ -6,7 +6,7 @@
 #include "crt.h"
 #include "platform.h"
 
-#define RADAR(b) I(uint8_t *, (b) ? 0xbefe : 0xbf06)
+#define RADAR(b) IP(uint8_t *, (b) ? 0xbefe : 0xbf06)
 #define PITCH ((uint32_t)I(uint16_t, 0xbf22))
 
 /* the original tests the aspect with the x87's "equal" flag, which a NaN also sets */
@@ -20,7 +20,7 @@ static int aspect_set(void)
 void __cdecl radar_plot(int32_t at, uint8_t c, int32_t which)
 {
     uint8_t *d = RADAR(which);
-    uint8_t *bits = P(uint8_t *, d, 0x20);
+    uint8_t *bits = PP(uint8_t *, d, 0x20);
     int32_t size = P(int32_t, d, 8) * P(int32_t, d, 0xc);
     if (at < 0 || (int32_t)(PITCH + at + 1) >= size || !bits || !at || !aspect_set())
         return;
@@ -38,9 +38,9 @@ int32_t __cdecl radar_plot_object(uint8_t *o, int32_t erase, int32_t which)
 {
     int32_t p = P(int32_t, o, 0x27);
     uint8_t *d = RADAR(which);
-    uint8_t *bits = P(uint8_t *, d, 0x20);
+    uint8_t *bits = PP(uint8_t *, d, 0x20);
     int32_t size = P(int32_t, d, 8) * P(int32_t, d, 0xc);
-    uint8_t *r = I(uint8_t *, 0xbf06);
+    uint8_t *r = IP(uint8_t *, 0xbf06);
     uint32_t x = (uint32_t)(P(int32_t, o, 4) / (int32_t)(I(uint8_t, 0xd70d) + 1)) + (P(uint32_t, r, 8) >> 1);
     uint32_t y = (uint32_t)(P(int32_t, o, 8) / (int32_t)(I(uint8_t, 0xd732) + 1)) + (P(uint32_t, r, 0xc) >> 1);
     uint8_t colour;
@@ -77,7 +77,7 @@ int32_t __cdecl radar_plot_object(uint8_t *o, int32_t erase, int32_t which)
  * twice its height over the radar's size; the aspect ratio near 1 counts as 1 */
 void __cdecl radar_set_scale(void)
 {
-    uint8_t *r = I(uint8_t *, 0xbefe);
+    uint8_t *r = IP(uint8_t *, 0xbefe);
     if (!P(int32_t, r, 8))
         return;
     int32_t w = (I(int32_t, 0xd709) - 0x20) - (0x20 - I(int32_t, 0xd709));
@@ -106,7 +106,7 @@ void __cdecl radar_set_scale(void)
 #define orig_memcpy memcpy
 #define orig_memset memset
 
-#define RADAR_OK (I(void *, 0xbf1e) && I(void *, 0xbf02) && I(void *, 0xbf06) && I(void *, 0xbefe))
+#define RADAR_OK (IP(void *, 0xbf1e) && IP(void *, 0xbf02) && IP(void *, 0xbf06) && IP(void *, 0xbefe))
 
 /* 0x10051152: the radar's background from the map: each radar pixel takes the colour
  * of its map cell's tile from the scenario's ".TLH" file (one byte per tile); the fog
@@ -143,12 +143,12 @@ int32_t __stdcall IsoCreateRadarBgndBitmap(uint8_t *iso)
     plat_mmio_close(f);
     int32_t x0 = 0x20 - I(int32_t, 0xd709), y0 = 0x10 - I(int32_t, 0xd71e);
     int32_t x1 = I(int32_t, 0xd709) - 0x20, y1 = I(int32_t, 0xd71e) - 0x10;
-    uint8_t *bg = I(uint8_t *, 0xbefe), *fog = I(uint8_t *, 0xbf02), *r = I(uint8_t *, 0xbf06);
+    uint8_t *bg = IP(uint8_t *, 0xbefe), *fog = IP(uint8_t *, 0xbf02), *r = IP(uint8_t *, 0xbf06);
     if (!aspect_set())
         radar_set_scale();
     uint32_t sx = I(uint8_t, 0xd70d), sy = I(uint8_t, 0xd732);
     int32_t bg_size = P(int32_t, bg, 0xc) * P(int32_t, bg, 8);
-    uint8_t *bg_bits = P(uint8_t *, bg, 0x20), *fog_bits = P(uint8_t *, fog, 0x20);
+    uint8_t *bg_bits = PP(uint8_t *, bg, 0x20), *fog_bits = PP(uint8_t *, fog, 0x20);
     uint32_t fog_size = (uint32_t)(P(int32_t, fog, 8) * P(int32_t, fog, 0xc));
     uint8_t *old = winmalloc(fog_size, 1);
     if (old)
@@ -164,7 +164,7 @@ int32_t __stdcall IsoCreateRadarBgndBitmap(uint8_t *iso)
             int32_t py = (int32_t)((P(uint32_t, r, 0xc) >> 1) + (int32_t)y / (int32_t)sy);
             int32_t at = (int32_t)(PITCH * py + px);
             if (at >= 0 && at < bg_size) {
-                bg_bits[at] = colours[I(uint32_t *, 0x1904)[cell] & 0x7fff];
+                bg_bits[at] = colours[IP(uint32_t *, 0x1904)[cell] & 0x7fff];
                 fog_bits[at] = 10;
             }
         }
@@ -187,17 +187,17 @@ int32_t __stdcall IsoCreateRadarBgndBitmap(uint8_t *iso)
 int32_t __stdcall IsoSetRadarBitmap(uint8_t *iso, uint32_t sprite, uint32_t fog, uint32_t radar, uint32_t bg)
 {
     g_iso = iso;
-    if (!RtLoad(I(void *, 0x180e), sprite))
+    if (!RtLoad(IP(void *, 0x180e), sprite))
         return 0;
-    I(void *, 0xbf1e) = RtGetResource(I(void *, 0x180e), sprite)[1];
-    I(void *, 0xbf02) = RtGetResource(I(void *, 0x180e), fog)[0];
-    I(void *, 0xbf06) = RtGetResource(I(void *, 0x180e), radar)[0];
-    I(void *, 0xbefe) = RtGetResource(I(void *, 0x180e), bg)[0];
+    IP_SET(void *, 0xbf1e, RtGetResource(IP(void *, 0x180e), sprite)[1]);
+    IP_SET(void *, 0xbf02, RtGetResource(IP(void *, 0x180e), fog)[0]);
+    IP_SET(void *, 0xbf06, RtGetResource(IP(void *, 0x180e), radar)[0]);
+    IP_SET(void *, 0xbefe, RtGetResource(IP(void *, 0x180e), bg)[0]);
     if (!RADAR_OK)
         return 0;
-    SpriteSetFlip(I(void *, 0x181e), I(void *, 0xbf1e), 0, 1);
-    P(int32_t, I(uint8_t *, 0xbf1e), 0xf0) = 1;
-    I(int16_t, 0xbf22) = (int16_t)P(int32_t, I(uint8_t *, 0xbf06), 8);
+    SpriteSetFlip(IP(void *, 0x181e), IP(void *, 0xbf1e), 0, 1);
+    P(int32_t, IP(uint8_t *, 0xbf1e), 0xf0) = 1;
+    I(int16_t, 0xbf22) = (int16_t)P(int32_t, IP(uint8_t *, 0xbf06), 8);
     return 1;
 }
 
@@ -210,13 +210,13 @@ int32_t __stdcall IsoUpdateRadarFogBitmap(uint8_t *iso, uint32_t x0, uint32_t y0
     if (!RADAR_OK)
         return 0;
     uint32_t sx = I(uint8_t, 0xd70d), sy = I(uint8_t, 0xd732);
-    uint8_t *fog = I(uint8_t *, 0xbf02), *r = I(uint8_t *, 0xbf06);
+    uint8_t *fog = IP(uint8_t *, 0xbf02), *r = IP(uint8_t *, 0xbf06);
     int32_t fog_size = P(int32_t, fog, 8) * P(int32_t, fog, 0xc);
     int32_t cells = I(int32_t, 0x1a9c) * I(int32_t, 0x1a98);
     if (!sx || !sy)
         return 0;
-    uint32_t *map = I(uint32_t *, 0x1904);
-    uint8_t *bits = P(uint8_t *, fog, 0x20);
+    uint32_t *map = IP(uint32_t *, 0x1904);
+    uint8_t *bits = PP(uint8_t *, fog, 0x20);
     for (uint32_t x = x0; (int32_t)x < x1; x += sx)
         for (uint32_t y = y0; (int32_t)y < y1; y += sy) {
             int32_t ax = (int32_t)x < 0 ? -(int32_t)x : (int32_t)x, ay = (int32_t)y < 0 ? -(int32_t)y : (int32_t)y;
@@ -249,11 +249,11 @@ static double fabs_d(double v)
 int32_t __stdcall IsoCreateRadarScreenArea(uint8_t *iso)
 {
     g_iso = iso;
-    if (I(void *, 0xbf0a))
+    if (IP(void *, 0xbf0a))
         return 0;
     if (!I(int32_t, 0xd6f1) || !I(int32_t, 0xd6f5))
         return 0;
-    uint8_t *bg = I(uint8_t *, 0xbefe);
+    uint8_t *bg = IP(uint8_t *, 0xbefe);
     I(int32_t, 0xbf12) = ftol((long double)I(int32_t, 0xd716) / (long double)I(int32_t, 0xd6f1) *
                               (long double)(uint64_t)P(uint32_t, bg, 8));
     I(int32_t, 0xbf0e) = ftol((long double)I(int32_t, 0xd72a) / (long double)I(int32_t, 0xd6f5) *
@@ -270,7 +270,7 @@ int32_t __stdcall IsoCreateRadarScreenArea(uint8_t *iso)
     /* 0x5b for scenarios 0-3; the original leaves the colour unset for others */
     uint8_t c = 0x5b;
     int32_t p = P(int32_t, d, 8);
-    uint8_t *b = P(uint8_t *, d, 0x20);
+    uint8_t *b = PP(uint8_t *, d, 0x20);
     orig_memset(b, 1, (uint32_t)(P(int32_t, d, 8) * P(int32_t, d, 0xc)));
     b[0] = c;
     b[1] = c;
@@ -296,9 +296,9 @@ int32_t __stdcall IsoCreateRadarScreenArea(uint8_t *iso)
     b[(h - 1) * p + w - 3] = 10;
     b[(h - 2) * p + w - 2] = 10;
     b[(h - 3) * p + w - 1] = 10;
-    I(uint8_t *, 0xbf0a) = d;
-    SpriteAppendBitmap(I(void *, 0x181e), I(void *, 0xbf1e), d);
-    SpriteSetFlip(I(void *, 0x181e), I(void *, 0xbf1e), 0, 1);
+    IP_SET(uint8_t *, 0xbf0a, d);
+    SpriteAppendBitmap(IP(void *, 0x181e), IP(void *, 0xbf1e), d);
+    SpriteSetFlip(IP(void *, 0x181e), IP(void *, 0xbf1e), 0, 1);
     return 1;
 }
 
@@ -308,7 +308,7 @@ int32_t __stdcall IsoCreateRadarScreenArea(uint8_t *iso)
  * radar's own map rather than +0xbefe's) only while there is a radar. */
 int32_t __cdecl radar_dot(int32_t x, int32_t y, uint8_t c, int32_t which)
 {
-    uint8_t *r = I(uint8_t *, 0xbf06);
+    uint8_t *r = IP(uint8_t *, 0xbf06);
     if (!r || (which && !I(int32_t, 0xbefe)))
         return 0;
     uint32_t rx = (uint32_t)(x / (int32_t)(I(uint8_t, 0xd70d) + 1)) + (P(uint32_t, r, 8) >> 1);
@@ -359,7 +359,7 @@ int32_t __cdecl radar_unit_moved(uint8_t *u, int32_t all, int32_t which)
         return 0;
     radar_plot(P(uint16_t, u, 0x98), 0, which);
     P(uint16_t, u, 0x98) = 0;
-    if (!P(int32_t, I(uint8_t *, 0xbf06), 0x20) || !((1u << (I(uint8_t, 0x1b65) & 0x1f)) & P(uint8_t, u, 0x2f)) ||
+    if (!P(int32_t, IP(uint8_t *, 0xbf06), 0x20) || !((1u << (I(uint8_t, 0x1b65) & 0x1f)) & P(uint8_t, u, 0x2f)) ||
         ((P(uint32_t, u, 0x10e) >> 3 & 1) && !all) ||
         ((P(uint32_t, u, 0x3e) >> 16 & 1) && P(uint8_t, u, 0x147) == 'M' && !all)) {
         P(uint16_t, u, 0x98) = 0;

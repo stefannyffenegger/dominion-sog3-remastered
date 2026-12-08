@@ -14,8 +14,8 @@
 #define BF_BlastText                                                                         \
     ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
 
-#define HSL I(void *, ISO_HSL)
-#define APP I(void *, ISO_APP)
+#define HSL IP(void *, ISO_HSL)
+#define APP IP(void *, ISO_APP)
 #define ISO_RADAR_ON 300 /* 0x12c */
 #define ISO_RADAR_SPRITE 0xbf1e
 
@@ -33,8 +33,8 @@ uint32_t __stdcall IsoGetProfilerValue(uint8_t *iso, uint32_t unused)
 void __stdcall IsoRefreshScreen(uint8_t *iso)
 {
     g_iso = iso;
-    uint8_t *frame = P(uint8_t *, iso, 0x1960);
-    SpriteRefreshRect(P(void *, iso, ISO_HSL), frame ? (const RECT *)(frame + 0x5c) : NULL);
+    uint8_t *frame = PP(uint8_t *, iso, 0x1960);
+    SpriteRefreshRect(PP(void *, iso, ISO_HSL), frame ? (const RECT *)(frame + 0x5c) : NULL);
 }
 
 /* 0x100087fb */
@@ -42,7 +42,7 @@ void __stdcall IsoRefreshRect(uint8_t *iso, int32_t left, int32_t top, int32_t r
 {
     g_iso = iso;
     RECT r = {left, top, right, bottom};
-    SpritePaintRect(P(void *, iso, ISO_HSL), &r, 0);
+    SpritePaintRect(PP(void *, iso, ISO_HSL), &r, 0);
 }
 
 /* 0x10008847: a click on the radar at (x, y): moves the view there (`jump`), else sends
@@ -57,7 +57,7 @@ void __stdcall IsoRadarClickPos(uint8_t *iso, int x, int y, int jump)
     else
         P(uint32_t, iso, 0x1077) = 0;
     I(int32_t, 0x144) = 0;
-    uint8_t *radar = I(uint8_t *, 0xbefe), *sprite = I(uint8_t *, ISO_RADAR_SPRITE);
+    uint8_t *radar = IP(uint8_t *, 0xbefe), *sprite = IP(uint8_t *, ISO_RADAR_SPRITE);
     int32_t mx = I(int32_t, 0xd6f1) * (x - P(int32_t, sprite, 0x3c)) / P(int32_t, radar, 8);
     int32_t my = I(int32_t, 0xd6f5) * (y - P(int32_t, sprite, 0x40)) / P(int32_t, radar, 0xc);
     float scale = I(float, 0xd733);
@@ -98,7 +98,7 @@ void __stdcall IsoRadarClickPos(uint8_t *iso, int x, int y, int jump)
 int __cdecl IsoSetDirectDrawMode(uint8_t *iso, int full)
 {
     g_iso = iso;
-    I(int32_t, 0xd79f) = RtSetDisplayMode(P(void *, iso, ISO_APP), P(uint32_t, iso, 0xd70e),
+    I(int32_t, 0xd79f) = RtSetDisplayMode(PP(void *, iso, ISO_APP), P(uint32_t, iso, 0xd70e),
                                           P(uint32_t, iso, 0xd722), 8, full != 0, 0, 0, 1);
     return I(int32_t, 0xd79f);
 }
@@ -108,7 +108,7 @@ void __cdecl IsoHideUnitNamePopup(uint8_t *iso)
 {
     g_iso = iso;
     if (P(int, iso, 0xd692)) {
-        void *s = RtGetResource(P(void *, iso, ISO_APP), P(uint32_t, iso, 0xd686))[1];
+        void *s = RtGetResource(PP(void *, iso, ISO_APP), P(uint32_t, iso, 0xd686))[1];
         if (s)
             SpriteHide(HSL, s, 1);
     }
@@ -126,8 +126,8 @@ void __cdecl radar_show(int on)
         return;
     if (!on) {
         if (I(int, 0xd79f))
-            SpriteRefreshInterfaceArea(HSL, I(void *, ISO_RADAR_SPRITE));
-        SpriteHide(HSL, I(void *, ISO_RADAR_SPRITE), 1);
+            SpriteRefreshInterfaceArea(HSL, IP(void *, ISO_RADAR_SPRITE));
+        SpriteHide(HSL, IP(void *, ISO_RADAR_SPRITE), 1);
     } else {
         if (I(int, 0xbf06)) {
             G(uint32_t, 0x1015728c) = 2;
@@ -135,7 +135,7 @@ void __cdecl radar_show(int on)
             G(uint32_t, 0x10157294) = 3;
             G(uint32_t, 0x10157298) = 1;
             G(uint32_t, 0x1015729c) = 0xffffffff;
-            SpriteSendMessage(HSL, I(void *, ISO_RADAR_SPRITE), 7, ORIG_PTR(0x10157288));
+            SpriteSendMessage(HSL, IP(void *, ISO_RADAR_SPRITE), 7, ORIG_PTR(0x10157288));
         }
         I(uint32_t, 0x1077) = 0;
         I(uint32_t, 0x107b) = 0;
@@ -149,7 +149,7 @@ void __cdecl unit_update_bounds(uint32_t id)
     uint8_t *u = iso_unit((int)(id & 0xffff));
     if (!u)
         return;
-    uint8_t *s = P(uint8_t *, u, 4);
+    uint8_t *s = PP(uint8_t *, u, 4);
     int32_t hx = P(int32_t, s, 0x3c), hy = P(int32_t, s, 0x40);
     RECT r;
     SpriteGetBounds(HSL, s, &r);
@@ -166,7 +166,7 @@ void __cdecl countdown_draw(void)
     if (I(uint32_t, 0xcd9a) < I(uint32_t, 0x1093)) {
         I(uint32_t, 0xcd8a) = 0;
         I(uint32_t, 0xcd9a) = 0;
-        SpriteHide(HSL, I(void *, 0xcd96), 1);
+        SpriteHide(HSL, IP(void *, 0xcd96), 1);
         I(uint32_t, 0xcd96) = 0;
         I(uint32_t, 0xcd92) = 0;
         RtUnload(APP, I(uint32_t, 0xcd8e));
@@ -174,13 +174,13 @@ void __cdecl countdown_draw(void)
     }
     uint32_t a, b, c;
     time_split(I(uint32_t, 0xcd9a) - I(uint32_t, 0x1093), &a, &b, &c);
-    uint8_t *dib = I(uint8_t *, 0xcd92);
-    memset(P(void *, dib, 0x20), 0, P(uint32_t, dib, 8) * P(uint32_t, dib, 0xc));
+    uint8_t *dib = IP(uint8_t *, 0xcd92);
+    memset(PP(void *, dib, 0x20), 0, P(uint32_t, dib, 8) * P(uint32_t, dib, 0xc));
     char text[32];
     str_printf(text, (const char *)ORIG_PTR(0x10118b0c), a, b, c);
-    BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), ORIG_PTR(0x101418d8), -1, 0, text, 0);
+    BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), ORIG_PTR(0x101418d8), -1, 0, text, 0);
     G(uint32_t, 0x101572c4) = 0;
     G(uint32_t, 0x101572c8) = 0;
     G(uint32_t, 0x101572cc) = 0;
-    SpriteSendMessage(HSL, I(void *, 0xcd96), 4, ORIG_PTR(0x101572c0));
+    SpriteSendMessage(HSL, IP(void *, 0xcd96), 4, ORIG_PTR(0x101572c0));
 }

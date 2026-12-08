@@ -69,7 +69,7 @@ void __cdecl menu_for_unit(uint16_t id, uint64_t *items, uint64_t *ticked)
     if (P(uint8_t, u, 0x196) == 8 || P(uint8_t, u, 0x196) == 0xb)
         BOTH_OFF(0x300);
     if (type >= 0x40 && type <= 0x9f) {
-        int32_t *t = I(int32_t *, ISO_REPAIR_TYPES);
+        int32_t *t = IP(int32_t *, ISO_REPAIR_TYPES);
         if ((P(uint32_t, u, U_FLAGS) & 0x100) || P(uint8_t, u, 0x30) != 1 ||
             ((int32_t *)(uintptr_t)t[0])[t[0xb] * (P(int32_t, u, U_ID_TYPE) - 0x40)] == -1 ||
             !can_repair((char)P(int32_t, u, U_CLASS), (uint8_t)player))
@@ -186,7 +186,7 @@ int __cdecl mouse_over_unit(uint16_t id, uint16_t *hit)
     uint32_t f = P(uint32_t, u, U_FLAGS);
     if (!(f & 0x40) || !(f & 0x400) || (P(uint32_t, u, 0x10e) & 0x8000) || (f & 0x10000))
         return 0;
-    SpriteGetBounds(I(void *, ISO_HSL), P(void *, u, 4), (RECT *)(u + 0xc6));
+    SpriteGetBounds(IP(void *, ISO_HSL), PP(void *, u, 4), (RECT *)(u + 0xc6));
     if (P(int32_t, u, U_CLASS) < 0x18) {
         P(int32_t, u, 0xca) -= 7;
         P(int32_t, u, 0xc6) -= 7;
@@ -201,7 +201,7 @@ int __cdecl mouse_over_unit(uint16_t id, uint16_t *hit)
         in_box = x >= P(int32_t, u, 0xc6) && x < P(int32_t, u, 0xce) && y >= P(int32_t, u, 0xca) &&
                  y < P(int32_t, u, 0xd2);
     }
-    if (!in_box && !SpriteIsPicked(I(void *, ISO_HSL), P(void *, u, 4), I(int32_t, 0xd76d), I(int32_t, 0xd771)))
+    if (!in_box && !SpriteIsPicked(IP(void *, ISO_HSL), PP(void *, u, 4), I(int32_t, 0xd76d), I(int32_t, 0xd771)))
         return 0;
     *hit = id;
     return 1;

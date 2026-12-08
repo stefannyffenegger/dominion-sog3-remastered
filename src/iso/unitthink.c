@@ -38,8 +38,8 @@
 #include "playerinfo.h"
 #include "imports.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 #define F (P(uint32_t, u, 0x10e))
 #define F3E (P(uint32_t, u, 0x3e))
 #define TYPEFN(type, slot) (*(void **)ORIG_PTR(0x101545bc + (type) * 0x44 + (slot)))
@@ -58,7 +58,7 @@
 #define TURN5A0(a, b) (*((const int8_t *)ORIG_PTR(0x1015b5a0) + (a) * 8 + (b)))
 #define TURN620(a, b) (*((const int8_t *)ORIG_PTR(0x1015b620) + (a) * 8 + (b)))
 typedef void(__cdecl *KindFn)(uint8_t *);
-#define KIND_FN(kind, slot) G(KindFn, 0x10118d8c + (kind) * 12 + (slot))
+#define KIND_FN(kind, slot) GP(KindFn, 0x10118d8c + (kind) * 12 + (slot))
 
 /* turns the unit on a step of its patrol path (cases 0x11/0x12, 0x19/0x1a) */
 static void patrol_turn(uint32_t unit, uint8_t *u)
@@ -143,14 +143,14 @@ void __cdecl unit_think(uint32_t unit)
             F3E &= 0xfffbffff;
         }
         if (P(int32_t, u, 0x5a)) {
-            I(uint32_t *, 0x1934)[P(int32_t, u, 0x5a)] &= 0xffffff0f;
+            IP(uint32_t *, 0x1934)[P(int32_t, u, 0x5a)] &= 0xffffff0f;
             P(int32_t, u, 0x5a) = 0;
         }
         dest_release(unit, 1);
         if (F >> 4 & 1) {
             uint16_t carrier = P(uint16_t, u, 0x17d);
             if (carrier && UNIT(carrier)) {
-                if (SpriteHitDetect(P(void *, u, 4), P(void *, UNIT(P(uint16_t, u, 0x17d)), 4), 0, 0, 0) ||
+                if (SpriteHitDetect(PP(void *, u, 4), PP(void *, UNIT(P(uint16_t, u, 0x17d)), 4), 0, 0, 0) ||
                     P(int16_t, u, 0x113) <= 0) {
                     P(int16_t, u, 0x113) = 0;
                     if (F >> 16 & 1) {
@@ -229,26 +229,26 @@ void __cdecl unit_think(uint32_t unit)
         }
         unit_action_done(unit);
         if (P(int32_t, u, 0x5a)) {
-            I(uint32_t *, 0x1934)[P(int32_t, u, 0x5a)] &= 0xffffff0f;
+            IP(uint32_t *, 0x1934)[P(int32_t, u, 0x5a)] &= 0xffffff0f;
             P(int32_t, u, 0x5a) = 0;
         }
     } else {
         P(uint8_t, u, 0x147) = P(uint8_t, u, 0x148);
     }
     /* 0x100c3be6: the action's animation record */
-    P(uint8_t *, u, 0x163) = P(uint8_t *, u, 0x15f) + P(uint8_t, u, 0x147) * 0x2c;
-    P(uint8_t, u, 0x156) = *P(uint8_t *, u, 0x163);
+    PP_SET(uint8_t *, u, 0x163, PP(uint8_t *, u, 0x15f) + P(uint8_t, u, 0x147) * 0x2c);
+    P(uint8_t, u, 0x156) = *PP(uint8_t *, u, 0x163);
     P(uint8_t, u, 0x158) = P(uint8_t, u, 0x156);
-    P(uint8_t, u, 0x155) = P(uint8_t *, u, 0x163)[1];
+    P(uint8_t, u, 0x155) = PP(uint8_t *, u, 0x163)[1];
     P(uint8_t, u, 0x157) = 0;
     uint16_t cell_was = P(uint16_t, u, 0x145);
-    P(uint16_t, u, 0x145) = P(uint16_t, P(uint8_t *, u, 0x163), 0xc + P(uint8_t, u, 0x157) * 2);
+    P(uint16_t, u, 0x145) = P(uint16_t, PP(uint8_t *, u, 0x163), 0xc + P(uint8_t, u, 0x157) * 2);
     if ((F >> 24 & 1) && !(F >> 30 & 1)) {
         int next;
         P(int16_t, UNIT(unit & 0xffff), 0x123) = (int16_t)path_steps_to(
             unit, P(int16_t, u, 0x52), P(int16_t, u, 0x54), P(uint8_t, u, 0x79), P(uint8_t, u, 0x7a),
             P(uint8_t, u, 0x147), P(int16_t, u, 0x113), P(uint8_t, u, 0x15a), P(uint8_t, u, 0x158),
-            P(const uint8_t *, u, 0x163), P(int16_t, u, 0x123), (int16_t *)(u + 0x127), &next);
+            PP(const uint8_t *, u, 0x163), P(int16_t, u, 0x123), (int16_t *)(u + 0x127), &next);
         path_step(unit, next, (int16_t *)(u + 0x123), (int16_t *)(u + 0x127), (int16_t *)(u + 0x133),
                   (int16_t *)(u + 0x12b), (int16_t *)(u + 0x12f));
         F &= 0xfeffffff;
@@ -274,7 +274,7 @@ void __cdecl unit_think(uint32_t unit)
     case 0: {
         unit_set_flag_2a(u, 0);
         unit_order(unit, 0, 1, 0);
-        int32_t kind = P(int32_t, P(uint8_t *, u, 0x32), 4);
+        int32_t kind = P(int32_t, PP(uint8_t *, u, 0x32), 4);
         if (kind >= 0 && KIND_FN(kind, 0))
             KIND_FN(kind, 0)(u);
         if (P(uint8_t, u, 0x2d) == 4)
@@ -481,7 +481,7 @@ void __cdecl unit_think(uint32_t unit)
     default:
         if (P(uint8_t, u, 0x147) >= 0x28 && P(uint8_t, u, 0x147) <= 0x3f) {
             unit_order(unit, 0, 1, 0);
-            int32_t kind = P(int32_t, P(uint8_t *, u, 0x32), 4);
+            int32_t kind = P(int32_t, PP(uint8_t *, u, 0x32), 4);
             if (kind >= 0 && KIND_FN(kind, 4))
                 KIND_FN(kind, 4)(u);
         }
@@ -503,7 +503,7 @@ void __cdecl unit_think(uint32_t unit)
 
 L4ffb:
     /* still in the middle of an action: its next frame */
-    P(uint16_t, u, 0x145) = P(uint16_t, P(uint8_t *, u, 0x163), 0xc + P(uint8_t, u, 0x157) * 2);
+    P(uint16_t, u, 0x145) = P(uint16_t, PP(uint8_t *, u, 0x163), 0xc + P(uint8_t, u, 0x157) * 2);
 L501e:
     if (P(int32_t, u, 0xc) >= 0x2c && P(int32_t, u, 0xc) <= 0x2f)
         veh_turret_tick(unit);
@@ -521,7 +521,7 @@ L501e:
                 d1c = 0;
         }
         uint8_t dir = P(uint8_t, u, 0x79);
-        const int8_t *anim = P(const int8_t *, u, 0x163);
+        const int8_t *anim = PP(const int8_t *, u, 0x163);
         if (!turning) {
             uint32_t tx = P(uint8_t, UNIT(unit & 0xffff), 0x15a) ? 0x1015b590 : 0x1015b580;
             uint32_t ty = P(uint8_t, UNIT(unit & 0xffff), 0x15a) ? 0x1015b598 : 0x1015b588;
@@ -547,12 +547,12 @@ L501e:
         P(uint8_t, u, 0x159) = 0;
     }
     if (P(uint8_t, u, 0x147) < 0x26 || P(uint8_t, u, 0x147) > 0x48) {
-        int32_t per = P(int32_t, P(uint8_t *, u, 0x32), 0x7c);
+        int32_t per = P(int32_t, PP(uint8_t *, u, 0x32), 0x7c);
         P(uint16_t, u, 0x145) = (uint16_t)(per * P(uint8_t, u, 0x79) + P(uint16_t, u, 0x145));
         if (per * 8 - 1 < P(uint16_t, u, 0x145))
             P(uint16_t, u, 0x145) = (uint16_t)(P(uint16_t, u, 0x145) - per * 8);
     }
-    if (P(int32_t, P(uint8_t *, u, 0x32), 0xb4) && !(F >> 12 & 1)) {
+    if (P(int32_t, PP(uint8_t *, u, 0x32), 0xb4) && !(F >> 12 & 1)) {
         /* a turret turns towards its target, or with the body */
         if (P(uint16_t, u, 0x17d) && UNIT(P(uint16_t, u, 0x17d)) && P(uint8_t, u, 0x196) != 0x13) {
             int32_t want = 0;

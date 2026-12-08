@@ -22,16 +22,16 @@
 #include "crt.h"
 #include "strfmt.h"
 
-#define TYPE_TABLE I(uint8_t *, 0x18ec) /* +0 the values, +0x2c values per type */
-#define RES_TABLE I(uint8_t *, 0x197c)  /* the same layout, by kind */
+#define TYPE_TABLE IP(uint8_t *, 0x18ec) /* +0 the values, +0x2c values per type */
+#define RES_TABLE IP(uint8_t *, 0x197c)  /* the same layout, by kind */
 #define orig_rand crt_rand
 
-static uint8_t *unit_ptr(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
+static uint8_t *unit_ptr(uint32_t id) { return IPA(uint8_t *, ISO_UNITS, id & 0xffff); }
 
 /* 0x1009d9cd: kind k's materials cost (economy table value 0) */
 int32_t __cdecl kind_cost_materials(uint32_t k)
 {
-    return P(int32_t *, TYPE_TABLE, 0)[P(int32_t, TYPE_TABLE, 0x2c) * (int32_t)(k & 0xffff)];
+    return PP(int32_t *, TYPE_TABLE, 0)[P(int32_t, TYPE_TABLE, 0x2c) * (int32_t)(k & 0xffff)];
 }
 
 /* 0x1009da08: the unit's type's first table value (its sight), or 0 */
@@ -39,13 +39,13 @@ int32_t __cdecl unit_type_value0(uint32_t unit)
 {
     if (!(unit & 0xffff) || !unit_ptr(unit))
         return 0;
-    return P(int32_t, P(uint8_t *, TYPE_TABLE, 0), 4 + P(int32_t, unit_ptr(unit), 0xc) * P(int32_t, TYPE_TABLE, 0x2c) * 4);
+    return P(int32_t, PP(uint8_t *, TYPE_TABLE, 0), 4 + P(int32_t, unit_ptr(unit), 0xc) * P(int32_t, TYPE_TABLE, 0x2c) * 4);
 }
 
 /* 0x1009da9a: kind k's men cost (economy table value 1) */
 int32_t __cdecl kind_cost_men(uint32_t k)
 {
-    return P(int32_t *, TYPE_TABLE, 0)[P(int32_t, TYPE_TABLE, 0x2c) * (int32_t)(k & 0xffff) + 1];
+    return PP(int32_t *, TYPE_TABLE, 0)[P(int32_t, TYPE_TABLE, 0x2c) * (int32_t)(k & 0xffff) + 1];
 }
 
 /* 0x1009dbc2: one of the unit's type record's values (+0x32): 0 at +0xec, 1 +0xe8, 2 +0xf4,
@@ -54,7 +54,7 @@ int32_t __cdecl unit_type_field(uint32_t unit, uint8_t which)
 {
     if (!(unit & 0xffff) || !unit_ptr(unit))
         return 0;
-    uint8_t *t = P(uint8_t *, unit_ptr(unit), 0x32);
+    uint8_t *t = PP(uint8_t *, unit_ptr(unit), 0x32);
     switch (which) {
     case 0: return P(int32_t, t, 0xec);
     case 1: return P(int32_t, t, 0xe8);
@@ -154,7 +154,7 @@ int32_t __cdecl unit_is_wall_piece(uint32_t unit)
 int32_t __cdecl can_build(int32_t player, int32_t kind, uint32_t side, int32_t check)
 {
     iso_debug_print();
-    int32_t v = P(int32_t *, RES_TABLE, 0)[P(int32_t, RES_TABLE, 0x2c) * (kind * 4 + (int32_t)side) + 8];
+    int32_t v = PP(int32_t *, RES_TABLE, 0)[P(int32_t, RES_TABLE, 0x2c) * (kind * 4 + (int32_t)side) + 8];
     if (kind == 5 || kind == 0x16)
         return 0;
     if (check && v < 0 && kind != 0xf)
@@ -217,7 +217,7 @@ void __cdecl start_build(int32_t player, int32_t kind, int32_t side)
  * (IsoCancelBuild) */
 void __cdecl cancel_build(int32_t player, int32_t kind, int32_t side)
 {
-    int32_t v = P(int32_t *, RES_TABLE, 0)[P(int32_t, RES_TABLE, 0x2c) * (kind * 4 + side) + 0x33];
+    int32_t v = PP(int32_t *, RES_TABLE, 0)[P(int32_t, RES_TABLE, 0x2c) * (kind * 4 + side) + 0x33];
     IsoCancelBuildC(g_iso, v, player);
 }
 
@@ -234,7 +234,7 @@ void __cdecl ai_unit_attack(uint32_t id, uint32_t target)
 {
     if (!id || !target || target == id)
         return;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u || P(uint16_t, u, 0x17d) == target)
         return;
     if (P(uint8_t, u, 0x147) == 'E' || P(uint8_t, u, 0x147) == '&')
@@ -263,7 +263,7 @@ void __cdecl ai_unit_infect(uint32_t id, uint32_t target)
 {
     if (!id || !target || id == target)
         return;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id], *t = I(uint8_t **, ISO_UNITS)[target];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id), *t = IPA(uint8_t *, ISO_UNITS, target);
     if (!t || !u)
         return;
     int32_t tt = P(int32_t, t, 0xc), ut = P(int32_t, u, 0xc);
@@ -306,7 +306,7 @@ void __cdecl unit_move_ai(uint32_t unit, int32_t x, int32_t y, int32_t n, int32_
 /* 0x1009fc30: gives the unit action 0x28 (on) or 0x1e (off) */
 void __cdecl unit_action_on_off(uint32_t id, int32_t on)
 {
-    if (!id || !I(uint8_t **, ISO_UNITS)[id])
+    if (!id || !IPA(uint8_t *, ISO_UNITS, id))
         return;
     unit_set_action(id, on ? 0x28 : 0x1e, 1, 0);
 }
@@ -317,10 +317,10 @@ void __cdecl unit_action_on_off(uint32_t id, int32_t on)
  * state 0x14, with the selling voice for the local player. 1 if sold */
 uint32_t __stdcall IsoSellUnit(uint8_t *iso, uint32_t id)
 {
-    if (!id || !I(uint8_t **, ISO_UNITS)[id])
+    if (!id || !IPA(uint8_t *, ISO_UNITS, id))
         return 0;
     g_iso = iso;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u || P(uint8_t, u, 0x147) == 0x14 || P(uint8_t, u, 0x148) == 0x14 || P(uint8_t, u, 0x147) == 'O' ||
         P(uint8_t, u, 0x148) == 'O')
         return 0;

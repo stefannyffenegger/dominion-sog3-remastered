@@ -4,10 +4,10 @@
 #include "unitrange.h"
 #include "crt.h"
 
-#define UNIT(id) (I(uint8_t **, ISO_UNITS)[(id) & 0xffff])
+#define UNIT(id) (IPA(uint8_t *, ISO_UNITS, (id) & 0xffff))
 #define WEAPON_RANGE(u)                                                                      \
-    P(int32_t, P(uint8_t *, I(uint8_t *, 0x1990), 0),                                        \
-      P(int32_t, I(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4 + 4)
+    P(int32_t, PP(uint8_t *, IP(uint8_t *, 0x1990), 0),                                        \
+      P(int32_t, IP(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4 + 4)
 
 /* the root of dx*dx + dy*dy, truncated (the original's _ftol), kept in +0xc2 */
 static int32_t store_distance(uint8_t *u, int32_t dx, int32_t dy)
@@ -39,7 +39,7 @@ int32_t __cdecl unit_in_range(uint32_t id, uint32_t tid)
     int32_t range = WEAPON_RANGE(u);
     if (range <= 0)
         range = 0x1f4;
-    if (P(int32_t, P(uint8_t *, u, 0x32), 0x74) == 1)
+    if (P(int32_t, PP(uint8_t *, u, 0x32), 0x74) == 1)
         range += 0x18;
     int32_t d = store_distance(u, P(int16_t, u, 0x52) - P(int16_t, t, 0x52),
                                (P(int16_t, u, 0x54) - P(int16_t, t, 0x54)) * 2);

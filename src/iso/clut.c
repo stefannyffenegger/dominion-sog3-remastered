@@ -12,27 +12,27 @@ int32_t __cdecl IsoLoadClutC(uint8_t *iso, uint32_t n)
     char name[0x40];
     g_iso = iso;
     str_printf(name, (const char *)ORIG_PTR(0x10152a70), n);
-    if (I(void *, 0x18e0))
-        winfree(I(void *, 0x18e0));
-    I(void *, 0x18e0) = winmalloc(0x10000, 1);
-    if (!I(void *, 0x18e0))
+    if (IP(void *, 0x18e0))
+        winfree(IP(void *, 0x18e0));
+    IP_SET(void *, 0x18e0, winmalloc(0x10000, 1));
+    if (!IP(void *, 0x18e0))
         return 0;
     str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10152a7c), 0x10000, name);
     plat_debug_print((const char *)(g_iso + 0xdea));
     PlatMmio h = plat_mmio_open(name, 0);
     if (!h) {
-        winfree(I(void *, 0x18e0));
-        I(void *, 0x18e0) = 0;
+        winfree(IP(void *, 0x18e0));
+        IP_SET(void *, 0x18e0, 0);
         return 0;
     }
-    if (plat_mmio_read(h, I(char *, 0x18e0), 0x10000) != 0x10000) {
-        winfree(I(void *, 0x18e0));
-        I(void *, 0x18e0) = 0;
+    if (plat_mmio_read(h, IP(char *, 0x18e0), 0x10000) != 0x10000) {
+        winfree(IP(void *, 0x18e0));
+        IP_SET(void *, 0x18e0, 0);
         plat_mmio_close(h);
         return 0;
     }
     plat_mmio_close(h);
-    RtSetBlitLookupTable(I(void *, ISO_APP), 2, I(void *, 0x18e0));
+    RtSetBlitLookupTable(IP(void *, ISO_APP), 2, IP(void *, 0x18e0));
     return 1;
 }
 
@@ -43,33 +43,33 @@ int32_t __cdecl IsoLoadBlutC(uint8_t *iso)
     char name[0x40];
     g_iso = iso;
     str_printf(name, (const char *)ORIG_PTR(0x10152aa8));
-    if (I(void *, 0x185c))
-        winfree(I(void *, 0x185c));
-    I(uint32_t *, 0x185c) = winmalloc(0x1400, 1);
+    if (IP(void *, 0x185c))
+        winfree(IP(void *, 0x185c));
+    IP_SET(uint32_t *, 0x185c, winmalloc(0x1400, 1));
     uint8_t *raw = winmalloc(0x500, 1);
-    if (!I(void *, 0x185c) || !raw)
+    if (!IP(void *, 0x185c) || !raw)
         return 0;
     str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x10152ab4), 0x1400, name);
     plat_debug_print((const char *)(g_iso + 0xdea));
     PlatMmio h = plat_mmio_open(name, 0);
     if (!h) {
-        winfree(I(void *, 0x185c));
+        winfree(IP(void *, 0x185c));
         winfree(raw);
-        I(void *, 0x185c) = 0;
+        IP_SET(void *, 0x185c, 0);
         return 0;
     }
     if (plat_mmio_read(h, (char *)raw, 0x500) != 0x500) {
-        winfree(I(void *, 0x185c));
+        winfree(IP(void *, 0x185c));
         winfree(raw);
-        I(void *, 0x185c) = 0;
+        IP_SET(void *, 0x185c, 0);
         plat_mmio_close(h);
         return 0;
     }
     for (int k = 0; k < 0x500; k++)
-        I(uint32_t *, 0x185c)[k] = raw[k];
+        IP(uint32_t *, 0x185c)[k] = raw[k];
     winfree(raw);
     plat_mmio_close(h);
-    RtSetBlitLookupTable(I(void *, ISO_APP), 1, I(void *, 0x185c));
+    RtSetBlitLookupTable(IP(void *, ISO_APP), 1, IP(void *, 0x185c));
     return 1;
 }
 
@@ -109,14 +109,14 @@ void __cdecl IsoSetBlitProc(uint8_t *iso, void *sprite, uint32_t kind)
 void __cdecl IsoFreeColorLookUpTablesC(uint8_t *iso)
 {
     g_iso = iso;
-    if (I(void *, 0x18e0)) {
-        winfree(I(void *, 0x18e0));
-        I(void *, 0x18e0) = 0;
+    if (IP(void *, 0x18e0)) {
+        winfree(IP(void *, 0x18e0));
+        IP_SET(void *, 0x18e0, 0);
     }
-    if (I(void *, 0x185c)) {
-        winfree(I(void *, 0x185c));
-        I(void *, 0x185c) = 0;
+    if (IP(void *, 0x185c)) {
+        winfree(IP(void *, 0x185c));
+        IP_SET(void *, 0x185c, 0);
     }
-    RtSetBlitLookupTable(I(void *, ISO_APP), 1, 0);
-    RtSetBlitLookupTable(I(void *, ISO_APP), 2, 0);
+    RtSetBlitLookupTable(IP(void *, ISO_APP), 1, 0);
+    RtSetBlitLookupTable(IP(void *, ISO_APP), 2, 0);
 }

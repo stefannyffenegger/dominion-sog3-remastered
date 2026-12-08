@@ -19,7 +19,7 @@ static uint32_t ahead(void) { return I(uint32_t, 0x17dd) + (uint32_t)net_delay_t
 static int ours(uint16_t id)
 {
     uint8_t *u;
-    return !id || !(u = I(uint8_t **, ISO_UNITS)[id]) || P(uint8_t, u, 0x14) == I(uint32_t, 0x1b65);
+    return !id || !(u = IPA(uint8_t *, ISO_UNITS, id)) || P(uint8_t, u, 0x14) == I(uint32_t, 0x1b65);
 }
 
 /* 0x1003bf32: a player's resources for the others (0xc53: the tick, the player, men,
@@ -116,7 +116,7 @@ void __cdecl net_send_c4e(uint16_t id)
     uint8_t m[8];
     P(uint32_t, m, 0) = ahead();
     P(uint16_t, m, 4) = id;
-    P(uint16_t, m, 6) = P(uint16_t, I(uint8_t **, ISO_UNITS)[id], 0x17d);
+    P(uint16_t, m, 6) = P(uint16_t, IPA(uint8_t *, ISO_UNITS, id), 0x17d);
     if (!I(int32_t, 0x148))
         SEND(0xc4e, m);
     else
@@ -127,7 +127,7 @@ void __cdecl net_send_c4e(uint16_t id)
  * 0 for no unit */
 uint32_t __cdecl net_send_c56(uint16_t id, const int32_t *a, const int32_t *b, uint32_t v)
 {
-    if (!I(uint8_t **, ISO_UNITS)[id])
+    if (!IPA(uint8_t *, ISO_UNITS, id))
         return 0;
     uint8_t m[0xe];
     P(uint32_t, m, 0) = v;
@@ -163,7 +163,7 @@ uint32_t __cdecl net_send_c5e(uint8_t v, uint16_t id)
  * (+0x147) and a byte */
 uint32_t __cdecl net_send_c40(uint16_t id, uint8_t v)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     uint8_t m[0xd];
     P(uint16_t, m, 4) = id;
     P(uint16_t, m, 6) = P(uint16_t, u, 0x52);

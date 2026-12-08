@@ -14,7 +14,7 @@
 #include "crt.h"
 
 #define LEG(u, i) ((u) + 0x1e9 + (i) * 25)
-#define OCC (I(uint32_t *, 0x1934))
+#define OCC (IP(uint32_t *, 0x1934))
 
 /* the cell a step of `dir` (scaled by 0x101132c8) beyond (x, y) */
 static uint32_t *cell_beyond(uint8_t *u, int32_t x, int32_t y, uint32_t dir, int32_t *cell)
@@ -56,8 +56,8 @@ int32_t __cdecl patrol_end_free(uint8_t *u, int32_t x, int32_t y, uint32_t dir)
     uint16_t obj = (uint16_t)(c >> 16 & 0xfff);
     if (obj) {
         if (!id_is_bridge((int16_t)obj)) {
-            if ((c >> 3 & 1) && (int16_t)obj > 0 && I(uint8_t **, ISO_UNITS)[(int16_t)obj] &&
-                (P(uint16_t, I(uint8_t **, ISO_UNITS)[(int16_t)obj], 0x1cd) >> 4 & 1))
+            if ((c >> 3 & 1) && (int16_t)obj > 0 && IPA(uint8_t *, ISO_UNITS, (int16_t)obj) &&
+                (P(uint16_t, IPA(uint8_t *, ISO_UNITS, (int16_t)obj), 0x1cd) >> 4 & 1))
                 P(uint16_t, u, 0x1cd) |= 0x100;
             r = 1;
             uint32_t *n = cell_beyond(u, x, y, dir, &cell);
@@ -120,8 +120,8 @@ void __cdecl patrol_redo(uint8_t *u)
         P(uint32_t, u, 0x10e) |= 0x2000000;
         P(uint32_t, u, 0x10e) |= 4;
         P(uint16_t, u, 0x1cd) |= 8;
-        P(int16_t, u, 0x360) = P(int16_t, I(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12, 4);
-        P(int16_t, u, 0x362) = P(int16_t, I(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12, 6);
+        P(int16_t, u, 0x360) = P(int16_t, IP(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12, 4);
+        P(int16_t, u, 0x362) = P(int16_t, IP(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12, 6);
     }
 }
 
@@ -351,7 +351,7 @@ int32_t __cdecl vehicle_legs_meet(uint8_t *u, float *a0, float *a1, float ulen, 
  * test. */
 void __cdecl unit_patrol_redo(int16_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (u && (P(uint16_t, u, 0x1cd) & 1))
         patrol_redo(u);
 }

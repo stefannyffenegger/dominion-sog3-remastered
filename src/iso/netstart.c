@@ -126,7 +126,7 @@ uint32_t __cdecl net_start(uint8_t *iso, int32_t from, const uint32_t *msg)
     (void)msg;
     g_iso = iso;
     dp_num_players(NET_SESSION);  /* only for the debug print */
-    fade_out(I(void *, ISO_APP), 0);
+    fade_out(IP(void *, ISO_APP), 0);
     if (IS_HOST) {
         I(uint32_t, 0xd873) = iso_time_ms();
         I(uint8_t, 0x17e) = 0;
@@ -135,7 +135,7 @@ uint32_t __cdecl net_start(uint8_t *iso, int32_t from, const uint32_t *msg)
         rec[i] = 0;
     P(uint32_t, rec, 2) = I(uint32_t, 0x1add);
     rec[9] = 0;
-    run_msg(I(void *, ISO_APP), rec);
+    run_msg(IP(void *, ISO_APP), rec);
     int32_t me = I(int32_t, ISO_LOCAL_PLAYER);
     iso_reveal(START_X(me), START_Y(me), (uint32_t)me, 8, 0xffffffff, 0, 0);
     view_scroll_to(START_X(me), START_Y(me));

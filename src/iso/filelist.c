@@ -16,7 +16,7 @@
 
 #define ISO_FILES 0x18f0
 #define ISO_FILE_COUNT 0x179f
-#define NAME(i) ((char *)I(uint8_t *, ISO_FILES) + (i) * 0x104)
+#define NAME(i) ((char *)IP(uint8_t *, ISO_FILES) + (i) * 0x104)
 
 /* 0x100221d9: whether `name` is one of the ini file's entries "<key>1".."<key>n" of
  * section `section` */
@@ -46,8 +46,8 @@ static int keep_list(void)
 
 static int list_failed(PlatFind find)
 {
-    winfree(I(void *, ISO_FILES));
-    I(void *, ISO_FILES) = NULL;
+    winfree(IP(void *, ISO_FILES));
+    IP_SET(void *, ISO_FILES, NULL);
     I(int32_t, ISO_FILE_COUNT) = 0;
     plat_find_close(find);
     return 0;
@@ -61,11 +61,11 @@ uint32_t __stdcall IsoBuildFileListIni(uint8_t *iso, uint32_t pattern_id, uint32
     PlatFindData fd;
     g_iso = iso;
     if (keep_list())
-        return *I(char *, ISO_FILES) != 0;
-    const char *pattern = RtGetString(I(void *, ISO_APP), pattern_id);
-    const char *key = RtGetString(I(void *, ISO_APP), key_id);
-    const char *ini = RtGetString(I(void *, ISO_APP), ini_id);
-    const char *section = RtGetString(I(void *, ISO_APP), section_id);
+        return *IP(char *, ISO_FILES) != 0;
+    const char *pattern = RtGetString(IP(void *, ISO_APP), pattern_id);
+    const char *key = RtGetString(IP(void *, ISO_APP), key_id);
+    const char *ini = RtGetString(IP(void *, ISO_APP), ini_id);
+    const char *section = RtGetString(IP(void *, ISO_APP), section_id);
     PlatFind find = plat_find_first(pattern, &fd);
     if (!find) /* the original closes the invalid handle too */
         return 0;
@@ -76,12 +76,12 @@ uint32_t __stdcall IsoBuildFileListIni(uint8_t *iso, uint32_t pattern_id, uint32
             count++;
         files++;
     }
-    if (I(void *, ISO_FILES)) {
-        winfree(I(void *, ISO_FILES));
-        I(void *, ISO_FILES) = NULL;
+    if (IP(void *, ISO_FILES)) {
+        winfree(IP(void *, ISO_FILES));
+        IP_SET(void *, ISO_FILES, NULL);
         I(int32_t, ISO_FILE_COUNT) = 0;
     }
-    I(void *, ISO_FILES) = winmalloc(count * 0x104, 1);
+    IP_SET(void *, ISO_FILES, winmalloc(count * 0x104, 1));
     find = plat_find_first(pattern, &fd);
     int listed = file_listed(fd.name, ini, key, section, n);
     if (listed)
@@ -97,7 +97,7 @@ uint32_t __stdcall IsoBuildFileListIni(uint8_t *iso, uint32_t pattern_id, uint32
     }
     I(uint32_t, ISO_FILE_COUNT) = count;
     plat_find_close(find);
-    g_qsort(I(void *, ISO_FILES), I(uint32_t, ISO_FILE_COUNT), 0x104, name_compare);
+    g_qsort(IP(void *, ISO_FILES), I(uint32_t, ISO_FILE_COUNT), 0x104, name_compare);
     return count;
 }
 
@@ -108,19 +108,19 @@ int __stdcall IsoBuildFileList(uint8_t *iso, uint32_t pattern_id)
     g_iso = iso;
     DebugStr((const char *)ORIG_PTR(0x101314f0));
     if (keep_list())
-        return *I(char *, ISO_FILES) != 0;
-    const char *pattern = RtGetString(I(void *, ISO_APP), pattern_id);
+        return *IP(char *, ISO_FILES) != 0;
+    const char *pattern = RtGetString(IP(void *, ISO_APP), pattern_id);
     PlatFind find = plat_find_first(pattern, &fd);
     if (!find) /* the original closes the invalid handle too */
         return 0;
     int count = 1;
     while (plat_find_next(find, &fd) == 1)
         count++;
-    if (I(void *, ISO_FILES)) {
-        winfree(I(void *, ISO_FILES));
-        I(void *, ISO_FILES) = NULL;
+    if (IP(void *, ISO_FILES)) {
+        winfree(IP(void *, ISO_FILES));
+        IP_SET(void *, ISO_FILES, NULL);
     }
-    I(void *, ISO_FILES) = winmalloc((SIZE_T)(count * 0x104), 1);
+    IP_SET(void *, ISO_FILES, winmalloc((SIZE_T)(count * 0x104), 1));
     find = plat_find_first(pattern, &fd);
     str_copy(NAME(0), fd.name);
     for (int i = 1; i < count; i++) {
@@ -130,7 +130,7 @@ int __stdcall IsoBuildFileList(uint8_t *iso, uint32_t pattern_id)
     }
     I(int32_t, ISO_FILE_COUNT) = count;
     plat_find_close(find);
-    g_qsort(I(void *, ISO_FILES), I(uint32_t, ISO_FILE_COUNT), 0x104, name_compare);
+    g_qsort(IP(void *, ISO_FILES), I(uint32_t, ISO_FILE_COUNT), 0x104, name_compare);
     return count;
 }
 
@@ -152,7 +152,7 @@ int __stdcall IsoGetSDLFilenameIndex(uint8_t *iso, uint32_t var)
 {
     char name[0x104];
     g_iso = iso;
-    RtGetVariableString(I(void *, ISO_APP), var);
+    RtGetVariableString(IP(void *, ISO_APP), var);
     for (int i = 0; i < I(int32_t, ISO_FILE_COUNT); i++) {
         str_copy(name, NAME(i));
         if (!g_strcmpi((const char *)(g_iso + 0xbfd9), name))
@@ -173,15 +173,15 @@ int __stdcall IsoGetWXPInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
     uint8_t h[0x80];
     int rc;
     g_iso = iso;
-    char *name = RtGetVariableString(I(void *, ISO_APP), name_var);
-    char *title = RtGetVariableString(I(void *, ISO_APP), title_var);
-    char *dir = RtGetVariableString(I(void *, ISO_APP), dir_var);
+    char *name = RtGetVariableString(IP(void *, ISO_APP), name_var);
+    char *title = RtGetVariableString(IP(void *, ISO_APP), title_var);
+    char *dir = RtGetVariableString(IP(void *, ISO_APP), dir_var);
     DebugStr((const char *)ORIG_PTR(0x101315d0), index);
     DebugStr((const char *)ORIG_PTR(0x101315e8), dir);
-    if (!I(void *, ISO_FILES))
+    if (!IP(void *, ISO_FILES))
         return 1;
     str_copy(path, dir);
-    if (!I(int32_t, 0x148) && I(int, 0x175) && *I(char *, ISO_FILES)) {
+    if (!I(int32_t, 0x148) && I(int, 0x175) && *IP(char *, ISO_FILES)) {
         str_copy(name, NAME(0));
         str_cat(path, name);
         name[g_strlen(name) - 4] = 0;
@@ -260,9 +260,9 @@ int __stdcall IsoFreeFileList(uint8_t *iso)
 {
     g_iso = iso;
     DebugStr((const char *)ORIG_PTR(0x10131680));
-    if (I(void *, ISO_FILES)) {
-        winfree(I(void *, ISO_FILES));
-        I(void *, ISO_FILES) = NULL;
+    if (IP(void *, ISO_FILES)) {
+        winfree(IP(void *, ISO_FILES));
+        IP_SET(void *, ISO_FILES, NULL);
     }
     I(int32_t, ISO_FILE_COUNT) = 0;
     return 1;
@@ -275,8 +275,8 @@ int __stdcall IsoFreeFileList(uint8_t *iso)
 MMRESULT __cdecl IsoRenameFile(uint8_t *iso, uint32_t from_id, uint32_t to_id)
 {
     (void)iso;
-    const char *from = RtGetString(I(void *, ISO_APP), from_id);
-    const char *to = RtGetString(I(void *, ISO_APP), to_id);
+    const char *from = RtGetString(IP(void *, ISO_APP), from_id);
+    const char *to = RtGetString(IP(void *, ISO_APP), to_id);
     return plat_mmio_rename(from, to);
 }
 
@@ -285,7 +285,7 @@ BOOL __cdecl IsoDeleteFile(uint8_t *iso, uint32_t name_id, int in_save_dir)
 {
     char path[0x104];
     (void)iso;
-    str_copy(path, RtGetString(I(void *, ISO_APP), name_id));
+    str_copy(path, RtGetString(IP(void *, ISO_APP), name_id));
     if (in_save_dir)
         path_to_save_dir(path);
     return plat_file_delete(path);
@@ -295,5 +295,5 @@ BOOL __cdecl IsoDeleteFile(uint8_t *iso, uint32_t name_id, int in_save_dir)
 void __cdecl IsoGetMapFilename(uint8_t *iso, uint32_t name_id)
 {
     g_iso = iso;
-    str_copy((char *)RtGetString(I(void *, ISO_APP), name_id), (const char *)(g_iso + 0x1994));
+    str_copy((char *)RtGetString(IP(void *, ISO_APP), name_id), (const char *)(g_iso + 0x1994));
 }

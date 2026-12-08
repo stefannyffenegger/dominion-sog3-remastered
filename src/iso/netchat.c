@@ -36,7 +36,7 @@ uint32_t __cdecl net_chat_add(uint8_t *iso, int32_t from, const uint8_t *m)
     else
         COUNT++;
     P(int16_t, LINE(LAST), 0) = (int16_t)(from - 1);
-    char *text = (char *)RtGetString(I(void *, ISO_APP), I(uint32_t, 0xc34a));
+    char *text = (char *)RtGetString(IP(void *, ISO_APP), I(uint32_t, 0xc34a));
     if (!P(int32_t, m, 0xb8)) {
         g_strcpy(text, (const char *)m + 4);
     } else {

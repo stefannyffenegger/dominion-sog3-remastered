@@ -11,7 +11,7 @@
 #include "unitenter.h"
 #include "platform.h"
 
-#define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define NODE(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 
 /* 0x100beffa: whether the cell of (x, y) is taken for unit `u`: another cell than its own
  * (+0x56), holding a unit that is not a bridge, and none of the flags 12, 13 and 14 */
@@ -19,7 +19,7 @@ int32_t __cdecl entry_cell_taken(uint8_t *u, int32_t x, uint32_t y)
 {
     int cx = x, cy = (int)y, a, b;
     int32_t c = IsoVTilePos(g_iso, &cx, &cy, &a, &b);
-    uint32_t f = I(uint32_t *, 0x1934)[c];
+    uint32_t f = IP(uint32_t *, 0x1934)[c];
     return P(int32_t, u, 0x56) != c && (f >> 16 & 0xfff) && !(f >> 13 & 1) && !(f >> 12 & 1) && !(f >> 14 & 1) &&
            !id_is_bridge((int16_t)(f >> 16 & 0xfff));
 }
@@ -31,7 +31,7 @@ int32_t __cdecl entry_cell_taken(uint8_t *u, int32_t x, uint32_t y)
  * in SetEnterMap - No more vectors" to the debug output when none is free) */
 void __cdecl unit_entry_point(uint32_t id, int16_t *from, int16_t *to, int16_t *then)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[(int16_t)id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, (int16_t)id);
     P(uint32_t, u, 0x10e) |= 0x40;
     P(int16_t, u, 0x52) = from[0];
     P(int16_t, u, 0x54) = from[1];

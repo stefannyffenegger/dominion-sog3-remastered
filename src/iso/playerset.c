@@ -74,7 +74,7 @@ int __cdecl game_over(uint32_t won, uint8_t out)
 int __cdecl IsoSetPlayerName(void *iso, int32_t player, uint32_t id)
 {
     g_iso = iso;
-    const char *s = RtGetString(I(void *, ISO_APP), id);
+    const char *s = RtGetString(IP(void *, ISO_APP), id);
     if (!s)
         return 0;
     char *name = (char *)g_iso + player * ISO_PLAYER_SIZE + 0x1b6d;
@@ -128,14 +128,14 @@ int __cdecl IsoSetAlliance(void *iso, uint32_t a, uint32_t b, int32_t allied, in
  * radar's fog is drawn again and the screen refreshed. Other modes only log. */
 void __cdecl set_fog(uint32_t player, uint32_t mode)
 {
-    uint8_t *rf = I(uint8_t *, 0xbf02);
+    uint8_t *rf = IP(uint8_t *, 0xbf02);
     uint32_t cells = (uint32_t)(I(int32_t, ISO_MAP_W) * I(int32_t, ISO_MAP_H));
     size_t shade = (size_t)I(uint16_t, 0x17b9) * I(uint16_t, 0x17ab);
     uint32_t bit = 1u << (player & 0x1f);
     if (mode == 0) {
         if (I(uint32_t, 0x1b65) == player) {
-            memset(P(void *, I(uint8_t *, 0x1960), 0x10), 0, cells);
-            memset(I(void *, 0x17a7), 0, shade);
+            memset(PP(void *, IP(uint8_t *, 0x1960), 0x10), 0, cells);
+            memset(IP(void *, 0x17a7), 0, shade);
         }
         for (uint32_t i = 0; i < cells; i++) {
             uint32_t *c = &I(uint32_t *, 0x1904)[i];
@@ -146,27 +146,27 @@ void __cdecl set_fog(uint32_t player, uint32_t mode)
         return;
     } else {
         if (I(uint32_t, 0x1b65) == player) {
-            memset(P(void *, I(uint8_t *, 0x1960), 0x10), 1, cells);
-            memset(I(void *, 0x17a7), 0, shade);
-            memset(P(void *, rf, 0x20), 10, (size_t)(P(int32_t, rf, 8) * P(int32_t, rf, 0xc)));
+            memset(PP(void *, IP(uint8_t *, 0x1960), 0x10), 1, cells);
+            memset(IP(void *, 0x17a7), 0, shade);
+            memset(PP(void *, rf, 0x20), 10, (size_t)(P(int32_t, rf, 8) * P(int32_t, rf, 0xc)));
         }
         for (uint32_t i = 0; i < cells; i++) {
             uint32_t *c = &I(uint32_t *, 0x1904)[i];
             *c = (*c >> 24 & ~bit) << 24 | (*c & 0xffffff);
         }
         for (int32_t k = 0; k < I(int32_t, 0x1b43); k++) {
-            uint8_t *u = I(uint8_t **, ISO_UNITS)[I(int32_t *, 0xd67a)[k]];
+            uint8_t *u = IPA(uint8_t *, ISO_UNITS, IP(int32_t *, 0xd67a)[k]);
             if (!u || P(uint8_t, u, 0x14) != player)
                 continue;
             iso_reveal(P(int16_t, u, 0x52), (uint32_t)(int32_t)P(int16_t, u, 0x54), player,
-                       P(int32_t, P(uint8_t *, u, 0x32), 0x74) < 4 ? 6 : 8, 0xffffffff, P(uint16_t, u, 0x1cb), 0);
+                       P(int32_t, PP(uint8_t *, u, 0x32), 0x74) < 4 ? 6 : 8, 0xffffffff, P(uint16_t, u, 0x1cb), 0);
             if (P(uint8_t, u, 0x2d) == 1)
                 P(uint8_t, u, 0x2d) = 2;
         }
     }
     IsoUpdateRadarFogBitmap(g_iso, (uint32_t)-(I(int32_t, 0xd6f1) >> 1), (uint32_t)-(I(int32_t, 0xd6f5) >> 1),
                             I(int32_t, 0xd6f1) >> 1, I(int32_t, 0xd6f5) >> 1, (uint8_t)bit);
-    SpriteRefreshRect(I(void *, 0x181e), NULL);
+    SpriteRefreshRect(IP(void *, 0x181e), NULL);
 }
 
 /* 0x10091400: an ally's units are seen (when sharing sight, +0xd9d2): each of `player`'s
@@ -178,12 +178,12 @@ void __cdecl ally_fog_uncover(uint32_t player)
     if (!I(int32_t, 0xd9d2))
         return;
     for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
-        int32_t id = I(int32_t *, 0xd67a)[i];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        int32_t id = IP(int32_t *, 0xd67a)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (!id || !u || P(uint8_t, u, 0x14) != player)
             continue;
         iso_reveal(P(int16_t, u, 0x52), (uint32_t)(int32_t)P(int16_t, u, 0x54), player,
-                   P(int32_t, P(uint8_t *, u, 0x32), 0x74) < 4 ? 6 : 8, 0xffffffff, (uint16_t)id, 0);
+                   P(int32_t, PP(uint8_t *, u, 0x32), 0x74) < 4 ? 6 : 8, 0xffffffff, (uint16_t)id, 0);
         if (P(uint8_t, u, 0x2d) == 1)
             P(uint8_t, u, 0x2d) = 2;
     }
@@ -205,8 +205,8 @@ void __cdecl IsoUncoverSectorGridC(uint8_t *iso, int32_t s)
     int32_t c = IsoSnapTilePosC(iso, &x, &uy, &a, &b);
     for (int row = 0; row < 0x10; row++) {
         for (int k = 0; k < 4; k++)
-            P(uint8_t *, I(uint8_t *, 0x1960), 0x10)[c++] = 0;
+            PP(uint8_t *, IP(uint8_t *, 0x1960), 0x10)[c++] = 0;
         c += I(int32_t, 0x1a9c) - 4;
     }
-    SpriteRefreshRect(I(void *, ISO_HSL), 0);
+    SpriteRefreshRect(IP(void *, ISO_HSL), 0);
 }

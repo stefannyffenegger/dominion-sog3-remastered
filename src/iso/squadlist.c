@@ -6,19 +6,19 @@
 #include "aigroup.h"
 #include "squadnote.h"
 
-#define SQUAD(k) (G(uint8_t *, 0x1018b608) + (k) * 0x130)
+#define SQUAD(k) (GP(uint8_t *, 0x1018b608) + (k) * 0x130)
 
 /* 0x100c0350 */
 int32_t __cdecl squad_first(void)
 {
-    return P(int32_t, G(uint8_t *, 0x1018b604), 8);
+    return P(int32_t, GP(uint8_t *, 0x1018b604), 8);
 }
 
 /* 0x100c0368 */
 int32_t __cdecl squad_set_first(int32_t k)
 {
-    P(int32_t, G(uint8_t *, 0x1018b604), 8) = k;
-    return P(int32_t, G(uint8_t *, 0x1018b604), 8);
+    P(int32_t, GP(uint8_t *, 0x1018b604), 8) = k;
+    return P(int32_t, GP(uint8_t *, 0x1018b604), 8);
 }
 
 /* 0x100c038c */
@@ -58,7 +58,7 @@ int32_t __cdecl squad_new(int32_t player, int32_t kind, int32_t task, const int3
     int32_t k = squad_first();
     if (k == -1)
         return k;
-    P(uint16_t, G(uint8_t *, 0x1018b604) + player * 0x143, 0x72)++;
+    P(uint16_t, GP(uint8_t *, 0x1018b604) + player * 0x143, 0x72)++;
     uint8_t *s = SQUAD(k);
     P(int32_t, s, 0xc) = kind;
     P(int32_t, s, 0x20) = player;
@@ -84,8 +84,8 @@ int32_t __cdecl squad_new(int32_t player, int32_t kind, int32_t task, const int3
             P(int16_t, SQUAD(k), 0x8a + i * 2) = (int16_t)types[i];
     }
     squad_link(player, k);
-    if (P(int32_t, G(uint8_t *, 0x1018b604), 0xa48) < k)
-        P(int32_t, G(uint8_t *, 0x1018b604), 0xa48) = k;
+    if (P(int32_t, GP(uint8_t *, 0x1018b604), 0xa48) < k)
+        P(int32_t, GP(uint8_t *, 0x1018b604), 0xa48) = k;
     ai_group_take(player, k);
     return k;
 }

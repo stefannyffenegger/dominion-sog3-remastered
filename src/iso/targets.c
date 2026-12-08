@@ -15,15 +15,15 @@
 #include "aitasks.h"
 #include "unitinfo.h"
 
-#define TARGETS G(uint8_t *, 0x1018b610)
+#define TARGETS GP(uint8_t *, 0x1018b610)
 #define FIELD(t, p, off) P(int32_t, TARGETS, (t) * 0x120 + (p) * 4 + (off))
 
 /* 0x100721b0, 0x100721c7: the first int of the AI player block (the free target list) */
-int32_t __cdecl ai_head(void) { return *G(int32_t *, 0x1018b604); }
+int32_t __cdecl ai_head(void) { return *GP(int32_t *, 0x1018b604); }
 int32_t __cdecl ai_set_head(int32_t v)
 {
-    *G(int32_t *, 0x1018b604) = v;
-    return *G(int32_t *, 0x1018b604);
+    *GP(int32_t *, 0x1018b604) = v;
+    return *GP(int32_t *, 0x1018b604);
 }
 
 /* 0x100721e9 */
@@ -104,7 +104,7 @@ int32_t __cdecl target_new(int32_t unit)
 {
     char name[0x80];
     int32_t t = ai_head();
-    uint32_t owner = P(uint8_t, I(uint8_t **, ISO_UNITS)[unit], 0x14);
+    uint32_t owner = P(uint8_t, IPA(uint8_t *, ISO_UNITS, unit), 0x14);
     if (t != -1) {
         uint8_t *r = TARGETS + t * 0x120;
         P(int32_t, r, 0) = 1;
@@ -135,8 +135,8 @@ int32_t __cdecl target_new(int32_t unit)
     }
     unit_set_1b1(unit, t);
     ai_unit_noted(unit, 1);
-    if (P(int32_t, G(uint8_t *, 0x1018b604), 0xa40) < t)
-        P(int32_t, G(uint8_t *, 0x1018b604), 0xa40) = t;
+    if (P(int32_t, GP(uint8_t *, 0x1018b604), 0xa40) < t)
+        P(int32_t, GP(uint8_t *, 0x1018b604), 0xa40) = t;
     return t;
 }
 
@@ -206,7 +206,7 @@ int32_t __cdecl target_free(int32_t t, int tell)
 /* 0x10072aa5: frees unit `unit`'s target record (+0x1b1), if it has one. Returns it, or -1 */
 int32_t __cdecl unit_target_free(uint16_t unit, int tell)
 {
-    uint8_t *u = unit ? I(uint8_t **, ISO_UNITS)[unit] : 0;
+    uint8_t *u = unit ? IPA(uint8_t *, ISO_UNITS, unit) : 0;
     int32_t t = u ? P(int16_t, u, 0x1b1) : -1;
     if (t == -1)
         return -1;
@@ -259,8 +259,8 @@ int32_t __cdecl target_link_other(int32_t player, int32_t t)
     return t;
 }
 
-#define TASKS G(uint8_t *, 0x1018b600)
-#define SQUADS G(uint8_t *, 0x1018b608)
+#define TASKS GP(uint8_t *, 0x1018b600)
+#define SQUADS GP(uint8_t *, 0x1018b608)
 #define task_next_ ((int32_t(__cdecl *)(int32_t))(void *)&task_next)
 
 /* 0x10072eea: removes target `t` from the AI players' tasks (+0x44, and +0x48 unless
@@ -332,8 +332,8 @@ void __cdecl target_unlink_other(int32_t player, int32_t t)
  * 0x88-0x9f (+0xa4 count) and the rest (+0xaa, +0xa2) */
 void __cdecl player_targets_add(int32_t player, int32_t unit, int add)
 {
-    uint8_t *ai = G(uint8_t *, 0x1018b604) + player * 0x143 + 0xc;
-    uint32_t type = P(uint32_t, I(uint8_t **, ISO_UNITS)[unit], 0xc);
+    uint8_t *ai = GP(uint8_t *, 0x1018b604) + player * 0x143 + 0xc;
+    uint32_t type = P(uint32_t, IPA(uint8_t *, ISO_UNITS, unit), 0xc);
     int32_t value = unit_type_value0(unit);
     int16_t v = (int16_t)value, d = add ? 1 : -1;
     if (!add)
@@ -358,7 +358,7 @@ void __cdecl player_targets_add(int32_t player, int32_t unit, int add)
 /* 0x10073598: counts one more for the squad of unit `unit`'s target (+0x128) */
 void __cdecl unit_squad_count(int32_t unit)
 {
-    uint8_t *u = unit ? I(uint8_t **, ISO_UNITS)[unit] : 0;
+    uint8_t *u = unit ? IPA(uint8_t *, ISO_UNITS, unit) : 0;
     int32_t t = u ? P(int16_t, u, 0x1b1) : -1;
     int32_t s = t == -1 ? -1 : P(int32_t, TARGETS, t * 0x120 + 0x110);
     if (s != -1)
@@ -371,7 +371,7 @@ int32_t __cdecl units_near_sectors(uint8_t *a, uint8_t *b)
     if (!a || !b)
         return 0;
     int16_t sb = P(int16_t, b, 0x1a1);
-    uint8_t *sa = I(uint8_t *, 0xc2eb) + P(int16_t, a, 0x1a1) * 0x1e;
+    uint8_t *sa = IP(uint8_t *, 0xc2eb) + P(int16_t, a, 0x1a1) * 0x1e;
     if (sb == P(int16_t, a, 0x1a1))
         return 1;
     for (int k = 0; k < 8; k++)

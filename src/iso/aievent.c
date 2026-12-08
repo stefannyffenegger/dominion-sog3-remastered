@@ -12,11 +12,11 @@
 #include "aibuild.h"
 #include "unitinfo.h"
 
-#define AI G(uint8_t *, 0x1018b604)
+#define AI GP(uint8_t *, 0x1018b604)
 #define PLAYER(k) (AI + (k) * 0x143 + 0xc)
-#define TARGET_ORDER(t) P(int32_t, G(uint8_t *, 0x1018b610) + (t) * 0x120, 0x18)
-#define TASK_STATE(t) P(int32_t, G(uint8_t *, 0x1018b600) + (t) * 0x74, 0x2c)
-#define SQUAD(s) (G(uint8_t *, 0x1018b608) + (s) * 0x130)
+#define TARGET_ORDER(t) P(int32_t, GP(uint8_t *, 0x1018b610) + (t) * 0x120, 0x18)
+#define TASK_STATE(t) P(int32_t, GP(uint8_t *, 0x1018b600) + (t) * 0x74, 0x2c)
+#define SQUAD(s) (GP(uint8_t *, 0x1018b608) + (s) * 0x130)
 #define STR(a) ((const char *)ORIG_PTR(a))
 #define LOG(...) iso_debug_print(0x10, __VA_ARGS__)
 
@@ -63,7 +63,7 @@ void __cdecl ai_event(int32_t k, uint32_t ev, uint32_t unit, uint32_t arg)
 {
     if (I(int32_t, 0x175) || !AI)
         return;
-    uint8_t *u = unit ? I(uint8_t **, ISO_UNITS)[unit] : 0;
+    uint8_t *u = unit ? IPA(uint8_t *, ISO_UNITS, unit) : 0;
     int32_t target = u ? P(int16_t, u, 0x1b1) : -1;
     switch (ev) {
     case 0:

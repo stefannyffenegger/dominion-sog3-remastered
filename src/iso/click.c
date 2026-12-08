@@ -32,7 +32,7 @@
 #define g_rand crt_rand
 
 typedef void(__cdecl *SpecialHandler)(uint32_t id);
-#define unit_special_handler(type) G(SpecialHandler, 0x101545f4 + (type) * 0x44)
+#define unit_special_handler(type) GP(SpecialHandler, 0x101545f4 + (type) * 0x44)
 
 #define SEL_CAN I(uint16_t, 0xe099)
 #define LOCAL I(int32_t, ISO_LOCAL_PLAYER)
@@ -85,7 +85,7 @@ int __cdecl move_marker(int x, int y)
     uint32_t slot = effect_slot_take(0, 0);
     if ((int32_t)slot < 0 || (int32_t)slot >= (int32_t)I(uint16_t, 0xd6e7))
         return 0;
-    effect_start(P(void *, I(uint8_t *, 0xd6e9) + 6 + slot * 0xe, 0), 19000, x, y, 0x684, 8, 0, 0, 0, 0x20, 0);
+    effect_start(PP(void *, IP(uint8_t *, 0xd6e9) + 6 + slot * 0xe, 0), 19000, x, y, 0x684, 8, 0, 0, 0, 0x20, 0);
     return 1;
 }
 
@@ -96,7 +96,7 @@ int __cdecl click_move(void)
         /* debug: paint the clicked tile with a random ground tile */
         int x = CLICK_X, y = CLICK_Y, cx, cy;
         int32_t cell = IsoVTilePos(g_iso, &x, &y, &cx, &cy);
-        P(uint8_t, P(uint8_t *, I(uint8_t *, 0x1960), 0x10), cell) = (uint8_t)(g_rand() % 5 + 0x37);
+        P(uint8_t, PP(uint8_t *, IP(uint8_t *, 0x1960), 0x10), cell) = (uint8_t)(g_rand() % 5 + 0x37);
         IsoRefreshScreen(g_iso);
     }
     if (!(SEL_CAN & 0x80))
@@ -122,17 +122,17 @@ int __cdecl box_select(void)
     if (!MOD_ADD)
         selection_clear(LOCAL);
     for (int i = 0; i < I(int32_t, ISO_UNIT_COUNT); i++) {
-        uint32_t v = I(uint32_t *, ISO_UNIT_LIST)[i];
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
         uint16_t id = (uint16_t)v;
         uint8_t *u = iso_unit(id);
         if (!unit_selectable(id) || !id || !u || !(P(uint32_t, u, U_FLAGS) & 0x40) || (P(uint32_t, u, 0x10e) & 0x8000))
             continue;
         if (P(uint8_t, u, U_SEL_STATE) == 1)
             P(uint8_t, u, U_SEL_STATE) = 2;
-        SpriteGetBounds(I(void *, ISO_HSL), P(void *, u, 4), (RECT *)(u + 0xc6));
+        SpriteGetBounds(IP(void *, ISO_HSL), PP(void *, u, 4), (RECT *)(u + 0xc6));
         if (rc_intersect(&r, (RECT *)(g_iso + 0xbf2c), (RECT *)(u + 0xc6)) && P(uint8_t, u, U_PLAYER) == (uint32_t)LOCAL &&
             P(int32_t, u, U_ID_TYPE) < 0x50 && P(int32_t, u, U_CLASS) != 0x40 &&
-            (P(uint8_t, u, 0x147) != 'E' || P(int32_t, P(uint8_t *, u, 0x32), 0x74) == 1)) {
+            (P(uint8_t, u, 0x147) != 'E' || P(int32_t, PP(uint8_t *, u, 0x32), 0x74) == 1)) {
             select_into(LOCAL, id, u);
             unit_health_bar(id, 0);
         }
@@ -255,7 +255,7 @@ int __cdecl map_click(void)
                 if (own && friendly && !engineer) {
                     if (P(int32_t, u, U_CLASS) == 100)
                         done |= order_enter(v, id, &voice);
-                    else if (P(int32_t, P(uint8_t *, u, 0x32), 0xe0))
+                    else if (P(int32_t, PP(uint8_t *, u, 0x32), 0xe0))
                         done |= order_board(v, id, &voice);
                 }
                 if (friendly) {

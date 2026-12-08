@@ -14,7 +14,7 @@ uint32_t __cdecl unit_id_free(void)
 {
     uint16_t id = I(int32_t, 0xd67e) ? (uint16_t)((I(int32_t, 0xd67e) + 0xfa) % 2000) : 1;
     for (uint16_t n = 0; n < 2000; n++) {
-        if (id && !I(uint8_t **, ISO_UNITS)[id])
+        if (id && !IPA(uint8_t *, ISO_UNITS, id))
             return id;
         id = id < 2000 ? (uint16_t)(id + 1) : 1;
     }
@@ -25,7 +25,7 @@ uint32_t __cdecl unit_id_free(void)
 uint32_t __cdecl object_slot_free(void)
 {
     for (uint16_t k = 0; k < 0x100; k++)
-        if (!P(int32_t, I(uint8_t *, 0xd6db), k * 0x44))
+        if (!P(int32_t, IP(uint8_t *, 0xd6db), k * 0x44))
             return k;
     return 0;
 }
@@ -34,7 +34,7 @@ static int list_add(uint32_t list, uint32_t count, int32_t max, uint32_t id)
 {
     if (I(int32_t, count) >= max)
         return 0;
-    I(uint32_t *, list)[I(int32_t, count)] = id & 0xffff;
+    IP(uint32_t *, list)[I(int32_t, count)] = id & 0xffff;
     I(int32_t, count)++;
     return 1;
 }
@@ -44,13 +44,13 @@ static int list_remove(uint32_t list, uint32_t count, uint32_t id)
     int32_t k = 0;
     int found = 0;
     while (k < I(int32_t, count) && !found)
-        found = I(uint32_t *, list)[k++] == (id & 0xffff);
+        found = IP(uint32_t *, list)[k++] == (id & 0xffff);
     if (found) {
         k--;
         /* moves the rest down, including the entry after the last */
-        g_memmove(I(uint32_t *, list) + k, I(uint32_t *, list) + k + 1, (size_t)(I(int32_t, count) - k) * 4);
+        g_memmove(IP(uint32_t *, list) + k, IP(uint32_t *, list) + k + 1, (size_t)(I(int32_t, count) - k) * 4);
         I(int32_t, count)--;
-        I(int32_t *, list)[I(int32_t, count)] = -1;
+        IP(int32_t *, list)[I(int32_t, count)] = -1;
     }
     return found;
 }
@@ -68,7 +68,7 @@ int32_t __cdecl object_list_remove(uint32_t id) { return list_remove(0xd6e3, 0x1
 int32_t __cdecl view_to_player_start(int32_t player)
 {
     for (int32_t k = 0; k < 0x800; k++) {
-        uint8_t *m = I(uint8_t *, 0x192c) + k * 0x12;
+        uint8_t *m = IP(uint8_t *, 0x192c) + k * 0x12;
         if (P(int32_t, m, 0) > 0 && (G(uint32_t, 0x10157250 + player * 4) & P(uint16_t, m, 0xa))) {
             view_scroll_to(P(int16_t, m, 4), P(int16_t, m, 6));
             return 1;

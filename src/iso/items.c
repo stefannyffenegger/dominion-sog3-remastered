@@ -13,7 +13,7 @@
 int __stdcall IsoSetUnitItem(uint8_t *iso, uint32_t value, uint32_t id, int item)
 {
     g_iso = iso;
-    uint8_t *u = P(uint8_t **, iso, ISO_UNITS)[id];
+    uint8_t *u = PPA(uint8_t *, iso, ISO_UNITS, id);
     if (!u)
         return 0;
     switch (item) {
@@ -39,7 +39,7 @@ int __stdcall IsoSetUnitItem(uint8_t *iso, uint32_t value, uint32_t id, int item
 uint32_t __stdcall IsoGetUnitItem(uint8_t *iso, int id, int item)
 {
     g_iso = iso;
-    uint8_t *u = P(uint8_t **, iso, ISO_UNITS)[id];
+    uint8_t *u = PPA(uint8_t *, iso, ISO_UNITS, id);
     if (!u)
         return 0xfffffffe;
     switch (item) {
@@ -62,7 +62,7 @@ uint32_t __stdcall IsoGetUnitItem(uint8_t *iso, int id, int item)
 int __stdcall IsoSetObjectItem(uint8_t *iso, uint32_t value, int i, int item)
 {
     g_iso = iso;
-    uint8_t *o = P(uint8_t *, iso, ISO_OBJECTS);
+    uint8_t *o = PP(uint8_t *, iso, ISO_OBJECTS);
     if (!o)
         return 0;
     o += i * 0x12;
@@ -81,7 +81,7 @@ int __stdcall IsoSetObjectItem(uint8_t *iso, uint32_t value, int i, int item)
 uint32_t __stdcall IsoGetObjectItem(uint8_t *iso, int i, int item)
 {
     g_iso = iso;
-    uint8_t *o = P(uint8_t *, iso, ISO_OBJECTS);
+    uint8_t *o = PP(uint8_t *, iso, ISO_OBJECTS);
     if (!o)
         return 0;
     o += i * 0x12;

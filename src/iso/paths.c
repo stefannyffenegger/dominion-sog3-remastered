@@ -15,7 +15,7 @@
 
 #define ISO_SECTOR_MAX 0xc2f1 /* the last sector's number */
 #define ISO_PATH_NODES 0x1984 /* 0x12 bytes each: +4 x, +6 y (shorts), +8 users, +0xe next */
-#define NODE(n, off) P(int16_t, I(uint8_t *, ISO_PATH_NODES) + (n) * 0x12, off)
+#define NODE(n, off) P(int16_t, IP(uint8_t *, ISO_PATH_NODES) + (n) * 0x12, off)
 
 static int valid_sector(int s) { return s >= 0 && s <= I(int32_t, ISO_SECTOR_MAX); }
 static int32_t abs32(int32_t v) { return v < 0 ? -v : v; }
@@ -25,7 +25,7 @@ static int32_t abs32(int32_t v) { return v < 0 ? -v : v; }
 void __cdecl path_free(int n)
 {
     while (n >= 1) {
-        uint8_t *node = I(uint8_t *, ISO_PATH_NODES) + n * 0x12;
+        uint8_t *node = IP(uint8_t *, ISO_PATH_NODES) + n * 0x12;
         P(int8_t, node, 8)--;
         int next = P(int16_t, node, 0xe);
         if (P(int8_t, node, 8) < 1) {
@@ -49,7 +49,7 @@ int __cdecl sector_run(int s, uint32_t dir)
     int16_t head = 0;
     if (!valid_sector(s))
         return -1;
-    int next = P(int16_t, I(uint8_t *, 0xc2eb) + s * 0x1e, 6 + (dir & 0xff) * 2);
+    int next = P(int16_t, IP(uint8_t *, 0xc2eb) + s * 0x1e, 6 + (dir & 0xff) * 2);
     if (!valid_sector(next))
         return -1;
     IsoGetSectorCoordinates(g_iso, s, &x0, (int *)&y0);
@@ -192,5 +192,5 @@ uint32_t __cdecl sector_cell_flag(int s, uint8_t bit)
     int32_t cell = IsoSnapTilePos(g_iso, &x, &y, &a, &b);
     if (!cell)
         return 0;
-    return (I(uint32_t *, ISO_MAP)[cell] >> 24) & (1u << (bit & 0x1f));
+    return (IP(uint32_t *, ISO_MAP)[cell] >> 24) & (1u << (bit & 0x1f));
 }

@@ -10,7 +10,7 @@
 #include "aihandlers.h"
 #include "platform.h"
 
-#define AI G(uint8_t *, 0x1018b604)
+#define AI GP(uint8_t *, 0x1018b604)
 #define PLAYER(k) (AI + (k) * 0x143 + 0xc)
 #define STR(a) ((const char *)ORIG_PTR(a))
 #define player_first_state ((void(__cdecl *)(int32_t))(void *)&ai_log_player)

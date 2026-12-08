@@ -83,7 +83,7 @@ void __stdcall scene_hide(uint32_t unused)
             uint8_t *copy = SpriteDibCreate(R(int, RT_BKG_W), R(int, RT_BKG_H), 0, 8);
             R(uint8_t *, RT_SCROLL_DIB) = copy;
             if (copy) {
-                CopyHugeBytes(P(void *, copy, 0x20), P(void *, bg, 0x20), P(uint32_t, bg, 8) * P(uint32_t, bg, 0xc));
+                CopyHugeBytes(PP(void *, copy, 0x20), PP(void *, bg, 0x20), P(uint32_t, bg, 8) * P(uint32_t, bg, 0xc));
                 R(uint8_t, RT_FADING) = 1;
                 wipe_out(HSL, copy, (steps * 0x1e + 0x32) / 100, 1);
             }

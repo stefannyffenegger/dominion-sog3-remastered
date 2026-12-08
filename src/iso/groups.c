@@ -17,28 +17,28 @@
 #define can_attack_with ((int(__cdecl *)(uint32_t, uint32_t))(void *)&unit_in_range)
 #define LEADER(p, g) G(uint32_t, 0x1017c89c + (g) * 4 + (p) * 0x28)
 
-static uint8_t *unit_ptr(int32_t id) { return I(uint8_t **, ISO_UNITS)[id]; }
+static uint8_t *unit_ptr(int32_t id) { return IPA(uint8_t *, ISO_UNITS, id); }
 
 /* 0x10094d90: allocates `n` records of 0x26 bytes (0x1017c888). Nonzero if it could */
 int32_t __cdecl records_1017c888_alloc(int32_t n)
 {
     G(int32_t, 0x1017c898) = n;
     G(int32_t, 0x1017c894) = n * 0x26;
-    G(void *, 0x1017c888) = winmalloc((SIZE_T)G(int32_t, 0x1017c894), 1);
-    return G(void *, 0x1017c888) != 0;
+    GP_SET(void *, 0x1017c888, winmalloc((SIZE_T)G(int32_t, 0x1017c894), 1));
+    return GP(void *, 0x1017c888) != 0;
 }
 
 /* 0x10094de5, 0x10094e1f: the group records read from / written to a saved game's file.
  * Not reached by a test. */
-int32_t __cdecl groups_read(void *f) { return plat_mmio_read((PlatMmio)f, G(char *, 0x1017c888), G(int32_t, 0x1017c894)) > 0; }
-int32_t __cdecl groups_write(void *f) { return plat_mmio_write((PlatMmio)f, G(char *, 0x1017c888), G(int32_t, 0x1017c894)) != 0; }
+int32_t __cdecl groups_read(void *f) { return plat_mmio_read((PlatMmio)f, GP(char *, 0x1017c888), G(int32_t, 0x1017c894)) > 0; }
+int32_t __cdecl groups_write(void *f) { return plat_mmio_write((PlatMmio)f, GP(char *, 0x1017c888), G(int32_t, 0x1017c894)) != 0; }
 
 /* 0x10094e59: the group records freed (the pointer kept, as the original). Not reached by
  * a test. */
 void __cdecl groups_free(void)
 {
-    if (G(void *, 0x1017c888))
-        winfree(G(void *, 0x1017c888));
+    if (GP(void *, 0x1017c888))
+        winfree(GP(void *, 0x1017c888));
 }
 
 /* 0x100950c0: the entry of the unit's group (1-9) in its player's table at 0x1017c89c */
@@ -83,7 +83,7 @@ void __cdecl group_attack(uint8_t *u, uint32_t target)
         return;
     uint32_t player = P(uint8_t, u, 0x14);
     for (int32_t k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
-        uint32_t id = I(uint32_t *, ISO_UNIT_LIST)[k];
+        uint32_t id = IP(uint32_t *, ISO_UNIT_LIST)[k];
         uint8_t *m = unit_ptr((int32_t)id);
         if (!m || P(uint8_t, m, 0x15) != group || P(uint8_t, m, 0x14) != player || P(int32_t, m, 0x10) < 0 ||
             P(int32_t, m, 0x10) > 7 || !target || (P(uint32_t, m, 0x10e) >> 23 & 1) || (P(uint32_t, m, 0x10e) >> 17 & 1) ||
@@ -126,7 +126,7 @@ void __cdecl group_clear_leader(uint32_t g)
 uint32_t __cdecl group_new_leader(uint32_t g, uint32_t old)
 {
     for (int32_t k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
-        uint32_t id = I(uint32_t *, ISO_UNIT_LIST)[k];
+        uint32_t id = IP(uint32_t *, ISO_UNIT_LIST)[k];
         uint8_t *u = unit_ptr((int32_t)id);
         if (u && P(uint8_t, u, U_PLAYER) == I(uint32_t, ISO_LOCAL_PLAYER) && id != old && P(uint8_t, u, U_GROUP) == g &&
             P(int32_t, u, U_CLASS) > 0xb && P(int32_t, u, U_CLASS) < 0x10) {
@@ -146,7 +146,7 @@ void __cdecl group_follow(uint32_t leader)
     if (!g || !l)
         return;
     for (int32_t k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
-        uint32_t id = I(uint32_t *, ISO_UNIT_LIST)[k];
+        uint32_t id = IP(uint32_t *, ISO_UNIT_LIST)[k];
         uint8_t *u = unit_ptr((int32_t)id);
         if (u && P(uint8_t, u, U_PLAYER) == P(uint8_t, l, U_PLAYER) && P(uint8_t, u, U_GROUP) == g && id != leader &&
             P(int32_t, u, U_ID_TYPE) < 0x40 && (P(int32_t, u, U_ID_TYPE) < 0x30 || P(int32_t, u, U_ID_TYPE) > 0x37)) {
@@ -233,7 +233,7 @@ int32_t __cdecl unit_send_back(uint32_t id, int32_t fallback)
 void __cdecl commander_thumper_toggle(uint32_t id)
 {
     uint8_t *u;
-    if (!id || id >= 2000 || !(u = I(uint8_t **, ISO_UNITS)[id]) || P(int32_t, u, 0xc) < 0xc || P(int32_t, u, 0xc) > 0xf)
+    if (!id || id >= 2000 || !(u = IPA(uint8_t *, ISO_UNITS, id)) || P(int32_t, u, 0xc) < 0xc || P(int32_t, u, 0xc) > 0xf)
         return;
     if (P(uint32_t, u, 0x3e) >> 20 & 1) {
         P(uint32_t, u, 0x3e) &= ~0x100000u;
@@ -241,7 +241,7 @@ void __cdecl commander_thumper_toggle(uint32_t id)
     }
     uint8_t player = P(uint8_t, u, 0x14);
     for (int i = 1; i < 2000; i++) {
-        uint8_t *o = I(uint8_t **, ISO_UNITS)[i];
+        uint8_t *o = IPA(uint8_t *, ISO_UNITS, i);
         if (o && P(uint8_t, o, 0x14) == player)
             P(uint32_t, o, 0x3e) &= ~0x100000u;
     }
@@ -257,6 +257,6 @@ int32_t __stdcall IsoToggleCommanderThumperC(uint8_t *iso, uint32_t player)
         return 0;
     uint32_t n = I(uint32_t, 0x1b23 + player * 4);
     for (uint32_t i = 0; i < n; i++)
-        commander_thumper_toggle(I(uint16_t *, 0x193c + player * 4)[i]);
+        commander_thumper_toggle(IP(uint16_t *, 0x193c + player * 4)[i]);
     return 1;
 }

@@ -65,7 +65,7 @@ int __cdecl recon_next_sector(uint32_t id, int16_t mode)
                 int sx, sy;
                 IsoGetSectorCoordinates(g_iso, s, &sx, &sy);
                 int d = direction_to((int16_t)sx, (int16_t)sy, P(int16_t, u, U_X), P(int16_t, u, U_Y));
-                s = P(int16_t, I(uint8_t *, 0xc2eb) + s * 0x1e, 6 + d * 2);
+                s = P(int16_t, IP(uint8_t *, 0xc2eb) + s * 0x1e, 6 + d * 2);
                 tries++;
             }
         }
@@ -95,7 +95,7 @@ int __cdecl recon_next_sector(uint32_t id, int16_t mode)
 #define orig_time crt_time
 #define orig_sqrt crt_sqrt
 
-#define SEC(s) (I(uint8_t *, 0xc2eb) + (s) * 0x1e)
+#define SEC(s) (IP(uint8_t *, 0xc2eb) + (s) * 0x1e)
 #define S_NEIGHBOUR 6   /* 8 shorts */
 #define S_MARKED 0x1b   /* players whose scouts were sent here and could not go */
 #define S_SEEN 0x1c     /* players who have seen it */
@@ -114,7 +114,7 @@ int __cdecl cell_blocked(int x, uint32_t y)
     if (!on_map_px(x, (int)y))
         return 1;
     int tx = x, ty = (int)y, a, b;
-    uint32_t c = I(uint32_t *, 0x1934)[IsoVTilePos(g_iso, &tx, &ty, &a, &b)];
+    uint32_t c = IP(uint32_t *, 0x1934)[IsoVTilePos(g_iso, &tx, &ty, &a, &b)];
     return (c & 1) || (c >> 1 & 1);
 }
 
@@ -197,7 +197,7 @@ int __cdecl tile_line_clear(int16_t *to, int16_t *from)
         err = -(ax2 >> 1);
         for (;;) {
             err += ay2;
-            c = I(uint32_t *, 0x1934)[((uint32_t)y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x];
+            c = IP(uint32_t *, 0x1934)[((uint32_t)y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x];
             if ((c & 1) || (c >> 1 & 1))
                 return 0;
             if (to[0] == x)
@@ -212,7 +212,7 @@ int __cdecl tile_line_clear(int16_t *to, int16_t *from)
     err = -(ay2 >> 1);
     for (;;) {
         err += ax2;
-        c = I(uint32_t *, 0x1934)[((uint32_t)y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x];
+        c = IP(uint32_t *, 0x1934)[((uint32_t)y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x];
         if ((c & 1) || (c >> 1 & 1))
             return 0;
         if (to[1] == y)
@@ -346,7 +346,7 @@ int __cdecl recon_double_click(uint32_t id)
                 P(uint8_t, SEC(s), S_MARKED) |= bit;
             } else {
                 /* original: checks the order at +0x11b although +0x119 was tested */
-                uint8_t *o = I(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12;
+                uint8_t *o = IP(uint8_t *, 0x1984) + P(int16_t, u, 0x11b) * 0x12;
                 int dx = P(int16_t, u, U_X) - P(int16_t, o, 4), dy = P(int16_t, u, U_Y) - P(int16_t, o, 6);
                 if ((dx < 0 ? -dx : dx) < 0x10 && (dy < 0 ? -dy : dy) < 8)
                     P(uint8_t, SEC(s), S_MARKED) |= bit;
@@ -435,8 +435,8 @@ void __cdecl recon_rescout(void)
         P(uint8_t, SEC(s), S_MARKED) &= (uint8_t)~(1u << (I(uint8_t, ISO_LOCAL_PLAYER) & 0x1f));
     int n = I(int, ISO_UNIT_COUNT);
     for (int i = 0; i < n; i++) {
-        uint32_t v = I(uint32_t *, ISO_UNIT_LIST)[i];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[v];
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, v);
         if (u && P(int32_t, u, U_ID_TYPE) > 0x3b && P(int32_t, u, U_ID_TYPE) < 0x40) {
             unit_set_state(v, ')');
             unit_set_action(v, 0x29, 1, 0);

@@ -10,15 +10,15 @@
 #include "unitcolor.h"
 #include "structbuild.h"
 
-#define HSL I(void *, 0x181e)
+#define HSL IP(void *, 0x181e)
 #define PL(u, off) I(uint32_t, P(uint8_t, u, 0x14) * ISO_PLAYER_SIZE + (off))
 /* row `r` of a game table (+0x18ec economy, +0x1930 objects, +0x1980 kinds) */
-#define ROW(tab, r) (P(uint32_t *, I(uint8_t *, tab), 0) + P(int32_t, I(uint8_t *, tab), 0x2c) * (r))
-#define OBJ_RES(o) P(uint32_t, I(uint8_t *, 0x192c), (o) * 0x12)
-#define OBJ_KIND(o) P(uint16_t, I(uint8_t *, 0x192c), (o) * 0x12 + 8)
+#define ROW(tab, r) (PP(uint32_t *, IP(uint8_t *, tab), 0) + P(int32_t, IP(uint8_t *, tab), 0x2c) * (r))
+#define OBJ_RES(o) P(uint32_t, IP(uint8_t *, 0x192c), (o) * 0x12)
+#define OBJ_KIND(o) P(uint16_t, IP(uint8_t *, 0x192c), (o) * 0x12 + 8)
 #define MSG(a) ((const uint32_t *)ORIG_PTR(a))
 
-static uint8_t *sprite_of(uint32_t obj) { return (uint8_t *)RtGetResource(I(void *, ISO_APP), OBJ_RES(obj))[1]; }
+static uint8_t *sprite_of(uint32_t obj) { return (uint8_t *)RtGetResource(IP(void *, ISO_APP), OBJ_RES(obj))[1]; }
 
 /* the structure's finished look: object kind+1 of its build object at its place, one level
  * above that, coloured for its player in a network game (not type 0x5c) */
@@ -51,7 +51,7 @@ static uint8_t *finished_object(uint8_t *u, uint32_t build)
  * has no sprite */
 int32_t __cdecl structure_build_start(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     uint32_t cost1 = ROW(0x18ec, P(int32_t, u, 0xc))[10], cost2 = ROW(0x18ec, P(int32_t, u, 0xc))[11];
     uint32_t owner = P(uint8_t, u, 0x14);
     if ((PL(u, 0x1b97) < cost1 || PL(u, 0x1b9b) < cost2) && I(int32_t, 0x17f5) != 1) {
@@ -107,8 +107,8 @@ int32_t __cdecl structure_build_start(uint32_t id)
  * taken unless the build object or the finished object has no sprite. */
 void __cdecl structure_build_step(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
-    if (P(uint32_t, P(uint8_t *, u, 0x32), 0xac) + P(uint32_t, u, 0x167) >= I(uint32_t, 0x17dd))
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
+    if (P(uint32_t, PP(uint8_t *, u, 0x32), 0xac) + P(uint32_t, u, 0x167) >= I(uint32_t, 0x17dd))
         return;
     uint32_t build = P(uint32_t, u, 0x20);
     uint8_t *s = sprite_of(build);

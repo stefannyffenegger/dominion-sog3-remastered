@@ -26,7 +26,7 @@
 #define delete_unit ((int32_t(__stdcall *)(uint8_t *, uint32_t, int32_t))(void *)&IsoDeleteUnitC) /* IsoDeleteUnit */
 #define add_unit ((uint32_t(__stdcall *)(uint8_t *, uint32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t, \
                                             int32_t, uint32_t, uint32_t))(void *)&IsoAddUnitC) /* IsoAddUnit */
-#define WP(i) (I(uint8_t *, 0x1984) + (int32_t)(i) * 0x12)
+#define WP(i) (IP(uint8_t *, 0x1984) + (int32_t)(i) * 0x12)
 #define BUILD_ERROR G(uint8_t, 0x1017df58)
 #define MSG_BUILD_ANSWER 0xc41
 #define GONE_ID(i) G(uint16_t, 0x1017bca8 + (i) * 2) /* units replaced lately, 10 slots */
@@ -77,7 +77,7 @@ uint32_t __cdecl net_receive_face(uint8_t *iso, int32_t from, const FaceInMsg *m
         return 0;
     if (unit_is_local(id))
         return 0;
-    if (!P(int32_t, P(uint8_t *, u, 0x32), 0xb4) || m->dir) {
+    if (!P(int32_t, PP(uint8_t *, u, 0x32), 0xb4) || m->dir) {
         if (P(int16_t, u, 0x113) > 0) {
             unit_path_clear(id);
             unit_set_order_lock(id, 0);

@@ -5,7 +5,7 @@
 #include "threatmap.h"
 #include "pathnodes.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define NEXT(k) P(int16_t, VEC(k), 0xe)
 #define HEAD(u) P(int16_t, u, 0x119)
 #define CURSOR(u) P(int16_t, u, 0x11b)
@@ -18,7 +18,7 @@
  * Returns 0 without a unit or a path */
 int32_t __cdecl path_release(uint32_t id, int32_t at, int32_t all, int32_t from_list)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     int32_t move_cursor = 0, passed = 0, kept = -1, k;
     if (!u || HEAD(u) <= 0)
         return 0;

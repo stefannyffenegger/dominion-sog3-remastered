@@ -17,13 +17,13 @@
 #include "ringfind.h"
 #include "unitsettarget.h"
 
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 #define NET I(int32_t, 0x175)
 #define F(u) P(uint32_t, u, 0x10e)
 #define S193(u) P(uint16_t, u, 0x193)
 #define B195(u) P(uint8_t, u, 0x195)
-#define INFO(u) P(uint8_t *, u, 0x32)
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define INFO(u) PP(uint8_t *, u, 0x32)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define ACT(a) unit_set_action(id, (a), 1, 0)
 
 #define fn_100c6bd6 ((int32_t(__cdecl *)(uint32_t, int32_t))(void *)&unit_stance_set)
@@ -93,8 +93,8 @@ static void move_closer(uint32_t id, uint8_t *u, uint32_t tid)
         P(int32_t, u, 0x1ad) = P(int32_t, u, 0xc2);
         moved = unit_move_order(id, (int16_t)x, (int16_t)y, 2, 0, 0, 1, 0, 0, S193(u) >> 10 & 1);
     } else {
-        int32_t reach = P(int32_t, P(uint8_t *, I(uint8_t *, 0x1990), 0),
-                          P(int32_t, I(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4 + 4) / 64;
+        int32_t reach = P(int32_t, PP(uint8_t *, IP(uint8_t *, 0x1990), 0),
+                          P(int32_t, IP(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4 + 4) / 64;
         ring_find_cell(id & 0xffff, P(int16_t, u, 0x52), P(int16_t, u, 0x54), &x, &y, reach, 3);
         P(int32_t, u, 0x1ad) = P(int32_t, u, 0xc2);
         moved = unit_move_order(id, (int16_t)x, (int16_t)y, 2, 0, 0, 1, 0, 0, !(S193(u) >> 10 & 1));

@@ -13,7 +13,7 @@
 #include "ringstart.h"
 #include "crt.h"
 
-#define OCC (I(uint32_t *, 0x1934))
+#define OCC (IP(uint32_t *, 0x1934))
 #define S(u) P(uint16_t, u, 0x1cd)
 #define OBJ(p) (*(p) >> 16 & 0xfff)
 #define fn_10070899 ((void(__cdecl *)(uint32_t *))(void *)&flags_set_bit3)
@@ -38,8 +38,8 @@ void __cdecl vehicles_patrol_update(void)
 {
     int32_t n = I(int32_t, 0x1b43);
     for (int32_t i = 0; i < n; i++) {
-        int32_t id = I(int32_t *, 0xd67a)[i];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        int32_t id = IP(int32_t *, 0xd67a)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (id <= 0 || id >= 0x7d0 || !u)
             continue;
         int veh = P(uint16_t, u, 0x28) == 3 && !(P(int32_t, u, 0xc) >= 0x30 && P(int32_t, u, 0xc) <= 0x37);
@@ -128,7 +128,7 @@ int32_t __cdecl cell_off_or_taken(int32_t c)
     int32_t n = I(int32_t, 0x1a98) * I(int32_t, 0x1a9c);
     if (c < 0 || n <= c)
         return 1;
-    uint32_t f = I(uint32_t *, 0x1934)[c];
+    uint32_t f = IP(uint32_t *, 0x1934)[c];
     return (f >> 16 & 0xfff) && !(f >> 13 & 1) && !(f >> 12 & 1) && !id_is_bridge((int16_t)(f >> 16 & 0xfff));
 }
 

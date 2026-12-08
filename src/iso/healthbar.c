@@ -13,7 +13,7 @@
 
 #define DIB_W(d) P(int32_t, d, 8)
 #define DIB_H(d) P(int32_t, d, 0xc)
-#define DIB_BITS(d) P(uint8_t *, d, 0x20)
+#define DIB_BITS(d) PP(uint8_t *, d, 0x20)
 
 /* 0x1004ebe6: the health bar drawn for the unit's health; `hit`: after damage (a unit at
  * half health or less then reports it, once every 500 ticks) */
@@ -35,15 +35,15 @@ void __cdecl unit_health_bar(uint32_t id, int32_t hit)
     }
     if (!P(uint8_t, u, 0x2e))
         return;
-    uint16_t len = (uint16_t)(DIB_W(P(uint8_t *, u, 0x90)) - 4);
+    uint16_t len = (uint16_t)(DIB_W(PP(uint8_t *, u, 0x90)) - 4);
     uint16_t pips, full;
     if (P(int32_t, u, 0x10) == 0x30) {
-        uint8_t *lib = I(uint8_t *, 0x1990);
+        uint8_t *lib = IP(uint8_t *, 0x1990);
         int32_t per = P(int32_t, *(uint8_t **)lib, 0x1c + P(int32_t, lib, 0x2c) * P(int16_t, u, 0xe6) * 4);
-        pips = (uint16_t)(P(int32_t, P(uint8_t *, u, 0x32), 0x28) / per);
+        pips = (uint16_t)(P(int32_t, PP(uint8_t *, u, 0x32), 0x28) / per);
         full = (uint16_t)((int32_t)P(uint16_t, u, 0xdc) / per);
     } else {
-        pips = (uint16_t)P(int32_t, P(uint8_t *, u, 0x32), 0xe0);
+        pips = (uint16_t)P(int32_t, PP(uint8_t *, u, 0x32), 0xe0);
         full = P(uint8_t, u, 0xf3);
     }
     int32_t top = pips ? 10 : 0;
@@ -65,10 +65,10 @@ void __cdecl unit_health_bar(uint32_t id, int32_t hit)
     }
     uint32_t rest = (uint32_t)len - filled;
     int32_t bad = filled < (uint32_t)(len >> 1) ? low : high;
-    int32_t w0 = DIB_W(P(uint8_t *, u, 0x90));
+    int32_t w0 = DIB_W(PP(uint8_t *, u, 0x90));
     int32_t r0 = w0 * top, r1 = w0 * (top + 1), r2 = w0 * (top + 2), r3 = w0 * (top + 3), r4 = w0 * (top + 4);
     for (int side = 0; side < 2; side++) {
-        uint8_t *d = P(uint8_t *, u, 0x90 + side * 4);
+        uint8_t *d = PP(uint8_t *, u, 0x90 + side * 4);
         if (!d)
             continue;
         DIB_BITS(d)[r1] = 1;
@@ -107,17 +107,17 @@ void __cdecl unit_health_bar(uint32_t id, int32_t hit)
         if (pips && P(uint8_t, u, U_PLAYER) == I(uint32_t, 0x1b65)) {
             int32_t x = side == 0 ? 0 : DIB_W(d) - 1;
             orig_memset(DIB_BITS(d), 0, (uint32_t)(DIB_W(d) << 3));
-            SpriteDibMerge((RtDib *)d, I(RtDib *, 8), 1, 8, x, DIB_H(d) - 8, 0, 0);
+            SpriteDibMerge((RtDib *)d, IP(RtDib *, 8), 1, 8, x, DIB_H(d) - 8, 0, 0);
             x += side == 0 ? 1 : -6;
             for (int32_t i = 0; i < (int32_t)pips; i++) {
                 RtDib *pip;
                 if (i < (int32_t)full)
-                    pip = P(int32_t, u, 0x10) == 0x30 ? I(RtDib *, 0x18) : I(RtDib *, 0x10);
+                    pip = P(int32_t, u, 0x10) == 0x30 ? IP(RtDib *, 0x18) : IP(RtDib *, 0x10);
                 else
-                    pip = I(RtDib *, 0xc);
+                    pip = IP(RtDib *, 0xc);
                 SpriteDibMerge((RtDib *)d, pip, 6, 8, x, DIB_H(d) - 8, 0, 0);
                 x += side == 0 ? 6 : -1;
-                SpriteDibMerge((RtDib *)d, I(RtDib *, 8), 1, 8, x, DIB_H(d) - 8, 0, 0);
+                SpriteDibMerge((RtDib *)d, IP(RtDib *, 8), 1, 8, x, DIB_H(d) - 8, 0, 0);
                 x += side == 0 ? 1 : -6;
             }
         }
@@ -131,27 +131,27 @@ void __cdecl unit_health_bar(uint32_t id, int32_t hit)
 void __cdecl unit_health_bar_init(uint32_t id)
 {
     uint8_t *u = iso_unit((int)(id & 0xffff));
-    uint8_t *s = P(int32_t, u, U_ID_TYPE) < 0x30 || P(int32_t, u, U_ID_TYPE) > 0x37 ? P(uint8_t *, u, 4)
-                                                                                      : P(uint8_t *, P(uint8_t *, u, 0x39d), 4);
-    uint8_t *cel = P(uint8_t **, s, 0x24)[1];
-    int32_t pips = !P(int32_t, P(uint8_t *, u, 0x32), 0xe0) && P(int32_t, u, 0x10) != 0x30 ? 0 : 10;
+    uint8_t *s = P(int32_t, u, U_ID_TYPE) < 0x30 || P(int32_t, u, U_ID_TYPE) > 0x37 ? PP(uint8_t *, u, 4)
+                                                                                      : PP(uint8_t *, PP(uint8_t *, u, 0x39d), 4);
+    uint8_t *cel = PPA(uint8_t *, s, 0x24, 1);
+    int32_t pips = !P(int32_t, PP(uint8_t *, u, 0x32), 0xe0) && P(int32_t, u, 0x10) != 0x30 ? 0 : 10;
     int32_t w = P(int32_t, cel, 8), h = P(int32_t, cel, 0xc);
     for (int side = 0; side < 2; side++) {
         uint8_t *d = SpriteDibCreate(w, pips + 5, 1, 8);
         if (!d) {
-            P(uint8_t *, u, 0x90 + side * 4) = NULL;
+            PP_SET(uint8_t *, u, 0x90 + side * 4, NULL);
             continue;
         }
-        P(uint8_t *, u, 0x90 + side * 4) = d;
+        PP_SET(uint8_t *, u, 0x90 + side * 4, d);
         P(int32_t, d, 0x14) = P(int32_t, cel, 0x14);
         P(int32_t, d, 0x18) = P(int32_t, cel, 0x18) + h / 2 + (pips >> 1) + 3;
         uint16_t n = (uint16_t)SpriteGetNumCels(s);
-        if (!SpriteAppendBitmap(I(void *, 0x181e), s, d))
+        if (!SpriteAppendBitmap(IP(void *, 0x181e), s, d))
             P(int16_t, u, 0x8c + side * 2) = -1;
         else
             P(uint16_t, u, 0x8c + side * 2) = n;
     }
-    if (P(void *, u, 0x90) && P(void *, u, 0x94))
+    if (PP(void *, u, 0x90) && PP(void *, u, 0x94))
         unit_health_bar(id, 0);
 }
 

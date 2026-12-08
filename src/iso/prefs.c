@@ -14,7 +14,7 @@ void __cdecl IsoResetPlayerRace(uint8_t *iso, uint32_t player, int32_t offset)
 {
     g_iso = iso;
     for (int i = 0; i < I(int32_t, 0x1b43); i++) {
-        uint8_t *u = iso_unit(I(int32_t *, 0xd67a)[i]);
+        uint8_t *u = iso_unit(IP(int32_t *, 0xd67a)[i]);
         if (u && P(uint8_t, u, U_PLAYER) == player)
             P(int32_t, u, U_ID_TYPE) = P(int32_t, u, 0x10) + offset;
     }
@@ -79,7 +79,7 @@ void __cdecl IsoSetGraphicsQuality(uint8_t *iso, uint32_t q)
         a = 0;
         b = 0;
     }
-    SpriteSetGraphicsQuality(I(void *, 0x181e), &a, &b, 0, 0);
+    SpriteSetGraphicsQuality(IP(void *, 0x181e), &a, &b, 0, 0);
     I(uint8_t, 0x17f9) = (uint8_t)q;
 }
 

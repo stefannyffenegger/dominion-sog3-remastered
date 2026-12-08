@@ -18,7 +18,7 @@
 void __cdecl ai_log_state(int32_t k)
 {
     LOG(STR(0x1015aea8), k);
-    for (int32_t i = 0; i < P(uint16_t, G(uint8_t *, 0x1018b604), 0xa26); i++) {
+    for (int32_t i = 0; i < P(uint16_t, GP(uint8_t *, 0x1018b604), 0xa26); i++) {
         uint8_t *r = ai_record(i);
         if (P(int32_t, r, 0) && P(int32_t, r, 0xc) && P(int32_t, r, 4) == k)
             LOG(STR(0x1015aebc), P(int32_t, r, 8));

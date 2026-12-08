@@ -25,19 +25,19 @@
 #include "unitsettarget.h"
 #include "crt.h"
 
-#define SEL(p) I(uint16_t *, 0x193c + (p) * 4)
+#define SEL(p) IP(uint16_t *, 0x193c + (p) * 4)
 #define NSEL(p) I(int32_t, 0x1b23 + (p) * 4)
 #define orig_rand crt_rand
 #define orig_qsort crt_qsort
 #define unit_hold ((void(__cdecl *)(uint32_t, int))(void *)&unit_end_attack)
 
-static uint8_t *U(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
+static uint8_t *U(uint32_t id) { return IPA(uint8_t *, ISO_UNITS, id & 0xffff); }
 
 /* the units that may move: able to (+0x32 +0x78), not busy or held, turrets only onto open
  * ground, kind 0x22 only where it can stand, not under special orders ('F', 'G', state ';') */
 static int movable(uint8_t *u, int open, int stand)
 {
-    return P(int32_t, P(uint8_t *, u, 0x32), 0x78) && !(P(uint32_t, u, 0x10e) >> 12 & 1) && !(P(uint32_t, u, 0x3e) >> 16 & 1) &&
+    return P(int32_t, PP(uint8_t *, u, 0x32), 0x78) && !(P(uint32_t, u, 0x10e) >> 12 & 1) && !(P(uint32_t, u, 0x3e) >> 16 & 1) &&
            !(P(uint32_t, u, 0x3e) >> 25 & 1) && !(P(uint32_t, u, 0x10e) >> 4 & 1) && !(P(uint32_t, u, 0x10e) >> 5 & 1) &&
            (open || P(int32_t, u, 0x10) < 0x30 || P(int32_t, u, 0x10) > 0x37) && (stand || P(int32_t, u, 0xc) != 0x22) &&
            P(uint8_t, u, 0x147) != 'F' && P(uint8_t, u, 0x147) != 'G' && P(uint8_t, u, 0x196) != ';';
@@ -53,8 +53,8 @@ void __cdecl group_move(int32_t player, int32_t x, uint32_t y, uint32_t a4, uint
     int voiced = 0;
     uint16_t spread = 0;
     int32_t cell = IsoVTilePosC(g_iso, &vx, &vy, &cx, &cy);
-    uint32_t m = I(uint32_t *, 0x1934)[cell];
-    int open = ((uint8_t)(I(uint32_t *, 0x1904)[cell] >> 24) & (uint8_t)(1 << (I(uint8_t, 0x1b65) & 0x1f))) && !(m & 1) &&
+    uint32_t m = IP(uint32_t *, 0x1934)[cell];
+    int open = ((uint8_t)(IP(uint32_t *, 0x1904)[cell] >> 24) & (uint8_t)(1 << (I(uint8_t, 0x1b65) & 0x1f))) && !(m & 1) &&
                !(m >> 14 & 1);
     int stand = open;
     vx = x;
@@ -82,7 +82,7 @@ void __cdecl group_move(int32_t player, int32_t x, uint32_t y, uint32_t a4, uint
         if (!leader || leader == id) {
             P(int16_t, u, 0xbe) = 0;
             P(int16_t, u, 0xc0) = 0;
-        } else if (!P(int32_t, P(uint8_t *, u, 0x32), 0xb0)) {
+        } else if (!P(int32_t, PP(uint8_t *, u, 0x32), 0xb0)) {
             /* its place relative to the leader, at most 240 pixels each way */
             P(int16_t, u, 0xbe) = (int16_t)-(P(int16_t, U(leader), 0x52) - P(int16_t, u, 0x52));
             P(int16_t, u, 0xc0) = (int16_t)-(P(int16_t, U(leader), 0x54) - P(int16_t, u, 0x54));
@@ -158,13 +158,13 @@ void __cdecl group_move(int32_t player, int32_t x, uint32_t y, uint32_t a4, uint
         if (U(P(uint16_t, u, 0x1ab)))
             P(uint16_t, U(P(uint16_t, u, 0x1ab)), 0x193) &= 0xfffd;
         P(uint16_t, u, 0x1ab) = 0;
-        if (P(int32_t, P(uint8_t *, u, 0x32), 0x74) == 1) {
+        if (P(int32_t, PP(uint8_t *, u, 0x32), 0x74) == 1) {
             if (P(uint32_t, u, 0x10e) >> 17 & 1)
                 unit_order(id, 0xc, 1, 0);
             else if (P(uint32_t, u, 0x10e) >> 23 & 1)
                 unit_order(id, 0x4a, 1, 0);
         }
-        if (P(int32_t, u, 0x10) < 0x30 || P(int32_t, u, 0x10) > 0x37 || !P(void *, u, 0x39d)) {
+        if (P(int32_t, u, 0x10) < 0x30 || P(int32_t, u, 0x10) > 0x37 || !PP(void *, u, 0x39d)) {
             formation_spot(id, first == 0, count, 0, &tx, &ty, &cell, 0, 0);
             first = 0;
             unit_move_order(id, tx, ty, a4, spread, 0, count, 0, 0, a7);
@@ -191,7 +191,7 @@ void __cdecl group_move(int32_t player, int32_t x, uint32_t y, uint32_t a4, uint
  * 0x30-0x37, digging ('F', 'G') or in state ';'. Not reached by a test. */
 int32_t __cdecl scatter_can_move(uint8_t *u)
 {
-    if (!u || !P(int32_t, P(uint8_t *, u, 0x32), 0x78) || (P(uint32_t, u, 0x10e) >> 12 & 1) || (P(uint32_t, u, 0x3e) >> 25 & 1) ||
+    if (!u || !P(int32_t, PP(uint8_t *, u, 0x32), 0x78) || (P(uint32_t, u, 0x10e) >> 12 & 1) || (P(uint32_t, u, 0x3e) >> 25 & 1) ||
         (P(uint32_t, u, 0x10e) >> 4 & 1) || (P(uint32_t, u, 0x10e) >> 5 & 1) || (P(int32_t, u, 0x10) > 0x2f && P(int32_t, u, 0x10) < 0x38) ||
         P(uint8_t, u, 0x147) == 'F' || P(uint8_t, u, 0x147) == 'G' || P(uint8_t, u, 0x196) == ';')
         return 0;
@@ -217,7 +217,7 @@ void __cdecl clamp_to_map(int32_t *x, int32_t *y)
 static int scatter_blocked(int32_t x, int32_t y, const float *dir, float k)
 {
     int cx = (int16_t)(int32_t)((long double)dir[0] * k) + x, cy = (int16_t)(int32_t)((long double)dir[1] * k) + y, a, b;
-    return I(uint32_t *, 0x1934)[IsoVTilePos(g_iso, &cx, &cy, &a, &b)] & 1;
+    return IP(uint32_t *, 0x1934)[IsoVTilePos(g_iso, &cx, &cy, &a, &b)] & 1;
 }
 
 /* 0x100c0227: whether the way out along `dir` is free at both distances 0x10113244 and
@@ -243,15 +243,15 @@ void __cdecl scatter_group(int32_t player)
     int first = 1;
     int16_t k = 0;
     for (int32_t i = 0; i < I(int32_t, 0x1b23 + player * 4); i++) {
-        int16_t id = I(int16_t *, 0x193c + I(int32_t, 0x1b65) * 4)[i];
+        int16_t id = IP(int16_t *, 0x193c + I(int32_t, 0x1b65) * 4)[i];
         if (id <= 0)
             continue;
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (!scatter_can_move(u))
             continue;
         P(uint32_t, u, 0x10e) &= 0xfdfffffb;
         P(uint16_t, u, 0x193) &= 0xfff3;
-        uint8_t *g = I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x1ab)];
+        uint8_t *g = IPA(uint8_t *, ISO_UNITS, P(uint16_t, u, 0x1ab));
         if (g)
             P(uint16_t, g, 0x193) &= 0xfffd;
         P(int16_t, u, 0x1ab) = 0;

@@ -16,7 +16,7 @@ int32_t __cdecl ring_point_free(int32_t x, int32_t y)
  * (bits 16-27) or marked by a unit (bit 28) */
 int32_t __cdecl ring_cell_taken(int32_t c)
 {
-    uint32_t v = I(uint32_t *, 0x1934)[c];
+    uint32_t v = IP(uint32_t *, 0x1934)[c];
     return (v & 1) || (v >> 3 & 1) || (v >> 16 & 0xfff) || (v >> 2 & 1) || (v >> 28 & 1);
 }
 

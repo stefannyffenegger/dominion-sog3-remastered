@@ -13,7 +13,7 @@
 #define aircraft_halt ((void(__cdecl *)(uint32_t))(void *)&flight_release)
 typedef uint32_t(__cdecl *OrderReceiver)(uint32_t id, uint32_t order, uint32_t serial, uint32_t x, uint32_t y,
                                          uint32_t facing, uint32_t a, uint32_t b);
-#define ORDER_RECEIVER(o) G(OrderReceiver, 0x10136614 + (o) * 8)
+#define ORDER_RECEIVER(o) GP(OrderReceiver, 0x10136614 + (o) * 8)
 
 _Static_assert(sizeof(OrderInMsg) == 0x14, "message size");
 
@@ -56,9 +56,9 @@ uint32_t __cdecl net_order_plain(uint32_t id, uint32_t order, uint32_t serial)
 uint32_t __cdecl net_action_target_in(uint32_t id, uint32_t action, uint32_t time, uint16_t target, uint16_t a,
                                       uint16_t b)
 {
-    if (!I(uint8_t **, ISO_UNITS)[target] && I(int32_t, 0x148))
+    if (!IPA(uint8_t *, ISO_UNITS, target) && I(int32_t, 0x148))
         return 0;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     P(uint32_t, u, 0xc2) = 0;
     P(uint16_t, u, 0x18b) = 0;
     if (P(uint16_t, u, 0x17d) && P(uint16_t, u, 0x17d) != (id & 0xffff)) {
@@ -133,7 +133,7 @@ uint32_t __cdecl net_order_entered(uint32_t id, uint32_t order, uint32_t serial,
 typedef uint32_t(__cdecl *ActionReceiver)(uint32_t id, uint32_t action, uint32_t time, uint32_t target, uint32_t a,
                                           uint32_t b, uint8_t facing, uint32_t plant, uint32_t v1, uint32_t v2,
                                           int32_t x, int32_t y);
-#define ACTION_RECEIVER(a) G(ActionReceiver, 0x101368ac + (a) * 8)
+#define ACTION_RECEIVER(a) GP(ActionReceiver, 0x101368ac + (a) * 8)
 
 /* 0x10038a0b (0xc2a, net_send_ai_state's message, from the sender): a remote unit's AI
  * state goes to the action's receiver (table 0x101368ac), with the target, the values and

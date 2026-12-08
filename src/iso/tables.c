@@ -56,7 +56,7 @@ void __cdecl map_neighbour_offsets(void)
 int32_t __cdecl IsoFileExists(uint8_t *iso, uint32_t name)
 {
     g_iso = iso;
-    return orig_access(RtGetString(I(void *, 0x180e), name), 0) == 0;
+    return orig_access(RtGetString(IP(void *, 0x180e), name), 0) == 0;
 }
 
 /* 0x1004e4c8: the short name of a unit type (race, type: from the original's table of
@@ -64,7 +64,7 @@ int32_t __cdecl IsoFileExists(uint8_t *iso, uint32_t name)
 uint32_t __cdecl IsoGetShortUnitTypeString(uint8_t *iso, int32_t race, int32_t type, uint32_t str)
 {
     g_iso = iso;
-    char *s = (char *)RtGetString(I(void *, 0x180e), str);
+    char *s = (char *)RtGetString(IP(void *, 0x180e), str);
     if (!s)
         return 0;
     orig_strcpy(s, (const char *)ORIG_PTR(0x1013b548 + type * 0xf + race * 0x267));
@@ -78,12 +78,12 @@ uint32_t __cdecl IsoGetShortUnitTypeString(uint8_t *iso, int32_t race, int32_t t
 int32_t __stdcall IsoLoadExternalTable(uint8_t *iso, uint32_t res, uint32_t file)
 {
     g_iso = iso;
-    if (!RtLoad(I(void *, 0x180e), res)) {
+    if (!RtLoad(IP(void *, 0x180e), res)) {
         str_printf(TEXT_BUF, (const char *)ORIG_PTR(0x1013d748), res);
         plat_debug_print(TEXT_BUF);
         return 0;
     }
-    int32_t *t = *(int32_t **)RtGetResource(I(void *, 0x180e), res);
+    int32_t *t = *(int32_t **)RtGetResource(IP(void *, 0x180e), res);
     if (!t)
         return 0;
     int32_t layers, rows, cols;
@@ -96,7 +96,7 @@ int32_t __stdcall IsoLoadExternalTable(uint8_t *iso, uint32_t res, uint32_t file
         rows = t[0xb];
         cols = t[0xc];
     }
-    PlatMmio f = plat_mmio_open((LPSTR)RtGetString(I(void *, 0x180e), file), 0);
+    PlatMmio f = plat_mmio_open((LPSTR)RtGetString(IP(void *, 0x180e), file), 0);
     if (!f)
         return 0;
     char line[0x400], clean[0x400];
@@ -151,7 +151,7 @@ void __stdcall IsoSetCelOffset(uint8_t *iso, uint32_t res, int32_t to, int32_t d
                                int32_t dx2, int32_t dy2)
 {
     g_iso = iso;
-    uint8_t *s = RtGetResource(I(void *, 0x180e), res)[1];
+    uint8_t *s = RtGetResource(IP(void *, 0x180e), res)[1];
     if (!s)
         return;
     uint8_t **cels = P(uint8_t **, s, 0x24);

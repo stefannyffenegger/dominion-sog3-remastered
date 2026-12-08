@@ -5,9 +5,9 @@
 #include "threatmap.h"
 #include "pathnodes.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define NEXT(k) P(int16_t, VEC(k), 0xe)
-#define UNIT(id) (I(uint8_t **, ISO_UNITS)[(id) & 0xffff])
+#define UNIT(id) (IPA(uint8_t *, ISO_UNITS, (id) & 0xffff))
 
 /* 0x100d4450: sets node `k`'s next node (the third argument has no effect) */
 void __cdecl vector_link(int32_t k, int32_t next, int32_t unused)

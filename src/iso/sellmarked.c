@@ -16,7 +16,7 @@ uint32_t __cdecl sell_marked(void)
     if (!I(int32_t, 0xd94a))
         return 0;
     for (; i >= 0; i--) {
-        uint16_t id = (uint16_t)I(uint32_t *, ISO_UNIT_LIST)[i];
+        uint16_t id = (uint16_t)IP(uint32_t *, ISO_UNIT_LIST)[i];
         uint8_t *u;
         if (!id || !(u = iso_unit(id)))
             continue;

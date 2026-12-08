@@ -20,7 +20,7 @@
 uint32_t __cdecl IsoGetUnitTypeStringC(uint8_t *iso, int32_t type, uint32_t res)
 {
     g_iso = iso;
-    char *s = (char *)RtGetString(I(void *, ISO_APP), res);
+    char *s = (char *)RtGetString(IP(void *, ISO_APP), res);
     if (!s)
         return 0;
     unit_type_name(type, s);
@@ -32,7 +32,7 @@ uint32_t __cdecl IsoGetUnitTypeStringC(uint8_t *iso, int32_t type, uint32_t res)
 int32_t __stdcall IsoRepairUnitC(uint8_t *iso, int32_t id, int32_t unused)
 {
     (void)unused;
-    if (id && I(uint8_t **, ISO_UNITS)[id])
+    if (id && IPA(uint8_t *, ISO_UNITS, id))
         g_iso = iso;
     return 0;
 }
@@ -93,7 +93,7 @@ uint32_t __stdcall IsoGetScrollRateC(uint8_t *iso, uint32_t *x, uint32_t *y)
 void *__cdecl IsoAPIGetUnitC(uint8_t *iso, uint16_t id)
 {
     g_iso = iso;
-    return id ? I(uint8_t **, ISO_UNITS)[id] : 0;
+    return id ? IPA(uint8_t *, ISO_UNITS, id) : 0;
 }
 
 /* 0x100a9caa: the first of the 0x800 objects (+0x192c, 0x12 bytes each) whose sprite's box
@@ -102,15 +102,15 @@ int32_t __stdcall IsoFindObjectC(uint8_t *iso, LONG x, LONG y, uint32_t *info)
 {
     g_iso = iso;
     for (int32_t i = 0; i < 0x800; i++) {
-        int32_t res = P(int32_t, I(uint8_t *, 0x192c), i * 0x12);
+        int32_t res = P(int32_t, IP(uint8_t *, 0x192c), i * 0x12);
         if (res <= 0)
             continue;
         RECT r;
-        void **o = (void **)RtGetResource(I(void *, ISO_APP), (uint32_t)res);
-        SpriteGetBounds(I(void *, ISO_HSL), o[1], &r);
+        void **o = (void **)RtGetResource(IP(void *, ISO_APP), (uint32_t)res);
+        SpriteGetBounds(IP(void *, ISO_HSL), o[1], &r);
         POINT pt = {x, y};
         if (rc_contains(&r, pt.x, pt.y)) {
-            *info = P(uint16_t, I(uint8_t *, 0x192c), i * 0x12 + 10);
+            *info = P(uint16_t, IP(uint8_t *, 0x192c), i * 0x12 + 10);
             DebugStr((const char *)ORIG_PTR(0x101577d8), i);
             return i;
         }
@@ -125,15 +125,15 @@ int32_t __stdcall IsoShowUnitsC(uint8_t *iso, int32_t show)
 {
     g_iso = iso;
     for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
-        uint32_t id = I(uint32_t *, 0xd67a)[i];
-        uint8_t *u = (uint16_t)id ? I(uint8_t **, ISO_UNITS)[id & 0xffff] : NULL;
+        uint32_t id = IP(uint32_t *, 0xd67a)[i];
+        uint8_t *u = (uint16_t)id ? IPA(uint8_t *, ISO_UNITS, id & 0xffff) : NULL;
         if (!u)
             continue;
-        void *spr = P(void *, u, 4);
+        void *spr = PP(void *, u, 4);
         if (!show)
-            SpriteSendMessage(I(void *, ISO_HSL), spr, 1, (const uint32_t *)ORIG_PTR(0x10157324));
+            SpriteSendMessage(IP(void *, ISO_HSL), spr, 1, (const uint32_t *)ORIG_PTR(0x10157324));
         else
-            SpriteShow(I(void *, ISO_HSL), spr, P(uint32_t, spr, 0x74), 1);
+            SpriteShow(IP(void *, ISO_HSL), spr, P(uint32_t, spr, 0x74), 1);
     }
     return 1;
 }
@@ -143,9 +143,9 @@ int32_t __stdcall IsoShowUnitsC(uint8_t *iso, int32_t show)
 int32_t __stdcall IsoInitIntfFXTableC(uint8_t *iso, uint32_t res)
 {
     g_iso = iso;
-    int ok = RtLoad(I(void *, ISO_APP), res) != 0;
+    int ok = RtLoad(IP(void *, ISO_APP), res) != 0;
     if (ok) {
-        I(uint32_t, 0x18fc) = *(uint32_t *)RtGetResource(I(void *, ISO_APP), res);
+        I(uint32_t, 0x18fc) = *(uint32_t *)RtGetResource(IP(void *, ISO_APP), res);
         I(uint32_t, 0xcdae) = res;
     }
     return ok;
@@ -170,7 +170,7 @@ int32_t __stdcall IsoSetRecallMapViewC(uint8_t *iso, uint32_t k, int32_t store)
         view_scroll_to(I(int32_t, 0xe034 + k * 0xc), I(int32_t, 0xe038 + k * 0xc));
     } else {
         int32_t p[2];
-        SpriteGetScrollPos(I(void *, ISO_HSL), p);
+        SpriteGetScrollPos(IP(void *, ISO_HSL), p);
         I(int32_t, 0xe034 + k * 0xc) = -p[0];
         I(int32_t, 0xe038 + k * 0xc) = -p[1];
         I(int32_t, 0xe03c + k * 0xc) = 1;
@@ -212,9 +212,9 @@ static void cpoint_anim(void *spr, uint32_t first, uint32_t last, int send)
     G(uint32_t, 0x101572c8) = last;
     G(uint32_t, 0x101572cc) = 100;
     if (send)
-        SpriteSendMessage(I(void *, ISO_HSL), spr, 4, (const uint32_t *)ORIG_PTR(0x101572c0));
+        SpriteSendMessage(IP(void *, ISO_HSL), spr, 4, (const uint32_t *)ORIG_PTR(0x101572c0));
     else
-        SpritePostMessage(I(void *, ISO_HSL), spr, 4, (const uint32_t *)ORIG_PTR(0x101572c0));
+        SpritePostMessage(IP(void *, ISO_HSL), spr, 4, (const uint32_t *)ORIG_PTR(0x101572c0));
 }
 
 /* 0x100a061d: `player`'s command point `k` set at the screen point (x, y) (plus the scroll
@@ -236,16 +236,16 @@ void __stdcall IsoSetCommandPointC(uint8_t *iso, uint32_t player, uint32_t k, in
     CPOINT(player, k, 0x2dab) = wx;
     CPOINT(player, k, 0x2daf) = wy;
     void *spr;
-    if (I(uint32_t, 0x1b65) != player || !(spr = I(void *, 0x1806 + k * 4)))
+    if (I(uint32_t, 0x1b65) != player || !(spr = IP(void *, 0x1806 + k * 4)))
         return;
-    SpriteSetProcessMsgs(I(void *, ISO_HSL), spr, 1);
-    SpriteSetLevel(I(void *, ISO_HSL), spr, wy + 10000);
-    SpriteSetPosition(I(void *, ISO_HSL), spr, wx, wy, 0);
+    SpriteSetProcessMsgs(IP(void *, ISO_HSL), spr, 1);
+    SpriteSetLevel(IP(void *, ISO_HSL), spr, wy + 10000);
+    SpriteSetPosition(IP(void *, ISO_HSL), spr, wx, wy, 0);
     uint32_t b = 0xbf24 + k * 4;
     cpoint_anim(spr, I(uint8_t, b), I(uint8_t, b + 1), 1);
-    SpritePostMessage(I(void *, ISO_HSL), spr, 1, (const uint32_t *)ORIG_PTR(0x10157334));
+    SpritePostMessage(IP(void *, ISO_HSL), spr, 1, (const uint32_t *)ORIG_PTR(0x10157334));
     cpoint_anim(spr, I(uint8_t, b + 2), I(uint8_t, b + 3), 0);
-    SpritePostMessage(I(void *, ISO_HSL), spr, 4, (const uint32_t *)ORIG_PTR(0x10157338));
+    SpritePostMessage(IP(void *, ISO_HSL), spr, 4, (const uint32_t *)ORIG_PTR(0x10157338));
 }
 
 /* 0x100a0996: `player`'s command point `k` removed; the local player's marker plays its
@@ -259,15 +259,15 @@ int32_t __stdcall IsoDeleteCommandPointC(uint8_t *iso, uint32_t player, uint32_t
         return 0;
     DebugStr((const char *)ORIG_PTR(0x10153ba4), player, k);
     DebugStr((const char *)ORIG_PTR(0x10153bc4));
-    void *spr = I(void *, 0x1806 + k * 4);
+    void *spr = IP(void *, 0x1806 + k * 4);
     if (I(uint32_t, 0x1b65) == player && spr) {
         uint32_t b = 0xbf24 + k * 4;
         G(uint32_t, 0x101572c8) = I(uint8_t, b);
         G(uint32_t, 0x101572c4) = I(uint8_t, b + 1);
         G(uint32_t, 0x101572cc) = 100;
         if (CPOINT(player, k, 0x2db3))
-            SpriteSendMessage(I(void *, ISO_HSL), spr, 4, (const uint32_t *)ORIG_PTR(0x101572c0));
-        SpritePostMessage(I(void *, ISO_HSL), spr, 1, (const uint32_t *)ORIG_PTR(0x10157324));
+            SpriteSendMessage(IP(void *, ISO_HSL), spr, 4, (const uint32_t *)ORIG_PTR(0x101572c0));
+        SpritePostMessage(IP(void *, ISO_HSL), spr, 1, (const uint32_t *)ORIG_PTR(0x10157324));
     }
     CPOINT(player, k, 0x2db3) = 0;
     CPOINT(player, k, 0x2dab) = 0;
@@ -293,7 +293,7 @@ int32_t __stdcall IsoAutoRetreatC(uint8_t *iso, uint32_t player)
             return IsoSendToCommandPointC(iso, player, 1);
         if (I(int32_t, player * ISO_PLAYER_SIZE + 0x2db3) == 1)
             return IsoSendToCommandPointC(iso, player, 0);
-        uint8_t *plant = I(uint8_t **, ISO_UNITS)[main_plant_of((int32_t)player)];
+        uint8_t *plant = IPA(uint8_t *, ISO_UNITS, main_plant_of((int32_t)player));
         if (plant) {
             group_move((int32_t)player, P(int16_t, plant, 0x52), (uint32_t)(P(int16_t, plant, 0x54) + 100), 2, 10, 1, 1);
             return 1;
@@ -302,8 +302,8 @@ int32_t __stdcall IsoAutoRetreatC(uint8_t *iso, uint32_t player)
     int32_t x0 = -1, y0 = 0, sector = -1;
     int32_t n = I(int32_t, 0x1b23 + player * 4);
     for (int32_t i = 0; i < n; i++) {
-        uint16_t id = I(uint16_t *, 0x193c + player * 4)[i];
-        uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+        uint16_t id = IP(uint16_t *, 0x193c + player * 4)[i];
+        uint8_t *u = id ? IPA(uint8_t *, ISO_UNITS, id) : NULL;
         if (!u)
             continue;
         if (x0 == -1) {
@@ -348,18 +348,18 @@ uint32_t __cdecl IsoDeleteBridgeC(uint8_t *iso, uint16_t id)
     uint8_t *u;
     if (!id)
         return (uint32_t)(uintptr_t)iso & 0xffffff00;
-    u = I(uint8_t **, ISO_UNITS)[id];
+    u = IPA(uint8_t *, ISO_UNITS, id);
     if (P(int32_t, u, 0x10) <= 0x87 || P(int32_t, u, 0x10) >= 0xa0)
         return (uint32_t)(uintptr_t)u & 0xffffff00;
     uint16_t a = P(uint16_t, u, 0xf6), b = P(uint16_t, u, 0xf8);
     while (a) {
-        uint16_t next = P(uint16_t, I(uint8_t **, ISO_UNITS)[a], 0xf6);
+        uint16_t next = P(uint16_t, IPA(uint8_t *, ISO_UNITS, a), 0xf6);
         if (!IsoDeleteUnitC(g_iso, a, 0))
             return 0;
         a = next;
     }
     while (b) {
-        uint16_t next = P(uint16_t, I(uint8_t **, ISO_UNITS)[b], 0xf8);
+        uint16_t next = P(uint16_t, IPA(uint8_t *, ISO_UNITS, b), 0xf8);
         if (!IsoDeleteUnitC(g_iso, b, 0))
             return 0;
         b = next;
@@ -387,7 +387,7 @@ int32_t __cdecl IsoIntfPlacementC(uint8_t *iso, int32_t k, int32_t scan)
         I(int32_t, 0x1832 + k * 4) = -1;
         return v;
     }
-    int32_t *e = I(int32_t *, 0x1b61);
+    int32_t *e = IP(int32_t *, 0x1b61);
     I(int32_t, 0x1832) = -1;
     I(int32_t, 0x1836) = -1;
     for (int32_t i = 0; i < 0x14; i++, e++)
@@ -409,9 +409,9 @@ void __cdecl IsoIntfScanBuildQueueC(uint8_t *iso, uint32_t res, int32_t scan, ui
             I(uint8_t, 0x183a + i) = 0xff;
         return;
     }
-    if (!RtLoad(I(void *, ISO_APP), res))
+    if (!RtLoad(IP(void *, ISO_APP), res))
         return;
-    int32_t *t = *(int32_t **)RtGetResource(I(void *, ISO_APP), res);
+    int32_t *t = *(int32_t **)RtGetResource(IP(void *, ISO_APP), res);
     for (int i = 0; i < 0x10; i++)
         I(uint8_t, 0x183a + i) = 0xff;
     for (uint32_t i = 0; i < 10; i++)
@@ -438,8 +438,8 @@ int32_t __cdecl IsoDisplayRefineryInfoC(uint8_t *iso)
         }
     if (p == -1)
         return 0;
-    uint16_t id = I(uint16_t *, 0x193c + p * 4)[0];
-    uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+    uint16_t id = IP(uint16_t *, 0x193c + p * 4)[0];
+    uint8_t *u = id ? IPA(uint8_t *, ISO_UNITS, id) : NULL;
     if (!u || P(int32_t, u, 0x10) != 0x5c)
         return 0;
     char title[128], text[2048];
@@ -483,7 +483,7 @@ void __cdecl IsoAPIGetMissionInfoC(uint8_t *iso, int32_t set, uint32_t *a, uint3
         *s6 = (int32_t)(uintptr_t)(g_iso + 0xda86);
         *s7 = (int32_t)(uintptr_t)(g_iso + 0xdaa6);
         for (int p = 0; p < 8; p++) {
-            bytes[p] = *I(uint8_t *, p * ISO_PLAYER_SIZE + 0x2dfd);
+            bytes[p] = *IP(uint8_t *, p * ISO_PLAYER_SIZE + 0x2dfd);
             sides[p] = I(uint8_t, p * ISO_PLAYER_SIZE + 0x1b9f);
         }
         return;
@@ -498,7 +498,7 @@ void __cdecl IsoAPIGetMissionInfoC(uint8_t *iso, int32_t set, uint32_t *a, uint3
     for (int i = 1; i < 0x1e; i++)
         I(int32_t, 0x1860 + i * 4) = t1860[i];
     for (int p = 0; p < 8; p++) {
-        *I(uint8_t *, p * ISO_PLAYER_SIZE + 0x2dfd) = bytes[p];
+        *IP(uint8_t *, p * ISO_PLAYER_SIZE + 0x2dfd) = bytes[p];
         IsoSetRace(g_iso, p, sides[p], 0);
     }
 }
@@ -514,7 +514,7 @@ int32_t __cdecl IsoAPIGetUnitInfoC(uint8_t *iso, int32_t set, uint16_t id, uint3
                                    uint8_t *f2b, uint8_t *b5, uint32_t *flag, uint16_t *pad, uint8_t *side)
 {
     g_iso = iso;
-    uint8_t *u = id ? I(uint8_t **, ISO_UNITS)[id] : NULL;
+    uint8_t *u = id ? IPA(uint8_t *, ISO_UNITS, id) : NULL;
     if (!u)
         return 0;
     if (!set) {
@@ -527,8 +527,8 @@ int32_t __cdecl IsoAPIGetUnitInfoC(uint8_t *iso, int32_t set, uint16_t id, uint3
         *level = P(uint8_t, u, 0x30);
         *f2b = P(uint8_t, u, 0x2b);
         *flag = P(uint32_t, u, 0x3e) >> 11 & 1;
-        *b0 = *P(uint8_t *, u, 0x3a1);
-        *b5 = P(uint8_t *, u, 0x3a1)[5];
+        *b0 = *PP(uint8_t *, u, 0x3a1);
+        *b5 = PP(uint8_t *, u, 0x3a1)[5];
         *pad = P(uint16_t, u, 0x108);
         *side = P(uint8_t, u, 0x16);
         return 1;
@@ -543,24 +543,24 @@ int32_t __cdecl IsoAPIGetUnitInfoC(uint8_t *iso, int32_t set, uint16_t id, uint3
         P(uint8_t, u, 0x30) = *level;
         P(uint8_t, u, 0x2b) = *f2b;
         P(uint32_t, u, 0x3e) = (*flag & 1) << 11 | (P(uint32_t, u, 0x3e) & 0xfffff7ff);
-        *P(uint8_t *, u, 0x3a1) = *b0;
-        P(uint8_t *, u, 0x3a1)[5] = *b5;
+        *PP(uint8_t *, u, 0x3a1) = *b0;
+        PP(uint8_t *, u, 0x3a1)[5] = *b5;
         P(uint16_t, u, 0x108) = *pad;
         P(uint8_t, u, 0x16) = *side;
         if (P(int32_t, u, 0xc) < 0x40)
-            SpriteReplaceCellRange(I(void *, ISO_HSL), P(void *, u, 8), P(void *, u, 4), P(uint8_t, u, 0x79), 0, 1);
+            SpriteReplaceCellRange(IP(void *, ISO_HSL), PP(void *, u, 8), PP(void *, u, 4), P(uint8_t, u, 0x79), 0, 1);
         return 1;
     }
     int forward = 1;
     for (uint32_t k = id; k;) {
-        uint8_t *q = I(uint8_t **, ISO_UNITS)[k];
+        uint8_t *q = IPA(uint8_t *, ISO_UNITS, k);
         P(uint8_t, q, 0x15) = *group;
         P(uint8_t, q, 0x14) = *player;
         P(uint8_t, q, 0x30) = *level;
         P(uint8_t, q, 0x2b) = *f2b;
         P(uint32_t, q, 0x3e) = (P(uint32_t, q, 0x3e) & 0xfffff7ff) | (*flag & 1) << 11;
-        *P(uint8_t *, q, 0x3a1) = *b0;
-        P(uint8_t *, q, 0x3a1)[5] = *b5;
+        *PP(uint8_t *, q, 0x3a1) = *b0;
+        PP(uint8_t *, q, 0x3a1)[5] = *b5;
         if (forward) {
             if (!P(int16_t, q, 0xf6)) {
                 forward = 0;
@@ -586,7 +586,7 @@ void __stdcall IsoDeInitPopupMenuC(uint8_t *iso)
     for (int off = 0xdad0; off <= 0xdae8; off += 4)
         I(uint32_t, off) = 0;
     I(uint32_t, 0xdab6) = 0;
-    RtUnload(I(void *, ISO_APP), I(uint32_t, 0xdaba));
+    RtUnload(IP(void *, ISO_APP), I(uint32_t, 0xdaba));
     I(uint32_t, 0xdaba) = 0;
     I(uint32_t, 0xdaf0) = 0;
 }

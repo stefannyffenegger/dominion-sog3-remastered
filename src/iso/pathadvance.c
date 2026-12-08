@@ -11,7 +11,7 @@
 #include "strfmt.h"
 #include "platform.h"
 
-#define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define NODE(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define NEXT(k) P(int16_t, NODE(k), 0xe)
 
 /* the animation that ends pose `pose` */
@@ -46,7 +46,7 @@ static uint32_t stop_pose(uint8_t pose)
  * direction and the time are taken from it too. 1 when it moved on */
 int32_t __cdecl unit_next_node(uint32_t id, int32_t full)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return 0;
     int32_t k = P(int16_t, u, 0x113);
@@ -89,7 +89,7 @@ int32_t __cdecl unit_next_node(uint32_t id, int32_t full)
  * node (0 or less); -1 without the unit */
 int32_t __cdecl path_last(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return -1;
     int32_t k = P(int16_t, u, 0x113);
@@ -122,7 +122,7 @@ void __cdecl path_extend(uint32_t id, int32_t list)
         P(int8_t, NODE(k), 8)++;
     }
     vector_link(k, -3, 1);
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!P(uint8_t, u, 0x2a)) {
         P(uint8_t, u, 0x7d) = 8;
         P(uint8_t, u, 0x7a) = P(uint8_t, NODE(list), 9);

@@ -49,7 +49,7 @@ int __cdecl sound_at(const char *name, int16_t x, int16_t y, int a4, int a5, int
         return -1;
     /* the original logs the three errors through its debug printf, which returns at
      * once in the shipped build */
-    return wave_play(I(void *, 0x181a), name, vol, pan, a7, a6, a4, a5, 0, a7 == 0);
+    return wave_play(IP(void *, 0x181a), name, vol, pan, a7, a6, a4, a5, 0, a7 == 0);
 }
 
 /* 0x1001babe: general sound `kind` (6-0x23) of a unit (7: the infantry's or the
@@ -86,7 +86,7 @@ int __cdecl unit_voice(uint8_t *u, int kind, int unused, int centered)
             return -1;
         return unit_sound(u, kind, unused, centered);
     }
-    int32_t n = P(int32_t, P(uint8_t *, u, 0x32), g_voice_field[kind] * 4);
+    int32_t n = P(int32_t, PP(uint8_t *, u, 0x32), g_voice_field[kind] * 4);
     if (P(int32_t, u, U_ID_TYPE) >= 0x18 && P(int32_t, u, U_ID_TYPE) < 0x40 && kind != 2 &&
         (int16_t)unit_max_health(u, 0) / 2 > P(int16_t, u, 0xd6))
         n++;
@@ -114,7 +114,7 @@ int __cdecl projectile_sound(uint8_t *p, int kind, int unused, int centered)
     (void)unused;
     if (!p || kind < 200 || kind > 0xd2)
         return -1;
-    weapon_wave(name, P(uint8_t *, p, 0x16), kind);
+    weapon_wave(name, PP(uint8_t *, p, 0x16), kind);
     if (centered)
         return sound_at(name, (int16_t)I(int32_t, ISO_SCROLL_X), (int16_t)I(int32_t, ISO_SCROLL_Y), 0, 0, 0, 0);
     return sound_at(name, P(int16_t, p, 0x22), P(int16_t, p, 0x24), 0, 0, 0, 0);
@@ -127,7 +127,7 @@ int __cdecl weapon_sound(uint32_t weapon, int kind, int16_t x, int16_t y, int un
     (void)unused;
     if (weapon >= 0x48 || kind < 200 || kind > 0xd2)
         return -1;
-    int32_t *t = I(int32_t *, 0x1990);
+    int32_t *t = IP(int32_t *, 0x1990);
     weapon_wave(name, (const uint8_t *)(uintptr_t)(t[0] + t[0xb] * (int32_t)weapon * 4), kind);
     if (centered) {
         x = (int16_t)I(int32_t, ISO_SCROLL_X);

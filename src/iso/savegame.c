@@ -36,8 +36,8 @@
 #include "platform.h"
 #include "strfmt.h"
 
-#define FILE_H I(PlatMmio, 0xe028)
-#define BUF I(uint8_t *, 0xe024)
+#define FILE_H IP(PlatMmio, 0xe028)
+#define BUF IP(uint8_t *, 0xe024)
 #define MSG ((char *)(g_iso + 0xdea))
 #define S(a) ((const char *)ORIG_PTR(a))
 #define orig_strstr crt_strstr
@@ -218,7 +218,7 @@ int32_t __cdecl save_write_walls(void)
         DebugStr(S(0x10147848));
         return 0;
     }
-    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)I(uint8_t *, 0xe123), c[2]);
+    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)IP(uint8_t *, 0xe123), c[2]);
     if (c[2] != G(int32_t, 0x101475dc)) {
         DebugStr(S(0x1014786c));
         return 0;
@@ -232,13 +232,13 @@ int32_t __cdecl save_read_walls(const uint8_t *chunk)
 {
     DebugStr(S(0x10147884));
     str_printf(MSG, S(0x101478a0));
-    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)I(uint8_t *, 0xe123), P(int32_t, chunk, 8));
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)IP(uint8_t *, 0xe123), P(int32_t, chunk, 8));
     if (P(int32_t, chunk, 8) != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x101478bc));
         return 0;
     }
     for (int32_t i = 0; i < I(int32_t, 0xe11f); i++) {
-        uint8_t *g = I(uint8_t *, 0xe123) + i * 0x86;
+        uint8_t *g = IP(uint8_t *, 0xe123) + i * 0x86;
         if (P(int32_t, g, 0) == 1)
             P(int32_t, g, 0) = 2;
         P(int32_t, g, 10) = 0;
@@ -259,7 +259,7 @@ int32_t __cdecl save_write_state(void)
     P(int32_t, c, 4) = 0xe137;
     orig_memcpy(c + 8, g_iso, 0xe12f);
     int32_t r = save_chunk_write((const int32_t *)c);
-    if (I(uint8_t *, 0xe123))
+    if (IP(uint8_t *, 0xe123))
         save_write_walls();
     save_state_log();
     return r;
@@ -298,7 +298,7 @@ int32_t __cdecl save_write_sdl(void)
         DebugStr(S(0x10148d00));
         return 0;
     }
-    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)I(uint8_t *, 0xc2e5), (LONG)len);
+    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)IP(uint8_t *, 0xc2e5), (LONG)len);
     if ((int32_t)len != G(int32_t, 0x101475dc)) {
         DebugStr(S(0x10148d20));
         return 0;
@@ -322,11 +322,11 @@ int32_t __cdecl save_read_sdl(const uint8_t *chunk)
         DebugStr(S(0x10148d84));
         return 0;
     }
-    if (I(uint8_t *, 0xc2e5))
-        winfree(I(uint8_t *, 0xc2e5));
-    I(uint8_t *, 0xc2e5) = winmalloc((uint32_t)len, 1);
+    if (IP(uint8_t *, 0xc2e5))
+        winfree(IP(uint8_t *, 0xc2e5));
+    IP_SET(uint8_t *, 0xc2e5, winmalloc((uint32_t)len, 1));
     I(int16_t, 0xc2e9) = (int16_t)n;
-    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)I(uint8_t *, 0xc2e5), len);
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)IP(uint8_t *, 0xc2e5), len);
     if (len != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x10148dc4));
         return 0;
@@ -338,19 +338,19 @@ int32_t __cdecl save_read_sdl(const uint8_t *chunk)
     uint8_t names = 0;
     G(uint8_t, 0x101347c8) = chunk[8];
     for (uint32_t r = 0; (int32_t)r < (int32_t)I(uint16_t, 0xc2e9); r++) {
-        uint8_t *rec = I(uint8_t *, 0xc2e5) + r * 0x5a;
+        uint8_t *rec = IP(uint8_t *, 0xc2e5) + r * 0x5a;
         int32_t a = P(int32_t, rec, 0), b = P(int32_t, rec, 4);
         if ((a == 0x5a || a == 0x32 || a == 0x3c || a == 0x46 || a == 0x50) && b != 5 && b != 10 && b != 0x14 && b != 0x46 &&
             b != 0x50) {
             if (!sdl_exec(r)) {
-                winfree(I(uint8_t *, 0xc2e5));
-                I(uint8_t *, 0xc2e5) = 0;
+                winfree(IP(uint8_t *, 0xc2e5));
+                IP_SET(uint8_t *, 0xc2e5, 0);
                 return 0;
             }
         } else if (G(uint8_t, 0x101347c8)) {
             G(uint8_t, 0x101347c8)--;
-            if (orig_strlen((const char *)(I(uint8_t *, 0xc2e5) + r * 0x5a + 10)))
-                I(uint32_t, 0x1860 + names++ * 4) = (uint32_t)(uintptr_t)(I(uint8_t *, 0xc2e5) + r * 0x5a + 10);
+            if (orig_strlen((const char *)(IP(uint8_t *, 0xc2e5) + r * 0x5a + 10)))
+                I(uint32_t, 0x1860 + names++ * 4) = (uint32_t)(uintptr_t)(IP(uint8_t *, 0xc2e5) + r * 0x5a + 10);
         }
     }
     return 1;
@@ -409,7 +409,7 @@ static int32_t write_blob(int32_t type, const void *data, int32_t len, uint32_t 
 /* 0x10084471: the sector grid chunk (type 300: +0xc2f9 bytes of +0xc2eb) */
 int32_t __cdecl save_write_sectors(void)
 {
-    return write_blob(300, I(uint8_t *, 0xc2eb), I(int32_t, 0xc2f9), 0x10148a10, 0x10148a2c, 0x10148a50, 0x10148a70);
+    return write_blob(300, IP(uint8_t *, 0xc2eb), I(int32_t, 0xc2f9), 0x10148a10, 0x10148a2c, 0x10148a50, 0x10148a70);
 }
 
 /* 0x10084536: the sector grid read back, keeping only each sector's bytes +0x1a-+0x1c
@@ -432,7 +432,7 @@ int32_t __cdecl save_read_sectors(const uint8_t *chunk)
     DebugStr(S(0x10148b24), G(int32_t, 0x101475d8));
     for (int32_t i = 0; i < I(int32_t, 0xc2f1); i++)
         for (int k = 0x1c; k >= 0x1a; k--)
-            P(uint8_t, I(uint8_t *, 0xc2eb), k + i * 0x1e) = (uint8_t)buf[i * 0x1e + k];
+            P(uint8_t, IP(uint8_t *, 0xc2eb), k + i * 0x1e) = (uint8_t)buf[i * 0x1e + k];
     winfree(buf);
     return 1;
 }
@@ -464,7 +464,7 @@ static int32_t read_blob_to(uint8_t **slot, int32_t len, int32_t want, uint32_t 
  * +0x18e8) */
 int32_t __cdecl save_write_reserve(void)
 {
-    return write_blob(0x28, I(uint8_t *, 0x18e8), 0x1600, 0x101484f8, 0x10148520, 0x10148544, 0x10148564);
+    return write_blob(0x28, IP(uint8_t *, 0x18e8), 0x1600, 0x101484f8, 0x10148520, 0x10148544, 0x10148564);
 }
 int32_t __cdecl save_read_reserve(const uint8_t *chunk)
 {
@@ -474,7 +474,7 @@ int32_t __cdecl save_read_reserve(const uint8_t *chunk)
 /* 0x100842ac, 0x1008436a: the path vectors chunk (type 0x32: 0x12000 bytes of +0x1984) */
 int32_t __cdecl save_write_vectors(void)
 {
-    return write_blob(0x32, I(uint8_t *, 0x1984), 0x12000, 0x101488e4, 0x101488fc, 0x1014891c, 0x10148938);
+    return write_blob(0x32, IP(uint8_t *, 0x1984), 0x12000, 0x101488e4, 0x101488fc, 0x1014891c, 0x10148938);
 }
 int32_t __cdecl save_read_vectors(const uint8_t *chunk)
 {
@@ -484,7 +484,7 @@ int32_t __cdecl save_read_vectors(const uint8_t *chunk)
 /* 0x10083ad0: the map cells chunk (type 0x50: the map's cells, 4 bytes each, of +0x1904) */
 int32_t __cdecl save_write_map(void)
 {
-    return write_blob(0x50, I(uint8_t *, 0x1904), I(int32_t, 0x1a98) * I(int32_t, 0x1a9c) * 4, 0x101483c8, 0x101483dc,
+    return write_blob(0x50, IP(uint8_t *, 0x1904), I(int32_t, 0x1a98) * I(int32_t, 0x1a9c) * 4, 0x101483c8, 0x101483dc,
                       0x101483fc, 0x10148418);
 }
 
@@ -499,12 +499,12 @@ int32_t __cdecl save_read_map(const uint8_t *chunk)
         DebugStr(S(0x1014846c));
         return 0;
     }
-    if (I(uint8_t *, 0x1904))
-        winfree(I(uint8_t *, 0x1904));
-    I(uint8_t *, 0x1904) = winmalloc((uint32_t)n, 1);
-    if (!I(uint8_t *, 0x1904))
+    if (IP(uint8_t *, 0x1904))
+        winfree(IP(uint8_t *, 0x1904));
+    IP_SET(uint8_t *, 0x1904, winmalloc((uint32_t)n, 1));
+    if (!IP(uint8_t *, 0x1904))
         return 0;
-    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)I(uint8_t *, 0x1904), n);
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)IP(uint8_t *, 0x1904), n);
     if (len / 2 == n)
         plat_mmio_seek(FILE_H, n, SEEK_CUR);
     if (G(int32_t, 0x101475d8) != n) {
@@ -518,7 +518,7 @@ int32_t __cdecl save_read_map(const uint8_t *chunk)
 /* 0x100840e7, 0x100841a5: the timers chunk (type 0x3c: 0x340 bytes of +0xcd9e) */
 int32_t __cdecl save_write_timers(void)
 {
-    return write_blob(0x3c, I(uint8_t *, 0xcd9e), 0x340, 0x101487b0, 0x101487cc, 0x101487ec, 0x10148808);
+    return write_blob(0x3c, IP(uint8_t *, 0xcd9e), 0x340, 0x101487b0, 0x101487cc, 0x101487ec, 0x10148808);
 }
 int32_t __cdecl save_read_timers(const uint8_t *chunk)
 {
@@ -528,7 +528,7 @@ int32_t __cdecl save_read_timers(const uint8_t *chunk)
 /* 0x10083edf: the selections chunk (type 0x46: 0x800 bytes of +0x1938) */
 int32_t __cdecl save_write_selection(void)
 {
-    return write_blob(0x46, I(uint8_t *, 0x1938), 0x800, 0x1014866c, 0x10148688, 0x101486a8, 0x101486c8);
+    return write_blob(0x46, IP(uint8_t *, 0x1938), 0x800, 0x1014866c, 0x10148688, 0x101486a8, 0x101486c8);
 }
 
 /* 0x10083f9d: the selections read back; each player's selection (+0x193c) is its 0x200
@@ -540,16 +540,16 @@ int32_t __cdecl save_read_selection(const uint8_t *chunk)
     str_printf(MSG, S(0x10148704));
     if (len != 0x800)
         DebugStr(S(0x10148720));
-    if (I(uint8_t *, 0x1938))
-        winfree(I(uint8_t *, 0x1938));
-    I(uint8_t *, 0x1938) = winmalloc((uint32_t)len, 1);
-    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)I(uint8_t *, 0x1938), len);
+    if (IP(uint8_t *, 0x1938))
+        winfree(IP(uint8_t *, 0x1938));
+    IP_SET(uint8_t *, 0x1938, winmalloc((uint32_t)len, 1));
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)IP(uint8_t *, 0x1938), len);
     if (len != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x10148764));
         return 0;
     }
     for (int p = 0; p < 8; p++)
-        I(uint8_t *, 0x193c + p * 4) = I(uint8_t *, 0x1938) + p * 0x200;
+        IP_SET(uint8_t *, 0x193c + p * 4, IP(uint8_t *, 0x1938) + p * 0x200);
     DebugStr(S(0x10148784), G(int32_t, 0x101475d8));
     return 1;
 }
@@ -557,7 +557,7 @@ int32_t __cdecl save_read_selection(const uint8_t *chunk)
 /* 0x100836f4: the fog grid chunk (type 100: +0x17b5 bytes of +0x17a7) */
 int32_t __cdecl save_write_fog(void)
 {
-    return write_blob(100, I(uint8_t *, 0x17a7), I(int32_t, 0x17b5), 0x10148178, 0x10148190, 0x101481b0, 0x101481cc);
+    return write_blob(100, IP(uint8_t *, 0x17a7), I(int32_t, 0x17b5), 0x10148178, 0x10148190, 0x101481b0, 0x101481cc);
 }
 
 /* 0x100837b9: the fog grid read back; the size must match */
@@ -576,13 +576,13 @@ int32_t __cdecl save_read_fog(const uint8_t *chunk)
  * +0x10, its width +0x24 times height +0x28) */
 int32_t __cdecl save_write_mask(void)
 {
-    uint8_t *set = I(uint8_t *, 0x1960);
-    return write_blob(0x6e, P(uint8_t *, set, 0x10), P(int32_t, set, 0x28) * P(int32_t, set, 0x24), 0x10148294, 0x101482ac,
+    uint8_t *set = IP(uint8_t *, 0x1960);
+    return write_blob(0x6e, PP(uint8_t *, set, 0x10), P(int32_t, set, 0x28) * P(int32_t, set, 0x24), 0x10148294, 0x101482ac,
                       0x101482cc, 0x101482e4);
 }
 int32_t __cdecl save_read_mask(const uint8_t *chunk)
 {
-    uint8_t *set = I(uint8_t *, 0x1960);
+    uint8_t *set = IP(uint8_t *, 0x1960);
     return read_blob_to(&P(uint8_t *, set, 0x10), P(int32_t, chunk, 8), P(int32_t, set, 0x28) * P(int32_t, set, 0x24),
                         0x10148300, 0x10148318, 0x10148330, 0x10148378, 0x10148398);
 }
@@ -611,7 +611,7 @@ int32_t __cdecl save_write_key_terrain(void)
 {
     DebugStr(S(0x10147a5c));
     int32_t c[5] = {0x334, 0x14};
-    for (int32_t *k = dlist_first(G(uint8_t *, 0x10139e84)); k; k = dlist_next(G(uint8_t *, 0x10139e84), k)) {
+    for (int32_t *k = dlist_first(GP(uint8_t *, 0x10139e84)); k; k = dlist_next(GP(uint8_t *, 0x10139e84), k)) {
         c[2] = k[0];
         c[3] = k[1];
         c[4] = k[2];
@@ -636,7 +636,7 @@ int32_t __cdecl save_write_aoa(void)
 {
     DebugStr(S(0x10147ac0));
     int32_t c[10] = {0x33e, 0x28}, sc[5] = {0x348, 0x14};
-    for (int32_t *a = dlist_first(G(uint8_t *, 0x10139e80)); a; a = dlist_next(G(uint8_t *, 0x10139e80), a)) {
+    for (int32_t *a = dlist_first(GP(uint8_t *, 0x10139e80)); a; a = dlist_next(GP(uint8_t *, 0x10139e80), a)) {
         for (int k = 1; k <= 8; k++)
             c[k + 1] = a[k];
         DebugStr(S(0x10147ad4), c[4]);
@@ -662,7 +662,7 @@ int32_t __cdecl save_read_aoa(const uint8_t *chunk)
         for (int k = 4; k <= 8; k++)
             a[k] = P(int32_t, chunk, 0x14 + (k - 4) * 4);
         a[1] = P(int32_t, chunk, 8);
-        I(int32_t *, 0xe02c) = a;
+        IP_SET(int32_t *, 0xe02c, a);
     }
     return a != 0;
 }
@@ -670,11 +670,11 @@ int32_t __cdecl save_read_aoa(const uint8_t *chunk)
 /* 0x10081682: a sector added to the AOA being read (`aoa_add_sector`); 0 without one */
 int32_t __cdecl save_read_aoa_sector(const uint8_t *chunk)
 {
-    if (!I(int32_t *, 0xe02c)) {
+    if (!IP(int32_t *, 0xe02c)) {
         DebugStr(S(0x10147b3c));
         return 0;
     }
-    aoa_add_sector(I(int32_t *, 0xe02c), P(uint32_t, chunk, 8));
+    aoa_add_sector(IP(int32_t *, 0xe02c), P(uint32_t, chunk, 8));
     DebugStr(S(0x10147b1c));
     return 1;
 }
@@ -687,7 +687,7 @@ int32_t __cdecl save_write_unit(int32_t id)
         DebugStr(S(0x10147b98), id);
         return 0;
     }
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u) {
         DebugStr(S(0x10147bc0), id);
         return 0;
@@ -708,17 +708,17 @@ int32_t __cdecl save_write_apc_list(int32_t id)
         DebugStr(S(0x10147c1c), id);
         return 0;
     }
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u) {
         DebugStr(S(0x10147c50), id);
         return 0;
     }
-    int32_t c[5] = {0xc9, 0x14, id, P(uint8_t, u, 0x153), P(int32_t, P(uint8_t *, u, 0x32), 0xe0) * 2};
+    int32_t c[5] = {0xc9, 0x14, id, P(uint8_t, u, 0x153), P(int32_t, PP(uint8_t *, u, 0x32), 0xe0) * 2};
     if (!save_chunk_write(c)) {
         DebugStr(S(0x10147c88));
         return 0;
     }
-    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)P(uint8_t *, u, 0x173), c[4]);
+    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)PP(uint8_t *, u, 0x173), c[4]);
     if (c[4] != G(int32_t, 0x101475dc)) {
         DebugStr(S(0x10147cb0));
         return 0;
@@ -734,7 +734,7 @@ int32_t __cdecl save_write_hover(int32_t id)
         DebugStr(S(0x10147cf8), id);
         return 0;
     }
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u) {
         DebugStr(S(0x10147d28), id);
         return 0;
@@ -744,7 +744,7 @@ int32_t __cdecl save_write_hover(int32_t id)
         DebugStr(S(0x10147d5c));
         return 0;
     }
-    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)P(uint8_t *, u, 0x39d), 0x124);
+    G(int32_t, 0x101475dc) = plat_mmio_write(FILE_H, (char *)PP(uint8_t *, u, 0x39d), 0x124);
     if (G(int32_t, 0x101475dc) != 0x124) {
         DebugStr(S(0x10147d7c));
         return 0;
@@ -756,14 +756,14 @@ int32_t __cdecl save_write_hover(int32_t id)
 int32_t __cdecl save_write_units(void)
 {
     for (int32_t i = 0; i < 2000; i++) {
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, i);
         if (!u)
             continue;
         if (!save_write_unit(i))
             return 0;
-        if (P(int32_t, I(uint8_t **, ISO_UNITS)[i], 0x173))
+        if (P(int32_t, IPA(uint8_t *, ISO_UNITS, i), 0x173))
             save_write_apc_list(i);
-        if (P(int32_t, I(uint8_t **, ISO_UNITS)[i], 0x39d))
+        if (P(int32_t, IPA(uint8_t *, ISO_UNITS, i), 0x39d))
             save_write_hover(i);
     }
     return 1;
@@ -779,13 +779,13 @@ int32_t __cdecl save_read_apc_list(const uint8_t *chunk)
         DebugStr(S(0x10147fc8), id);
         return 0;
     }
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u) {
         DebugStr(S(0x10147ffc), id);
         return 0;
     }
     P(uint8_t, u, 0x153) = chunk[0xc];
-    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)P(uint8_t *, u, 0x173), P(int32_t, chunk, 0x10));
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)PP(uint8_t *, u, 0x173), P(int32_t, chunk, 0x10));
     if (P(int32_t, chunk, 0x10) != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x10148034), id);
         return 0;
@@ -805,12 +805,12 @@ int32_t __cdecl save_read_hover(const uint8_t *chunk)
         DebugStr(S(0x101480c0), id);
         return 0;
     }
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u) {
         DebugStr(S(0x101480ec), id);
         return 0;
     }
-    uint32_t *h = P(uint32_t *, u, 0x39d), a = h[0], b = h[1];
+    uint32_t *h = PP(uint32_t *, u, 0x39d), a = h[0], b = h[1];
     G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)h, P(int32_t, chunk, 0xc));
     if (P(int32_t, chunk, 0xc) != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x10148120), id);
@@ -855,7 +855,7 @@ int32_t __cdecl save_read_unit(const uint8_t *chunk)
         message_box(0, MSG, S(0x10147e90), 0);
         return 0;
     }
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u && (P(int32_t, saved, 0xc) < 0x88 || P(int32_t, saved, 0xc) > 0x9f)) {
         DebugStr(S(0x10147ea8), slot, P(uint32_t, saved, 0xc));
         str_printf(MSG, S(0x10147f0c), slot, P(uint32_t, saved, 0xc));
@@ -901,7 +901,7 @@ int32_t __cdecl save_read_unit(const uint8_t *chunk)
     struct_set_repair(id, P(uint32_t, u, 0x3e) & 1, P(uint32_t, u, 0x3e) >> 1 & 1);
     COPY_BITS(0x3e, uint32_t, 0x40u);
     P(uint8_t, u, 0x153) = 0;
-    SpriteSetLevel(I(void *, ISO_HSL), P(void *, u, 4), P(int16_t, u, 0x66));
+    SpriteSetLevel(IP(void *, ISO_HSL), PP(void *, u, 4), P(int16_t, u, 0x66));
     return 1;
 }
 
@@ -927,16 +927,16 @@ void __cdecl save_restore_wells(const uint8_t *saved)
         P(uint8_t, w, 0x15) = *SW(i, 0x15);
         P(uint32_t, w, 0x27) = *(const uint32_t *)SW(i, 0x27);
         P(uint32_t, w, 0x17) = *(const uint32_t *)SW(i, 0x17);
-        void *hsl = I(void *, ISO_HSL), *spr = P(void *, w, 0);
+        void *hsl = IP(void *, ISO_HSL), *spr = PP(void *, w, 0);
         SpriteEmptyQueue(hsl, spr);
         uint8_t st = P(uint8_t, w, 0x14);
         if (st == 1) {
             SpriteShow(hsl, spr, P(uint8_t, w, 0x15), 1);
-            uint32_t res = RtCopy(I(void *, ISO_APP), I(uint32_t, 0xd6ed));
-            RtLoad(I(void *, ISO_APP), res);
-            P(void *, w, 0x1f) = ((void **)RtGetResource(I(void *, ISO_APP), res))[1];
+            uint32_t res = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0xd6ed));
+            RtLoad(IP(void *, ISO_APP), res);
+            PP_SET(void *, w, 0x1f, ((void **)RtGetResource(IP(void *, ISO_APP), res))[1]);
             P(uint32_t, w, 0x23) = res;
-            void *sp = P(void *, w, 0x1f);
+            void *sp = PP(void *, w, 0x1f);
             if (sp) {
                 if (I(int32_t, 0x13c))
                     IsoSetBlitProc(g_iso, sp, 0x1f9);
@@ -969,7 +969,7 @@ void __cdecl save_fix_timers(void)
 {
     DebugStr(S(0x10148e38));
     for (int i = 0; i < 0x20; i++) {
-        uint8_t *t = I(uint8_t *, 0xcd9e) + i * 0x1a;
+        uint8_t *t = IP(uint8_t *, 0xcd9e) + i * 0x1a;
         if (!P(uint16_t, t, 4) || !P(uint32_t, t, 10))
             continue;
         uint16_t k = P(uint16_t, t, 4);
@@ -1093,25 +1093,25 @@ int32_t __cdecl save_read_state(const uint8_t *saved)
     I(uint32_t, 0xa12) = P(uint32_t, saved, 0xa1a);
     orig_memcpy(g_iso + 0xcd8a, saved + 0xcd92, 0x14);
     if (I(uint32_t, 0xcd8a)) {
-        RtLoad(I(void *, ISO_APP), I(uint32_t, 0xcd8e));
-        I(void *, 0xcd96) = ((void **)RtGetResource(I(void *, ISO_APP), I(uint32_t, 0xcd8e)))[1];
-        if (!I(void *, 0xcd96)) {
+        RtLoad(IP(void *, ISO_APP), I(uint32_t, 0xcd8e));
+        IP_SET(void *, 0xcd96, ((void **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xcd8e)))[1]);
+        if (!IP(void *, 0xcd96)) {
             I(uint32_t, 0xcd8a) = 0;
             return 0;
         }
-        SpriteSetLevel(I(void *, ISO_HSL), I(void *, 0xcd96), 0x6144);
-        I(uint8_t *, 0xcd92) = *(uint8_t **)RtGetResource(I(void *, ISO_APP), I(uint32_t, 0xcd8e) + 1);
-        if (!I(uint8_t *, 0xcd92)) {
+        SpriteSetLevel(IP(void *, ISO_HSL), IP(void *, 0xcd96), 0x6144);
+        IP_SET(uint8_t *, 0xcd92, *(uint8_t **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xcd8e) + 1));
+        if (!IP(uint8_t *, 0xcd92)) {
             I(uint32_t, 0xcd8a) = 0;
             return 0;
         }
-        SpriteSetPosition(I(void *, ISO_HSL), I(void *, 0xcd96), 0,
-                          (int)((P(uint32_t, I(uint8_t *, 0xcd92), 0xc) >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1)) + 2, 0);
+        SpriteSetPosition(IP(void *, ISO_HSL), IP(void *, 0xcd96), 0,
+                          (int)((P(uint32_t, IP(uint8_t *, 0xcd92), 0xc) >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1)) + 2, 0);
     }
     save_restore_wells(saved);
     for (uint32_t p = 0; (int32_t)p < 8; p++) {
         I(uint32_t, 0x1b23 + p * 4) = P(uint32_t, saved, 0x1b2b + p * 4);
-        I(uint8_t *, 0x193c + p * 4) = I(uint8_t *, 0x1938) + p * 0x200;
+        IP_SET(uint8_t *, 0x193c + p * 4, IP(uint8_t *, 0x1938) + p * 0x200);
         I(uint32_t, p * ISO_PLAYER_SIZE + 0x1ba6) = 0;
         I(uint32_t, p * ISO_PLAYER_SIZE + 0x1b8b) = 0;
         I(uint32_t, p * ISO_PLAYER_SIZE + 0x1b93) = 0;
@@ -1121,22 +1121,22 @@ int32_t __cdecl save_read_state(const uint8_t *saved)
     orig_memcpy(g_iso + 0x8ea, saved + 0x8f2, 0x118);
     I(uint8_t, 0xc33f) = P(uint8_t, saved, 0xc347);
     for (int i = 1; i < 2000; i++)
-        I(uint8_t **, ISO_UNITS)[i] = 0;
+        IPA_SET(uint8_t *, ISO_UNITS, i, 0);
     I(uint32_t, 0x1ad1) = 1;
     I(uint16_t, 0x1ac1) = 0;
     I(uint32_t, 0xd6df) = 0;
-    if (I(uint8_t *, 0xd6db)) {
-        winfree(I(uint8_t *, 0xd6db));
-        I(uint8_t *, 0xd6db) = 0;
+    if (IP(uint8_t *, 0xd6db)) {
+        winfree(IP(uint8_t *, 0xd6db));
+        IP_SET(uint8_t *, 0xd6db, 0);
     }
-    I(uint8_t *, 0xd6db) = winmalloc(0x4400, 1);
-    if (!I(uint8_t *, 0xd6db))
+    IP_SET(uint8_t *, 0xd6db, winmalloc(0x4400, 1));
+    if (!IP(uint8_t *, 0xd6db))
         return 0;
-    if (I(uint8_t *, 0xd6e3))
-        winfree(I(uint8_t *, 0xd6e3));
-    I(uint8_t *, 0xd6e3) = winmalloc(0x400, 1);
+    if (IP(uint8_t *, 0xd6e3))
+        winfree(IP(uint8_t *, 0xd6e3));
+    IP_SET(uint8_t *, 0xd6e3, winmalloc(0x400, 1));
     for (int i = 0; i < 0x400; i++)
-        I(uint8_t *, 0xd6e3)[i] = 0xff;
+        IP(uint8_t *, 0xd6e3)[i] = 0xff;
     I(uint32_t, 0x1b47) = 0;
     save_fix_timers();
     I(uint32_t, 0x17cd) = 0;
@@ -1148,8 +1148,8 @@ int32_t __cdecl save_read_state(const uint8_t *saved)
     had = I(int32_t, 0xe11f);
     I(int32_t, 0xe11f) = P(int32_t, saved, 0xe127);
     if (had < I(int32_t, 0xe11f)) {
-        I(uint8_t *, 0xe123) = winrealloc(I(uint8_t *, 0xe123), (SIZE_T)(I(int32_t, 0xe11f) * 0x86), 1);
-        if (!I(uint8_t *, 0xe123))
+        IP_SET(uint8_t *, 0xe123, winrealloc(IP(uint8_t *, 0xe123), (SIZE_T)(I(int32_t, 0xe11f) * 0x86), 1));
+        if (!IP(uint8_t *, 0xe123))
             return 0;
     }
     save_state_log();
@@ -1245,8 +1245,8 @@ int32_t __cdecl save_load_chunks(void)
     for (int i = 0; i < I(int32_t, 0x1b1b); i++)
         power_grid_update_x((uint16_t)i);
     for (int i = 0; i < I(int32_t, 0x1b43); i++) {
-        uint32_t id = I(uint32_t *, 0xd67a)[i];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        uint32_t id = IP(uint32_t *, 0xd67a)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         if (u && (P(int32_t, u, 0x10) == 0x8c || P(int32_t, u, 0x10) == 0x98))
             bridge_link(id, 0);
     }
@@ -1256,10 +1256,10 @@ int32_t __cdecl save_load_chunks(void)
     view_scroll_to(I(int32_t, 0xcd82), I(int32_t, 0xcd86));
     IsoUpdateRadarFogBitmap(g_iso, (uint32_t)-(I(int32_t, 0xd6f1) >> 1), (uint32_t)-(I(int32_t, 0xd6f5) >> 1),
                             I(int32_t, 0xd6f1) >> 1, I(int32_t, 0xd6f5) >> 1, (uint8_t)(1 << (I(uint8_t, 0x1b65) & 0x1f)));
-    SpriteRefreshRect(I(void *, ISO_HSL), 0);
+    SpriteRefreshRect(IP(void *, ISO_HSL), 0);
     radar_show(I(int32_t, 300));
     for (int i = 0; i < I(int32_t, 0xc2f1); i++)
-        P(uint8_t, I(uint8_t *, 0xc2eb), 0x1b + i * 0x1e) = 0;
+        P(uint8_t, IP(uint8_t *, 0xc2eb), 0x1b + i * 0x1e) = 0;
     IsoPauseGame(g_iso, 0, 1);
     return 1;
 }
@@ -1270,8 +1270,8 @@ int32_t __cdecl save_load_chunks(void)
 int32_t __cdecl IsoLoadSavedGameC(uint8_t *iso, uint32_t name, uint32_t file, int32_t flag)
 {
     g_iso = iso;
-    const char *n = RtGetString(I(void *, ISO_APP), name);
-    const char *f = RtGetString(I(void *, ISO_APP), file);
+    const char *n = RtGetString(IP(void *, ISO_APP), name);
+    const char *f = RtGetString(IP(void *, ISO_APP), file);
     orig_strcpy((char *)(g_iso + 0xc1e1), n);
     if (!save_open(f)) {
         str_printf(MSG, S(0x10148f94), f);
@@ -1290,7 +1290,7 @@ int32_t __cdecl IsoLoadSavedGameC(uint8_t *iso, uint32_t name, uint32_t file, in
 int32_t __cdecl IsoSaveGameC(uint8_t *iso, uint32_t name)
 {
     g_iso = iso;
-    int32_t r = save_game(RtGetString(I(void *, ISO_APP), name), 0);
+    int32_t r = save_game(RtGetString(IP(void *, ISO_APP), name), 0);
     save_close();
     return r;
 }
@@ -1328,7 +1328,7 @@ void __cdecl IsoQuickSaveGameC(uint8_t *iso, int32_t autosave)
     }
     uint8_t m[0x22] = {0};
     P(int32_t, m, 2) = G(int32_t, 0x1017df54);
-    RtRunMsg(I(void *, ISO_APP), m);
+    RtRunMsg(IP(void *, ISO_APP), m);
 }
 
 /* 0x10085d08 (exported): the quick save written (keeping the last save's name); the local

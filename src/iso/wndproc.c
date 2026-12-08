@@ -21,7 +21,7 @@
 #include "platform.h"
 #include "strfmt.h"
 
-#define APP I(void *, ISO_APP)
+#define APP IP(void *, ISO_APP)
 #define ISO_SCROLL_X 0xcd82
 #define ISO_SCROLL_Y 0xcd86
 #define ISO_VIEW_H 0xd72a
@@ -92,10 +92,10 @@ int __stdcall drag_start(intptr_t pos)
     RtMapPoint(APP, &pt);
     if (I(int32_t, MAP_RECT) < I(int32_t, MAP_RECT + 8) && !rc_contains((RECT *)(g_iso + MAP_RECT), pt.x, pt.y))
         return 0;
-    if (I(void *, CUR_SPRITE) && !I(int, DIRECTDRAW)) {
-        SpriteEmptyQueue(I(void *, ISO_HSL), I(void *, CUR_SPRITE));
+    if (IP(void *, CUR_SPRITE) && !I(int, DIRECTDRAW)) {
+        SpriteEmptyQueue(IP(void *, ISO_HSL), IP(void *, CUR_SPRITE));
         RtRegisterCursorSprite(APP, 0);
-        SpriteHide(I(void *, ISO_HSL), I(void *, CUR_SPRITE), 1);
+        SpriteHide(IP(void *, ISO_HSL), IP(void *, CUR_SPRITE), 1);
     }
     I(int, DRAGGING) = 1;
     I(int32_t, DRAG_LAST) = pt.x;
@@ -118,7 +118,7 @@ int __stdcall drag_end(int cancel)
     if (I(int, DIRECTDRAW))
         RtDirectDrawRect(APP, 0, 0, 0, 0);
     I(int, DRAGGING) = 0;
-    if (I(void *, CUR_SPRITE) && !I(int, DIRECTDRAW))
+    if (IP(void *, CUR_SPRITE) && !I(int, DIRECTDRAW))
         IsoSetMouseCursorState(g_iso, I(uint32_t, MOUSE_OP), 1);
     if (!cancel) {
         for (int k = 0; k < 2; k++) {
@@ -189,7 +189,7 @@ static int right_click_popup(void)
 {
     int player = I(int32_t, ISO_LOCAL_PLAYER);
     uint32_t id = I(uint16_t, MOUSE_UNIT);
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     int selectable = unit_selectable(id);
     int open = 1;
     uint32_t category = (id && u) ? unit_category(id) : 0;
@@ -213,7 +213,7 @@ static int right_click_popup(void)
     }
     if (I(int, POPUP_ENABLED) && id && u && !P(uint8_t, u, 0x2e) && selectable && !foreign) {
         player = I(int32_t, ISO_LOCAL_PLAYER);
-        I(uint16_t *, ISO_SELECTED + player * 4)[count] = (uint16_t)id;
+        IP(uint16_t *, ISO_SELECTED + player * 4)[count] = (uint16_t)id;
         I(int32_t, ISO_SELECTED_N + I(int32_t, ISO_LOCAL_PLAYER) * 4)++;
         P(uint8_t, u, 0x2e) = 1;
         unit_health_bar(id, 0);
@@ -349,21 +349,21 @@ dispatch:
     } else if (msg == PLAT_WM_LBUTTONDOWN && I(int, HANDLE_MOUSE) && !I(int, POPUP_SHOWN)) {
         taken = drag_start(lp);
     } else {
-        if (msg == PLAT_WM_MOUSEMOVE && I(int, CUR_ENABLED) && I(void *, CUR_SPRITE)) {
+        if (msg == PLAT_WM_MOUSEMOVE && I(int, CUR_ENABLED) && IP(void *, CUR_SPRITE)) {
             POINT pt = { (int16_t)lp, (int16_t)((uint32_t)lp >> 16) };
             if (I(int32_t, ISO_VIEW_H) <= pt.y)
                 IsoHideBeaconDirections(g_iso);
             RtMapPoint(APP, &pt);
             I(int32_t, MOUSE_X) = pt.x;
             I(int32_t, MOUSE_Y) = pt.y;
-            SpriteSetPosition(I(void *, ISO_HSL), I(void *, CUR_SPRITE), I(int32_t, MOUSE_X), I(int32_t, MOUSE_Y), 0);
+            SpriteSetPosition(IP(void *, ISO_HSL), IP(void *, CUR_SPRITE), I(int32_t, MOUSE_X), I(int32_t, MOUSE_Y), 0);
             if (I(int, POPUP_SHOWN))
                 IsoBrowsePopupMenuC(g_iso, I(int32_t, ISO_SCROLL_X) + I(int32_t, MOUSE_X),
                                    I(int32_t, ISO_SCROLL_Y) + I(int32_t, MOUSE_Y), 0);
         }
         if (!I(int, DRAGGING)) {
             if (!taken && I(int, 0x134) && msg == PLAT_WM_LBUTTONUP && in_map_rect())
-                I(click_hook, 0xc303)(
+                IP(click_hook, 0xc303)(
                     I(uint32_t, 0xc30f), I(int32_t, MOUSE_X), I(int32_t, MOUSE_Y), I(uint32_t, 0xc307),
                     I(uint32_t, 0xc30b), 0);
         } else if (msg == PLAT_WM_MOUSEMOVE) {

@@ -108,7 +108,7 @@ uint32_t __cdecl net_in_wall(uint8_t *iso, int32_t from, const uint8_t *m)
     return 1;
 }
 
-static uint8_t *unit_of(const uint8_t *m) { return I(uint8_t **, ISO_UNITS)[P(uint16_t, m, 4)]; }
+static uint8_t *unit_of(const uint8_t *m) { return IPA(uint8_t *, ISO_UNITS, P(uint16_t, m, 4)); }
 
 /* a unit that exists and is not dying (+0x112 bit 1) */
 static int alive(const uint8_t *u) { return u && !(P(uint8_t, u, 0x112) >> 1 & 1); }
@@ -199,7 +199,7 @@ uint32_t __cdecl net_in_object_kill(uint8_t *iso, int32_t from, const uint8_t *m
 {
     (void)from;
     g_iso = iso;
-    if (!I(uint8_t *, 0x192c) || I(int32_t, 0x148))
+    if (!IP(uint8_t *, 0x192c) || I(int32_t, 0x148))
         return 0;
     object_kill(g_iso, P(uint16_t, m, 4), 0, 0);
     return 1;
@@ -209,7 +209,7 @@ uint32_t __cdecl net_in_object_kill(uint8_t *iso, int32_t from, const uint8_t *m
  * object `k` is killed; 0 without objects (+0x192c) or outside a network game's host */
 uint32_t __cdecl net_object_kill(uint16_t k, uint8_t how)
 {
-    if (!I(uint8_t *, 0x192c))
+    if (!IP(uint8_t *, 0x192c))
         return 0;
     if (!I(int32_t, 0x175) || !I(int32_t, 0x148))
         return 0;
@@ -321,7 +321,7 @@ uint32_t __cdecl net_in_c2d(int32_t from, uint8_t *m)
         P(uint8_t, u, 0xf0) = 3;
         return 1;
     }
-    P(uint32_t, m, 10) = I(uint8_t **, ISO_UNITS)[P(int32_t, m, 6)] != 0;
+    P(uint32_t, m, 10) = IPA(uint8_t *, ISO_UNITS, P(int32_t, m, 6)) != 0;
     return dp_send(I(uint32_t, 0x1816), (uint32_t)from, 1, 0xc2d, m, 0xe);
 }
 
@@ -381,14 +381,14 @@ uint32_t __cdecl net_in_leave(uint8_t *iso, int32_t from, const uint8_t *m)
 void __cdecl allies_stop_attacking(uint8_t p, uint8_t ally)
 {
     for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
-        uint16_t id = (uint16_t)I(uint32_t *, 0xd67a)[i];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id], *t;
+        uint16_t id = (uint16_t)IP(uint32_t *, 0xd67a)[i];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id), *t;
         if (!id || !u || P(uint8_t, u, 0x14) != p)
             continue;
         int allied = (1u << (ally & 0x1f)) & ALLIES(p);
-        if (P(uint16_t, u, 0x17d) && (t = I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x17d)]) && P(uint8_t, t, 0x14) == ally && allied)
+        if (P(uint16_t, u, 0x17d) && (t = IPA(uint8_t *, ISO_UNITS, P(uint16_t, u, 0x17d))) && P(uint8_t, t, 0x14) == ally && allied)
             unit_set_target(id, 0);
-        if (P(uint16_t, u, 0x18b) && (t = I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x18b)]) && P(uint8_t, t, 0x14) == ally && allied)
+        if (P(uint16_t, u, 0x18b) && (t = IPA(uint8_t *, ISO_UNITS, P(uint16_t, u, 0x18b))) && P(uint8_t, t, 0x14) == ally && allied)
             P(uint16_t, u, 0x18b) = 0;
     }
 }
@@ -450,7 +450,7 @@ uint32_t __cdecl net_in_c4e(uint8_t *iso, int32_t from, const uint8_t *m)
     if (!I(int32_t, 0x148))
         return 0;
     uint8_t *u = unit_of(m);
-    if (!u || !I(uint8_t **, ISO_UNITS)[P(uint16_t, m, 6)] || (P(uint8_t, u, 0x112) >> 1 & 1))
+    if (!u || !IPA(uint8_t *, ISO_UNITS, P(uint16_t, m, 6)) || (P(uint8_t, u, 0x112) >> 1 & 1))
         return 0;
     P(uint16_t, u, 0x17d) = P(uint16_t, m, 6);
     unit_blast(HI_ID(m, 4));
@@ -611,9 +611,9 @@ uint32_t __cdecl net_in_defeat(uint8_t *iso, int32_t from, const uint8_t *m)
     uint32_t p = P(uint32_t, m, 5);
     I(uint16_t, p * ISO_PLAYER_SIZE + 0x2fc7) |= 0x100;
     for (int32_t i = 0; i < I(int32_t, 0x1b43);) {
-        uint16_t id = (uint16_t)I(uint32_t *, 0xd67a)[i++];
+        uint16_t id = (uint16_t)IP(uint32_t *, 0xd67a)[i++];
         uint8_t *u;
-        if (!id || !(u = I(uint8_t **, ISO_UNITS)[id]) || P(uint8_t, u, 0x14) != p)
+        if (!id || !(u = IPA(uint8_t *, ISO_UNITS, id)) || P(uint8_t, u, 0x14) != p)
             continue;
         P(uint16_t, u, 0xd6) = 0;
         if (!m[4]) {
@@ -628,9 +628,9 @@ uint32_t __cdecl net_in_defeat(uint8_t *iso, int32_t from, const uint8_t *m)
         if (!I(uint8_t, q * ISO_PLAYER_SIZE + 0x2dda) || I(uint8_t, q * ISO_PLAYER_SIZE + 0x2df3) != p)
             continue;
         for (int32_t i = 0; i < I(int32_t, 0x1b43);) {
-            uint16_t id = (uint16_t)I(uint32_t *, 0xd67a)[i++];
+            uint16_t id = (uint16_t)IP(uint32_t *, 0xd67a)[i++];
             uint8_t *u;
-            if (id && (u = I(uint8_t **, ISO_UNITS)[id]) && P(uint8_t, u, 0x14) == q && P(int32_t, u, 0xc) > 0x7b &&
+            if (id && (u = IPA(uint8_t *, ISO_UNITS, id)) && P(uint8_t, u, 0x14) == q && P(int32_t, u, 0xc) > 0x7b &&
                 P(int32_t, u, 0xc) < 0x80)
                 virus_remove(id, I(uint32_t, 0x1b65) == q);
         }
@@ -659,7 +659,7 @@ uint32_t __cdecl net_in_path_point(uint8_t *iso, int32_t from, const uint8_t *m)
     int32_t v = vector_new(P(uint8_t, u, 0x14), (uint8_t)P(uint32_t, u, 0xc));
     if (v < 1)
         return 0;
-    uint8_t *e = I(uint8_t *, 0x1984) + v * 0x12;
+    uint8_t *e = IP(uint8_t *, 0x1984) + v * 0x12;
     P(uint16_t, e, 4) = P(uint16_t, m, 6);
     P(uint16_t, e, 6) = P(uint16_t, m, 8);
     P(uint8_t, e, 9) = m[10];
@@ -756,8 +756,8 @@ void __cdecl IsoToggleAlliedC(uint8_t *iso, int32_t reply)
             status_text((const char *)ORIG_PTR(0x1013e968), 2000);
             return;
         }
-        uint16_t id = *I(uint16_t *, 0x193c + other * 4);
-        if (!id || !I(uint8_t **, ISO_UNITS)[id]) {
+        uint16_t id = *IP(uint16_t *, 0x193c + other * 4);
+        if (!id || !IPA(uint8_t *, ISO_UNITS, id)) {
             status_text((const char *)ORIG_PTR(0x1013e994), 2000);
             return;
         }

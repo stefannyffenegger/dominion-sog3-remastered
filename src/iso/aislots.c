@@ -7,9 +7,9 @@
 #include "aislots.h"
 #include "platform.h"
 
-#define AI G(uint8_t *, 0x1018b604)
+#define AI GP(uint8_t *, 0x1018b604)
 #define CONDS 0x101534f0
-#define RECORDS G(uint8_t *, 0x1017df44)
+#define RECORDS GP(uint8_t *, 0x1017df44)
 #define USED G(int32_t, 0x1017df40)
 
 /* EDITPATH_GetEditMode */

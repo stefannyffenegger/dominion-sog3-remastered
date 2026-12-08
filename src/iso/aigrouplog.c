@@ -6,7 +6,7 @@
 #include "squadtarget.h"
 #include "targets.h"
 
-#define SQ(s, type, off) P(type, G(uint8_t *, 0x1018b608) + (s) * 0x130, off)
+#define SQ(s, type, off) P(type, GP(uint8_t *, 0x1018b608) + (s) * 0x130, off)
 #define STR(a) ((const char *)ORIG_PTR(a))
 #define LOG(...) iso_debug_print(0x10, __VA_ARGS__)
 #define own_next ((int32_t(__cdecl *)(int32_t, int32_t))(void *)&target_next)

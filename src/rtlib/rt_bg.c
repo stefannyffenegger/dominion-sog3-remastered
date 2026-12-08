@@ -58,7 +58,7 @@ uint8_t *__stdcall bg_bitmap(uint32_t id)
         return obj_load(id, NULL);
     uint8_t *bm = winptrcpy((void *)(uintptr_t)*obj_entry(id));
     if (bm)
-        P(uint8_t *, bm, 0x20) = bm + 0x24;
+        PP_SET(uint8_t *, bm, 0x20, bm + 0x24);
     return bm;
 }
 
@@ -140,7 +140,7 @@ void __stdcall bg_fill(uint32_t color)
     R(uint8_t *, RT_BACKGROUND) = bm;
     if (!bm)
         return;
-    SetHugeBytes(P(void *, bm, 0x20), (uint8_t)color, P(uint32_t, bm, 8) * R(uint32_t, RT_BKG_H));
+    SetHugeBytes(PP(void *, bm, 0x20), (uint8_t)color, P(uint32_t, bm, 8) * R(uint32_t, RT_BKG_H));
     R(uint32_t, RT_BKG_COLOR) = color;
     R(uint8_t, RT_BKG_IS_COLOR) = 1;
     R(uint8_t, RT_BKG_SCROLLS) = R(uint8_t, RT_SCROLLABLE);
@@ -261,7 +261,7 @@ void __stdcall palette_load_cmd(uint8_t *c)
 void __cdecl RtGetScrollBox(uint8_t *rt, int32_t *r)
 {
     g_rt = rt;
-    SpriteGetScrollBox(P(uint8_t *, rt, RT_HSL), r);
+    SpriteGetScrollBox(PP(uint8_t *, rt, RT_HSL), r);
 }
 
 uint32_t __cdecl RtGetBackground(uint8_t *rt)
@@ -285,7 +285,7 @@ void __cdecl RtSetBackground(uint8_t *rt, uint32_t bm, int repaint)
 void __cdecl RtSetComposeBackground(uint8_t *rt, int repaint)
 {
     g_rt = rt;
-    uint8_t *bm = screen_copy(P(uint8_t *, rt, RT_HSL));
+    uint8_t *bm = screen_copy(PP(uint8_t *, rt, RT_HSL));
     if (bm)
         RtSetBackground(rt, (uint32_t)(uintptr_t)bm, repaint);
 }
@@ -293,7 +293,7 @@ void __cdecl RtSetComposeBackground(uint8_t *rt, int repaint)
 void __cdecl RtSetScrollBox(uint8_t *rt, const int32_t *r)
 {
     g_rt = rt;
-    SpriteSetScrollBox(P(uint8_t *, rt, RT_HSL), (const RECT *)r);
+    SpriteSetScrollBox(PP(uint8_t *, rt, RT_HSL), (const RECT *)r);
     R(uint8_t, RT_SCROLLABLE) = !(!r || (r[2] <= r[0] && r[3] <= r[1]));
     R(uint8_t, RT_BKG_SCROLLS) = R(uint8_t, RT_SCROLLABLE);
 }
@@ -444,7 +444,7 @@ int __stdcall dib_save_bmp(uint8_t *bm, LPSTR path)
     fh.type[0] = 'B', fh.type[1] = 'M';
     fh.off_bits = 0x400 + 0x36;
     fh.size = fh.off_bits + bytes;
-    int ok = bmp_write(path, &fh, &h, 0x28, pal, 0x400, P(void *, bm, 0x20), bytes);
+    int ok = bmp_write(path, &fh, &h, 0x28, pal, 0x400, PP(void *, bm, 0x20), bytes);
     if (ok < 0) {
         winfree(pal);
         return 0;
@@ -456,8 +456,8 @@ int __stdcall dib_save_bmp(uint8_t *bm, LPSTR path)
  * The new picture is copied into the current background bit by bit, painting each
  * piece, with the sprites animating in between. */
 
-#define g_fx_dst G(uint8_t *, 0x1007c400)
-#define g_fx_src G(uint8_t *, 0x1007c404)
+#define g_fx_dst GP(uint8_t *, 0x1007c400)
+#define g_fx_src GP(uint8_t *, 0x1007c404)
 
 /* 0x10002d33: one piece */
 void __stdcall fx_show(const int32_t *r)

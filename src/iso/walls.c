@@ -18,11 +18,11 @@
 #include "platform.h"
 
 #define STEP ((const int8_t *)ORIG_PTR(0x1013b468))
-#define SEGS I(uint8_t *, 0xe123)
+#define SEGS IP(uint8_t *, 0xe123)
 #define SEG_N I(int32_t, 0xe11f)
 
 
-static uint8_t *unit_ptr(int32_t id) { return I(uint8_t **, ISO_UNITS)[id]; }
+static uint8_t *unit_ptr(int32_t id) { return IPA(uint8_t *, ISO_UNITS, id); }
 
 /* 0x100787e3: whether a unit is a structure of types 0x40-0x4f */
 int32_t __cdecl unit_is_post(int16_t unit)
@@ -31,7 +31,7 @@ int32_t __cdecl unit_is_post(int16_t unit)
     return u && P(int32_t, u, 0xc) >= 0x40 && P(int32_t, u, 0xc) <= 0x4f;
 }
 
-#define CELL(x, y) I(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
+#define CELL(x, y) IP(uint32_t *, 0x1934)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
 #define CELL_ID(c) ((c) >> 16 & 0xfff)
 
 /* is the unit in a cell a wall post whose route record faces back along `d`? */
@@ -233,7 +233,7 @@ int32_t __cdecl walls_connect(uint32_t a, uint32_t b, uint32_t unused, int check
 
 /* ---- 0x10079669-0x10079c6c (part 81): wall pieces ---- */
 
-#define PIECES I(uint8_t *, 0x1b13) /* 0xe bytes each: the sprite (+6), flags (+10: bit 0 in use,
+#define PIECES IP(uint8_t *, 0x1b13) /* 0xe bytes each: the sprite (+6), flags (+10: bit 0 in use,
                                        bits 1-8 the player, bits 9-11 the direction) */
 
 /* 0x100798c3: a free wall piece (marked in use), or 50 more pieces. -1 if none */
@@ -300,13 +300,13 @@ int16_t __cdecl wall_piece_at(int32_t x, uint32_t y, uint16_t dir, uint32_t owne
     P(uint32_t, p, 10) = (P(uint32_t, p, 10) & 0xfffffe01) | (owner & 0xff) * 2;
     P(uint32_t, p, 10) = (P(uint32_t, p, 10) & 0xfffff1ff) | ((uint32_t)(int32_t)(int16_t)dir & 7) << 9;
     wall_cell_set(x, (int32_t)y);
-    void *s = P(void *, p, 6);
-    SpriteEmptyQueue(I(void *, ISO_HSL), s);
-    SpriteSetPosition(I(void *, ISO_HSL), s, (int)((y & 1) * 0x20 + x * 0x40 - I(uint32_t, 0xd709) + 0x20),
+    void *s = PP(void *, p, 6);
+    SpriteEmptyQueue(IP(void *, ISO_HSL), s);
+    SpriteSetPosition(IP(void *, ISO_HSL), s, (int)((y & 1) * 0x20 + x * 0x40 - I(uint32_t, 0xd709) + 0x20),
                       (int)(y * 0x10 - I(uint32_t, 0xd71e) + 0x10), 0);
-    SpriteSetLevel(I(void *, ISO_HSL), s, (int32_t)(y * 0x10 - I(uint32_t, 0xd71e) + 10000));
-    SpriteSetFlip(I(void *, ISO_HSL), s, (int16_t)dir == 1 || (int16_t)dir == 5, 0);
-    SpriteSetProcessMsgs(I(void *, ISO_HSL), s, 1);
+    SpriteSetLevel(IP(void *, ISO_HSL), s, (int32_t)(y * 0x10 - I(uint32_t, 0xd71e) + 10000));
+    SpriteSetFlip(IP(void *, ISO_HSL), s, (int16_t)dir == 1 || (int16_t)dir == 5, 0);
+    SpriteSetProcessMsgs(IP(void *, ISO_HSL), s, 1);
     wall_piece_frame(k);
     if (!((int16_t)dir & 1))
         wall_sides_set(x, y, (int16_t)dir);
@@ -339,7 +339,7 @@ void __cdecl wall_cell_clear(int32_t x, int32_t y)
 }
 
 /* 0x10079ffd: frees wall piece `k` (+10 bit 0) */
-void __cdecl wall_piece_free(int16_t k) { P(uint32_t, I(uint8_t *, 0x1b13), 10 + k * 0xe) &= 0xfffffffe; }
+void __cdecl wall_piece_free(int16_t k) { P(uint32_t, IP(uint8_t *, 0x1b13), 10 + k * 0xe) &= 0xfffffffe; }
 
 /* 0x10079f0a: removes the wall piece of a segment's cell entry (+0 the piece, +2/+4 the
  * cell): the cell is cleared (in an even direction also the cells beside it), the sprite
@@ -349,10 +349,10 @@ void __cdecl wall_piece_remove(int16_t *e, uint16_t dir)
     wall_cell_clear(e[1], e[2]);
     if (!(dir & 1))
         cells_unmark_beside(e[1], (uint32_t)(int32_t)e[2], (int16_t)dir);
-    void *sp = P(void *, I(uint8_t *, 0x1b13), 6 + e[0] * 0xe);
-    SpriteEmptyQueue(I(void *, ISO_HSL), sp);
-    SpriteHide(I(void *, ISO_HSL), sp, 1);
-    SpriteSetProcessMsgs(I(void *, ISO_HSL), sp, 0);
+    void *sp = PP(void *, IP(uint8_t *, 0x1b13), 6 + e[0] * 0xe);
+    SpriteEmptyQueue(IP(void *, ISO_HSL), sp);
+    SpriteHide(IP(void *, ISO_HSL), sp, 1);
+    SpriteSetProcessMsgs(IP(void *, ISO_HSL), sp, 0);
     wall_piece_free(e[0]);
 }
 
@@ -517,8 +517,8 @@ void __cdecl beacon_arrow_stop(int16_t dir, int32_t second)
 {
     if (second == 1)
         dir += 8;
-    SpriteEmptyQueue(I(void *, ISO_HSL), I(void *, 0x32 + dir * 0xe));
-    SpriteSendMessage(I(void *, ISO_HSL), I(void *, 0x32 + dir * 0xe), 1, (uint32_t *)ORIG_PTR(0x10157324));
+    SpriteEmptyQueue(IP(void *, ISO_HSL), IP(void *, 0x32 + dir * 0xe));
+    SpriteSendMessage(IP(void *, ISO_HSL), IP(void *, 0x32 + dir * 0xe), 1, (uint32_t *)ORIG_PTR(0x10157324));
 }
 
 /* 0x1007ba95: the unit in one of the cells beside (x, y), 1 and 3 directions either way from
@@ -676,9 +676,9 @@ void __cdecl IsoHideBeaconDirections(uint8_t *iso)
 {
     g_iso = iso;
     for (int16_t k = 0; k < 0x10; k++)
-        if (I(int32_t, 0x2e + k * 0xe) && I(void *, 0x32 + k * 0xe)) {
-            SpriteEmptyQueue(I(void *, ISO_HSL), I(void *, 0x32 + k * 0xe));
-            SpriteHide(I(void *, ISO_HSL), I(void *, 0x32 + k * 0xe), 1);
+        if (I(int32_t, 0x2e + k * 0xe) && IP(void *, 0x32 + k * 0xe)) {
+            SpriteEmptyQueue(IP(void *, ISO_HSL), IP(void *, 0x32 + k * 0xe));
+            SpriteHide(IP(void *, ISO_HSL), IP(void *, 0x32 + k * 0xe), 1);
         }
 }
 
@@ -687,17 +687,17 @@ void __cdecl IsoHideBeaconDirections(uint8_t *iso)
 void __cdecl wall_piece_frame(int16_t k)
 {
     uint8_t *p = PIECES + k * 0xe;
-    SpriteEmptyQueue(I(void *, ISO_HSL), P(void *, p, 6));
+    SpriteEmptyQueue(IP(void *, ISO_HSL), PP(void *, p, 6));
     uint32_t dir = P(uint32_t, p, 10) >> 9 & 7;
     if (!I(int32_t, 0x11c)) {
-        SpriteShow(I(void *, ISO_HSL), P(void *, p, 6), dir * 9 + 4, 1);
+        SpriteShow(IP(void *, ISO_HSL), PP(void *, p, 6), dir * 9 + 4, 1);
     } else {
-        SpriteSendMessage(I(void *, ISO_HSL), P(void *, p, 6), 1, MSG_STOP);
+        SpriteSendMessage(IP(void *, ISO_HSL), PP(void *, p, 6), 1, MSG_STOP);
         MSG_ANIM[1] = dir * 10;
         MSG_ANIM[2] = MSG_ANIM[1] + 9;
         MSG_ANIM[3] = 0x53;
-        SpritePostMessage(I(void *, ISO_HSL), P(void *, p, 6), 4, MSG_ANIM);
-        SpritePostMessage(I(void *, ISO_HSL), P(void *, p, 6), 4, MSG_LOOP);
+        SpritePostMessage(IP(void *, ISO_HSL), PP(void *, p, 6), 4, MSG_ANIM);
+        SpritePostMessage(IP(void *, ISO_HSL), PP(void *, p, 6), 4, MSG_LOOP);
     }
 }
 
@@ -717,16 +717,16 @@ static void load_sprites(uint8_t *base, int32_t n, uint32_t res, uint32_t err, i
         uint8_t *r = base + k * 0xe;
         if (P(uint32_t, r, 0))
             continue;
-        P(uint32_t, r, 0) = RtCopy(I(void *, ISO_APP), res);
-        RtLoad(I(void *, ISO_APP), P(uint32_t, r, 0));
-        P(void *, r, 4) = RtGetResource(I(void *, ISO_APP), P(uint32_t, r, 0))[1];
-        if (!P(uint32_t, r, 0) || !P(void *, r, 4)) {
+        P(uint32_t, r, 0) = RtCopy(IP(void *, ISO_APP), res);
+        RtLoad(IP(void *, ISO_APP), P(uint32_t, r, 0));
+        PP_SET(void *, r, 4, RtGetResource(IP(void *, ISO_APP), P(uint32_t, r, 0))[1]);
+        if (!P(uint32_t, r, 0) || !PP(void *, r, 4)) {
             str_printf((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(err), (int)k);
             plat_debug_print((const char *)(g_iso + 0xdea));
             I(int32_t, 0xa06) = 1;
         }
         if (idle)
-            SpriteSetProcessMsgs(I(void *, ISO_HSL), P(void *, r, 4), 0);
+            SpriteSetProcessMsgs(IP(void *, ISO_HSL), PP(void *, r, 4), 0);
         I(uint32_t, 0x1858) = P(uint32_t, r, 0);
     }
 }
@@ -820,7 +820,7 @@ void __cdecl post_find_walls(uint32_t post)
         cy += STEP[d * 4 + (cy & 1) * 2 + 1];
         for (int n = 2; n <= 0x13 && map_cell_valid(cx, (int32_t)cy) == 1; n++) {
             line_visit(cx, (int32_t)cy);
-            uint32_t c = I(uint32_t *, 0x1934)[(cy << (I(uint8_t, 0x1aa0) & 0x1f)) + cx];
+            uint32_t c = IP(uint32_t *, 0x1934)[(cy << (I(uint8_t, 0x1aa0) & 0x1f)) + cx];
             if ((c >> 16 & 0xfff) && unit_is_post((int16_t)((uint16_t)(c >> 16) & 0xfff))) {
                 found = c >> 16 & 0xfff;
                 break;
@@ -858,9 +858,9 @@ void __cdecl wall_cell_mark(uint32_t id, int32_t x, uint32_t y)
             IsoUpdateFootprintC(g_iso, id & 0xffff, 0, 0);
             route_split(a, b, 1);
             IsoUpdateFootprintC(g_iso, id & 0xffff, 1, 0);
-            uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
-            uint8_t *pb = I(uint8_t **, ISO_UNITS)[(int16_t)b];
-            if (P(uint8_t, I(uint8_t **, ISO_UNITS)[(int16_t)a], 0x14) == P(uint8_t, u, 0x14))
+            uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
+            uint8_t *pb = IPA(uint8_t *, ISO_UNITS, (int16_t)b);
+            if (P(uint8_t, IPA(uint8_t *, ISO_UNITS, (int16_t)a), 0x14) == P(uint8_t, u, 0x14))
                 wall_segment_build(a, id);
             if (P(uint8_t, pb, 0x14) == P(uint8_t, u, 0x14))
                 wall_segment_build(id, b);
@@ -876,14 +876,14 @@ void __cdecl wall_cell_mark(uint32_t id, int32_t x, uint32_t y)
  * 0x10157338. Not reached by a test. */
 void __cdecl beacon_arrow_show(int32_t x, int32_t y, int16_t dir, int32_t alt)
 {
-    void *s = I(void *, 0x32 + dir * 0xe);
+    void *s = IP(void *, 0x32 + dir * 0xe);
     int32_t px = G(int8_t, 0x1015b568 + dir) * 0xf + x + 0x20, py = G(int8_t, 0x1015b570 + dir) * 10 + y + 0x10;
     if (alt == 1) {
-        s = I(void *, 0x32 + (dir + 8) * 0xe);
+        s = IP(void *, 0x32 + (dir + 8) * 0xe);
         px = G(int8_t, 0x1015b568 + dir) * 0xf + x;
         py = G(int8_t, 0x1015b570 + dir) * 10 + y;
     }
-    void *hsl = I(void *, ISO_HSL);
+    void *hsl = IP(void *, ISO_HSL);
     SpriteEmptyQueue(hsl, s);
     SpriteSetPosition(hsl, s, px, py, 0);
     SpriteSetFlip(hsl, s, dir == 0 || dir == 1 || dir == 7, 0);
@@ -902,7 +902,7 @@ void __cdecl beacon_arrow_show(int32_t x, int32_t y, int16_t dir, int32_t alt)
  * it is crushed. Not reached by a test. */
 void __cdecl wall_segment_rebuild(uint32_t a, uint32_t b)
 {
-    uint8_t *ua = I(uint8_t **, ISO_UNITS)[(int16_t)a], *ub = I(uint8_t **, ISO_UNITS)[(int16_t)b];
+    uint8_t *ua = IPA(uint8_t *, ISO_UNITS, (int16_t)a), *ub = IPA(uint8_t *, ISO_UNITS, (int16_t)b);
     if (!ua || !ub || P(uint8_t, ub, 0x14) != P(uint8_t, ua, 0x14) || !P(int16_t, ua, 0x42) ||
         (P(uint32_t, ua, 0x3e) >> 12 & 1) || !P(int16_t, ub, 0x42) || (P(uint32_t, ub, 0x3e) >> 12 & 1) ||
         posts_too_close(ua, ub) == 1)
@@ -924,7 +924,7 @@ void __cdecl wall_segments_refresh(void)
         int16_t a = P(int16_t, g, 4), b = P(int16_t, g, 6);
         if (a <= 0 || a >= 2000 || b <= 0 || b >= 2000)
             continue;
-        uint8_t *ua = I(uint8_t **, ISO_UNITS)[a], *ub = I(uint8_t **, ISO_UNITS)[b];
+        uint8_t *ua = IPA(uint8_t *, ISO_UNITS, a), *ub = IPA(uint8_t *, ISO_UNITS, b);
         if (!ua || !ub) {
             P(int32_t, g, 0) = 0;
             P(int16_t, g, 4) = 0;
@@ -951,7 +951,7 @@ uint32_t __cdecl cell_wall_owner(int32_t x, uint32_t y)
     int16_t post = (int16_t)wall_post_near(x, y, dir);
     if (post < 1 || post > 1999)
         return 0;
-    return P(uint8_t, I(uint8_t **, ISO_UNITS)[post], 0x14);
+    return P(uint8_t, IPA(uint8_t *, ISO_UNITS, post), 0x14);
 }
 
 /* 0x1007a27b: the segment between posts `a` and `b` goes (`route_split`, removing) and
@@ -959,7 +959,7 @@ uint32_t __cdecl cell_wall_owner(int32_t x, uint32_t y)
 int32_t __cdecl wall_unlink(uint32_t a, uint32_t b)
 {
     route_split(a, b, 1);
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[a & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, a & 0xffff);
     if (u)
         player_announce(P(uint8_t, u, 0x14), 0x27, 1);
     return 1;
@@ -998,11 +998,11 @@ void __cdecl wall_owner_changed(uint32_t id) { post_split_all(id, 1); }
 /* a sprite and its resource (+0 resource, +4 sprite) go */
 static void sprite_res_free(uint8_t *e)
 {
-    SpriteEmptyQueue(I(void *, ISO_HSL), P(void *, e, 4));
-    SpriteHide(I(void *, ISO_HSL), P(void *, e, 4), 1);
-    RtDelete(I(void *, ISO_APP), P(uint32_t, e, 0));
+    SpriteEmptyQueue(IP(void *, ISO_HSL), PP(void *, e, 4));
+    SpriteHide(IP(void *, ISO_HSL), PP(void *, e, 4), 1);
+    RtDelete(IP(void *, ISO_APP), P(uint32_t, e, 0));
     P(uint32_t, e, 0) = 0;
-    P(void *, e, 4) = 0;
+    PP_SET(void *, e, 4, 0);
 }
 
 /* 0x1007cbde: the end of a map: the wall pieces (+0x1b13, +0xe11b of them) and their list,
@@ -1012,16 +1012,16 @@ static void sprite_res_free(uint8_t *e)
  * reached by a test. */
 void __cdecl walls_free_all(void)
 {
-    if (I(uint8_t *, 0x1b13)) {
+    if (IP(uint8_t *, 0x1b13)) {
         for (int16_t i = 0; i < I(int32_t, 0xe11b); i++)
-            if (P(uint32_t, I(uint8_t *, 0x1b13), 2 + i * 0xe))
-                sprite_res_free(I(uint8_t *, 0x1b13) + 2 + i * 0xe);
-        winfree(I(uint8_t *, 0x1b13));
-        I(uint8_t *, 0x1b13) = 0;
+            if (P(uint32_t, IP(uint8_t *, 0x1b13), 2 + i * 0xe))
+                sprite_res_free(IP(uint8_t *, 0x1b13) + 2 + i * 0xe);
+        winfree(IP(uint8_t *, 0x1b13));
+        IP_SET(uint8_t *, 0x1b13, 0);
     }
-    if (I(uint8_t *, 0xe123)) {
-        winfree(I(uint8_t *, 0xe123));
-        I(uint8_t *, 0xe123) = 0;
+    if (IP(uint8_t *, 0xe123)) {
+        winfree(IP(uint8_t *, 0xe123));
+        IP_SET(uint8_t *, 0xe123, 0);
     }
     for (int i = 0; i < 0x10; i++)
         if (I(uint32_t, 0x2e + i * 0xe))

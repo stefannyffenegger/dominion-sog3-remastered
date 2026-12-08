@@ -13,7 +13,7 @@
  * for redrawing (+0x2d = 2, unless 4). The turret's step, or 0 for other units */
 int32_t __cdecl veh_turret_tick(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u || P(int32_t, u, 0xc) < 0x2c || P(int32_t, u, 0xc) > 0x2f)
         return 0;
     switch (P(uint32_t, u, 0x7e)) {
@@ -59,7 +59,7 @@ int32_t __cdecl veh_turret_tick(uint32_t id)
 /* 0x100c6b6f: the turret facing (+0x82) of a type 0x2c-0x2f unit, else 0 */
 int32_t __cdecl veh_turret_dir(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u || P(int32_t, u, 0xc) < 0x2c || P(int32_t, u, 0xc) > 0x2f)
         return 0;
     return P(int16_t, u, 0x82);
@@ -71,13 +71,13 @@ int32_t __cdecl veh_turret_dir(uint32_t id)
 void __cdecl veh_offsets_set(uint32_t id, uint32_t unused, int32_t selected)
 {
     (void)unused;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return;
     int32_t row = P(int32_t, u, 0xc) - 0x28;
-    uint8_t *t = I(uint8_t *, 0x1964);
-    uint8_t *e = P(uint8_t *, t, 0) + P(uint16_t, u, 0x145) * 8 + P(int32_t, t, 0x2c) * row * 8;
-    uint8_t *r = P(uint8_t *, u, 0x36);
+    uint8_t *t = IP(uint8_t *, 0x1964);
+    uint8_t *e = PP(uint8_t *, t, 0) + P(uint16_t, u, 0x145) * 8 + P(int32_t, t, 0x2c) * row * 8;
+    uint8_t *r = PP(uint8_t *, u, 0x36);
     if (!selected) {
         P(uint32_t, r, 0x10) = 0;
         P(uint32_t, r, 0x14) = 0;
@@ -102,20 +102,20 @@ void __cdecl veh_offsets_set(uint32_t id, uint32_t unused, int32_t selected)
  * unit (+0x2d = 2) is marked unchanged after the third game tick */
 void __cdecl veh_draw(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     int32_t level = P(int16_t, u, 0x54) + 10000, cel = -1;
     if (P(uint8_t, u, 0x2d) == 1 && I(int32_t, 0x154))
         return;
     if (P(int16_t, u, 0x66) != level) {
         P(int16_t, u, 0x66) = (int16_t)level;
-        SpriteSetLevel(I(void *, 0x181e), P(void *, u, 4), level);
+        SpriteSetLevel(IP(void *, 0x181e), PP(void *, u, 4), level);
     }
-    SpriteSetRedraw(I(void *, 0x181e), P(void *, u, 4), 0, 0);
+    SpriteSetRedraw(IP(void *, 0x181e), PP(void *, u, 4), 0, 0);
     if (P(uint32_t, u, 0x10e) >> 8 & 1)
-        SpriteSetFlip(I(void *, 0x181e), P(void *, u, 4), P(uint8_t, u, 0x159) == 1, 0);
-    SpriteReplaceCellRange(I(void *, 0x181e), P(void *, u, 8), P(void *, u, 4), P(uint16_t, u, 0x145), 0, 1);
+        SpriteSetFlip(IP(void *, 0x181e), PP(void *, u, 4), P(uint8_t, u, 0x159) == 1, 0);
+    SpriteReplaceCellRange(IP(void *, 0x181e), PP(void *, u, 8), PP(void *, u, 4), P(uint16_t, u, 0x145), 0, 1);
     MSG[1] = 0;
-    uint8_t *type = P(uint8_t *, u, 0x32);
+    uint8_t *type = PP(uint8_t *, u, 0x32);
     int turret_type = P(int32_t, u, 0xc) >= 0x2c && P(int32_t, u, 0xc) <= 0x2f;
     if (P(uint8_t, u, 0x147) == 0x26 || P(uint8_t, u, 0x147) == 0x27) {
         if (turret_type)
@@ -139,8 +139,8 @@ void __cdecl veh_draw(uint32_t id)
         }
         veh_offsets_set(id, (uint32_t)cel, P(uint8_t, u, 0x2e));
     }
-    SpriteReplaceCellRange(I(void *, 0x181e), P(void *, u, 8), P(void *, u, 4), (uint32_t)cel, 0xe, 1);
-    SpriteSetPosition(I(void *, 0x181e), P(void *, u, 4), P(int16_t, u, 0x52), P(int16_t, u, 0x54), 0);
+    SpriteReplaceCellRange(IP(void *, 0x181e), PP(void *, u, 8), PP(void *, u, 4), (uint32_t)cel, 0xe, 1);
+    SpriteSetPosition(IP(void *, 0x181e), PP(void *, u, 4), P(int16_t, u, 0x52), P(int16_t, u, 0x54), 0);
     MSG[2] = 0xe;
     if (P(uint8_t, u, 0x2e)) {
         MSG[1] = (P(uint8_t, u, 0x14) != I(uint32_t, 0x1b65)) + 1;
@@ -152,7 +152,7 @@ void __cdecl veh_draw(uint32_t id)
         MSG[4] = 0xffffffff;
     }
     MSG[5] = (I(uint8_t, 0xeea) & 8) ? 0xb : 0xffffffff;
-    SpriteSendMessage(I(void *, 0x181e), P(void *, u, 4), 8, MSG);
+    SpriteSendMessage(IP(void *, 0x181e), PP(void *, u, 4), 8, MSG);
     if (P(uint8_t, u, 0x2d) == 2 && I(uint32_t, 0x17dd) > 2)
         P(uint8_t, u, 0x2d) = 1;
 }

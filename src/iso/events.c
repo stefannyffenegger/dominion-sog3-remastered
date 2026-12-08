@@ -23,7 +23,7 @@
 
 #define S(addr) ((const char *)ORIG_PTR(addr))
 #define NREC I(uint16_t, 0xc2e9)
-#define REC(i) (I(uint8_t *, 0xc2e5) + (i) * 0x5a)
+#define REC(i) (IP(uint8_t *, 0xc2e5) + (i) * 0x5a)
 #define V(r, n) P(int32_t, r, 10 + (n) * 4)
 
 /* a timer: 0x1a bytes */
@@ -34,7 +34,7 @@ typedef struct __attribute__((packed)) {
     void(__cdecl *cb)(int32_t, int32_t, int32_t);
     int32_t args[3];
 } Timer;
-#define TIMERS I(Timer *, 0xcd9e)
+#define TIMERS IP(Timer *, 0xcd9e)
 #define TIMER_COUNT I(int32_t, 0x1ad5)
 
 /* runs the records after record i that are not another (type, subtype) header of the
@@ -78,13 +78,13 @@ int __stdcall IsoGetSDCInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
     uint8_t h[0x18];
     int rc;
     g_iso = iso;
-    char *name = RtGetVariableString(I(void *, ISO_APP), name_var);
-    char *dir = RtGetVariableString(I(void *, ISO_APP), dir_var);
-    if (!I(void *, 0x18f0))
+    char *name = RtGetVariableString(IP(void *, ISO_APP), name_var);
+    char *dir = RtGetVariableString(IP(void *, ISO_APP), dir_var);
+    if (!IP(void *, 0x18f0))
         return -1;
     g_strcpy(path, dir);
-    if (!I(int32_t, 0x148) && I(int, 0x175) && *(I(char *, 0x18f0) + index * 0x104)) {
-        g_strcpy(name, I(char *, 0x18f0));
+    if (!I(int32_t, 0x148) && I(int, 0x175) && *(IP(char *, 0x18f0) + index * 0x104)) {
+        g_strcpy(name, IP(char *, 0x18f0));
         g_strcat(path, name);
         PlatMmio f = plat_mmio_open(path, 0);
         if (!f) {
@@ -102,7 +102,7 @@ int __stdcall IsoGetSDCInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
     } else {
         if (index < 0 || index > I(int32_t, 0x179f))
             return -4;
-        g_strcpy(name, I(char *, 0x18f0) + index * 0x104);
+        g_strcpy(name, IP(char *, 0x18f0) + index * 0x104);
         g_strcat(path, name);
         memset(h, 0, 0x18);
         PlatMmio f = plat_mmio_open(path, 0);
@@ -149,7 +149,7 @@ void __cdecl hotspot_entered(int s, uint32_t id)
                 for (int m = 0; m < P(int16_t, r, 8) - 3; m++) {
                     int32_t t = V(r, 3 + m);
                     if (t >= 0 && t < I(int32_t, 0xc2f1)) {
-                        P(uint8_t, I(uint8_t *, 0xc2eb) + t * 0x1e, 0x1a) &= (uint8_t)~(1 << (P(uint8_t, u, U_PLAYER) & 0x1f));
+                        P(uint8_t, IP(uint8_t *, 0xc2eb) + t * 0x1e, 0x1a) &= (uint8_t)~(1 << (P(uint8_t, u, U_PLAYER) & 0x1f));
                         DebugStr(S(0x10136430), t, P(uint8_t, u, U_PLAYER));
                     }
                 }
@@ -308,8 +308,8 @@ void __cdecl timer_fire(int n)
 void __cdecl destroy_units(uint32_t obj, int effects)
 {
     for (int k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
-        uint32_t v = I(uint32_t *, ISO_UNIT_LIST)[k];
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[v];
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[k];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, v);
         if (!u || P(uint8_t, u, 0x2b) != obj)
             continue;
         if (P(int32_t, u, U_ID_TYPE) < 0x40 || P(int32_t, u, U_ID_TYPE) > 0x9f) {

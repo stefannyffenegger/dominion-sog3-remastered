@@ -30,7 +30,7 @@
  * `dir`) and moves there at a random speed 1-4. Not reached by a test. */
 void __cdecl unit_place_out(uint32_t id, uint32_t dir, int32_t rings, int32_t a9)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return;
     int32_t x = P(int16_t, u, 0x52), cell = 0;
@@ -46,9 +46,9 @@ void __cdecl IsoDetonateSelectionC(uint8_t *iso)
     g_iso = iso;
     int32_t me = I(int32_t, 0x1b65);
     for (int32_t i = 0; i < I(int32_t, 0x1b23 + me * 4); i++) {
-        uint16_t id = I(uint16_t *, 0x193c + me * 4)[i];
+        uint16_t id = IP(uint16_t *, 0x193c + me * 4)[i];
         uint8_t *u;
-        if (!id || !(u = I(uint8_t **, ISO_UNITS)[id]))
+        if (!id || !(u = IPA(uint8_t *, ISO_UNITS, id)))
             continue;
         int32_t t = P(int32_t, u, 0xc);
         if ((t > 0x17 && t < 0x20) || (t > 7 && t < 0xc) || (t > 0x23 && t < 0x30)) {
@@ -76,7 +76,7 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
     int32_t rc = 0;
     if (!u)
         return 0;
-    if (P(int32_t, P(uint8_t *, u, 0x32), 0xe0) && P(uint8_t, u, 0xf3)) {
+    if (P(int32_t, PP(uint8_t *, u, 0x32), 0xe0) && P(uint8_t, u, 0xf3)) {
         /* the passengers: put out around the vehicle, in turning directions */
         int16_t p = P(int16_t, iso_unit((int)(id & 0xffff)), 0xf6);
         uint8_t dir = (uint8_t)(orig_rand() & 7);
@@ -85,7 +85,7 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
         uint8_t *v;
         while (p > 0 && iso_unit(p) && (v = iso_unit(p))) {
             int32_t t = P(int32_t, u, U_ID_TYPE);
-            if (t < 0x30 || t > 0x37 || P(int32_t, P(uint8_t *, u, 0x39d), 0xc4) == 10) {
+            if (t < 0x30 || t > 0x37 || P(int32_t, PP(uint8_t *, u, 0x39d), 0xc4) == 10) {
                 P(int16_t, v, U_X) = P(int16_t, iso_unit((int)(id & 0xffff)), U_X);
                 P(int16_t, v, U_Y) = P(int16_t, iso_unit((int)(id & 0xffff)), U_Y);
                 if (!I(int32_t, 0x175) || unit_is_local(id))
@@ -98,7 +98,7 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
                 unit_set_flag_2a(v, 0);
                 P(int32_t, v, 0x56) = 0;
                 P(uint32_t, v, 0x10e) &= 0xffff7fff;
-                if (P(int32_t, u, 0x56) && (I(uint8_t *, 0x1934)[P(int32_t, u, 0x56) * 4] & 1)) {
+                if (P(int32_t, u, 0x56) && (IP(uint8_t *, 0x1934)[P(int32_t, u, 0x56) * 4] & 1)) {
                     /* no room: it dies */
                     unit_kill((uint32_t)(int32_t)p, 0x20, 1, 0);
                     if (!(P(uint32_t, u, U_FLAGS) >> 0x1e & 1)) {
@@ -148,9 +148,9 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
     uint32_t player = P(uint8_t, u, U_PLAYER);
     int32_t x = P(int16_t, u, U_X), y = P(int16_t, u, U_Y), px = x, py = y;
     int32_t cell = IsoVTilePos(g_iso, &px, &py, &x, &y);
-    uint32_t old = I(uint32_t *, 0x1934)[cell];
-    uint32_t list = P(uint8_t, u, 0x30) > 1 ? P(uint32_t, P(uint8_t *, u, 0x32), 0xc)
-                                            : P(uint32_t, P(uint8_t *, u, 0x32), 0x2c);
+    uint32_t old = IP(uint32_t *, 0x1934)[cell];
+    uint32_t list = P(uint8_t, u, 0x30) > 1 ? P(uint32_t, PP(uint8_t *, u, 0x32), 0xc)
+                                            : P(uint32_t, PP(uint8_t *, u, 0x32), 0x2c);
     if (list)
         rc = 1;
     for (int k = 0; k < 4; k++) {
@@ -188,12 +188,12 @@ int32_t __cdecl unit_eject(uint32_t id, int32_t unused)
                         net_send_attack((uint16_t)s, ((uint32_t)(uintptr_t)w & 0xffff0000) | P(uint16_t, w, 0x17d), 2);
                 }
             }
-            I(uint32_t *, 0x1934)[cell] |= 0xf00;
+            IP(uint32_t *, 0x1934)[cell] |= 0xf00;
         }
     }
-    I(uint32_t *, 0x1934)[cell] &= 0xfffff0ff;
+    IP(uint32_t *, 0x1934)[cell] &= 0xfffff0ff;
     ai_group_done(player);
-    I(uint32_t *, 0x1934)[cell] = old;
+    IP(uint32_t *, 0x1934)[cell] = old;
     iso_debug_print(0x10, (const char *)ORIG_PTR(0x1013ef3c), player);
     return rc;
 }
@@ -212,7 +212,7 @@ uint32_t __cdecl IsoAddReinforcementC(uint8_t *iso, uint32_t player, uint32_t ki
     if (inside) {
         unit_set_order_lock(id, 0x4d);
         unit_order(id, 0x4d, 1, 0);
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         P(uint32_t, u, 0x10e) |= 0x8000;
         P(uint16_t, u, 0x9a) = plant;
         unit_in_plant(id);
@@ -263,14 +263,14 @@ uint32_t __cdecl IsoAddReinforcementC(uint8_t *iso, uint32_t player, uint32_t ki
  * selections. Not reached by a test. */
 void __cdecl unit_in_plant(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     uint32_t plant = P(uint16_t, u, 0x9a);
-    uint8_t *pl = I(uint8_t **, ISO_UNITS)[plant];
+    uint8_t *pl = IPA(uint8_t *, ISO_UNITS, plant);
     if (!pl)
         return;
     for (int32_t i = 0; i < I(int32_t, 0x1b43); i++) {
-        uint32_t o = I(uint32_t *, 0xd67a)[i];
-        uint8_t *q = I(uint8_t **, ISO_UNITS)[o & 0xffff];
+        uint32_t o = IP(uint32_t *, 0xd67a)[i];
+        uint8_t *q = IPA(uint8_t *, ISO_UNITS, o & 0xffff);
         if (!(o & 0xffff) || !q || (o & 0xffff) == (id & 0xffff))
             continue;
         if (P(uint16_t, q, 0x17d) == (id & 0xffff))

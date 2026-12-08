@@ -11,7 +11,7 @@
 #include "netpath.h"
 #include "vehnode.h"
 
-#define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define NODE(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 
 /* the order that ends pose `pose` */
 static uint32_t stop_order(uint8_t pose)
@@ -51,7 +51,7 @@ static uint32_t stop_order(uint8_t pose)
  * on */
 int32_t __cdecl veh_next_node(uint32_t id, int32_t full)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return 0;
     if (P(int16_t, u, 0x113) > 0 && I(int32_t, 0xe113)) {

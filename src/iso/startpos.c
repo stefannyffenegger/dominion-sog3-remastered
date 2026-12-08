@@ -47,7 +47,7 @@ int __cdecl IsoHostSetStartLocations(void *iso)
         units = 1;
     P(uint8_t, m, 4) = units;
     for (int32_t i = 0; i < 0x800; i++) {
-        uint16_t kind = P(uint16_t, I(uint8_t *, 0x192c), i * 0x12 + 8);
+        uint16_t kind = P(uint16_t, IP(uint8_t *, 0x192c), i * 0x12 + 8);
         if (kind >= 0x6f && kind <= 0x77)
             tiles[found++] = i;
     }
@@ -69,8 +69,8 @@ int __cdecl IsoHostSetStartLocations(void *iso)
             taken[s] = 1;
             int32_t t = tiles[s];
             SLOT_PLAYER(m, s) = p;
-            SLOT_X(m, s) = (int16_t)(P(int16_t, I(uint8_t *, 0x192c), t * 0x12 + 4) - 0x20);
-            SLOT_Y(m, s) = (int16_t)(P(int16_t, I(uint8_t *, 0x192c), t * 0x12 + 6) - 0x10);
+            SLOT_X(m, s) = (int16_t)(P(int16_t, IP(uint8_t *, 0x192c), t * 0x12 + 4) - 0x20);
+            SLOT_Y(m, s) = (int16_t)(P(int16_t, IP(uint8_t *, 0x192c), t * 0x12 + 6) - 0x10);
             SLOT_FACING(m, s) = (uint8_t)(crt_rand() % 8);
         }
     }
@@ -106,7 +106,7 @@ int __cdecl IsoPlaceEggStartsRemote(void *iso, void *msg)
         uint32_t p = SLOT_PLAYER(m, s);
         uint8_t side = I(uint8_t, p * ISO_PLAYER_SIZE + 0x1b9f);
         int32_t kind = side + 0x78;
-        uint8_t *objs = I(uint8_t *, 0x1930);
+        uint8_t *objs = IP(uint8_t *, 0x1930);
         int32_t info = P(int32_t, *(uint8_t **)objs, P(int32_t, objs, 0x2c) * kind * 4 + 0xc);
         IsoAddObjectC(iso, kind, START_X(p), START_Y(p), info, -1, -1);
         int32_t cells[20], at[2] = {START_X(p), START_Y(p)};

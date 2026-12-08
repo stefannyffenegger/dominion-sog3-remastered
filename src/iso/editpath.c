@@ -13,8 +13,8 @@
 #include "imports.h"
 #include "platform.h"
 
-#define TABLE I(uint8_t *, 0xe113)
-#define SEG(k) (P(uint8_t *, TABLE, 8) + (k) * 0x46c)
+#define TABLE IP(uint8_t *, 0xe113)
+#define SEG(k) (PP(uint8_t *, TABLE, 8) + (k) * 0x46c)
 #define EDITING G(int32_t, 0x1017c9e8)
 #define PICKED G(int32_t, 0x1017c9ec)
 #define orig_memcpy memcpy
@@ -105,8 +105,8 @@ void __cdecl editpath_drag(int16_t x, int16_t y)
     uint8_t *e = SEG(PICKED);
     keyseg_set((int16_t)PICKED, P(int16_t, e, 4), P(int16_t, e, 6), x, y);
     RECT r;
-    SpriteGetScrollableClipBox_(I(void *, ISO_HSL), &r);
-    SpriteRefreshRect(I(void *, ISO_HSL), &r);
+    SpriteGetScrollableClipBox_(IP(void *, ISO_HSL), &r);
+    SpriteRefreshRect(IP(void *, ISO_HSL), &r);
 }
 
 /* 0x1009ad65: key segment `k` deleted (the later ones moved down; "Could not delete a key
@@ -154,7 +154,7 @@ int32_t __cdecl editpath_pick(const POINT *pt, int32_t add)
     if (!EDITING)
         return 0;
     int32_t hit = -1;
-    uint8_t *e = P(uint8_t *, TABLE, 8);
+    uint8_t *e = PP(uint8_t *, TABLE, 8);
     int32_t n = *(int32_t *)TABLE;
     for (int32_t i = 0; i < n; i++) {
         int32_t a[2] = {P(int16_t, e, 4 + i * 0x46c), P(int16_t, e, 6 + i * 0x46c)};
@@ -170,8 +170,8 @@ int32_t __cdecl editpath_pick(const POINT *pt, int32_t add)
     if (hit > -1)
         P(int32_t, e, hit * 0x46c) = 1;
     RECT r;
-    SpriteGetScrollableClipBox_(I(void *, ISO_HSL), &r);
-    SpriteRefreshRect(I(void *, ISO_HSL), &r);
+    SpriteGetScrollableClipBox_(IP(void *, ISO_HSL), &r);
+    SpriteRefreshRect(IP(void *, ISO_HSL), &r);
     return hit;
 }
 
@@ -187,8 +187,8 @@ void __cdecl editpath_drop(int16_t x, int16_t y)
     if ((long double)G(float, 0x101131ec) <= len) {
         keyseg_set((int16_t)PICKED, x1, y1, x, y);
         RECT r;
-        SpriteGetScrollableClipBox_(I(void *, ISO_HSL), &r);
-        SpriteRefreshRect(I(void *, ISO_HSL), &r);
+        SpriteGetScrollableClipBox_(IP(void *, ISO_HSL), &r);
+        SpriteRefreshRect(IP(void *, ISO_HSL), &r);
     } else {
         keyseg_delete(PICKED);
     }
@@ -299,7 +299,7 @@ void __cdecl editpath_redraw(void)
     int32_t *t = (int32_t *)TABLE;
     if (!EDITPATH_GetEditModeC() || !t)
         return;
-    void *hsl = I(void *, ISO_HSL);
+    void *hsl = IP(void *, ISO_HSL);
     int32_t pos[2];
     SpriteGetScrollPos(hsl, pos);
     RECT r;
@@ -309,7 +309,7 @@ void __cdecl editpath_redraw(void)
     r.top -= pos[1];
     r.bottom -= pos[1];
     uint8_t *buf = (uint8_t *)SpriteGetComposeBuffer(hsl);
-    uint8_t *bits = P(uint8_t *, buf, 0x20);
+    uint8_t *bits = PP(uint8_t *, buf, 0x20);
     int16_t pitch = (int16_t)P(int32_t, buf, 8), height = (int16_t)P(int32_t, buf, 0xc);
     int16_t w = (int16_t)((int16_t)r.right - (int16_t)r.left), h = (int16_t)((int16_t)r.bottom - (int16_t)r.top);
     if (h < height)
@@ -349,8 +349,8 @@ int32_t __cdecl EDITPATH_DeleteAllSelectedKeySegmentsC(uint8_t *iso)
         keyseg_delete(k);
     }
     RECT r;
-    SpriteGetScrollableClipBox_(I(void *, ISO_HSL), &r);
-    SpriteRefreshRect(I(void *, ISO_HSL), &r);
+    SpriteGetScrollableClipBox_(IP(void *, ISO_HSL), &r);
+    SpriteRefreshRect(IP(void *, ISO_HSL), &r);
     return 1;
 }
 
@@ -365,10 +365,10 @@ void __cdecl EDITPATH_BeginEditModeC(uint8_t *iso)
         path_table_init();
     PICKED = -1;
     EDITING = 1;
-    I(uint32_t, 0xd7db) = SpriteSetPaintHook_(I(void *, ISO_HSL), (void *)editpath_paint_hook, g_iso, g_iso + 0xd7d7);
+    I(uint32_t, 0xd7db) = SpriteSetPaintHook_(IP(void *, ISO_HSL), (void *)editpath_paint_hook, g_iso, g_iso + 0xd7d7);
     RECT r;
-    SpriteGetScrollableClipBox_(I(void *, ISO_HSL), &r);
-    SpriteRefreshRect(I(void *, ISO_HSL), &r);
+    SpriteGetScrollableClipBox_(IP(void *, ISO_HSL), &r);
+    SpriteRefreshRect(IP(void *, ISO_HSL), &r);
 }
 
 /* 0x1009c050 (exported): while editing (no sprites), the key segments drawn on the radar
@@ -384,11 +384,11 @@ void __cdecl EDITPATH_DrawKeyPointSegmentsOnRadarC(void)
     int32_t x0 = 0x20 - I(int32_t, 0xd709), y0 = 0x10 - I(int32_t, 0xd71e);
     int32_t x1 = I(int32_t, 0xd709) - 0x20, y1 = I(int32_t, 0xd71e) - 0x10;
     volatile float w = (float)(x1 - x0), h = (float)(y1 - y0);
-    uint8_t *radar = I(uint8_t *, 0xbefe);
+    uint8_t *radar = IP(uint8_t *, 0xbefe);
     int32_t rw = P(int32_t, radar, 8), rh = P(int32_t, radar, 0xc);
-    uint8_t *bits = P(uint8_t *, radar, 0x20);
+    uint8_t *bits = PP(uint8_t *, radar, 0x20);
     int32_t pos[2];
-    SpriteGetScrollPos(I(void *, ISO_HSL), pos);
+    SpriteGetScrollPos(IP(void *, ISO_HSL), pos);
     volatile float fx = 1.0f, fy = 1.0f;
     if (I(int32_t, 0x1a9c) * 2 < I(int32_t, 0x1a98))
         fx = (float)((long double)(I(int32_t, 0x1a9c) * 2) / (long double)I(int32_t, 0x1a98));

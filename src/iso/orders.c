@@ -45,11 +45,11 @@ int __cdecl order_board(uint32_t id, uint32_t into, int *voice)
     uint8_t *v = iso_unit((int)(into & 0xffff));
     uint8_t *u = iso_unit((int)(id & 0xffff));
     int result = 0;
-    if (P(int32_t, P(uint8_t *, v, 0x32), 0xe0) <= (int32_t)P(uint8_t, v, 0xf3))
+    if (P(int32_t, PP(uint8_t *, v, 0x32), 0xe0) <= (int32_t)P(uint8_t, v, 0xf3))
         return 0; /* full */
     if (P(uint8_t, v, 0x196) == ';')
         return 0;
-    if (P(int32_t, u, U_CLASS) > 0x18 || P(uint8_t, u, 0x147) == 'E' || !P(int32_t, P(uint8_t *, u, 0x32), 0xe4) ||
+    if (P(int32_t, u, U_CLASS) > 0x18 || P(uint8_t, u, 0x147) == 'E' || !P(int32_t, PP(uint8_t *, u, 0x32), 0xe4) ||
         (P(uint32_t, u, U_INSIDE) & 0x30))
         return 0;
     if (voice)
@@ -138,7 +138,7 @@ int __cdecl order_engineer(uint32_t id, uint32_t target, int *voice, int *stagge
     uint8_t *u = iso_unit((int)(id & 0xffff));
     uint8_t *t = iso_unit((int)(target & 0xffff));
     unit_max_health(t, 0);
-    if (P(int32_t, P(uint8_t *, t, 0x32), 0xe0))
+    if (P(int32_t, PP(uint8_t *, t, 0x32), 0xe0))
         return order_board(id, target, voice);
     uint32_t f = P(uint32_t, t, U_FLAGS);
     if (P(int32_t, t, U_CLASS) == 100 && !(f & 0x1000) && !(f & 4))
@@ -171,7 +171,7 @@ int __cdecl order_attack(uint32_t id, uint32_t target, int *voice, int *stagger)
         int engineer = utype >= 0x10 && utype <= 0x13;
         if (!engineer && !unit_can_reach(id, target, 1, 1) && !I(int32_t, 0xd79b))
             return 0;
-        if (engineer || P(int32_t, P(uint8_t *, u, 0x32), 0x20) >= 0 || I(int32_t, 0xd79b)) {
+        if (engineer || P(int32_t, PP(uint8_t *, u, 0x32), 0x20) >= 0 || I(int32_t, 0xd79b)) {
             if (P(uint8_t, u, 0x147) == 'E')
                 return 0;
             if (engineer) {
@@ -224,16 +224,16 @@ int __cdecl order_attack(uint32_t id, uint32_t target, int *voice, int *stagger)
  * all attack `target` (`ai_unit_attack`). Not reached by a test. */
 void __cdecl unit_follow_target(uint32_t id, uint32_t target)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
-    if (!u || !I(uint8_t **, ISO_UNITS)[target])
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
+    if (!u || !IPA(uint8_t *, ISO_UNITS, target))
         return;
     uint32_t group = (uint32_t)unit_group_slot((int32_t)id);
     uint8_t player = P(uint8_t, u, 0x14);
     if (!group)
         return;
     for (int32_t i = 0; i < I(int32_t, 0x1b43);) {
-        uint32_t o = I(uint32_t *, 0xd67a)[i++];
-        uint8_t *m = I(uint8_t **, ISO_UNITS)[o];
+        uint32_t o = IP(uint32_t *, 0xd67a)[i++];
+        uint8_t *m = IPA(uint8_t *, ISO_UNITS, o);
         if (m && P(uint8_t, m, 0x14) == player && o != id && P(uint8_t, m, 0x15) == group)
             ai_unit_attack(o, target);
     }

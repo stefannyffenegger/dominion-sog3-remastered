@@ -23,9 +23,9 @@ int32_t __cdecl message_box(int32_t unused, const char *text, const char *title,
     (void)unused;
     if (I(int32_t, 0x175))
         IsoTaskSwitchC(g_iso, 1);
-    show_gdi(I(void *, ISO_APP));
-    int32_t r = plat_message_box(I(PlatWindow, 0xd7c3), text, title, flags | PLAT_MB_TASKMODAL);
-    restore_gdi(I(void *, ISO_APP));
+    show_gdi(IP(void *, ISO_APP));
+    int32_t r = plat_message_box(IP(PlatWindow, 0xd7c3), text, title, flags | PLAT_MB_TASKMODAL);
+    restore_gdi(IP(void *, ISO_APP));
     if (I(int32_t, 0x175))
         IsoTaskSwitchC(g_iso, 0);
     return r;
@@ -60,7 +60,7 @@ int32_t __cdecl IsoCheckForCDC(uint8_t *iso, int32_t net, int32_t side, int32_t 
         g_rand();
     if (handler) {
         P(int32_t, m, 2) = handler;
-        RtRunMsg(I(void *, ISO_APP), m);
+        RtRunMsg(IP(void *, ISO_APP), m);
     }
     return 1;
 }

@@ -14,15 +14,15 @@ int32_t __stdcall IsoSetShadeLevel(uint8_t *iso, uint32_t unused, int32_t which,
 {
     (void)unused;
     g_iso = iso;
-    I(uint32_t *, 0xc31b) = RtGetShadowTable(P(void *, iso, ISO_APP));
-    I(uint8_t *, 0x1802) = RtGetHiliteTable(I(void *, ISO_APP));
+    IP_SET(uint32_t *, 0xc31b, RtGetShadowTable(PP(void *, iso, ISO_APP)));
+    IP_SET(uint8_t *, 0x1802, RtGetHiliteTable(IP(void *, ISO_APP)));
     if (which < 0 || which > 1 || level < 0 || level > 0xd)
         return 0;
     for (int k = 0; k < 0x100; k++) {
         if (which == 1)
-            I(uint32_t *, 0xc31b)[k] = SHADOW_LEVELS[level * 0x100 + k];
+            IP(uint32_t *, 0xc31b)[k] = SHADOW_LEVELS[level * 0x100 + k];
         else
-            I(uint8_t *, 0x1802)[k] = HILITE_LEVELS[level * 0x100 + k];
+            IP(uint8_t *, 0x1802)[k] = HILITE_LEVELS[level * 0x100 + k];
     }
     return 1;
 }

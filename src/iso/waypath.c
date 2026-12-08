@@ -10,7 +10,7 @@
 #include "pathnodes.h"
 #include "pathlink.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 
 /* 0x100b54c7: builds the waypoints from (x, y) to waypoint `to`'s point and puts them into
  * unit `unit`'s path: `how` 1 after waypoint `after`, otherwise at the path's end (`how` 0
@@ -21,7 +21,7 @@ int32_t __cdecl path_insert(uint32_t unit, int32_t x, int32_t y, int32_t after, 
 {
     if (!I(int32_t, 0xe113))
         return -1;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     if (!(how & 0xffff)) {
         int32_t k = P(int16_t, u, 0x119);
         while (k > 0 && P(int16_t, VEC(k), 0xe) > 0)
@@ -49,7 +49,7 @@ int32_t __cdecl path_insert(uint32_t unit, int32_t x, int32_t y, int32_t after, 
  * map cell's mark (unless flagged bit 9). With nothing left, +0x11d becomes -1 */
 void __cdecl saved_path_drop(uint32_t unit, int32_t all)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     if (!u)
         return;
     int16_t kept = -1;

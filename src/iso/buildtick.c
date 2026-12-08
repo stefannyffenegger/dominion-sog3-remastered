@@ -18,11 +18,11 @@
 
 static void light(uint32_t res, uint32_t fail)
 {
-    void *s = ((void **)RtGetResource(I(void *, ISO_APP), res))[1];
+    void *s = ((void **)RtGetResource(IP(void *, ISO_APP), res))[1];
     if (!s || !res)
         DebugStr((const char *)ORIG_PTR(fail));
     else
-        SpriteSendMessage(I(void *, 0x181e), s, 4, MSG);
+        SpriteSendMessage(IP(void *, 0x181e), s, 4, MSG);
 }
 
 static void finish(uint8_t p, int32_t kind)
@@ -75,14 +75,14 @@ int32_t __cdecl build_slots_tick(void)
                     {
                         /* the frame goes into the message only when the tab light exists;
                          * otherwise the bar light gets the last message, as in the original */
-                        void *t = ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, sl, 0x20)))[1];
+                        void *t = ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, sl, 0x20)))[1];
                         if (!t || !P(uint32_t, sl, 0x20)) {
                             DebugStr((const char *)ORIG_PTR(0x10153f84));
                         } else {
                             MSG[3] = 0;
                             MSG[1] = f;
                             MSG[2] = f;
-                            SpriteSendMessage(I(void *, 0x181e), t, 4, MSG);
+                            SpriteSendMessage(IP(void *, 0x181e), t, 4, MSG);
                         }
                     }
                     if (I(uint8_t, 0xc33f) == s)
@@ -143,11 +143,11 @@ void __stdcall IsoSetTabsetC(uint8_t *iso, uint8_t tab)
  * counters are redrawn */
 void __cdecl sell_refund(uint32_t id, int32_t last, uint8_t player)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     int32_t k = P(int32_t, u, 0x10);
     if (k == 0x88 || k == 0x94 || k == 0x90 || k == 0x9c)
         return;
-    uint8_t *t = P(uint8_t *, u, 0x32);
+    uint8_t *t = PP(uint8_t *, u, 0x32);
     uint32_t steps = (uint32_t)(P(int32_t, t, 0x90) - P(int32_t, t, 0x8c));
     int32_t men, mat;
     sell_worth(id, &men, &mat);
@@ -170,8 +170,8 @@ static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 void __cdecl sell_worth(uint32_t id, int32_t *men, int32_t *mat)
 {
     DebugStr((const char *)ORIG_PTR(0x10153fe4), id);
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id], *econ = I(uint8_t *, 0x18ec);
-    int32_t *row = P(int32_t *, econ, 0) + P(int32_t, u, 0xc) * P(int32_t, econ, 0x2c);
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id), *econ = IP(uint8_t *, 0x18ec);
+    int32_t *row = PP(int32_t *, econ, 0) + P(int32_t, u, 0xc) * P(int32_t, econ, 0x2c);
     *men = row[0];
     *mat = row[1];
     double r = (double)((long double)P(int16_t, u, 0xd6) / (long double)(int16_t)unit_max_health(u, 0));
@@ -190,9 +190,9 @@ void __cdecl sell_worth(uint32_t id, int32_t *men, int32_t *mat)
 /* the first word of a loaded resource, or 0 when it cannot be loaded */
 static int load_table(uint32_t res, uint32_t off)
 {
-    if (!RtLoad(I(void *, ISO_APP), res))
+    if (!RtLoad(IP(void *, ISO_APP), res))
         return 0;
-    I(uint32_t, off) = *(uint32_t *)RtGetResource(I(void *, ISO_APP), res);
+    I(uint32_t, off) = *(uint32_t *)RtGetResource(IP(void *, ISO_APP), res);
     return 1;
 }
 
@@ -202,11 +202,11 @@ int32_t __stdcall IsoInitIntfOptionsC(uint8_t *iso, uint32_t table, uint32_t sta
 {
     g_iso = iso;
     iso_debug_print();
-    if (!RtLoad(I(void *, ISO_APP), table)) {
+    if (!RtLoad(IP(void *, ISO_APP), table)) {
         iso_debug_print();
         return 0;
     }
-    I(uint32_t, 0x18dc) = *(uint32_t *)RtGetResource(I(void *, ISO_APP), table);
+    I(uint32_t, 0x18dc) = *(uint32_t *)RtGetResource(IP(void *, ISO_APP), table);
     I(uint32_t, 0x1b61) = states;
     I(uint32_t, 0x182e) = script;
     return 1;
@@ -220,10 +220,10 @@ void __stdcall IsoRecalcBuildInfoC(uint8_t *iso, uint32_t player)
     DebugStr((const char *)ORIG_PTR(0x1015404c), player);
     memset(g_iso + 0x182, 0, 0x148);
     for (int32_t k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
-        int32_t id = I(int32_t *, ISO_UNIT_LIST)[k];
-        if (!id || !I(uint8_t **, ISO_UNITS)[id])
+        int32_t id = IP(int32_t *, ISO_UNIT_LIST)[k];
+        if (!id || !IPA(uint8_t *, ISO_UNITS, id))
             continue;
-        uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+        uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
         uint8_t *slot = &I(uint8_t, P(uint8_t, u, 0x14) * 0x29 + (P(int32_t, u, 0x10) >> 2) + 0x182);
         if (*slot < P(uint8_t, u, 0x30))
             *slot = P(uint8_t, u, 0x30);
@@ -288,7 +288,7 @@ int32_t __cdecl can_repair(uint8_t kind, uint8_t player)
     uint32_t k = (uint32_t)kind - 0x50;
     if (k > 0x30 || !valid[k])
         return 0;
-    uint8_t *tt = I(uint8_t *, 0x1968);
+    uint8_t *tt = IP(uint8_t *, 0x1968);
     uint8_t tier = I(uint8_t, player * ISO_PLAYER_SIZE + 0x1baa);
-    return P(int32_t *, tt, 0)[P(int32_t, tt, 0x2c) * (row[k] + 0x28) + tier];
+    return PP(int32_t *, tt, 0)[P(int32_t, tt, 0x2c) * (row[k] + 0x28) + tier];
 }

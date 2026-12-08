@@ -17,9 +17,9 @@
 #define g_bsearch_hi G(int32_t, 0x100776ec)
 #define g_sine ((const uint16_t *)ORIG_PTR(0x100776f0))    /* 0..90 degrees, 901 entries */
 #define g_tangent ((const int32_t *)ORIG_PTR(0x10077e00))  /* 0..180 degrees */
-#define g_debug_wnd G(HWND, 0x100883d8)
+#define g_debug_wnd GP(HWND, 0x100883d8)
 typedef void(__stdcall *DebugHook)(char *, uint32_t);
-#define g_debug_hook G(DebugHook, 0x100883e0)
+#define g_debug_hook GP(DebugHook, 0x100883e0)
 #define g_debug_hook_arg G(uint32_t, 0x100883e4)
 #define g_pentium G(uint32_t, 0x100883e8)
 #define g_processor G(uint8_t, 0x100883ec)

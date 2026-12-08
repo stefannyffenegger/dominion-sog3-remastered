@@ -20,7 +20,7 @@
 #include "crt.h"
 #include "strfmt.h"
 
-#define g_ai_players G(uint8_t *, 0x1018b604) /* 0x143 bytes a player */
+#define g_ai_players GP(uint8_t *, 0x1018b604) /* 0x143 bytes a player */
 
 /* an AI callback: +4 the number of arguments after the first, +8 the function */
 struct Callback { int32_t unused, argc; void *fn; };
@@ -58,7 +58,7 @@ void __cdecl ai_unit_order_cb(uint32_t unused, int a, uint32_t b)
 
 /* AI script commands, 0x100241a0-0x10024acc (names by address: what they stand for
  * is not worked out yet; the debug log lines between are silent in the shipped game) */
-#define g_ai_tasks G(uint8_t *, 0x1018b600) /* 0x74 bytes a task */
+#define g_ai_tasks GP(uint8_t *, 0x1018b600) /* 0x74 bytes a task */
 #define TASK(t, off) P(int32_t, g_ai_tasks + (t) * 0x74, off)
 #define ai_task_next ((int(__cdecl *)(int))(void *)&task_next)
 #define ai_62630 ((int(__cdecl *)(int, int))(void *)&task_new_reserves)
@@ -204,7 +204,7 @@ void __cdecl ai_script_249e0(uint32_t p, int what)
     }
 }
 
-#define g_ai_squads G(uint8_t *, 0x1018b608) /* 0x130 bytes a squad */
+#define g_ai_squads GP(uint8_t *, 0x1018b608) /* 0x130 bytes a squad */
 #define ai_60d40 ((int(__cdecl *)(int, uint32_t, int))(void *)&task_new_recon)
 #define ai_squad_next ((int(__cdecl *)(int))(void *)&squad_next)
 
@@ -323,7 +323,7 @@ void __cdecl ai_script_24f74(int p, int g, int32_t how)
     }
 }
 
-#define g_ai_units G(uint8_t *, 0x1018b610) /* 0x120 bytes an AI unit entry */
+#define g_ai_units GP(uint8_t *, 0x1018b610) /* 0x120 bytes an AI unit entry */
 #define AIUNIT(u, off) P(int32_t, g_ai_units + (u) * 0x120, off)
 
 /* 0x1002511b */

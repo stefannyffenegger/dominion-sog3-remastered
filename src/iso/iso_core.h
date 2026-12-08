@@ -11,7 +11,7 @@
  * game logic's: the engine's timers keep real time, as in the reference runs) */
 uint32_t iso_time_ms(void);
 
-#define g_iso G(uint8_t *, 0x1017c584)
+#define g_iso GP(uint8_t *, 0x1017c584)
 #define I(type, off) (*(type *)(g_iso + (off)))
 #define P(type, p, off) (*(type *)((uint8_t *)(p) + (off)))
 
@@ -44,7 +44,7 @@ uint32_t iso_time_ms(void);
 #define CLASS_ENERGY_WELL 0x50
 #define CLASS_RELAY 0x84
 
-static inline uint8_t *iso_unit(int id) { return I(uint8_t **, ISO_UNITS)[id]; }
+static inline uint8_t *iso_unit(int id) { return IPA(uint8_t *, ISO_UNITS, id); }
 static inline uint32_t *iso_cell(int x, int y)
 {
     return &I(uint32_t *, ISO_MAP)[((uint32_t)y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x];
@@ -57,7 +57,7 @@ static inline int iso_on_map(int x, int y)
 /* the unit type table: the value at `off` for type t (0x20 power given, 0x24 used) */
 static inline int32_t type_value(int32_t type, int off)
 {
-    int32_t *t = I(int32_t *, 0x18ec);
+    int32_t *t = IP(int32_t *, 0x18ec);
     return P(int32_t, (uintptr_t)t[0], off + t[0xb] * type * 4);
 }
 #define TYPE_GIVES 0x20
@@ -65,13 +65,13 @@ static inline int32_t type_value(int32_t type, int off)
 
 /* per unit type: a handler run when the unit is drawn or deselected (17 entries a type) */
 typedef void(__cdecl *UnitHandler)(uint32_t id);
-#define unit_type_handler(type) G(UnitHandler, 0x101545c0 + (type) * 0x44)
+#define unit_type_handler(type) GP(UnitHandler, 0x101545c0 + (type) * 0x44)
 
 /* each player's selected units */
 #define ISO_SELECTED_N 0x1b23 /* per player: how many */
 #define ISO_SELECTED 0x193c   /* per player: their ids (16 bits) */
 #define SELECTED_N(p) I(int32_t, ISO_SELECTED_N + (p) * 4)
-static inline uint16_t *selected(uint32_t player) { return I(uint16_t *, ISO_SELECTED + player * 4); }
+static inline uint16_t *selected(uint32_t player) { return IP(uint16_t *, ISO_SELECTED + player * 4); }
 #define U_SEL_STATE 0x2d /* byte */
 #define U_SELECTED 0x2e  /* byte */
 #define U_GROUP 0x15     /* byte: its numbered group */

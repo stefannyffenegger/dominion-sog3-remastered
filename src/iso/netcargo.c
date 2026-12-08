@@ -60,7 +60,7 @@ uint32_t __cdecl net_send_transport(uint16_t id, const uint32_t *pos, uint8_t ar
     uint8_t *u = iso_unit(id);
     if (!u)
         return 0;
-    uint8_t *t = P(uint8_t *, u, 0x39d);
+    uint8_t *t = PP(uint8_t *, u, 0x39d);
     TransportMsg m;
     m.time = time;
     m.id = id;
@@ -85,7 +85,7 @@ uint32_t __cdecl net_receive_transport(uint32_t unused, int32_t from, const uint
     uint8_t *u = iso_unit(t->id);
     if (!u || (P(uint8_t, u, 0x112) >> 1 & 1))
         return 0;
-    uint8_t *r = P(uint8_t *, u, 0x39d);
+    uint8_t *r = PP(uint8_t *, u, 0x39d);
     if (t->moving) {
         P(uint32_t, r, 0x18) = t->t18;
         P(uint32_t, r, 0x1c) = t->t1c;
@@ -225,7 +225,7 @@ uint32_t __cdecl net_receive_fire(uint32_t unused, int32_t from, const uint8_t *
     P(uint8_t, u, 0x197) = 0x18;
     P(uint32_t, u, 0x199) = f->time;
     P(uint8_t, u, 0xee) = 0;
-    P(int16_t, u, 0xdc) = (int16_t)P(int32_t, P(uint8_t *, u, 0x32), 0x28);
+    P(int16_t, u, 0xdc) = (int16_t)P(int32_t, PP(uint8_t *, u, 0x32), 0x28);
     P(uint8_t, u, 0xed) = 1;
     if (f->flags & 4)
         P(uint32_t, u, 0x10e) |= 0x20000;

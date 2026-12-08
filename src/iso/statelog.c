@@ -72,7 +72,7 @@ static void log_tick(void)
     int n = 0;
     char line[160];
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        int32_t id = I(int32_t *, ISO_UNIT_LIST)[i];
+        int32_t id = IP(int32_t *, ISO_UNIT_LIST)[i];
         uint8_t *u = id > 0 && id < 2000 ? iso_unit(id) : NULL;
         if (!u)
             continue;
@@ -101,7 +101,7 @@ static void log_tick(void)
 
 static uint8_t *base_unit(int i, int32_t *id)
 {
-    *id = I(int32_t *, ISO_UNIT_LIST)[i];
+    *id = IP(int32_t *, ISO_UNIT_LIST)[i];
     return *id > 0 && *id < 2000 ? iso_unit(*id) : NULL;
 }
 
@@ -141,7 +141,7 @@ static void give_base_orders(void)
     static char save_name[MAX_PATH];
     enum { POWER_PLANT = 0x20, X = 512, Y = 128 };
     uint32_t tick = I(uint32_t, 0x17dd), player = (uint32_t)I(int, ISO_LOCAL_PLAYER);
-    int side = G(uint8_t *, 0x1018b604)[player * 0x143 + 0xd], voice = 0, stagger = 0;
+    int side = GP(uint8_t *, 0x1018b604)[player * 0x143 + 0xd], voice = 0, stagger = 0;
     int type = POWER_PLANT * 4 + side;
     int32_t plant = tick >= 320 ? base_find_plant(player, type, X, Y) : 0, id;
     switch (tick) {
@@ -235,7 +235,7 @@ static void give_attack_orders(void)
     int local = I(int, ISO_LOCAL_PLAYER), n = 0;
     int32_t sx = 0, sy = 0;
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        int32_t id = I(int32_t *, ISO_UNIT_LIST)[i];
+        int32_t id = IP(int32_t *, ISO_UNIT_LIST)[i];
         uint8_t *u = id > 0 && id < 2000 ? iso_unit(id) : NULL;
         if (u && P(uint8_t, u, 0x14) == local && P(int32_t, u, 0x0c) < 0x40) {
             sx += P(int16_t, u, 0x52);
@@ -250,7 +250,7 @@ static void give_attack_orders(void)
     int64_t best = -1;
     int tx = 0, ty = 0;
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        int32_t id = I(int32_t *, ISO_UNIT_LIST)[i];
+        int32_t id = IP(int32_t *, ISO_UNIT_LIST)[i];
         uint8_t *u = id > 0 && id < 2000 ? iso_unit(id) : NULL;
         if (!u || P(uint8_t, u, 0x14) == local || P(uint8_t, u, 0x14) >= 8 || P(int32_t, u, 0x0c) < 0x40)
             continue;
@@ -286,7 +286,7 @@ static void give_orders(void)
             for (int y = 0; y < h; y++) {
                 int n = str_printf(row, "# row ");
                 for (int x = 0; x < w && x < 256; x++) {
-                    uint32_t m = I(uint32_t *, 0x1934)[((uint32_t)y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x];
+                    uint32_t m = IP(uint32_t *, 0x1934)[((uint32_t)y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x];
                     row[n++] = (m & 1) || (m >> 14 & 1) ? 'x' : '.';
                 }
                 row[n++] = '\r';
@@ -304,7 +304,7 @@ static void give_orders(void)
             return;
         int local = I(int, ISO_LOCAL_PLAYER);
         for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-            int32_t id = I(int32_t *, ISO_UNIT_LIST)[i];
+            int32_t id = IP(int32_t *, ISO_UNIT_LIST)[i];
             uint8_t *u = id > 0 && id < 2000 ? iso_unit(id) : NULL;
             if (u && P(uint8_t, u, 0x14) == local && P(int32_t, u, 0x0c) < 0x10) {
                 I(uint16_t, 0x17bb) = (uint16_t)id;

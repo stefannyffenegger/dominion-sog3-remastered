@@ -7,9 +7,9 @@
 #include "unitstepto.h"
 #include "sector.h"
 
-#define NODE(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define NODE(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define NEXT(k) P(int16_t, NODE(k), 0xe)
-#define ANIM(u, a) (P(uint8_t *, u, 0x15f) + (a) * 44)
+#define ANIM(u, a) (PP(uint8_t *, u, 0x15f) + (a) * 44)
 #define TURN_NEEDED(d, n) G(int8_t, 0x1015b620 + (d) + (n) * 8)
 
 static int32_t iabs(int32_t v)
@@ -28,7 +28,7 @@ int32_t __cdecl path_steps_to(uint32_t id, uint32_t x_, uint32_t y_, uint32_t di
                               int16_t *out, int32_t *frames)
 {
     (void)unused;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return 0;
     int16_t x = (int16_t)x_, y = (int16_t)y_, k = (int16_t)node_;
@@ -54,7 +54,7 @@ int32_t __cdecl path_steps_to(uint32_t id, uint32_t x_, uint32_t y_, uint32_t di
     }
     int along_x = dir != 2 && dir != 6, along_y = dir != 0 && dir != 4;
     int16_t tx, ty;
-    if ((NEXT(k) > 0 && P(int32_t, P(uint8_t *, u, 0x32), 0x74) == 1) || (next == dir && NEXT(k) > 0)) {
+    if ((NEXT(k) > 0 && P(int32_t, PP(uint8_t *, u, 0x32), 0x74) == 1) || (next == dir && NEXT(k) > 0)) {
         tx = P(int16_t, NODE(k), 4);
         ty = P(int16_t, NODE(k), 6);
     } else {

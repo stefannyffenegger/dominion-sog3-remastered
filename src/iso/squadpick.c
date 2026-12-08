@@ -13,10 +13,10 @@
 #include "squadlist.h"
 
 
-#define SQUAD(i, off) P(int32_t, G(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
-#define TARGET(i, off) P(int32_t, G(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
-#define AI_PLAYER(p, type, off) P(type, G(uint8_t *, 0x1018b604), (p) * 0x143 + (off))
-#define SECTOR(s) (I(uint8_t *, 0xc2eb) + (s) * 0x1e)
+#define SQUAD(i, off) P(int32_t, GP(uint8_t *, 0x1018b608), (i) * 0x130 + (off))
+#define TARGET(i, off) P(int32_t, GP(uint8_t *, 0x1018b610), (i) * 0x120 + (off))
+#define AI_PLAYER(p, type, off) P(type, GP(uint8_t *, 0x1018b604), (p) * 0x143 + (off))
+#define SECTOR(s) (IP(uint8_t *, 0xc2eb) + (s) * 0x1e)
 #define KIND_BASE 0x14
 
 
@@ -31,7 +31,7 @@ int32_t __cdecl sector_best_enemy(int32_t sector, uint32_t player)
     uint32_t most = 1;
     uint16_t id = P(uint16_t, SECTOR(sector), 2);
     uint8_t *u;
-    while (id && (u = I(uint8_t **, ISO_UNITS)[id])) {
+    while (id && (u = IPA(uint8_t *, ISO_UNITS, id))) {
         uint32_t v;
         if (P(uint8_t, u, 0x14) != player && unit_takes_orders_from(id, (uint8_t)player) &&
             most < (v = (uint32_t)unit_tile_value(id))) {
@@ -114,7 +114,7 @@ int32_t __cdecl squad_pick_attack(uint32_t player, int32_t reserve, int32_t any)
     int32_t base = base_target(player);
     int32_t found = base == -1 ? -1 : target_find(base, player, 1000, 0, 0x17, 0, 0);
     if (found != -1) {
-        r = P(int32_t, G(uint8_t *, 0x1018b610), found * 0x120 + (int32_t)player * 4 + 0x90);
+        r = P(int32_t, GP(uint8_t *, 0x1018b610), found * 0x120 + (int32_t)player * 4 + 0x90);
         if (r != -1)
             SQUAD(r, 0x2c) = found;
         return r;
@@ -137,11 +137,11 @@ int32_t __cdecl squad_pick_with(uint32_t player, uint32_t type)
     int32_t base = base_target(player), r;
     int32_t found = base == -1 ? -1 : target_find(base, player, 1000, -2, (int32_t)type, 0, 0);
     if (found != -1) {
-        r = P(int32_t, G(uint8_t *, 0x1018b610), found * 0x120 + (int32_t)player * 4 + 0x90);
+        r = P(int32_t, GP(uint8_t *, 0x1018b610), found * 0x120 + (int32_t)player * 4 + 0x90);
     } else {
         int32_t list = ((type & 0x3fffffff) >= 0x10 && (type << 2) <= 0x9f) ? 5 : 4;
         r = ai_list_first((int32_t)player, list);
-        while (r != -1 && !P(uint16_t, G(uint8_t *, 0x1018b608), r * 0x130 + (int32_t)type * 2 + 0x38))
+        while (r != -1 && !P(uint16_t, GP(uint8_t *, 0x1018b608), r * 0x130 + (int32_t)type * 2 + 0x38))
             r = squad_next(r);
     }
     if (r != -1)
@@ -193,14 +193,14 @@ int32_t __cdecl target_find(int32_t t, uint32_t player, int32_t range, int32_t m
                             int32_t b)
 {
     int32_t unit = TARGET(t, 0x20), value = 0;
-    uint8_t *types = I(uint8_t *, 0x197c);
+    uint8_t *types = IP(uint8_t *, 0x197c);
     uint8_t *rec = *(uint8_t **)types + P(int32_t, types, 0x2c) * type * 0x10;
     if (mode == 0) {
         value = P(int32_t, rec, 0xec);
         type = -1;
     }
-    if (mode == -1 && rec && P(uint8_t *, rec, 0x20)) {
-        value = P(int32_t, P(uint8_t *, rec, 0x20), 0x38);
+    if (mode == -1 && rec && PP(uint8_t *, rec, 0x20)) {
+        value = P(int32_t, PP(uint8_t *, rec, 0x20), 0x38);
         type = -1;
     }
     uint16_t found = unit_find_threat((uint16_t)unit, player, range << 6, mode, value, type, a, b);

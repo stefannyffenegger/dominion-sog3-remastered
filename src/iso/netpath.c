@@ -8,7 +8,7 @@
 #include "imports.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
-#define WP(i) (I(uint8_t *, 0x1984) + (int32_t)(i) * 0x12)
+#define WP(i) (IP(uint8_t *, 0x1984) + (int32_t)(i) * 0x12)
 #define NEXT_SENT(u) P(int16_t, u, 0x121)
 #define MSG_PATH 0xc1d
 #define MSG_WAYPOINT 0xc1e

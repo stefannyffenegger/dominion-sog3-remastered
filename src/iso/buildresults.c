@@ -9,7 +9,7 @@
 #define g_strcpy crt_strcpy
 #define g_strcat crt_strcat
 
-#define TABLE_ROW(off, row) (*I(int32_t **, off) + I(int32_t *, off)[0xb] * (row))
+#define TABLE_ROW(off, row) (*I(int32_t **, off) + IP(int32_t *, off)[0xb] * (row))
 #define UNIT_NAME(side, type) ((const char *)ORIG_PTR(0x1013b548) + (side) * 0x267 + (type) * 0xf)
 
 /* 0x1005b4ad: into script string variable `var`, the names of what building type `type`
@@ -24,7 +24,7 @@ int __cdecl IsoGetUnitStringAndBuildResults(void *iso, int32_t type, uint32_t va
     int written = 0;
     DebugStr((const char *)ORIG_PTR(0x1013f010), type, var, player); /* "IsoGetUnitStringAndBuildResults(%d,%d,%d)" */
     g_iso = iso;
-    char *out = RtGetVariableString(I(void *, ISO_APP), var);
+    char *out = RtGetVariableString(IP(void *, ISO_APP), var);
     g_strcpy(out, (const char *)ORIG_PTR(0x1013f03c));
     for (int pass = 0; pass < 2; pass++) {
         int wall = 0;
@@ -103,15 +103,15 @@ int __cdecl IsoIsAllied(void *iso)
 void __cdecl IsoFillProgressBar(void *iso, uint32_t res, int32_t frame, int32_t part, int32_t whole)
 {
     g_iso = iso;
-    uint8_t *pic = ((uint8_t **)RtGetResource(I(void *, ISO_APP), res))[1];
+    uint8_t *pic = ((uint8_t **)RtGetResource(IP(void *, ISO_APP), res))[1];
     if (!pic)
         return;
-    uint8_t *f = P(uint8_t **, pic, 0x24)[frame];
+    uint8_t *f = PPA(uint8_t *, pic, 0x24, frame);
     int32_t w = P(int32_t, f, 8), h = P(int32_t, f, 0xc);
     int32_t n = w * part / whole;
     if (n >= w)
         n = w;
-    memset(P(uint8_t *, f, 0x20), 0, (size_t)(h * w));
+    memset(PP(uint8_t *, f, 0x20), 0, (size_t)(h * w));
     for (int32_t y = 0; y < h; y++)
-        memset(P(uint8_t *, f, 0x20) + y * w, 0xdd, (size_t)n);
+        memset(PP(uint8_t *, f, 0x20) + y * w, 0xdd, (size_t)n);
 }

@@ -24,7 +24,7 @@
 #define NOW I(uint32_t, 0x17dd)
 #define VISIBLE I(int32_t, 0x154)
 #define LOADING (I(int32_t, 0x17f5) == 1)
-#define INFO(u) P(uint8_t *, u, 0x32)
+#define INFO(u) PP(uint8_t *, u, 0x32)
 #define TYPE(u) P(int32_t, u, 0xc)
 #define CLASS(u) P(int32_t, u, 0x10)
 #define FLAGS3E(u) P(uint32_t, u, 0x3e)
@@ -76,8 +76,8 @@ static void copy_stats(uint8_t *u)
     P(uint8_t, u, 0xef) = P(uint8_t, in, 0xfc);
     P(uint8_t, u, 0xed) = 1;
     if (VISIBLE && P(int16_t, u, 0xe6) >= 0) {
-        uint8_t *table = I(uint8_t *, 0x1990);
-        uint8_t *w = P(uint8_t *, table, 0) + P(int32_t, table, 0x2c) * P(int16_t, u, 0xe6) * 4;
+        uint8_t *table = IP(uint8_t *, 0x1990);
+        uint8_t *w = PP(uint8_t *, table, 0) + P(int32_t, table, 0x2c) * P(int16_t, u, 0xe6) * 4;
         P(uint16_t, u, 0xea) = (uint16_t)P(uint32_t, w, 0x58);
     }
 }
@@ -158,7 +158,7 @@ int32_t __cdecl structure_place(uint32_t id, uint32_t unused, uint8_t player, in
     (void)unused;
     int x = x_in, sx, sy;
     uint32_t y = (uint32_t)(int32_t)y_in;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     P(uint8_t, u, 0x2a) = 0;
     P(int32_t, u, 0x56) = IsoSnapTilePosC(g_iso, &x, &y, &sx, &sy);
     if (I(uint32_t, 0x1a9c) <= (uint32_t)x || I(uint32_t, 0x1a98) <= y)
@@ -235,8 +235,8 @@ int32_t __cdecl structure_place(uint32_t id, uint32_t unused, uint8_t player, in
     P(int32_t, u, 0x1c) = -1;
     P(int32_t, u, 0x20) = -1;
     P(int32_t, u, 0x24) = -1;
-    uint8_t *costs = I(uint8_t *, 0x18ec);
-    P(uint32_t, u, 0xa0) = P(uint32_t, P(uint8_t *, costs, 0), P(int32_t, costs, 0x2c) * TYPE(u) * 4 + 0x30) + NOW;
+    uint8_t *costs = IP(uint8_t *, 0x18ec);
+    P(uint32_t, u, 0xa0) = P(uint32_t, PP(uint8_t *, costs, 0), P(int32_t, costs, 0x2c) * TYPE(u) * 4 + 0x30) + NOW;
     if (!VISIBLE || NOW > P(uint32_t, u, 0x149)) {
         structure_ground_object(u, 0);
         if (VISIBLE && !LOADING) {

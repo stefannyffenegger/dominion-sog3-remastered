@@ -31,8 +31,8 @@ int32_t __cdecl unit_keeps_target(uint32_t id)
     if (S193(u) >> 5 & 1)
         return 1;
     if (S193(u) >> 3 & 1) {
-        int32_t r = P(int32_t, P(uint8_t *, I(uint8_t *, 0x1990), 0),
-                      P(int32_t, I(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4 + 4) / 2;
+        int32_t r = P(int32_t, PP(uint8_t *, IP(uint8_t *, 0x1990), 0),
+                      P(int32_t, IP(uint8_t *, 0x1990), 0x2c) * P(int16_t, u, 0xe6) * 4 + 4) / 2;
         if (r <= 0xe1)
             r = 0xe1;
         return unit_near(id, r, P(int16_t, u, 0x187), P(int16_t, u, 0x189), 2) != 0;
@@ -62,7 +62,7 @@ uint16_t __cdecl unit_find_threat(uint16_t id, uint32_t player, int32_t range, i
     uint32_t since = iso_time_ms();
     iso_debug_print();
     for (int32_t k = 0; k < I(int32_t, 0x1b43); k++) {
-        uint8_t *t = UNITS[I(int32_t *, 0xd67a)[k]];
+        uint8_t *t = UNITS[IP(int32_t *, 0xd67a)[k]];
         if (!t || !unit_attacked_by(t, player))
             continue;
         if ((1 << (P(uint8_t, t, 0x14) & 0x1f)) & I(uint8_t, side * ISO_PLAYER_SIZE + 0x1ba0))

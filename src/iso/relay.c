@@ -14,9 +14,9 @@
 #define cell_clear_unit ((void(__cdecl *)(uint32_t *))(void *)&flags_clear_field16)
 #define relay_after_power ((void(__cdecl *)(uint32_t))(void *)&post_tick)
 
-#define HSL I(void *, ISO_HSL)
+#define HSL IP(void *, ISO_HSL)
 #define g_ring_unit G(int16_t, 0x10118d84) /* the relay whose ring is shown, or 0 */
-#define RING_SPRITE(i) I(void *, 0xceec + (i) * 0xe)
+#define RING_SPRITE(i) IP(void *, 0xceec + (i) * 0xe)
 /* the relay's slot (16 bytes, at 0x25ab of its player's block + slot * 16) */
 #define SLOT(u) (g_iso + P(uint8_t, u, U_PLAYER) * ISO_PLAYER_SIZE + P(uint16_t, u, 0x9e) * 0x10)
 #define RING_ANGLE 0x25ad  /* short: tenths of a degree */
@@ -68,14 +68,14 @@ void __cdecl relay_remove(uint16_t id)
  * as high as wide) */
 void __cdecl ring_draw(int16_t id, int16_t angle, int16_t radius)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     uint8_t *slot = SLOT(u);
     for (int16_t i = 0; i < 8; i++) {
         int16_t a = (int16_t)(angle + i * 0x1c2);
         if (a > 0xe0f)
             a = (int16_t)(a - 0xe10);
-        G(int32_t, 0x1015727c) = Cosine(a) * radius / 10000 + P(int16_t, I(uint8_t **, ISO_UNITS)[id], U_X);
-        G(int32_t, 0x10157280) = Sine(a) * radius / 20000 + P(int16_t, I(uint8_t **, ISO_UNITS)[id], U_Y);
+        G(int32_t, 0x1015727c) = Cosine(a) * radius / 10000 + P(int16_t, IPA(uint8_t *, ISO_UNITS, id), U_X);
+        G(int32_t, 0x10157280) = Sine(a) * radius / 20000 + P(int16_t, IPA(uint8_t *, ISO_UNITS, id), U_Y);
         SpriteSendMessage(HSL, RING_SPRITE(i), 4, ORIG_PTR(0x10157278));
         SpriteSetLevel(HSL, RING_SPRITE(i), 23000);
         SpriteShow(HSL, RING_SPRITE(i), (uint32_t)(int32_t)P(int16_t, slot, RING_CEL), 1);
@@ -85,7 +85,7 @@ void __cdecl ring_draw(int16_t id, int16_t angle, int16_t radius)
 /* 0x10011105 */
 void __cdecl ring_hide(int16_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (u) {
         P(uint32_t, u, U_FLAGS) &= 0xffdfffff;
         P(uint8_t, u, 0x196) = 0;
@@ -93,7 +93,7 @@ void __cdecl ring_hide(int16_t id)
     for (int16_t i = 0; i < 8; i++)
         SpriteHide(HSL, RING_SPRITE(i), 1);
     g_ring_unit = 0;
-    u = I(uint8_t **, ISO_UNITS)[id];
+    u = IPA(uint8_t *, ISO_UNITS, id);
     if (u && (P(int32_t, u, U_CLASS) < 0x84 || P(int32_t, u, U_CLASS) > 0x87))
         player_slot_free(id);
 }
@@ -103,7 +103,7 @@ void __cdecl ring_hide(int16_t id)
 void __cdecl ring_show(int16_t id, uint32_t until, int16_t radius)
 {
     static const int16_t reach[11] = {0, 1, 2, 2, 3, 4, 4, 5, 6, 7, 8};
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u)
         return;
     uint8_t *slot = SLOT(u);
@@ -123,9 +123,9 @@ void __cdecl ring_show(int16_t id, uint32_t until, int16_t radius)
     }
     P(int16_t, slot, RING_SPEED) = 10;
     P(uint32_t, slot, RING_UNTIL) = until;
-    P(uint32_t, I(uint8_t **, ISO_UNITS)[id], U_FLAGS) |= 0x200000;
+    P(uint32_t, IPA(uint8_t *, ISO_UNITS, id), U_FLAGS) |= 0x200000;
     if (radius == -1)
-        P(uint8_t, I(uint8_t **, ISO_UNITS)[id], 0x196) = 1;
+        P(uint8_t, IPA(uint8_t *, ISO_UNITS, id), 0x196) = 1;
     g_ring_unit = id;
     ring_draw(id, P(int16_t, slot, RING_ANGLE), P(int16_t, slot, RING_RADIUS));
 }
@@ -185,7 +185,7 @@ uint16_t __cdecl relay_nearest(int16_t x, int16_t y, uint16_t player)
             if (sx < 0 || sx >= (int)I(uint16_t, 0xc2fd) || sy < 0 || sy >= (int)I(uint16_t, 0xc2ef))
                 continue;
             int16_t s = (int16_t)((int16_t)((int)sy << (I(uint8_t, 0xc2f5) & 0x1f)) + sx);
-            for (uint16_t v = P(uint16_t, I(uint8_t *, 0xc2eb) + s * 0x1e, 2); v; v = P(uint16_t, iso_unit(v), 0x393)) {
+            for (uint16_t v = P(uint16_t, IP(uint8_t *, 0xc2eb) + s * 0x1e, 2); v; v = P(uint16_t, iso_unit(v), 0x393)) {
                 uint8_t *w = iso_unit(v);
                 if (P(uint8_t, w, U_PLAYER) != player || P(int32_t, w, U_CLASS) != CLASS_RELAY)
                     continue;

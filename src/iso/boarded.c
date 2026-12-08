@@ -19,7 +19,7 @@
 
 typedef void(__cdecl *hide_fn)(uint32_t, int32_t);
 
-static uint8_t *U(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id & 0xffff]; }
+static uint8_t *U(uint32_t id) { return IPA(uint8_t *, ISO_UNITS, id & 0xffff); }
 
 /* 0x100bd586, "ISO_RemoveVirus": structure `id` (kinds 0x40-0x87) is no longer infected
  * (+0x3e bit 12): kinds 0x40-0x4c halt (unit_halt), a power plant (0x80) recounts its grid,
@@ -53,7 +53,7 @@ void __cdecl virus_remove(uint32_t id, int32_t announce)
         player_announce(player, 0x34, 1);
     int32_t none = 1;
     for (int32_t k = 0; k < I(int32_t, 0x1b43) && none; k++) {
-        uint16_t o = (uint16_t)I(uint32_t *, 0xd67a)[k];
+        uint16_t o = (uint16_t)IP(uint32_t *, 0xd67a)[k];
         uint8_t *w = U(o);
         if (o && w && (P(uint32_t, w, 0x3e) >> 12 & 1) && P(int32_t, w, 0xc) == P(int32_t, u, 0xc) &&
             P(uint8_t, w, 0x14) == P(uint8_t, u, 0x14))
@@ -91,8 +91,8 @@ void __cdecl unit_boarded(uint32_t id, uint32_t carrier)
     P(uint8_t, u, 0x158) = 0;
     P(uint32_t, u, 0x10e) |= 0x8000;
     selection_remove(id & 0xffff, P(uint8_t, u, 0x14), 0);
-    SpriteHide(I(void *, 0x181e), P(void *, u, 4), 1);
-    hide_fn hide = G(hide_fn, 0x101545ec + P(int32_t, u, 0xc) * 0x44);
+    SpriteHide(IP(void *, 0x181e), PP(void *, u, 4), 1);
+    hide_fn hide = GP(hide_fn, 0x101545ec + P(int32_t, u, 0xc) * 0x44);
     if (hide)
         hide(id, 2);
     unit_sector_update(id, 2, 0);
@@ -111,8 +111,8 @@ void __cdecl unit_boarded(uint32_t id, uint32_t carrier)
 void __cdecl unit_got_out(uint32_t id)
 {
     uint8_t *u = U(id), *c = U(P(uint16_t, u, 0x17d));
-    if ((int32_t)P(uint8_t, c, 0xf3) > P(int32_t, P(uint8_t *, u, 0x32), 0xe4))
-        P(uint8_t, c, 0xf3) = (uint8_t)(P(uint8_t, c, 0xf3) - P(int32_t, P(uint8_t *, u, 0x32), 0xe4));
+    if ((int32_t)P(uint8_t, c, 0xf3) > P(int32_t, PP(uint8_t *, u, 0x32), 0xe4))
+        P(uint8_t, c, 0xf3) = (uint8_t)(P(uint8_t, c, 0xf3) - P(int32_t, PP(uint8_t *, u, 0x32), 0xe4));
     else
         P(uint8_t, c, 0xf3) = 0;
     unit_health_bar(P(uint16_t, u, 0x17d), 0);

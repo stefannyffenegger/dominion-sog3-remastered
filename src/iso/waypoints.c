@@ -10,14 +10,14 @@
 #include "pathlink.h"
 #include "pathnodes.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 
 /* `suspend` 0 resumes the saved path (moving on to its current waypoint), else the path is
  * saved and the unit sent along a one-point path to its current waypoint. In a network game
  * only for the local player's units (or when `forced`). 1, or 0 when nothing was done */
 int32_t __cdecl unit_path_suspend(uint32_t unit, int32_t suspend, int32_t forced)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     if (!u)
         return 0;
     if (I(int32_t, 0x175) && !unit_is_local(unit) && !forced)

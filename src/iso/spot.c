@@ -59,8 +59,8 @@ int32_t __cdecl formation_spot(uint32_t unit, uint32_t how, int32_t a3, uint32_t
                                int32_t *cell, int32_t rings, int32_t moved)
 {
     (void)a3;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
-    int32_t formation = u ? P(int32_t, P(uint8_t *, u, 0x32), 0xb0) : 0;
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
+    int32_t formation = u ? P(int32_t, PP(uint8_t *, u, 0x32), 0xb0) : 0;
     uint32_t *c = 0;
     int32_t own = 0, found = 0, stay = 0;
 
@@ -70,7 +70,7 @@ int32_t __cdecl formation_spot(uint32_t unit, uint32_t how, int32_t a3, uint32_t
     }
     if ((how & 0xffff) == 2) {
         for (int i = 0; i < NTAKEN; i++)
-            I(uint32_t *, 0x1934)[TAKEN[i]] &= 0xffffff0f;
+            IP(uint32_t *, 0x1934)[TAKEN[i]] &= 0xffffff0f;
         return 0;
     }
     TX = *x;
@@ -180,7 +180,7 @@ int32_t __cdecl formation_spot(uint32_t unit, uint32_t how, int32_t a3, uint32_t
     }
 
     if (found) {
-        uint32_t *occ = I(uint32_t *, 0x1934);
+        uint32_t *occ = IP(uint32_t *, 0x1934);
         if (P(int32_t, u, 0x5a)) {
             if (formation) {
                 uint32_t e = occ[P(int32_t, u, 0x5a)];
@@ -192,7 +192,7 @@ int32_t __cdecl formation_spot(uint32_t unit, uint32_t how, int32_t a3, uint32_t
         }
         if ((how & 0xffff) == 3) {
             P(int32_t, u, 0x5a) = *cell;
-            if (P(int32_t, P(uint8_t *, u, 0x32), 0xb0))
+            if (P(int32_t, PP(uint8_t *, u, 0x32), 0xb0))
                 F = ((F >> 10 & 3) << 28) | (F & 0xcfffffff);
         }
     }

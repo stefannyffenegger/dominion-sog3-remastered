@@ -29,7 +29,7 @@
 #include "crt.h"
 #include "platform.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define F (P(uint32_t, u, 0x10e))
 #define CUR (P(int16_t, u, 0x11b))
 #define FIRST (P(int16_t, u, 0x119))
@@ -68,7 +68,7 @@ static int either_is(uint8_t *u, int a)
  * wait; when no way is found, the unit tries again (4 times) before it gives up the path */
 int32_t __cdecl path_start(uint32_t unit, int32_t keep, int32_t a3, int32_t forced)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     if (!u)
         return 0;
     if (I(int32_t, 0x175) && !unit_is_local(unit) && !forced)
@@ -312,7 +312,7 @@ int32_t __cdecl path_start(uint32_t unit, int32_t keep, int32_t a3, int32_t forc
 
 #define g_strcpy_ crt_strcpy
 #define g_strcat_ crt_strcat
-#define VN(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VN(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 
 /* 0x100b31e0: a unit's patrol re-joins its path at vector +0x370 (when that vector is on
  * its path from +0x113): the vectors after it are freed (those without bit 1; their cells'
@@ -335,7 +335,7 @@ int32_t __cdecl patrol_check(uint8_t *u)
         for (int16_t k = P(int16_t, VN(P(int16_t, u, 0x370)), 0xe); k > 0;) {
             int16_t next = P(int16_t, VN(k), 0xe);
             if (!(P(uint16_t, VN(k), 10) >> 1 & 1)) {
-                if (I(void *, 0xe113)) {
+                if (IP(void *, 0xe113)) {
                     int x = P(int16_t, VN(k), 4), y = P(int16_t, VN(k), 6), a, b;
                     int32_t c = IsoVTilePos(g_iso, &x, &y, &a, &b);
                     if (!(P(uint16_t, VN(k), 10) >> 9 & 1))
@@ -346,7 +346,7 @@ int32_t __cdecl patrol_check(uint8_t *u)
             k = next;
         }
         vector_link(P(int16_t, u, 0x370), -3, 1);
-        uint8_t *own = I(uint8_t **, ISO_UNITS)[P(uint16_t, u, 0x1cb)];
+        uint8_t *own = IPA(uint8_t *, ISO_UNITS, P(uint16_t, u, 0x1cb));
         int16_t n = (int16_t)vector_new(own ? P(uint8_t, own, 0x14) : 0, (uint8_t)P(int32_t, u, 0xc));
         if (n < 0) {
             g_strcpy_((char *)(g_iso + 0xdea), (const char *)ORIG_PTR(0x101582c0));

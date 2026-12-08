@@ -9,8 +9,8 @@
 #include "playerinfo.h"
 #include "squadlist.h"
 
-#define AI G(uint8_t *, 0x1018b604)
-#define TASK_KIND(t) P(int32_t, G(uint8_t *, 0x1018b600) + (t) * 0x74, 0x4c)
+#define AI GP(uint8_t *, 0x1018b604)
+#define TASK_KIND(t) P(int32_t, GP(uint8_t *, 0x1018b600) + (t) * 0x74, 0x4c)
 #define STR(a) ((const char *)ORIG_PTR(a))
 #define LOG(...) iso_debug_print(0x10, __VA_ARGS__)
 #define count_1b9b ((int32_t(__cdecl *)(int32_t))(void *)&player_count_1b9b)

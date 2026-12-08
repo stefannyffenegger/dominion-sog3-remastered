@@ -17,7 +17,7 @@
 #include "unitfollow.h"
 #include "pathnodes.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 #define F (P(uint32_t, u, 0x10e))
 #define IsoUpdateFootprint ((int32_t(__stdcall *)(uint8_t *, uint32_t, int, int32_t))(void *)&IsoUpdateFootprintC)
 
@@ -25,7 +25,7 @@
  * place in a formation (bits 10-11, for types with +0xb0) */
 static void waypoint_centre(uint8_t *u, int16_t k, int32_t px, int32_t py)
 {
-    if (P(int32_t, P(uint8_t *, u, 0x32), 0xb0)) {
+    if (P(int32_t, PP(uint8_t *, u, 0x32), 0xb0)) {
         int32_t off[2];
         table_10150d68_get(0, (int16_t)(F >> 10 & 3), off);
         P(int16_t, VEC(k), 4) = (int16_t)((int16_t)off[0] + px + 0x20);
@@ -45,7 +45,7 @@ int32_t __cdecl unit_find_path(uint32_t unit, int32_t tx, int32_t ty, int32_t pa
                                uint32_t flag)
 {
     (void)a6;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     if (!u)
         return 0;
     if (!reuse && P(int16_t, u, 0x115) > 0) {
@@ -99,7 +99,7 @@ int32_t __cdecl unit_find_path(uint32_t unit, int32_t tx, int32_t ty, int32_t pa
             IsoVTilePos(g_iso, &vx, &vy, &px, &py);
             waypoint_centre(u, c, px, py);
         }
-    } else if (P(int32_t, P(uint8_t *, u, 0x32), 0xb0) && result == -0x32) {
+    } else if (P(int32_t, PP(uint8_t *, u, 0x32), 0xb0) && result == -0x32) {
         int vx = tx, vy = ty, px, py;
         IsoVTilePos(g_iso, &vx, &vy, &px, &py);
         k = (int16_t)vector_new(((uint32_t)(uintptr_t)u & 0xffff0000) | P(uint8_t, u, 0x14), P(uint32_t, u, 0xc));

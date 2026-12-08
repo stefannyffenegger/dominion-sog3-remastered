@@ -128,7 +128,7 @@ U __cdecl RtGetModulePath(uint8_t *rt, LPSTR out, int size)
     SET(rt);
     if (!out)
         return 0;
-    plat_module_path(G(HMODULE, 0x1007cef0), file, sizeof file);
+    plat_module_path(GP(HMODULE, 0x1007cef0), file, sizeof file);
     GetPathAndFile(file, dir, name);
     str_copyn(out, dir, size);
     return (U)str_len(out);
@@ -380,7 +380,7 @@ U __cdecl RtSetString(uint8_t *rt, U n, LPCSTR s)
     uint8_t *scene = R(uint8_t *, RT_SCENES) + RU(0x3dcf) * 0x10c;
     if (!n || n > P(U, scene, 0x104))
         return 0;
-    return (U)(uintptr_t)str_copyn(P(char *, scene, 0x108) + (n - 1) * 0x201, s, 0x200);
+    return (U)(uintptr_t)str_copyn(PP(char *, scene, 0x108) + (n - 1) * 0x201, s, 0x200);
 }
 
 /* sets the text of a text object: dropped in step 3b (GDI text; Dominion has none) */

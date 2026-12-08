@@ -7,8 +7,8 @@
 #include "unittarget.h"
 #include "weapons.h"
 
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
-#define SECTORS I(uint8_t *, 0xc2eb)
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
+#define SECTORS IP(uint8_t *, 0xc2eb)
 #define SECTOR_COUNT I(int32_t, 0xc2f1)
 
 /* whether unit `u` may and can attack unit `o` (`oid`); `*full` is set for a player of kind
@@ -66,8 +66,8 @@ int32_t __cdecl unit_scan_targets(uint32_t id, uint32_t sector, uint32_t count, 
                     break;
                 int32_t full;
                 if (may_attack(id, u, oid, o, &full) &&
-                    (!cur || (P(int32_t, P(uint8_t *, UNIT(cur), 0x32), 0x20) < 0 &&
-                              P(int32_t, P(uint8_t *, o, 0x32), 0x20) >= 0 && oid != cur))) {
+                    (!cur || (P(int32_t, PP(uint8_t *, UNIT(cur), 0x32), 0x20) < 0 &&
+                              P(int32_t, PP(uint8_t *, o, 0x32), 0x20) >= 0 && oid != cur))) {
                     unit_attack_target(id, oid, 0, 1);
                     P(uint16_t, u, 0x193) |= 0x100;
                     if (full)
@@ -172,8 +172,8 @@ uint32_t __cdecl ai_path_failed(uint32_t id, uint32_t at, int16_t a, int16_t b)
     if (!u || P(int16_t, u, 0xe6) < 0)
         return 0;
     int32_t centre = ((int32_t)(int16_t)(at >> 16) >> 8 << (I(uint8_t, 0xc2f5) & 0x1f)) + ((int32_t)(int16_t)at >> 8);
-    uint8_t *t = I(uint8_t *, 0x1990);
-    int32_t range = P(int32_t, P(uint8_t *, t, 0), 4 + P(int32_t, t, 0x2c) * P(int16_t, u, 0xe6) * 4);
+    uint8_t *t = IP(uint8_t *, 0x1990);
+    int32_t range = P(int32_t, PP(uint8_t *, t, 0), 4 + P(int32_t, t, 0x2c) * P(int16_t, u, 0xe6) * 4);
     uint32_t player = P(uint8_t, u, 0x14);
     for (int32_t i = 0; i < 9; i++) {
         int16_t s = i ? P(int16_t, SECTORS, i * 2 + 4 + centre * 0x1e) : (int16_t)centre;

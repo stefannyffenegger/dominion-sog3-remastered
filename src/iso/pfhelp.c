@@ -41,7 +41,7 @@ int32_t __cdecl pf_rotate(int32_t col, int32_t row)
 int32_t __cdecl pf_blocked(int32_t cell, int32_t col, int32_t row, uint32_t unit)
 {
     int32_t hover = 0, ai = 0;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[unit & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, unit & 0xffff);
     if (u) {
         hover = P(int32_t, u, 0xc) >= 0x30 && P(int32_t, u, 0xc) <= 0x37;
         ai = P(uint16_t, u, 0x1cd) >> 5 & 1;
@@ -50,7 +50,7 @@ int32_t __cdecl pf_blocked(int32_t cell, int32_t col, int32_t row, uint32_t unit
         return 1;
     if (row <= 0 || I(int32_t, 0x1a98) <= row)
         return 1;
-    uint32_t c = I(uint32_t *, 0x1934)[cell];
+    uint32_t c = IP(uint32_t *, 0x1934)[cell];
     if (c >> 12 & 1)
         return 0;
     uint32_t obj = c >> 16 & 0xfff;
@@ -60,9 +60,9 @@ int32_t __cdecl pf_blocked(int32_t cell, int32_t col, int32_t row, uint32_t unit
         return 0;
     if (c & 1)
         return 1;
-    if (!obj || !I(uint8_t **, ISO_UNITS)[obj])
+    if (!obj || !IPA(uint8_t *, ISO_UNITS, obj))
         return 1;
-    int32_t kind = P(int32_t, I(uint8_t **, ISO_UNITS)[obj], 0x10);
+    int32_t kind = P(int32_t, IPA(uint8_t *, ISO_UNITS, obj), 0x10);
     if (kind < 0x88)
         return 1;
     return kind <= 0x9c ? 0 : 1;

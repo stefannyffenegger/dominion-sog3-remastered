@@ -28,7 +28,7 @@ int32_t __cdecl tile_takes_no_marks(int32_t tile)
     default:
         return 0;
     }
-    if (in(tile, lo, hi) && *I(int32_t **, 0xd755)[tile])
+    if (in(tile, lo, hi) && *IPA(int32_t *, 0xd755, tile))
         return 1;
     return in(tile, lo2, hi2);
 }

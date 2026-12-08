@@ -161,7 +161,7 @@ void __cdecl ctimers_service(void)
         uint8_t *t = ctimer((U)i);
         if (P(U, t, 0) > plat_time_ms())
             continue;
-        void *cb = P(void *, t, 0xc);
+        void *cb = PP(void *, t, 0xc);
         U key = P(U, t, 8);
         if (!t[0x10])
             i = ctimer_delete(i);

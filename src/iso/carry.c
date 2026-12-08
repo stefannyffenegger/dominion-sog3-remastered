@@ -13,7 +13,7 @@
 #include "unitfacing.h"
 #include "unitmove.h"
 
-#define UNIT(k) (I(uint8_t **, ISO_UNITS)[k])
+#define UNIT(k) (IPA(uint8_t *, ISO_UNITS, k))
 
 /* 0x100bdbeb: moves the units carried by unit `unit` to its point; a carried unit that no
  * longer exists ends the chain */
@@ -31,7 +31,7 @@ void __cdecl carried_follow(uint32_t unit)
         }
         P(int16_t, UNIT(k), 0x52) = P(int16_t, UNIT(unit & 0xffff), 0x52);
         P(int16_t, UNIT(k), 0x54) = P(int16_t, UNIT(unit & 0xffff), 0x54);
-        room -= P(int32_t, P(uint8_t *, UNIT(k), 0x32), 0xe4);
+        room -= P(int32_t, PP(uint8_t *, UNIT(k), 0x32), 0xe4);
         prev = k;
         k = P(uint16_t, UNIT(k), 0xf6);
     }
@@ -41,7 +41,7 @@ void __cdecl carried_follow(uint32_t unit)
  * each: +0 the unit, +2 the map cell, +6 bits 0-1 the formation slot, +7 the previous,
  * +9 the next; the list 0x1066-0x1068, the free ones from 0x1acb; a unit's own +0x15d) */
 
-#define DEST(k) (I(uint8_t *, 0x18e8) + (k) * 11)
+#define DEST(k) (IP(uint8_t *, 0x18e8) + (k) * 11)
 
 /* 0x100be084: claims the map cell at (x, y) as unit `unit`'s destination, or with `check`
  * only tells whether it is free for the unit (a cell another unit has claimed is free only
@@ -59,7 +59,7 @@ int32_t __cdecl dest_claim(uint32_t unit, uint32_t x, uint32_t y, int32_t check)
         for (int16_t k = I(int16_t, 0x1066); k >= 0; k = P(int16_t, DEST(k), 9)) {
             if (P(uint16_t, DEST(k), 0) == (unit & 0xffff) || P(int32_t, DEST(k), 2) != cell)
                 continue;
-            if (P(int32_t, P(uint8_t *, UNIT(unit & 0xffff), 0x32), 0x74) != 1)
+            if (P(int32_t, PP(uint8_t *, UNIT(unit & 0xffff), 0x32), 0x74) != 1)
                 return 0;
             if ((P(uint8_t, DEST(k), 6) & 3) == slot)
                 return 0;
@@ -88,7 +88,7 @@ int32_t __cdecl dest_claim(uint32_t unit, uint32_t x, uint32_t y, int32_t check)
     return 1;
 }
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
 
 /* 0x100be4d2: gives up unit `unit`'s claimed destination. With `push_off` (and unless the
  * unit is busy, +0x10e bits 4-5), the units of this side that are standing still with the
@@ -140,7 +140,7 @@ int32_t __cdecl dest_release(uint32_t unit, int32_t push_off)
             continue;
         if (P(uint8_t, o, 0x196) == 0x10 || P(uint8_t, o, 0x196) == 0x42)
             continue;
-        if (P(int32_t, P(uint8_t *, u, 0x32), 0xb0)) {
+        if (P(int32_t, PP(uint8_t *, u, 0x32), 0xb0)) {
             if ((P(uint8_t, DEST(k), 6) & 3) != (P(uint32_t, u, 0x10e) >> 10 & 3))
                 continue;
             if (!unit_is_local(other))
@@ -192,7 +192,7 @@ void __cdecl unit_carry_hide(uint32_t id, int8_t hide)
 {
     if (I(int32_t, 0x175) && unit_is_local(id))
         net_send_c40((uint16_t)id, (uint8_t)hide);
-#define U I(uint8_t **, ISO_UNITS)[id & 0xffff]
+#define U IPA(uint8_t *, ISO_UNITS, id & 0xffff)
     if (!hide) {
         P(int16_t, U, 0xf4) = 0;
         unit_set_target((uint16_t)id, 0);
@@ -207,16 +207,16 @@ void __cdecl unit_carry_hide(uint32_t id, int8_t hide)
         if (P(uint8_t, U, 0x2d) > 1)
             P(uint8_t, U, 0x2d) = 2;
         P(uint32_t, U, 0x56) = 0;
-        SpriteHide(I(void *, ISO_HSL), P(void *, U, 4), 1);
+        SpriteHide(IP(void *, ISO_HSL), PP(void *, U, 4), 1);
         P(uint32_t, U, 0x10e) &= ~0x8000u;
     } else {
         P(uint8_t, U, 0x7d) = 1;
         unit_set_action(id, 0x1e, 1, 0);
         P(uint32_t, U, 0x10e) |= 0x8000;
         selection_remove(id & 0xffff, P(uint8_t, U, 0x14), 0);
-        SpriteHide(I(void *, ISO_HSL), P(void *, U, 4), 1);
+        SpriteHide(IP(void *, ISO_HSL), PP(void *, U, 4), 1);
         typedef void(__cdecl * Hide)(uint32_t, int);
-        Hide h = G(Hide, 0x101545ec + P(int32_t, U, 0xc) * 0x44);
+        Hide h = GP(Hide, 0x101545ec + P(int32_t, U, 0xc) * 0x44);
         if (h)
             h(id, 2);
         unit_sector_update(id, 2, 0);

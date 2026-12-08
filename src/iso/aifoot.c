@@ -9,7 +9,7 @@
 #include "platform.h"
 
 #define STEP ((const int8_t *)ORIG_PTR(0x1013b468)) /* dx, dy per direction, even and odd rows */
-#define CELLS(x, y) I(uint32_t *, 0x1904)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
+#define CELLS(x, y) IP(uint32_t *, 0x1904)[((uint32_t)(y) << (I(uint8_t, 0x1aa0) & 0x1f)) + (x)]
 
 /* 0x1004f90d: player `player`'s sight bit in map cells' byte 2 (+0x1904), set or cleared,
  * over the round mask of `radius` (0x10118038) centred on map point (x, y) */
@@ -23,7 +23,7 @@ void __cdecl sight_mark(uint8_t player, int32_t x, uint32_t y, int16_t radius, i
         cx += STEP[4 * 4 + (cy & 1) * 2];
         cy += (uint32_t)(int32_t)STEP[4 * 4 + (cy & 1) * 2 + 1];
     }
-    const char *mask = G(const char *, 0x10118038 + radius * 4);
+    const char *mask = GP(const char *, 0x10118038 + radius * 4);
     for (int16_t r = 0; r <= (int16_t)(radius * 2); r++) {
         int32_t px = cx;
         uint32_t py = cy;
@@ -45,9 +45,9 @@ void __cdecl sight_mark(uint8_t player, int32_t x, uint32_t y, int16_t radius, i
 /* the structure's footprint cell value at row r, column c (+0x18f8) */
 static int32_t fp_cell(int32_t shape, int32_t r, int32_t c)
 {
-    uint8_t *t = I(uint8_t *, 0x18f8);
+    uint8_t *t = IP(uint8_t *, 0x18f8);
     int32_t w = P(int32_t, t, 0x30);
-    return P(int32_t, P(uint8_t *, t, 0), P(int32_t, t, 0x2c) * w * shape * 4 + w * r * 4 + c * 4);
+    return P(int32_t, PP(uint8_t *, t, 0), P(int32_t, t, 0x2c) * w * shape * 4 + w * r * 4 + c * 4);
 }
 
 /* each footprint cell of `shape` laid out from the anchor (ax, ay) at map point (0, 0) */
@@ -87,8 +87,8 @@ int32_t __stdcall ai_footprints(uint8_t *iso)
             if (type == 0x16)
                 continue;
             int32_t kind = side + type * 4;
-            uint8_t *k = I(uint8_t *, 0x197c);
-            int32_t shape = P(int32_t *, k, 0)[P(int32_t, k, 0x2c) * kind + 0x22];
+            uint8_t *k = IP(uint8_t *, 0x197c);
+            int32_t shape = PP(int32_t *, k, 0)[P(int32_t, k, 0x2c) * kind + 0x22];
             int32_t ax = 0, ay = 0;
             for (int32_t r = 0; r < 9; r++)
                 for (int32_t c = 0; c < 5; c++) {
@@ -144,7 +144,7 @@ int32_t __stdcall ai_footprints(uint8_t *iso)
             }
             FOR_CELLS(shape, ax, ay, {
                 *cell = 0;
-                if (*(*(int32_t **)(I(uint8_t *, 0xd755) + (CELLS(px, py) & 0x7fff) * 4)))
+                if (*(*(int32_t **)(IP(uint8_t *, 0xd755) + (CELLS(px, py) & 0x7fff) * 4)))
                     *cell |= 1;
             })
             sight_mark(0, 0, 0, radius, 0);

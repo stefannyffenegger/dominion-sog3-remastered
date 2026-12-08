@@ -69,9 +69,9 @@ void __stdcall IsoUpdateScoreTableC(uint8_t *iso, uint32_t what, uint32_t res)
 {
     g_iso = iso;
     uint32_t kind = what >> 16, a = what >> 8 & 0xff, b = what & 0xff;
-    if (!RtLoad(I(void *, ISO_APP), res))
+    if (!RtLoad(IP(void *, ISO_APP), res))
         return;
-    uint32_t *t = *(uint32_t **)RtGetResource(I(void *, ISO_APP), res);
+    uint32_t *t = *(uint32_t **)RtGetResource(IP(void *, ISO_APP), res);
     stats_update(0);
     for (int p = 0; p < 8; p++) {
         table_set(t, PL(p, uint16_t, 0x2fb9), p, 0);

@@ -75,7 +75,7 @@ static const struct {
 
 #define BUF() transfer_buf(I(uint32_t, 0x1816))
 #define QUEUE_POS I(uint32_t, 0x1aed) /* the write position in the queue at iso+0x1ac7 */
-#define QUEUE_AT() (I(uint8_t *, 0x1ac7) + QUEUE_POS)
+#define QUEUE_AT() (IP(uint8_t *, 0x1ac7) + QUEUE_POS)
 #define QUEUE_LOCK ((PlatMutex *)ORIG_PTR(0x1017bb68))
 
 /* message `type` from player `from` (its id plus 1) to its handler: `msg`, or with none
@@ -222,9 +222,9 @@ uint32_t __stdcall IsoNetworkLoop(uint8_t *iso)
     for (;;) {
         if (!g_iso || (plat_event_wait_any(3, &I(PlatEvent, 0xd807), PLAT_FOREVER), !g_iso) ||
             I(int32_t, 0xd803)) {
-            plat_event_close(I(PlatEvent, 0xd807));
-            plat_event_close(I(PlatEvent, 0xd80b));
-            plat_event_close(I(PlatEvent, 0xd80f));
+            plat_event_close(IP(PlatEvent, 0xd807));
+            plat_event_close(IP(PlatEvent, 0xd80b));
+            plat_event_close(IP(PlatEvent, 0xd80f));
             end_thread(1);
             return 1;
         }
@@ -232,7 +232,7 @@ uint32_t __stdcall IsoNetworkLoop(uint8_t *iso)
             int32_t from = 0, system, len = 0x200;
             if (I(int32_t, 0xd813))
                 plat_mutex_lock(QUEUE_LOCK);
-            if (!I(uint8_t *, 0x1ac7)) {
+            if (!IP(uint8_t *, 0x1ac7)) {
                 if (I(int32_t, 0xd813))
                     plat_mutex_unlock(QUEUE_LOCK);
                 break;

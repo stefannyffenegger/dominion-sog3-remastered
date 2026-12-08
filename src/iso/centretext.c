@@ -6,7 +6,7 @@
 #include "crt.h"
 #include "imports.h"
 
-#define HSL I(void *, 0x181e)
+#define HSL IP(void *, 0x181e)
 #define BF_BlastText ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
 #define set_scrollable ((void(__stdcall *)(void *, void *, int32_t))imp_SpriteSetScrollable) /* SpriteSetScrollable */
 #define g_strcpy crt_strcpy
@@ -15,14 +15,14 @@
  * hidden, and their flags (+0xd9aa, +0xd9ae) cleared */
 void __cdecl hide_text(void)
 {
-    if (I(void *, 0xd9b6)) {
-        SpriteEmptyQueue(HSL, I(void *, 0xd9b6));
-        SpriteHide(HSL, I(void *, 0xd9b6), 1);
+    if (IP(void *, 0xd9b6)) {
+        SpriteEmptyQueue(HSL, IP(void *, 0xd9b6));
+        SpriteHide(HSL, IP(void *, 0xd9b6), 1);
     }
     I(int32_t, 0xd9aa) = 0;
-    if (I(void *, 0xd9c2)) {
-        SpriteEmptyQueue(HSL, I(void *, 0xd9c2));
-        SpriteHide(HSL, I(void *, 0xd9c2), 1);
+    if (IP(void *, 0xd9c2)) {
+        SpriteEmptyQueue(HSL, IP(void *, 0xd9c2));
+        SpriteHide(HSL, IP(void *, 0xd9c2), 1);
     }
     I(int32_t, 0xd9ae) = 0;
 }
@@ -33,20 +33,20 @@ void __cdecl hide_text(void)
  * game's application handle, not the sprite list, to SpriteSetScrollable; kept.) */
 void __cdecl show_text(const char *text, int32_t timed)
 {
-    char *s = (char *)RtGetString(I(void *, ISO_APP), I(uint32_t, 0xc34a));
+    char *s = (char *)RtGetString(IP(void *, ISO_APP), I(uint32_t, 0xc34a));
     if (!s)
         return;
     g_strcpy(s, text);
-    RtDib *dib = *(RtDib **)RtGetResource(I(void *, ISO_APP), I(uint32_t, 0xd9ba));
+    RtDib *dib = *(RtDib **)RtGetResource(IP(void *, ISO_APP), I(uint32_t, 0xd9ba));
     if (!dib)
         return;
     G(int32_t, 0x1015727c) = (int32_t)((dib->pitch >> 1) - (uint32_t)(I(int32_t, 0xd70e) >> 1)) + 2;
     G(int32_t, 0x10157280) = (int32_t)((dib->height >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1));
-    void *spr = I(void *, 0xd9b6);
-    set_scrollable(I(void *, ISO_APP), spr, 0);
+    void *spr = IP(void *, 0xd9b6);
+    set_scrollable(IP(void *, ISO_APP), spr, 0);
     SpriteSetPosition(HSL, spr, G(int32_t, 0x1015727c), G(int32_t, 0x10157280), 0);
     memset(dib->bits, 0, dib->pitch * dib->height);
-    BF_BlastText(I(void *, 0x1812), dib, I(uint32_t, 0xd9a6), ORIG_PTR(0x101418d8), 0, 0, s, 0);
+    BF_BlastText(IP(void *, 0x1812), dib, I(uint32_t, 0xd9a6), ORIG_PTR(0x101418d8), 0, 0, s, 0);
     SpriteEmptyQueue(HSL, spr);
     if (timed) {
         G(int32_t, 0x1015734c) = 2000;

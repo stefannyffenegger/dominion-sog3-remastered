@@ -14,7 +14,7 @@
 #define sprite_process ((void(__cdecl *)(uint32_t, uint32_t, int32_t))imp_SpriteSetProcessMsgs)
 #define sprite_hide ((void(__stdcall *)(uint32_t, uint32_t, int32_t))imp_SpriteHide)
 #define OBJ_INFO(k, off)                                                                     \
-    P(int32_t, P(uint8_t *, I(uint8_t *, 0x1930), 0), P(int32_t, I(uint8_t *, 0x1930), 0x2c) * (k) * 4 + (off))
+    P(int32_t, PP(uint8_t *, IP(uint8_t *, 0x1930), 0), P(int32_t, IP(uint8_t *, 0x1930), 0x2c) * (k) * 4 + (off))
 
 /* 0x100ed6fc: a structure of more than one level shows (`on`) or hides its overlay object
  * (+0x24): it plays through once, then holds for the time of the structure's type
@@ -23,10 +23,10 @@ void __cdecl structure_overlay(uint32_t id, int32_t on)
 {
     if (!I(int32_t, 0x11c))
         return;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (P(uint8_t, u, 0x30) <= 1 || P(int32_t, u, 0x24) == -1)
         return;
-    uint8_t *rec = I(uint8_t *, 0x192c) + P(int32_t, u, 0x24) * 0x12;
+    uint8_t *rec = IP(uint8_t *, 0x192c) + P(int32_t, u, 0x24) * 0x12;
     uint32_t s = res_get(I(uint32_t, 0x180e), P(uint32_t, rec, 0))[1];
     if (!s)
         return;
@@ -36,14 +36,14 @@ void __cdecl structure_overlay(uint32_t id, int32_t on)
         return;
     }
     sprite_send(HSL, s, 1, ORIG_PTR(0x10157334));
-    uint32_t kind = P(uint16_t, I(uint8_t *, 0x192c) + P(int32_t, u, 0x24) * 0x12, 8);
+    uint32_t kind = P(uint16_t, IP(uint8_t *, 0x192c) + P(int32_t, u, 0x24) * 0x12, 8);
     MSG(4) = 0;
     MSG(8) = OBJ_INFO(kind, 4) - 1;
     MSG(0xc) = OBJ_INFO(kind, 8);
     sprite_post(HSL, s, 4, MSG_PTR);
     sprite_post(HSL, s, 1, ORIG_PTR(0x10157324));
-    G(int32_t, 0x1015734c) = P(int32_t, P(uint8_t *, I(uint8_t *, 0x1980), 0),
-                               P(int32_t, I(uint8_t *, 0x1980), 0x2c) * (P(int32_t, u, 0xc) - 0x40) * 4 + 8);
+    G(int32_t, 0x1015734c) = P(int32_t, PP(uint8_t *, IP(uint8_t *, 0x1980), 0),
+                               P(int32_t, IP(uint8_t *, 0x1980), 0x2c) * (P(int32_t, u, 0xc) - 0x40) * 4 + 8);
     sprite_post(HSL, s, 2, ORIG_PTR(0x10157348));
     sprite_post(HSL, s, 4, ORIG_PTR(0x10157338));
 }
@@ -107,11 +107,11 @@ int32_t __cdecl structure_show(uint32_t id, int32_t mode)
 {
     if (!I(int32_t, 0x11c))
         return 0;
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     int32_t obj = P(int32_t, u, 0x1c);
     if (obj == -1)
         return 1;
-    uint8_t *rec = I(uint8_t *, 0x192c) + obj * 0x12;
+    uint8_t *rec = IP(uint8_t *, 0x192c) + obj * 0x12;
     uint32_t kind = P(uint16_t, rec, 8);
     uint32_t s = res_get(I(uint32_t, 0x180e), P(uint32_t, rec, 0))[1];
     if (!s)
@@ -142,16 +142,16 @@ int32_t __cdecl structure_show(uint32_t id, int32_t mode)
  * test. */
 void __cdecl structure_draw(uint32_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     int32_t level = P(int16_t, u, 0x54) + 10000;
     if (P(uint8_t, u, 0x2d) == 1 && !(P(uint16_t, u, 0x193) >> 4 & 1) && I(int32_t, 0x154))
         return;
-    void *hsl = I(void *, ISO_HSL);
+    void *hsl = IP(void *, ISO_HSL);
     if (P(int16_t, u, 0x66) != level) {
         P(int16_t, u, 0x66) = (int16_t)level;
-        SpriteSetLevel(hsl, P(void *, u, 4), level);
+        SpriteSetLevel(hsl, PP(void *, u, 4), level);
     }
-    SpriteReplaceCellRange(hsl, P(void *, u, 8), P(void *, u, 4), P(uint16_t, u, 0x145), 0, 1);
+    SpriteReplaceCellRange(hsl, PP(void *, u, 8), PP(void *, u, 4), P(uint16_t, u, 0x145), 0, 1);
     DMSG(1) = 0;
     uint8_t st = P(uint8_t, u, 0x147);
     if (!st || st == 0x14 || st == 0x16) {
@@ -172,7 +172,7 @@ void __cdecl structure_draw(uint32_t id)
         } else {
             first = P(uint8_t, u, 0x7c) + 0xcu;
         }
-        SpriteReplaceCellRange(hsl, P(void *, u, 8), P(void *, u, 4), first, 0xe, 1);
+        SpriteReplaceCellRange(hsl, PP(void *, u, 8), PP(void *, u, 4), first, 0xe, 1);
         DMSG(2) = 0xe;
     }
     DMSG(3) = DMSG(2);
@@ -185,9 +185,9 @@ void __cdecl structure_draw(uint32_t id)
         DMSG(4) = (uint32_t)(int32_t)P(int16_t, u, 0x8c + P(uint8_t, u, 0x159) * 2);
         DMSG(1) = (I(int32_t, 0x175) ? 2u : 0u) + other + 1;
     }
-    SpriteSetPosition(hsl, P(void *, u, 4), P(int16_t, u, 0x52), P(int16_t, u, 0x54), 0);
+    SpriteSetPosition(hsl, PP(void *, u, 4), P(int16_t, u, 0x52), P(int16_t, u, 0x54), 0);
     DMSG(5) = (I(uint8_t, 0xeea) & 8) ? 0xb : 0xffffffff;
-    SpriteSendMessage(hsl, P(void *, u, 4), 8, (const uint32_t *)ORIG_PTR(0x10157288));
+    SpriteSendMessage(hsl, PP(void *, u, 4), 8, (const uint32_t *)ORIG_PTR(0x10157288));
     if (P(uint8_t, u, 0x2d) == 2 && !(P(uint16_t, u, 0x193) >> 4 & 1) && I(uint32_t, 0x17dd) > 2)
         P(uint8_t, u, 0x2d) = 1;
 }

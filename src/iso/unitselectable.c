@@ -24,7 +24,7 @@ int32_t __cdecl unit_selectable(uint32_t id)
     if (!P(uint16_t, u, 0xf6) && !P(uint16_t, u, 0xf8))
         return 0;
     for (uint16_t w = bridge_first(id); w; w = P(uint16_t, u, 0xf6)) {
-        u = I(uint8_t **, ISO_UNITS)[w];
+        u = IPA(uint8_t *, ISO_UNITS, w);
         if (!u || !standing(u))
             return 0;
     }
@@ -36,13 +36,13 @@ int32_t __cdecl unit_selectable(uint32_t id)
  * is, from the first (`bridge_first`) on along +0xf6. 0 for no unit or a missing segment */
 uint32_t __cdecl unit_repairing(uint16_t id)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     if (!u)
         return 0;
     if (P(int32_t, u, 0xc) < 0x88 || P(int32_t, u, 0xc) > 0x9f || (!P(uint16_t, u, 0xf6) && !P(uint16_t, u, 0xf8)))
         return P(uint32_t, u, 0x3e) >> 2 & 1;
     for (uint16_t k = bridge_first(id); k; k = P(uint16_t, u, 0xf6)) {
-        u = I(uint8_t **, ISO_UNITS)[k];
+        u = IPA(uint8_t *, ISO_UNITS, k);
         if (!u)
             return 0;
         if (P(uint32_t, u, 0x3e) >> 2 & 1)

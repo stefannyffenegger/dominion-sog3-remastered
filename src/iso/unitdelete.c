@@ -39,7 +39,7 @@
 typedef void(__cdecl *kind_fn2)(uint32_t, int);
 typedef void(__cdecl *kind_fn1)(uint32_t);
 
-static uint8_t *U(uint32_t id) { return I(uint8_t **, ISO_UNITS)[id]; }
+static uint8_t *U(uint32_t id) { return IPA(uint8_t *, ISO_UNITS, id); }
 
 int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
 {
@@ -65,9 +65,9 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
     if (P(int32_t, u, 0xc) >= 0x40 && P(int32_t, u, 0xc) <= 0x9f && !(I(uint16_t, P(uint8_t, u, 0x14) * ISO_PLAYER_SIZE + 0x2fc7) >> 8 & 1)) {
         /* the player lost a building of a kind it had */
         if (P(uint8_t, u, 0x30) > 1) {
-            if (P(int32_t, P(uint8_t *, u, 0x32), 0xc))
+            if (P(int32_t, PP(uint8_t *, u, 0x32), 0xc))
                 KILLED(P(uint8_t, u, 0x14)) = 1;
-        } else if (P(int32_t, P(uint8_t *, u, 0x32), 0x2c)) {
+        } else if (P(int32_t, PP(uint8_t *, u, 0x32), 0x2c)) {
             KILLED(P(uint8_t, u, 0x14)) = 1;
         }
     }
@@ -108,8 +108,8 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
     if ((int32_t)G(int16_t, 0x10118d84) == (int32_t)id)
         ring_hide(G(int16_t, 0x10118d84));
     for (int32_t k = 0; k < I(int32_t, ISO_UNIT_COUNT); k++) {
-        int32_t o = I(int32_t *, ISO_UNIT_LIST)[k];
-        uint8_t *ou = I(uint8_t **, ISO_UNITS)[o];
+        int32_t o = IP(int32_t *, ISO_UNIT_LIST)[k];
+        uint8_t *ou = IPA(uint8_t *, ISO_UNITS, o);
         if (o <= 0 || !ou || (uint32_t)o == id)
             continue;
         if (P(uint16_t, ou, 0x17d) == id)
@@ -123,7 +123,7 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
     unit_groups_drop((int32_t)id);
     player_replace_d6cb(id, P(uint8_t, u, 0x14));
     player_replace_d6f9(id, P(uint8_t, u, 0x14));
-    uint8_t *t = P(uint8_t *, u, 0x32);
+    uint8_t *t = PP(uint8_t *, u, 0x32);
     if (I(int32_t, ISO_HAVE_SPRITES) && !(P(uint32_t, u, 0x3e) >> 17 & 1) && P(int32_t, t, 0x6c) > 0 && P(int32_t, t, 0x74) < 4) {
         if (P(int32_t, u, 0xc) >= 0 && P(int32_t, u, 0xc) < 0x10)
             small = 1;
@@ -136,44 +136,44 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
                     /* a turret's blast is raised by its height */
                     x = P(int16_t, u, 0x52);
                     int32_t sy = P(int16_t, u, 0x54);
-                    int16_t h = (int16_t)(int32_t)(int64_t)(long double)P(float, P(uint8_t *, u, 0x39d), 0x20);
+                    int16_t h = (int16_t)(int32_t)(int64_t)(long double)P(float, PP(uint8_t *, u, 0x39d), 0x20);
                     y = sy - h;
                 }
-                effect_start(P(void *, I(uint8_t *, 0xd6e9), 6 + slot * 0xe), P(int16_t, u, 0x66) + 1, x, y,
+                effect_start(PP(void *, IP(uint8_t *, 0xd6e9), 6 + slot * 0xe), P(int16_t, u, 0x66) + 1, x, y,
                              P(uint32_t, t, 0x68), P(int32_t, t, 0x6c), 0, 0, 0, 0x30, 0);
             }
             if (I(int32_t, 0x120) && P(int32_t, u, 0xc) >= 0x18 && P(int32_t, u, 0xc) < 0x40) {
                 slot = effect_slot_take(0, 0);
                 if ((int32_t)slot >= 0 && (int32_t)slot < I(uint16_t, 0xd6e7))
-                    effect_start(P(void *, I(uint8_t *, 0xd6e9), 6 + slot * 0xe), P(int16_t, u, 0x66) - 1, x, y, 0x6d7,
+                    effect_start(PP(void *, IP(uint8_t *, 0xd6e9), 6 + slot * 0xe), P(int16_t, u, 0x66) - 1, x, y, 0x6d7,
                                  0xf, 0, 0, 0, 0x30, 0x194);
             }
         }
     }
     if (P(int32_t, u, 0x10) == 0x5c && I(int32_t, ISO_HAVE_SPRITES)) {
-        if (P(void *, u, 0x102)) {
-            SpriteHide(I(void *, 0x181e), P(void *, u, 0x102), 1);
-            RtDelete(I(void *, ISO_APP), P(uint32_t, u, 0xfe));
+        if (PP(void *, u, 0x102)) {
+            SpriteHide(IP(void *, 0x181e), PP(void *, u, 0x102), 1);
+            RtDelete(IP(void *, ISO_APP), P(uint32_t, u, 0xfe));
             P(uint32_t, u, 0xfe) = 0;
-            P(void *, u, 0x102) = 0;
+            PP_SET(void *, u, 0x102, 0);
         }
         uint8_t *w = g_iso + P(int32_t, u, 0xfa) * 0x2b + 0x1097;
         P(int32_t, w, 0x27) = -1;
         radar_plot_object(w, 0, 1);
     }
-    SpriteHide(I(void *, 0x181e), P(void *, u, 4), 1);
-    if (P(uint8_t *, u, 0x39d)) {
-        SpriteHide(I(void *, 0x181e), P(void *, P(uint8_t *, u, 0x39d), 4), 1);
-        RtDelete(I(void *, ISO_APP), P(uint32_t, P(uint8_t *, u, 0x39d), 0));
-        P(uint32_t, P(uint8_t *, u, 0x39d), 0) = 0;
-        P(uint32_t, P(uint8_t *, u, 0x39d), 4) = 0;
+    SpriteHide(IP(void *, 0x181e), PP(void *, u, 4), 1);
+    if (PP(uint8_t *, u, 0x39d)) {
+        SpriteHide(IP(void *, 0x181e), PP(void *, PP(uint8_t *, u, 0x39d), 4), 1);
+        RtDelete(IP(void *, ISO_APP), P(uint32_t, PP(uint8_t *, u, 0x39d), 0));
+        P(uint32_t, PP(uint8_t *, u, 0x39d), 0) = 0;
+        P(uint32_t, PP(uint8_t *, u, 0x39d), 4) = 0;
     }
-    if (P(void *, u, 0x36)) {
-        SpriteSetExtOffsets(I(void *, 0x181e), P(void *, u, 4), 0);
-        winfree(P(void *, u, 0x36));
-        P(void *, u, 0x36) = 0;
+    if (PP(void *, u, 0x36)) {
+        SpriteSetExtOffsets(IP(void *, 0x181e), PP(void *, u, 4), 0);
+        winfree(PP(void *, u, 0x36));
+        PP_SET(void *, u, 0x36, 0);
     }
-    if (!RtDelete(I(void *, ISO_APP), P(uint32_t, u, 0)))
+    if (!RtDelete(IP(void *, ISO_APP), P(uint32_t, u, 0)))
         DebugStr((const char *)ORIG_PTR(0x10157aa4));
     P(uint32_t, u, 0) = 0;
     P(uint32_t, u, 4) = 0;
@@ -183,9 +183,9 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
         iso_debug_print();
         if (P(int32_t, u, 0x18) != -1) {
             uint32_t m = P(uint32_t, u, 0x18);
-            void *s = ((void **)RtGetResource(I(void *, ISO_APP), P(uint32_t, I(uint8_t *, 0x192c), m * 0x12)))[1];
+            void *s = ((void **)RtGetResource(IP(void *, ISO_APP), P(uint32_t, IP(uint8_t *, 0x192c), m * 0x12)))[1];
             if (s) {
-                SpriteGetBounds(I(void *, 0x181e), s, &r);
+                SpriteGetBounds(IP(void *, 0x181e), s, &r);
                 r.left -= I(int32_t, 0xcd82) + 0x20;
                 r.top -= I(int32_t, 0xcd86) + 0x10;
                 r.right -= I(int32_t, 0xcd82) - 0x20;
@@ -202,14 +202,14 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
         IsoUpdateFootprint(g_iso, id, 0, mark);
     else if (mark)
         ground_mark(P(int16_t, u, 0x52), P(int16_t, u, 0x54), id, small);
-    if (G(kind_fn2, 0x101545ec + P(int32_t, u, 0xc) * 0x44))
-        G(kind_fn2, 0x101545ec + P(int32_t, u, 0xc) * 0x44)(id, 2);
+    if (GP(kind_fn2, 0x101545ec + P(int32_t, u, 0xc) * 0x44))
+        GP(kind_fn2, 0x101545ec + P(int32_t, u, 0xc) * 0x44)(id, 2);
     unit_list_remove(id);
     selection_remove(id, P(uint8_t, u, 0x14), 0);
     radar_plot(P(uint16_t, u, 0x98), 0, 0);
     I(int32_t, 0xd65a + P(uint8_t, u, 0x14) * 4)--;
-    if (G(kind_fn1, 0x101545e0 + P(int32_t, u, 0xc) * 0x44))
-        G(kind_fn1, 0x101545e0 + P(int32_t, u, 0xc) * 0x44)(id);
+    if (GP(kind_fn1, 0x101545e0 + P(int32_t, u, 0xc) * 0x44))
+        GP(kind_fn1, 0x101545e0 + P(int32_t, u, 0xc) * 0x44)(id);
     if ((P(int32_t, u, 0xc) >= 0x60 && P(int32_t, u, 0xc) <= 0x63) || (P(int32_t, u, 0xc) >= 0x30 && P(int32_t, u, 0xc) <= 0x37)) {
         if (P(int32_t, u, 0xc) >= 0x30 && P(int32_t, u, 0xc) <= 0x37 && P(uint16_t, u, 0x108))
             pad_door(P(uint16_t, u, 0x1cb), 7, 0);
@@ -229,21 +229,21 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
     unit_saved_path_clear(id);
     path_release(id, -1, 1, 0);
     saved_path_drop(id, 1);
-    if (P(void *, u, 0x39d)) {
+    if (PP(void *, u, 0x39d)) {
         hover_pad_free(id);
-        P(void *, u, 0x39d) = 0;
+        PP_SET(void *, u, 0x39d, 0);
     }
     for (int k = 0; k < 2; k++)
-        if (P(void *, U(id), 0x90 + k * 4)) {
-            winfree(P(void *, U(id), 0x90 + k * 4));
-            P(void *, U(id), 0x90 + k * 4) = 0;
+        if (PP(void *, U(id), 0x90 + k * 4)) {
+            winfree(PP(void *, U(id), 0x90 + k * 4));
+            PP_SET(void *, U(id), 0x90 + k * 4, 0);
         }
-    if (P(void *, U(id), 0x173))
-        winfree(P(void *, U(id), 0x173));
+    if (PP(void *, U(id), 0x173))
+        winfree(PP(void *, U(id), 0x173));
     winfree(U(id));
-    I(uint8_t **, ISO_UNITS)[id] = 0;
+    IPA_SET(uint8_t *, ISO_UNITS, id, 0);
     if (refresh)
-        SpriteRefreshRect(I(void *, 0x181e), &r);
+        SpriteRefreshRect(IP(void *, 0x181e), &r);
     if (ev && was_seen && I(int32_t, ISO_HAVE_SPRITES))
         event_count(ev);
     if (building) {
@@ -269,54 +269,54 @@ int32_t __stdcall IsoDeleteAllUnitsC(uint8_t *iso)
         selection_clear(p);
     }
     for (int k = 0; k < 2000; k++) {
-        uint32_t id = I(uint32_t *, ISO_UNIT_LIST)[k];
+        uint32_t id = IP(uint32_t *, ISO_UNIT_LIST)[k];
         if ((int32_t)id > 0 && U(id)) {
-            if (P(int32_t, U(id), 0x10) == 0x5c && I(int32_t, ISO_HAVE_SPRITES) && P(void *, U(id), 0x102)) {
-                SpriteHide(I(void *, 0x181e), P(void *, U(id), 0x102), 1);
-                RtDelete(I(void *, ISO_APP), P(uint32_t, U(id), 0xfe));
+            if (P(int32_t, U(id), 0x10) == 0x5c && I(int32_t, ISO_HAVE_SPRITES) && PP(void *, U(id), 0x102)) {
+                SpriteHide(IP(void *, 0x181e), PP(void *, U(id), 0x102), 1);
+                RtDelete(IP(void *, ISO_APP), P(uint32_t, U(id), 0xfe));
                 P(uint32_t, U(id), 0xfe) = 0;
-                P(void *, U(id), 0x102) = 0;
+                PP_SET(void *, U(id), 0x102, 0);
             }
-            SpriteHide(I(void *, 0x181e), P(void *, U(id), 4), 1);
-            if (P(uint8_t *, U(id), 0x39d)) {
-                SpriteHide(I(void *, 0x181e), P(void *, P(uint8_t *, U(id), 0x39d), 4), 1);
-                RtDelete(I(void *, ISO_APP), P(uint32_t, P(uint8_t *, U(id), 0x39d), 0));
-                P(uint32_t, P(uint8_t *, U(id), 0x39d), 0) = 0;
-                P(uint32_t, P(uint8_t *, U(id), 0x39d), 4) = 0;
+            SpriteHide(IP(void *, 0x181e), PP(void *, U(id), 4), 1);
+            if (PP(uint8_t *, U(id), 0x39d)) {
+                SpriteHide(IP(void *, 0x181e), PP(void *, PP(uint8_t *, U(id), 0x39d), 4), 1);
+                RtDelete(IP(void *, ISO_APP), P(uint32_t, PP(uint8_t *, U(id), 0x39d), 0));
+                P(uint32_t, PP(uint8_t *, U(id), 0x39d), 0) = 0;
+                P(uint32_t, PP(uint8_t *, U(id), 0x39d), 4) = 0;
             }
-            if (P(void *, U(id), 0x36)) {
-                SpriteSetExtOffsets(I(void *, 0x181e), P(void *, U(id), 4), 0);
-                winfree(P(void *, U(id), 0x36));
-                P(void *, U(id), 0x36) = 0;
+            if (PP(void *, U(id), 0x36)) {
+                SpriteSetExtOffsets(IP(void *, 0x181e), PP(void *, U(id), 4), 0);
+                winfree(PP(void *, U(id), 0x36));
+                PP_SET(void *, U(id), 0x36, 0);
             }
-            if (!RtDelete(I(void *, ISO_APP), P(uint32_t, U(id), 0)))
+            if (!RtDelete(IP(void *, ISO_APP), P(uint32_t, U(id), 0)))
                 DebugStr((const char *)ORIG_PTR(0x10157b0c));
             unit_sector_update(id, 2, 0);
-            if (P(void *, U(id), 0x39d)) {
+            if (PP(void *, U(id), 0x39d)) {
                 hover_pad_free(id);
-                P(void *, U(id), 0x39d) = 0;
+                PP_SET(void *, U(id), 0x39d, 0);
             }
             for (int j = 0; j < 2; j++)
-                if (P(void *, U(id), 0x90 + j * 4)) {
-                    winfree(P(void *, U(id), 0x90 + j * 4));
-                    P(void *, U(id), 0x90 + j * 4) = 0;
+                if (PP(void *, U(id), 0x90 + j * 4)) {
+                    winfree(PP(void *, U(id), 0x90 + j * 4));
+                    PP_SET(void *, U(id), 0x90 + j * 4, 0);
                 }
             winfree(U(id));
-            I(uint8_t **, ISO_UNITS)[id] = 0;
+            IPA_SET(uint8_t *, ISO_UNITS, id, 0);
         }
-        I(uint32_t *, ISO_UNIT_LIST)[k] = 0;
+        IP(uint32_t *, ISO_UNIT_LIST)[k] = 0;
     }
     I(uint32_t, ISO_UNIT_COUNT) = 0;
-    if (I(uint8_t *, 0x192c))
+    if (IP(uint8_t *, 0x192c))
         for (int k = 0; k < 0x800; k++) {
-            int32_t res = P(int32_t, I(uint8_t *, 0x192c), k * 0x12);
+            int32_t res = P(int32_t, IP(uint8_t *, 0x192c), k * 0x12);
             if (res <= 0)
                 continue;
-            P(int32_t, I(uint8_t *, 0x192c), k * 0x12) = 0;
-            if (((void **)RtGetResource(I(void *, ISO_APP), (uint32_t)res))[1]) {
-                SpriteSendMessage(I(void *, 0x181e), ((void **)RtGetResource(I(void *, ISO_APP), (uint32_t)res))[1], 1,
+            P(int32_t, IP(uint8_t *, 0x192c), k * 0x12) = 0;
+            if (((void **)RtGetResource(IP(void *, ISO_APP), (uint32_t)res))[1]) {
+                SpriteSendMessage(IP(void *, 0x181e), ((void **)RtGetResource(IP(void *, ISO_APP), (uint32_t)res))[1], 1,
                                   (const uint32_t *)ORIG_PTR(0x10157324));
-                if (!RtDelete(I(void *, ISO_APP), (uint32_t)res))
+                if (!RtDelete(IP(void *, ISO_APP), (uint32_t)res))
                     DebugStr((const char *)ORIG_PTR(0x10157b20));
             }
         }

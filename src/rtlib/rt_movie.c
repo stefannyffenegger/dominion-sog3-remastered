@@ -512,7 +512,7 @@ U __stdcall movie_step(uint8_t *sprite, uint8_t *rec)
             return 0;
         rec[10] = (uint8_t)m->changed;
         if (rec[10])
-            P(uint8_t *, rec, 0xc) = m->dib;
+            PP_SET(uint8_t *, rec, 0xc, m->dib);
         if (!m->timed)
             m->next_time = now;
         if (m->delay && m->speed)

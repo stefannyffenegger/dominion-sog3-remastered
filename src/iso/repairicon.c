@@ -16,7 +16,7 @@
  * a frame and nothing: frame 3 or 5 (with or without `alt`), or 4 or 6 with `kind` */
 void __cdecl repair_icon_set(uint16_t id, int32_t kind, int32_t show, int32_t alt)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id);
     DebugStr((const char *)ORIG_PTR(0x1015be18), id, kind, show, alt);
     if (P(int16_t, u, 0x4e) > -1) {
         power_icon_hide(P(uint16_t, u, 0x4e));

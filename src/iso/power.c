@@ -90,7 +90,7 @@ int __cdecl power_reachable(int *x, uint32_t *y, int16_t type, uint8_t player)
     const char *mask = g_radius_masks[radius];
     uint32_t n = (uint32_t)(I(int, ISO_MAP_H) * I(int, ISO_MAP_W));
     for (uint32_t i = 0; i < n; i++)
-        I(uint32_t *, ISO_MAP)[i] &= 0xffff7fff;
+        IP(uint32_t *, ISO_MAP)[i] &= 0xffff7fff;
     for (int16_t r = 0; r <= (int16_t)(radius * 2); r++) {
         *x = cx;
         *y = (uint32_t)(int)cy;
@@ -124,7 +124,7 @@ int16_t __cdecl power_grid_add(uint16_t id)
         P(uint32_t, g, 0x46) = 0;
         P(uint32_t, g, 0x4a) = 0;
         if (I(int, ISO_HAVE_SPRITES)) {
-            void *app = I(void *, ISO_APP);
+            void *app = IP(void *, ISO_APP);
             P(uint32_t, g, 0x4e) = RtCopy(app, G(uint32_t, 0x1017bafc));
             RtLoad(app, P(uint32_t, g, 0x4e));
             void **h = RtGetResource(app, P(uint32_t, g, 0x4e));
@@ -156,9 +156,9 @@ void __cdecl power_grid_remove(uint32_t id)
     if (!I(int, ISO_HAVE_SPRITES))
         return;
     void *sprite = (void *)(uintptr_t)P(uint32_t, g, 0x52);
-    SpriteEmptyQueue(I(void *, ISO_HSL), sprite);
-    SpriteSendMessage(I(void *, ISO_HSL), sprite, 1, g_msg_hide);
-    RtDelete(I(void *, ISO_APP), P(uint32_t, g, 0x4e));
+    SpriteEmptyQueue(IP(void *, ISO_HSL), sprite);
+    SpriteSendMessage(IP(void *, ISO_HSL), sprite, 1, g_msg_hide);
+    RtDelete(IP(void *, ISO_APP), P(uint32_t, g, 0x4e));
 }
 
 /* 0x10001857: empties a player's list */
@@ -171,9 +171,9 @@ void __cdecl power_grids_clear(uint32_t player)
         P(uint32_t, g, 0x4a) = 0;
         if (I(int, ISO_HAVE_SPRITES) && I(int, 0x17f5) == 4) {
             void *sprite = (void *)(uintptr_t)P(uint32_t, g, 0x52);
-            SpriteEmptyQueue(I(void *, ISO_HSL), sprite);
-            SpriteSendMessage(I(void *, ISO_HSL), sprite, 1, g_msg_hide);
-            RtDelete(I(void *, ISO_APP), P(uint32_t, g, 0x4e));
+            SpriteEmptyQueue(IP(void *, ISO_HSL), sprite);
+            SpriteSendMessage(IP(void *, ISO_HSL), sprite, 1, g_msg_hide);
+            RtDelete(IP(void *, ISO_APP), P(uint32_t, g, 0x4e));
         }
     }
 }
@@ -198,7 +198,7 @@ void __cdecl power_structure_placed(uint16_t id)
 void __cdecl power_flag_near(uint32_t id)
 {
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        uint32_t v = I(uint32_t *, ISO_UNIT_LIST)[i], other = v & 0xffff;
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i], other = v & 0xffff;
         if (!(int16_t)v || other == (id & 0xffff) || !iso_unit((int)other) ||
             !g_power_radius[P(int32_t, iso_unit((int)other), U_ID_TYPE) >> 2 & 0xffff])
             continue;
@@ -212,7 +212,7 @@ void __cdecl power_flag_near(uint32_t id)
 void __cdecl power_remark_flagged(void)
 {
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        uint32_t v = I(uint32_t *, ISO_UNIT_LIST)[i];
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
         uint8_t *u = iso_unit((int)(v & 0xffff));
         if (!(int16_t)v || !u || !(P(uint32_t, u, U_FLAGS) >> 14 & 1))
             continue;
@@ -229,7 +229,7 @@ void __cdecl power_structure_removed(uint32_t id)
     int16_t type = (int16_t)(P(int32_t, u, U_ID_TYPE) >> 2);
     if (P(int16_t, u, U_POWER_ICON) >= 0 && P(int32_t, u, U_CLASS) != CLASS_ENERGY_WELL) {
         if (I(int, ISO_HAVE_SPRITES))
-            SpriteHide(I(void *, ISO_HSL),
+            SpriteHide(IP(void *, ISO_HSL),
                        (void *)(uintptr_t)I(uint32_t, 0xcf5c + P(int16_t, u, U_POWER_ICON) * 0xe), 1);
         power_icon_free(P(int16_t, u, U_POWER_ICON));
         P(int16_t, u, U_POWER_ICON) = -1;
@@ -254,7 +254,7 @@ void __cdecl IsoResetAllStructurePowerGrids(uint8_t *iso)
 {
     g_iso = iso;
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        int16_t id = (int16_t)I(uint32_t *, ISO_UNIT_LIST)[i];
+        int16_t id = (int16_t)IP(uint32_t *, ISO_UNIT_LIST)[i];
         if (!id || !iso_unit(id))
             continue;
         int16_t type = (int16_t)(P(int32_t, iso_unit(id), U_ID_TYPE) >> 2);
@@ -287,9 +287,9 @@ void __cdecl power_icon_hide(uint16_t i)
         return;
     void *sprite = (void *)(uintptr_t)I(uint32_t, ISO_ICONS + i * 0xe);
     if (sprite) {
-        SpriteEmptyQueue(I(void *, ISO_HSL), sprite);
-        SpriteHide(I(void *, ISO_HSL), sprite, 1);
-        SpriteSetProcessMsgs(I(void *, ISO_HSL), sprite, 0);
+        SpriteEmptyQueue(IP(void *, ISO_HSL), sprite);
+        SpriteHide(IP(void *, ISO_HSL), sprite, 1);
+        SpriteSetProcessMsgs(IP(void *, ISO_HSL), sprite, 0);
     }
     power_icon_free((int16_t)i);
 }
@@ -344,7 +344,7 @@ uint32_t __cdecl power_check(int16_t id)
     if (icon != -1 && (P(uint8_t, u, U_PLAYER) == I(uint32_t, ISO_LOCAL_PLAYER) || g_show_all_icons)) {
         P(int16_t, u, U_POWER_ICON) = (int8_t)power_icon_alloc();
         if (P(int16_t, u, U_POWER_ICON) >= 0) {
-            void *hsl = I(void *, ISO_HSL);
+            void *hsl = IP(void *, ISO_HSL);
             void *sprite = (void *)(uintptr_t)I(uint32_t, ISO_ICONS + P(int16_t, u, U_POWER_ICON) * 0xe);
             SpriteSetProcessMsgs(hsl, sprite, 1);
             G(int32_t, 0x1015727c) = P(int16_t, u, U_X);
@@ -378,7 +378,7 @@ static int power_reach(int x, uint32_t y, uint8_t player, int type, int any, int
     if (clear) {
         uint32_t n = (uint32_t)(I(int, ISO_MAP_H) * I(int, ISO_MAP_W));
         for (uint32_t i = 0; i < n; i++)
-            I(uint32_t *, ISO_MAP)[i] &= 0xffff7fff;
+            IP(uint32_t *, ISO_MAP)[i] &= 0xffff7fff;
     }
     int8_t dir = 0;
     int16_t sp = 0;
@@ -386,7 +386,7 @@ static int power_reach(int x, uint32_t y, uint8_t player, int type, int any, int
         uint32_t o;
         uint8_t *v;
         if (!(*iso_cell(x, (int)y) >> 15 & 1) &&
-            (o = I(uint32_t *, 0x1934)[(y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x], o >> 16 & 0xfff) &&
+            (o = IP(uint32_t *, 0x1934)[(y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x], o >> 16 & 0xfff) &&
             iso_unit((int)(o >> 16 & 0xfff)) && P(int32_t, iso_unit((int)(o >> 16 & 0xfff)), U_CLASS) > 0x3f &&
             P(int32_t, iso_unit((int)(o >> 16 & 0xfff)), U_CLASS) < 0xa0 && (v = iso_unit((int)(o >> 16 & 0xfff))) &&
             P(uint8_t, v, U_PLAYER) == player) {
@@ -448,7 +448,7 @@ int16_t __cdecl power_grid_fill(uint16_t player, int16_t slot)
         uint32_t o;
         uint8_t *v;
         if (!(*iso_cell(x, (int)y) >> 15 & 1) &&
-            (o = I(uint32_t *, 0x1934)[(y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x], o >> 16 & 0xfff) &&
+            (o = IP(uint32_t *, 0x1934)[(y << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f)) + (uint32_t)x], o >> 16 & 0xfff) &&
             !(o >> 14 & 1) && !(o >> 15 & 1) && (v = iso_unit((int)(o >> 16 & 0xfff))) &&
             P(int32_t, v, U_CLASS) > 0x3f && P(int32_t, v, U_CLASS) < 0xa0 && P(uint8_t, v, U_PLAYER) == player) {
             P(int16_t, v, U_POWER) = slot;
@@ -497,7 +497,7 @@ void __cdecl power_grid_sum(uint16_t player)
         }
     }
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        int32_t id = I(int32_t *, ISO_UNIT_LIST)[i];
+        int32_t id = IP(int32_t *, ISO_UNIT_LIST)[i];
         if (!id || !iso_unit(id))
             continue;
         uint8_t *u = iso_unit(id);
@@ -540,7 +540,7 @@ static void power_grid_update(uint16_t player)
         return;
     uint32_t n = (uint32_t)(I(int, ISO_MAP_H) * I(int, ISO_MAP_W));
     for (uint32_t i = 0; i < n; i++)
-        I(uint32_t *, ISO_MAP)[i] &= 0xffff7fff;
+        IP(uint32_t *, ISO_MAP)[i] &= 0xffff7fff;
     for (int16_t slot = 0; slot < 0x80; slot++) {
         uint8_t *g = PLAYER_GRID((int16_t)player, slot);
         if (P(int16_t, g, 0x42) == CLASS_ENERGY_WELL) {
@@ -549,7 +549,7 @@ static void power_grid_update(uint16_t player)
         }
     }
     for (int16_t i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        int16_t id = (int16_t)I(uint32_t *, ISO_UNIT_LIST)[i];
+        int16_t id = (int16_t)IP(uint32_t *, ISO_UNIT_LIST)[i];
         if (iso_unit(id) && P(uint8_t, iso_unit(id), U_PLAYER) == player)
             P(int16_t, iso_unit(id), U_POWER) = -1;
     }
@@ -624,7 +624,7 @@ void __cdecl power_unit_tick(uint32_t id)
 void __cdecl power_mark_all(uint32_t on)
 {
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        int32_t id = I(int32_t *, ISO_UNIT_LIST)[i];
+        int32_t id = IP(int32_t *, ISO_UNIT_LIST)[i];
         if (id && iso_unit(id))
             P(uint32_t, iso_unit(id), U_FLAGS) = (P(uint32_t, iso_unit(id), U_FLAGS) & 0xffffffdf) | (on & 1) << 5;
     }
@@ -645,8 +645,8 @@ int __cdecl IsoDisplayPowerInfo(uint8_t *iso)
         }
     if (sel == -1)
         return 0;
-    uint16_t id = *P(uint16_t *, iso, 0x193c + sel * 4);
-    if (!id || !P(uint8_t **, iso, ISO_UNITS)[id])
+    uint16_t id = *PP(uint16_t *, iso, 0x193c + sel * 4);
+    if (!id || !PPA(uint8_t *, iso, ISO_UNITS, id))
         return 0;
     IsoPauseGame(iso, 1, 1);
     uint8_t *u = iso_unit(id);
@@ -717,7 +717,7 @@ uint8_t __cdecl power_player_reach(uint8_t *unit)
 {
     uint8_t player = P(uint8_t, unit, U_PLAYER), found = 0;
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        uint32_t v = I(uint32_t *, ISO_UNIT_LIST)[i];
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
         uint8_t *u;
         if (!(int16_t)v || !(u = iso_unit((int)(v & 0xffff))) || P(uint8_t, u, U_PLAYER) != player ||
             P(int16_t, u, U_POWER) == -1 || P(int32_t, u, U_CLASS) <= 0x3f || P(int32_t, u, U_CLASS) >= 0xa0)

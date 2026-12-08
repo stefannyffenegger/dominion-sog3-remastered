@@ -110,9 +110,9 @@ static void read_points_v3(PlatMmio f, Choke *c)
 /* versions 3-5: the choke points, their links and their grid; 0 or -0x50 */
 static int read_choke(PlatMmio f, int version)
 {
-    if (!I(void *, 0xe113))
+    if (!IP(void *, 0xe113))
         path_table_init();
-    Choke *c = I(Choke *, 0xe113);
+    Choke *c = IP(Choke *, 0xe113);
     plat_mmio_read(f, (HPSTR)&c->count, 4);
     c->cap = c->count + 0x14;
     c->points = winmalloc((SIZE_T)(c->cap * 0x46c), 0);
@@ -215,9 +215,9 @@ static void add_objects(const uint8_t *buf, uint32_t size, int version)
 
 static void forget_scenario(void)
 {
-    if (I(void *, 0x1974)) {
-        winfree(I(void *, 0x1974));
-        I(void *, 0x1974) = NULL;
+    if (IP(void *, 0x1974)) {
+        winfree(IP(void *, 0x1974));
+        IP_SET(void *, 0x1974, NULL);
     }
     memset(g_iso + 0x1994, 0, 0x104);
     map_free();
@@ -245,7 +245,7 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
         return -0x3c;
     }
     DebugStr((const char *)ORIG_PTR(0x101313ac), h[4], h[5]);
-    SpriteSetScrollPos(I(void *, ISO_HSL), 0, 0);
+    SpriteSetScrollPos(IP(void *, ISO_HSL), 0, 0);
     I(int32_t, 0xcd82) = 0;
     I(int32_t, 0xcd86) = 0;
     I(int32_t, 0xbfc1) = 0;
@@ -261,7 +261,7 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
         return rc;
     }
     plat_mmio_seek(f, P(LONG, h, 0x42), SEEK_SET);
-    got = plat_mmio_read(f, I(HPSTR, ISO_MAP), (LONG)(ht * w * 4));
+    got = plat_mmio_read(f, IP(HPSTR, ISO_MAP), (LONG)(ht * w * 4));
     if (ht * w * 4 != (uint32_t)got) {
         memset(g_iso + 0x1994, 0, 0x104);
         map_free();
@@ -278,20 +278,20 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
         rc = tilelib_load(lib, 0, 0, 0, 1);
         DebugStr((const char *)ORIG_PTR(0x101313e4), rc);
     } else {
-        I(void *, 0x1974) = winmalloc(P(uint32_t, h, 0x5a), 1);
-        if (I(void *, 0x1974)) {
+        IP_SET(void *, 0x1974, winmalloc(P(uint32_t, h, 0x5a), 1));
+        if (IP(void *, 0x1974)) {
             plat_mmio_seek(f, P(LONG, h, 0x5e), SEEK_SET);
-            got = plat_mmio_read(f, I(HPSTR, 0x1974), P(LONG, h, 0x5a));
+            got = plat_mmio_read(f, IP(HPSTR, 0x1974), P(LONG, h, 0x5a));
         }
-        if (!I(void *, 0x1974) || P(LONG, h, 0x5a) != got ||
-            !tilelib_load(lib, I(void *, 0x1974), P(int32_t, h, 0x76), hi | P(uint16_t, h, 0x74), 0)) {
+        if (!IP(void *, 0x1974) || P(LONG, h, 0x5a) != got ||
+            !tilelib_load(lib, IP(void *, 0x1974), P(int32_t, h, 0x76), hi | P(uint16_t, h, 0x74), 0)) {
             forget_scenario();
             plat_mmio_close(f);
             return -0x5a;
         }
-        if (I(void *, 0x1974)) {
-            winfree(I(void *, 0x1974));
-            I(void *, 0x1974) = NULL;
+        if (IP(void *, 0x1974)) {
+            winfree(IP(void *, 0x1974));
+            IP_SET(void *, 0x1974, NULL);
         }
     }
     IsoRescanMap(iso);
@@ -332,7 +332,7 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
     plat_mmio_close(f);
     int32_t cells = I(int32_t, ISO_MAP_H) * I(int32_t, ISO_MAP_W);
     for (int i = 0; i < cells; i++)
-        I(uint32_t *, ISO_MAP)[i] &= 0xff00ffff;
+        IP(uint32_t *, ISO_MAP)[i] &= 0xff00ffff;
     radar_set_scale();
     if (I(int32_t, ISO_HAVE_SPRITES))
         units_after_load();
@@ -341,15 +341,15 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
         for (int row = 0; row < I(int32_t, ISO_MAP_H); row++) {
             int c = row << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f);
             for (int col = 0; col < I(int32_t, ISO_MAP_W); col++, c++)
-                if ((I(uint32_t *, ISO_MAP)[c] & 0x7fff) >= 22000) {
+                if ((IP(uint32_t *, ISO_MAP)[c] & 0x7fff) >= 22000) {
                     fixed = 1;
-                    I(uint32_t *, ISO_MAP)[c] &= 0xffff8000;
+                    IP(uint32_t *, ISO_MAP)[c] &= 0xffff8000;
                 }
         }
         if (fixed)
             message_box(0, (const char *)ORIG_PTR(0x10131414), (const char *)ORIG_PTR(0x10131404), 0);
     }
-    if (I(int32_t, ISO_HAVE_SPRITES) && !I(void *, 0xe113))
+    if (I(int32_t, ISO_HAVE_SPRITES) && !IP(void *, 0xe113))
         message_box(0, (const char *)ORIG_PTR(0x10131438), (const char *)ORIG_PTR(0x10131430), 0);
     return 0;
 }
@@ -358,6 +358,6 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
 int __stdcall IsoLoadScenario(uint8_t *iso, uint32_t name_id, int no_embedded, int ai)
 {
     g_iso = iso;
-    RtGetString(I(void *, ISO_APP), name_id); /* for the original's (silent) debug log */
-    return scenario_load(iso, RtGetString(I(void *, ISO_APP), name_id), no_embedded, ai);
+    RtGetString(IP(void *, ISO_APP), name_id); /* for the original's (silent) debug log */
+    return scenario_load(iso, RtGetString(IP(void *, ISO_APP), name_id), no_embedded, ai);
 }

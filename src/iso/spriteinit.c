@@ -23,14 +23,14 @@ void __stdcall IsoInitSpritesC(uint8_t *iso, uint32_t cursor, uint32_t sprite, u
     g_iso = iso;
     I(uint32_t, 0xc33b) = cursor;
     I(uint32_t, 0) = sprite;
-    RtLoad(I(void *, ISO_APP), I(uint32_t, 0));
-    I(void *, 4) = ((void **)RtGetResource(I(void *, ISO_APP), sprite))[1];
+    RtLoad(IP(void *, ISO_APP), I(uint32_t, 0));
+    IP_SET(void *, 4, ((void **)RtGetResource(IP(void *, ISO_APP), sprite))[1]);
     I(uint32_t, 0xcd8a) = 0;
     I(uint32_t, 0xcd8e) = cd8e;
     I(uint32_t, 0xcd96) = 0;
     I(uint32_t, 0xcd92) = 0;
     I(uint32_t, 0xcd9a) = 0;
-    uint32_t *f = P(uint32_t *, I(uint8_t *, 4), 0x24);
+    uint32_t *f = PP(uint32_t *, IP(uint8_t *, 4), 0x24);
     for (uint8_t k = 0; k < 5; k++)
         I(uint32_t, 8 + k * 4) = *f++;
     if (I(int32_t, ISO_HAVE_SPRITES)) {
@@ -39,9 +39,9 @@ void __stdcall IsoInitSpritesC(uint8_t *iso, uint32_t cursor, uint32_t sprite, u
         I(uint32_t, 0xbef6) = c;
         I(uint32_t, 0xbefa) = d;
         I(uint32_t, 0x1b5d) = res1;
-        RtLoad(I(void *, ISO_APP), I(uint32_t, 0x1b5d));
+        RtLoad(IP(void *, ISO_APP), I(uint32_t, 0x1b5d));
         I(uint32_t, 0xd6ed) = res2;
-        RtLoad(I(void *, ISO_APP), I(uint32_t, 0xd6ed));
+        RtLoad(IP(void *, ISO_APP), I(uint32_t, 0xd6ed));
     }
 }
 
@@ -53,14 +53,14 @@ void __stdcall IsoInitRendezvousSpritesC(uint8_t *iso, uint32_t s1, uint32_t s2,
 {
     g_iso = iso;
     iso_debug_print();
-    RtLoad(I(void *, ISO_APP), s1);
-    RtLoad(I(void *, ISO_APP), s2);
-    I(uint8_t *, 0x1806) = ((uint8_t **)RtGetResource(I(void *, ISO_APP), s1))[1];
+    RtLoad(IP(void *, ISO_APP), s1);
+    RtLoad(IP(void *, ISO_APP), s2);
+    IP_SET(uint8_t *, 0x1806, ((uint8_t **)RtGetResource(IP(void *, ISO_APP), s1))[1]);
     I(uint32_t, 0xde2) = s1;
-    P(uint32_t, I(uint8_t *, 0x1806), 0xf0) = 1;
-    I(uint8_t *, 0x180a) = ((uint8_t **)RtGetResource(I(void *, ISO_APP), s2))[1];
+    P(uint32_t, IP(uint8_t *, 0x1806), 0xf0) = 1;
+    IP_SET(uint8_t *, 0x180a, ((uint8_t **)RtGetResource(IP(void *, ISO_APP), s2))[1]);
     I(uint32_t, 0xde6) = s2;
-    P(uint32_t, I(uint8_t *, 0x180a), 0xf0) = 1;
+    P(uint32_t, IP(uint8_t *, 0x180a), 0xf0) = 1;
     I(uint8_t, 0xbf24) = (uint8_t)c1;
     I(uint8_t, 0xbf25) = (uint8_t)c2;
     I(uint8_t, 0xbf26) = (uint8_t)c3;

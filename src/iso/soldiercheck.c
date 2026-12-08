@@ -5,7 +5,7 @@
 #include "soldiercheck.h"
 
 #define LEG(u, i) ((u) + 0x1e9 + (i) * 25)
-#define OCC (I(uint32_t *, 0x1934))
+#define OCC (IP(uint32_t *, 0x1934))
 #define OBJ(c) ((c) >> 16 & 0xfff)
 #define NEIGHBOUR(table, row) G(int32_t, (table) + ((row) & 1) * 4)
 
@@ -47,9 +47,9 @@ int32_t __cdecl soldier_patrol_check(uint8_t *u)
             uint16_t obj = (uint16_t)OBJ(c);
             if (obj) {
                 if (!id_is_bridge(obj)) {
-                    if ((c >> 3 & 1) && (int16_t)obj > 0 && I(uint8_t **, ISO_UNITS)[(int16_t)obj] &&
+                    if ((c >> 3 & 1) && (int16_t)obj > 0 && IPA(uint8_t *, ISO_UNITS, (int16_t)obj) &&
                         unit_kind_of(obj) != 3) {
-                        uint8_t *o = I(uint8_t **, ISO_UNITS)[(int16_t)obj];
+                        uint8_t *o = IPA(uint8_t *, ISO_UNITS, (int16_t)obj);
                         if ((c >> 3 & 1) && o && (P(uint16_t, o, 0x1cd) >> 4 & 1))
                             P(uint16_t, u, 0x1cd) |= 0x100;
                         r = 1;
@@ -124,7 +124,7 @@ int32_t __cdecl soldier_patrol_check(uint8_t *u)
 /* 0x100d1aaa: the kind (+0x28) of unit `id` */
 int32_t __cdecl unit_kind_of(uint32_t id)
 {
-    return unit_kind((uint8_t *)I(uint8_t **, ISO_UNITS)[(int16_t)id]);
+    return unit_kind((uint8_t *)IPA(uint8_t *, ISO_UNITS, (int16_t)id));
 }
 
 /* 0x100d1adf: a unit's kind (+0x28) */

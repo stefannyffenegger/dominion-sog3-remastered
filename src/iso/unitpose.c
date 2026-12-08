@@ -10,7 +10,7 @@
 #define F4_WALK 0xf4
 #define F5_SIDE_D 0xf5
 #define F6_SIDE_E 0xf6
-#define NODE_FLAGS(k) P(uint16_t, I(uint8_t *, 0x1984) + (k) * 0x12, 0xa)
+#define NODE_FLAGS(k) P(uint16_t, IP(uint8_t *, 0x1984) + (k) * 0x12, 0xa)
 #define TURN_NEEDED(d, n) G(int8_t, 0x1015b620 + (d) + (n) * 8)
 #define TURN_SIDE(d, n) G(int8_t, 0x1015b5a0 + (d) + (n) * 8)
 #define TURN_NEXT(d, n) G(uint8_t, 0x1015b5e0 + (d) + (n) * 8)
@@ -50,7 +50,7 @@ static const uint8_t MOVING[0x4d] = {
 /* the walking animation, with the direction of the next step into *out */
 static uint32_t walk_pose(const uint8_t *u, uint8_t action, uint8_t dir, uint8_t next, uint8_t *out, int mirrored)
 {
-    if (P(int32_t, P(uint8_t *, u, 0x32), 0x74) == 1)
+    if (P(int32_t, PP(uint8_t *, u, 0x32), 0x74) == 1)
         return action == 0x1b ? 0x4a : action == 0x1c ? 0xc : action == 0x1d ? 8 : 1;
     int right = TURN_SIDE(dir, next) > 0;
     uint8_t pose = mirrored ? (right ? 0x14 : 0x13) : (right ? 0x13 : 0x14);
@@ -82,16 +82,16 @@ static uint32_t side_pose(uint8_t dir, uint8_t next, uint8_t *out, uint8_t *flip
 uint32_t __cdecl unit_pose(uint32_t id, uint32_t action_, uint32_t node_, uint32_t dir_, uint32_t next_, uint8_t *out,
                            int32_t standing, uint8_t *flip, int32_t *moving)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return 0;
     uint8_t action = (uint8_t)action_, dir = (uint8_t)dir_, next = (uint8_t)next_;
     int16_t node = (int16_t)node_;
     *out = dir;
     int has_path = node > 0 || node == -2;
-    if (has_path && (!standing || P(int32_t, P(uint8_t *, u, 0x32), 0xb0))) {
+    if (has_path && (!standing || P(int32_t, PP(uint8_t *, u, 0x32), 0xb0))) {
         uint8_t v = action < 0x4d ? STOPPED[action] : 1;
-        int attack1 = P(int32_t, P(uint8_t *, u, 0x32), 0x74) == 1;
+        int attack1 = P(int32_t, PP(uint8_t *, u, 0x32), 0x74) == 1;
         if (v == F0_ATTACK)
             v = attack1 ? 0x4a : 1;
         else if (v == F1_ATTACK)
@@ -103,7 +103,7 @@ uint32_t __cdecl unit_pose(uint32_t id, uint32_t action_, uint32_t node_, uint32
         *moving = 0;
         return WITH_HIGH(moving, v);
     }
-    uint8_t *anim = P(uint8_t *, u, 0x15f);
+    uint8_t *anim = PP(uint8_t *, u, 0x15f);
     int32_t lean = P(int8_t, anim, 0x346), lean2 = P(int8_t, anim, 0x26a);
     if (!has_path) {
         uint8_t v = action < 0x4d ? STANDING[action] : 0;

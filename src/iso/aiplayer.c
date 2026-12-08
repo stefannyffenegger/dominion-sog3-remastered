@@ -3,7 +3,7 @@
 #include "iso_core.h"
 #include "aiplayer.h"
 
-#define AI G(uint8_t *, 0x1018b604)
+#define AI GP(uint8_t *, 0x1018b604)
 
 /* 0x100e25ba: the AI block's +0xa28 */
 int32_t __cdecl ai_current_value(void)

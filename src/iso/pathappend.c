@@ -7,13 +7,13 @@
 #include "threatmap.h"
 #include "pathnodes.h"
 
-#define NEXT(k) P(int16_t, I(uint8_t *, 0x1984) + (k) * 0x12, 0xe)
+#define NEXT(k) P(int16_t, IP(uint8_t *, 0x1984) + (k) * 0x12, 0xe)
 
 /* 0x100d4e05: appends the node list `list` to the end of unit `id`'s second path (+0x119).
  * The list's last node takes over what the path's last node led to. Returns 0 without a unit */
 int32_t __cdecl path_append(uint32_t id, int32_t list)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return 0;
     int32_t tail = list;
@@ -38,14 +38,14 @@ int32_t __cdecl path_append(uint32_t id, int32_t list)
  * path of its own. 0 when `at` is not on the path */
 int32_t __cdecl path_after(uint32_t id, int32_t at, int32_t k)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     if (!u)
         return 0;
     if (P(int16_t, u, 0x119) < 1)
         return path_append(id, k);
     if (at < 1)
         at = P(int16_t, u, 0x119);
-    uint8_t *va = I(uint8_t *, 0x1984) + at * 0x12, *vk = I(uint8_t *, 0x1984) + k * 0x12;
+    uint8_t *va = IP(uint8_t *, 0x1984) + at * 0x12, *vk = IP(uint8_t *, 0x1984) + k * 0x12;
     P(uint16_t, vk, 0xa) = (uint16_t)((P(uint16_t, va, 0xa) >> 6 & 1) << 6 | (P(uint16_t, vk, 0xa) & 0xffbf));
     vector_link(k, NEXT(at), 1);
     if (P(int16_t, u, 0x119) == at) {
@@ -77,7 +77,7 @@ static void node_unmark(int16_t k)
 {
     if (!I(int32_t, 0xe113))
         return;
-    uint8_t *v = I(uint8_t *, 0x1984) + k * 0x12;
+    uint8_t *v = IP(uint8_t *, 0x1984) + k * 0x12;
     int x = P(int16_t, v, 4), a, c;
     uint32_t y = (uint32_t)P(int16_t, v, 6);
     int32_t cell = IsoVTilePosC(g_iso, &x, &y, &a, &c);
@@ -92,7 +92,7 @@ static void node_unmark(int16_t k)
  * or with `at` not on it, `list` is added as a path of its own */
 int32_t __cdecl path_put_after(uint32_t id, int32_t at, int32_t list)
 {
-    uint8_t *u = I(uint8_t **, ISO_UNITS)[id & 0xffff];
+    uint8_t *u = IPA(uint8_t *, ISO_UNITS, id & 0xffff);
     int16_t prev = -1, k, n;
     int32_t was_current = 0;
     if (!u)
@@ -109,7 +109,7 @@ int32_t __cdecl path_put_after(uint32_t id, int32_t at, int32_t list)
     }
     if (n < 1)
         return path_append(id, list);
-    while (k > 0 && (P(uint16_t, I(uint8_t *, 0x1984) + k * 0x12, 0xa) & 1)) {
+    while (k > 0 && (P(uint16_t, IP(uint8_t *, 0x1984) + k * 0x12, 0xa) & 1)) {
         n = NEXT(k);
         if (P(int16_t, u, 0x11b) == k)
             was_current = 1;

@@ -12,8 +12,8 @@
 #include "walls.h"
 #include "crt.h"
 
-#define VEC(k) (I(uint8_t *, 0x1984) + (k) * 0x12)
-#define OCC (I(uint32_t *, 0x1934))
+#define VEC(k) (IP(uint8_t *, 0x1984) + (k) * 0x12)
+#define OCC (IP(uint32_t *, 0x1934))
 
 /* two shorts packed into a dword, as the original passes a point */
 static uint32_t pack(int16_t x, int16_t y)
@@ -67,7 +67,7 @@ int32_t __cdecl patrol_blocked(uint8_t *u)
             int16_t obj = (int16_t)wall_post_near(tx, (uint32_t)ty, &extra);
             if (obj <= 0 || obj >= 0x7d0 || !id_is_post(obj))
                 continue;
-            uint8_t *o = I(uint8_t **, ISO_UNITS)[obj];
+            uint8_t *o = IPA(uint8_t *, ISO_UNITS, obj);
             if (!o || players_allied(P(uint8_t, u, 0x14), P(uint8_t, o, 0x14)))
                 continue;
             patrol_meets_post(u, pack(px, py), (uint16_t)obj, extra);

@@ -47,12 +47,12 @@ void __cdecl popup_item_draw(uint32_t i, uint8_t *dib, int32_t y, int32_t usable
 /* redraws item `i`, cleared first, plain or highlighted */
 static void item_redraw(int32_t i, int32_t hi)
 {
-    uint8_t *dib = I(uint8_t *, 0xdad0);
+    uint8_t *dib = IP(uint8_t *, 0xdad0);
     int32_t *r = RECT_OF(i);
     int32_t h = r[3] - r[1], y = I(int32_t, 0xdf08 + i * 4);
     dib_set(dib, 0, y, P(int32_t, dib, 4), h, 0);
     int32_t usable = HAS(0xe010, i), on = HAS(0xe018, i);
-    uint8_t *src = i < 0x30 ? I(uint8_t *, 0xdad8) : on ? I(uint8_t *, 0xdadc) : I(uint8_t *, 0xdae0);
+    uint8_t *src = i < 0x30 ? IP(uint8_t *, 0xdad8) : on ? IP(uint8_t *, 0xdadc) : IP(uint8_t *, 0xdae0);
     dib_merge(dib, src, P(int32_t, src, 4), P(int32_t, src, 0xc), 0, y, 0, 0);
     const char *text = 0;
     if (i >= 0x20 && i < 0x30)

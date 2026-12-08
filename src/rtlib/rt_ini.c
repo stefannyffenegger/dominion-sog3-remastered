@@ -417,7 +417,7 @@ void __stdcall reg_set_int(PlatKey root, LPCSTR path, LPCSTR key, LPCSTR name, u
 
 /* 0x100278d0: "<name>NNNN.bmp" in the current directory (name cut to 4 characters;
  * without one the engine's own, string 201). Kept from the dropped rt_wallpaper.c */
-#define g_module G(HMODULE, 0x1007cef0)
+#define g_module GP(HMODULE, 0x1007cef0)
 void __stdcall capture_name(char *out, char *name, U unused, U n)
 {
     (void)unused;

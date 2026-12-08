@@ -17,14 +17,14 @@
 
 #define FROM ((int16_t *)ORIG_PTR(0x1017c7a0)) /* x, y, sector, links, then sector/distance pairs */
 #define TO ((int16_t *)ORIG_PTR(0x1017c7f8))
-#define POOL G(PathNode *, 0x1014946c)
-#define FREE G(PathNode *, 0x10149470)
+#define POOL GP(PathNode *, 0x1014946c)
+#define FREE GP(PathNode *, 0x10149470)
 #define FREE_COUNT G(int32_t, 0x10149474)
-#define OPEN G(PathNode *, 0x10149478)   /* list heads (dummy nodes) */
-#define CLOSED G(PathNode *, 0x1014947c)
+#define OPEN GP(PathNode *, 0x10149478)   /* list heads (dummy nodes) */
+#define CLOSED GP(PathNode *, 0x1014947c)
 #define OPEN_COUNT G(int32_t, 0x10149480)
 #define CLOSED_COUNT G(int32_t, 0x10149484)
-#define CURRENT G(PathNode *, 0x10149488)
+#define CURRENT GP(PathNode *, 0x10149488)
 
 static int32_t ftol(long double v) { return (int32_t)(int64_t)v; }
 
