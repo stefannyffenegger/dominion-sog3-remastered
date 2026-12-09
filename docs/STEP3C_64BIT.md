@@ -107,7 +107,11 @@ problem, with the tool or rule that finds or fixes all of its cases.
   (`int + uint32_t`) wraps to the right address on 32-bit and lands 4 GB too high on
   64-bit. The accessors take their offset through `PTR32_OFF` (signed on 64-bit, nothing on
   32-bit); `tools/ptr32wrap_scan.py` lists the remaining pointer additions from GCC's SSA
-  dump. The range 4-8 GB is reserved, so one that was missed faults at once.
+  dump. The range 4-8 GB is reserved, so one that was missed faults at once. The scan missed the
+  blitter's row offsets (`blit.c`: a sprite partly above a bitmap's first row makes the
+  source row "negative", and the original reads there): the round's air strike faulted in
+  `plain_raw` (2026-12-09); every unsigned offset added to a pointer in `blit.c` now goes
+  through `PTR32_OFF` (the 32-bit program unchanged).
 * **x87 results:** the 64-bit ABI returns `float`/`double` in `xmm0`, rounded; 32-bit (and
   the original) leave them unrounded in `st(0)`. Functions returning floats that are not
   inlined return `X87_FLOAT`/`X87_DOUBLE` (`long double` on 64-bit).

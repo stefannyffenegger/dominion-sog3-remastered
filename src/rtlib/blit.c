@@ -57,7 +57,7 @@ static uint8_t *row_at(void *bm, int x, int y, int h)
 {
     uint32_t pitch = F(uint32_t, bm, 8);
     uint32_t row = (F(uint32_t, bm, 0x10) & 0x40) ? (uint32_t)y : F(uint32_t, bm, 0xc) - y - h;
-    return SP(uint8_t *, bm, 0x20) + row * pitch + x;
+    return SP(uint8_t *, bm, 0x20) + PTR32_OFF(row * pitch + x);
 }
 
 /* 0x100630cc: fills a w x h rectangle at x, y with one color (h >= 1). The original walks
@@ -98,14 +98,14 @@ static void plain_setup(void *dst, void *src, uint32_t w, uint32_t h, int dx, in
         srow = sy + h - 1;
     }
     uint32_t off = srow * spitch + (fx ? F(uint32_t, src, 4) - sx : (uint32_t)sx);
-    *ps = SP(uint8_t *, src, 0x20) + off;
+    *ps = SP(uint8_t *, src, 0x20) + PTR32_OFF(off);
     if (!(F(uint32_t, dst, 0x10) & 0x40)) {
         drow = dh - dy - h;
     } else {
         dgap = -dgap;
         drow = dy + h - 1;
     }
-    *pd = SP(uint8_t *, dst, 0x20) + (drow * dpitch + dx);
+    *pd = SP(uint8_t *, dst, 0x20) + PTR32_OFF(drow * dpitch + dx);
     *psgap = fx ? sgap + (int32_t)w : sgap - (int32_t)w;
     *pdgap = dgap - (int32_t)w;
 }
@@ -173,7 +173,7 @@ void __stdcall dib_copy(void *dst, void *src, uint32_t w, uint32_t h, int dx, in
         sx = F(int32_t, src, 4) - (int32_t)w - sx;
     uint32_t row = fy ? F(uint32_t, src, 0xc) - h - sy : (uint32_t)sy;
     const uint8_t *base = SP(uint8_t *, src, 0x20);
-    const uint8_t *tbl = base + (row + h - 1) * 2;
+    const uint8_t *tbl = base + PTR32_OFF((row + h - 1) * 2);
     const uint8_t *s = base + *(const uint16_t *)tbl;
     if (!(F(uint32_t, dst, 0x10) & 0x40)) {
         drow = dh - dy;
@@ -186,7 +186,7 @@ void __stdcall dib_copy(void *dst, void *src, uint32_t w, uint32_t h, int dx, in
         if (!fy)
             dgap = -dgap, drow += h - 1;
     }
-    uint8_t *d = SP(uint8_t *, dst, 0x20) + (drow * dpitch + dx);
+    uint8_t *d = SP(uint8_t *, dst, 0x20) + PTR32_OFF(drow * dpitch + dx);
     dgap -= (int32_t)w;
     if (fx)
         d += w - 1, dgap += 2 * (int32_t)w;
@@ -591,14 +591,14 @@ static void plain_raw(const PlainCtx *c, void *dst, void *src, uint32_t w, uint3
         sgap = -sgap;
         srow = sy + h - 1;
     }
-    const uint8_t *s = SP(uint8_t *, src, 0x20) + (srow * spitch + (fx ? F(uint32_t, src, 4) - sx : (uint32_t)sx));
+    const uint8_t *s = SP(uint8_t *, src, 0x20) + PTR32_OFF(srow * spitch + (fx ? F(uint32_t, src, 4) - sx : (uint32_t)sx));
     if (!(F(uint32_t, dst, 0x10) & 0x40)) {
         drow = F(uint32_t, dst, 0xc) - dy - h;
     } else {
         dgap = -dgap;
         drow = dy + h - 1;
     }
-    uint8_t *d = SP(uint8_t *, dst, 0x20) + (drow * dpitch + dx);
+    uint8_t *d = SP(uint8_t *, dst, 0x20) + PTR32_OFF(drow * dpitch + dx);
     sgap = fx ? sgap + (int32_t)w : sgap - (int32_t)w;
     dgap -= (int32_t)w;
     /* the true start of each row, for when the original's stray row would not be readable */
@@ -668,7 +668,7 @@ void dib_merge_plain(const PlainEnv *e, void *dst, void *src, uint32_t w, uint32
     int lclip = sx != 0, rclip = sx + w != F(uint32_t, src, 4);
     uint32_t row = fy ? F(uint32_t, src, 0xc) - h - sy : (uint32_t)sy;
     const uint8_t *base = SP(uint8_t *, src, 0x20);
-    const uint8_t *tbl = base + (row + h - 1) * 2;
+    const uint8_t *tbl = base + PTR32_OFF((row + h - 1) * 2);
     const uint8_t *s = base + *(const uint16_t *)tbl;
     if (!(F(uint32_t, dst, 0x10) & 0x40)) {
         drow = dh - dy;
@@ -681,7 +681,7 @@ void dib_merge_plain(const PlainEnv *e, void *dst, void *src, uint32_t w, uint32
         if (!fy)
             dgap = -dgap, drow += h - 1;
     }
-    uint8_t *d = SP(uint8_t *, dst, 0x20) + (drow * dpitch + dx);
+    uint8_t *d = SP(uint8_t *, dst, 0x20) + PTR32_OFF(drow * dpitch + dx);
     dgap -= (int32_t)w;
     if (fx)
         d += w - 1, dgap += 2 * (int32_t)w;
@@ -1271,7 +1271,7 @@ void dib_setup(void *src, void *dst, int sx, int sy, int dx, int dy, int w, int 
     }
     if (flip & 0xff)
         sx = F(int32_t, src, 4) - sx;
-    *ps = SP(uint8_t *, src, 0x20) + (F(int32_t, src, 8) * row + sx);
+    *ps = SP(uint8_t *, src, 0x20) + PTR32_OFF(F(int32_t, src, 8) * row + sx);
     int32_t dstep = F(int32_t, dst, 8);
     if (!(F(uint8_t, dst, 0x10) & 0x40))
         row = F(int32_t, dst, 0xc) - dy - h;
@@ -1282,7 +1282,7 @@ void dib_setup(void *src, void *dst, int sx, int sy, int dx, int dy, int w, int 
     int32_t off = F(int32_t, dst, 8) * row + dx;
     if (bpp == 0x10)
         off *= 2;
-    *pd = SP(uint8_t *, dst, 0x20) + off;
+    *pd = SP(uint8_t *, dst, 0x20) + PTR32_OFF(off);
     sstep += (flip & 0xff) ? w : -w;
     dstep -= w;
     if (bpp == 0x10)
@@ -1307,7 +1307,7 @@ void __stdcall dib_fill8_wide(void *bm, int w, int h, int x, int y, uint32_t col
         return;
     int32_t bw = F(int32_t, bm, 4);
     int32_t row = (F(uint8_t, bm, 0x10) & 0x40) ? y : F(int32_t, bm, 0xc) - y - h;
-    uint8_t *p = SP(uint8_t *, bm, 0x20) + (bw * row + x);
+    uint8_t *p = SP(uint8_t *, bm, 0x20) + PTR32_OFF(bw * row + x);
     for (; h; h--, p += bw - w)
         for (int i = w; i > 0; i--, p += 2)
             *p = (uint8_t)color;
@@ -1321,7 +1321,7 @@ void __stdcall dib_fill16(void *bm, int w, int h, int x, int y, uint32_t color)
         return;
     int32_t bw = F(int32_t, bm, 4);
     int32_t row = (F(uint8_t, bm, 0x10) & 0x40) ? y : F(int32_t, bm, 0xc) - y - h;
-    uint8_t *p = SP(uint8_t *, bm, 0x20) + (bw * row + x) * 2;
+    uint8_t *p = SP(uint8_t *, bm, 0x20) + PTR32_OFF((bw * row + x) * 2);
     for (; h; h--, p += (bw - w) * 2)
         for (int i = w; i > 0; i--, p += 2)
             *(uint32_t *)p = (uint16_t)color;
@@ -1383,7 +1383,7 @@ void __stdcall dib_copy_out(uint8_t *dst, int32_t pitch, void *src, uint32_t w, 
         sy = F(int32_t, src, 0xc) - sy - 1;
         step = -step;
     }
-    const uint8_t *s = SP(const uint8_t *, src, 0x20) + (sy * F(int32_t, src, 8) + sx);
+    const uint8_t *s = SP(const uint8_t *, src, 0x20) + PTR32_OFF(sy * F(int32_t, src, 8) + sx);
     uint8_t *d = dst + dy * pitch + dx;
     for (; h; h--, d += pitch, s += step)
         memcpy(d, s, w);
@@ -1399,7 +1399,7 @@ void __stdcall res_expand_rle(uint8_t *dst, const void *src)
     uint32_t skip = F(uint32_t, src, 8) - F(uint32_t, src, 4);
     memcpy(dst, src, F(uint32_t, src, 0));
     dst += F(uint32_t, src, 0);
-    const uint8_t *p = SP(const uint8_t *, src, 0x20) + F(uint32_t, src, 0xc) * 2;
+    const uint8_t *p = SP(const uint8_t *, src, 0x20) + PTR32_OFF(F(uint32_t, src, 0xc) * 2);
     for (;;) {
         uint8_t c = *p++;
         if (c == 0) {
