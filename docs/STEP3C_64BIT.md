@@ -55,6 +55,25 @@ a prerequisite.
    two-player matches 64-bit against the original and against the 32-bit build, saves
    exchanged both ways.
 7. **Windows 64-bit** afterwards (image base below 4 GB, no high-entropy ASLR), then a release.
+   Worked out (2026-12-08), for the SDL3 build (the one released for Windows):
+   * **Below 4 GB:** the program and every module DLL at a fixed base below 4 GB
+     (`--image-base`; x86-64 MinGW defaults are above it) with `--disable-dynamicbase` and
+     `--disable-high-entropy-va`, so Windows' ASLR does not move them up. And the program
+     linked without `--large-address-aware` (64-bit MinGW sets it by default): Windows then
+     keeps the whole process below 2 GB, heaps, stacks and every DLL, which is what the
+     Linux build had to build by hand (its own malloc, see the findings) and what the
+     original's signed pointer reads need. The accessors' check (`ptr32_fail`) and the one in
+     `plat_heap_alloc` stay as the guard. No 4-8 GB reservation is needed then: a wrapped
+     offset lands above 4 GB, outside the process, and faults.
+   * **x87 results:** MinGW on 64-bit Windows returns a `long double` through memory (a
+     hidden pointer in `rcx`), still 80 bits, so `X87_FLOAT`/`X87_DOUBLE` keep the results
+     unrounded. `crt.c`'s 64-bit assembly assumes the Linux convention (result in `st(0)`,
+     arguments from `xmm0`): it needs a Windows form (arguments from `xmm1`/`xmm2`, the
+     result stored through `rcx`). (Each function makes its own stack frame, so Windows'
+     lack of a red zone does not matter.)
+   * **`long`** is 4 bytes on 64-bit Windows, as in the original's layouts.
+   * **Testing:** the Windows build under a 64-bit Wine prefix: the state check, the two
+     matches against the original (the original side stays in the 32-bit prefix), saves.
 
 ## Findings (2026-12-08)
 
@@ -74,7 +93,16 @@ problem, with the tool or rule that finds or fixes all of its cases.
   handle is a `void *`, so the compiler finds every `[i]` (`tools/ptr32res.py`).
 * **Stacks:** the game passes pointers to its locals in 4-byte values, so `main` switches to
   a stack below 4 GB (`main_native.c`) and our threads get low stacks, reused once a finished
-  thread is joined (`plat_thread.c`). The heap stays low by `mallopt` (no mmap, one arena).
+  thread is joined (`plat_thread.c`). The heap: see the next point.
+* **The heap (found in the first full round, 2026-12-09):** glibc's heap grows with `brk`, and
+  the kernel starts that anywhere in the first gigabyte after a non-PIE program. When the start
+  fell just below one of our low mappings (an original image at 256 MB, the low stacks from
+  1 GB) the heap ran into it and malloc went on above 4 GB, so about one start in eight stopped
+  in `ptr32_fail` (`plat_heap_alloc`, a cursor in `window_create`). The program now brings its
+  own malloc (`src/launcher/lowmalloc.c`: Doug Lea's dlmalloc 2.8.6, MIT-0, on a range reserved
+  from 272 MB to 1 GB), which the C library and every shared library use too. A first try at
+  2 to 4 GB failed at once: some of the original's code reads a pointer as a signed number
+  (`0xffffffff8...`), which never mattered on Windows, where a program's memory ends at 2 GB.
 * **Offsets that wrap:** a "negative" offset computed in 32-bit unsigned arithmetic
   (`int + uint32_t`) wraps to the right address on 32-bit and lands 4 GB too high on
   64-bit. The accessors take their offset through `PTR32_OFF` (signed on 64-bit, nothing on
@@ -88,6 +116,12 @@ problem, with the tool or rule that finds or fixes all of its cases.
   now start from the previous call's final values (the state check against the original:
   [970, 970, 989, 847] before and after, the originals agreeing with each other to 847).
 * **Callbacks** with more arguments: the 64-bit `orig_stdcall_unsafe` passes up to 20.
+* **A double close in both builds:** closing the window during a match freed the network
+  module's player event twice: the game's network thread closes it when it ends, as the
+  original did, and the module's `RtLibFree` closed it again (on Windows a second
+  `CloseHandle` only fails; ours is memory). The module now owns it alone. The test harness
+  closes every match window this way, which is how it showed: a glibc abort at the end of
+  most matches, after the logs were written.
 
 Checks so far: the 32-bit program byte-identical through every step up to the unset-locals
 change (after it only `unit_walk` and `patrol_order` differ, and the state check is the same);
