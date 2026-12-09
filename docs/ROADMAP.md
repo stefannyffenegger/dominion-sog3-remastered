@@ -34,6 +34,12 @@ The steps were split this way in the plan check of 2026-11-15 (`PHASE0_ANALYSIS.
 
 Phase 2 builds on main, after the faithful release (v1.0.0). Changes that alter gameplay get a switch back to the original's behaviour ("classic" options).
 
+* **Any resolution** (first; plan agreed 2026-12-10), in three steps:
+  1. **The original's four sizes:** the engine has 640x480, 800x600, 1024x768 and 1280x1024, each with its own interface art and button positions (`intfcoor.tbl`), chosen in Options (Screen Size). Our build showed the larger ones shrunk into a 640x480 window, because its desktop was always 640x480; the desktop now has the size of the video mode, as the Wine set-up's does, and the window fits the screen. The battle view, a selection, a build tab and the radar look as the original's at 800, 1024 and 1280 (only animations differ). Done.
+  2. **Free sizes:** the battle view fills any size, also wide screens; the interface uses the largest original art set that fits. The view sizes, the scroll box and the radar scale, tabled for the four widths, become calculated. Still open: what goes beside the panel on a wide screen (the map, plain metal or the panel's edge repeated; to be chosen from screenshots).
+  3. **A zoom setting** (Auto, 1x, 1.5x, 2x: screen pixels per game pixel), so that the 1998 sprites stay a sensible size on large screens.
+
+  A larger view shows more of the map, also in multiplayer: fine (user's decision), as between the original's sizes.
 * **Skirmish:** a single-player game against one or more computer players. We found none in the original (the multiplayer lobby offers no computer players), but mission scripts can make any of the 8 slots a computer player (`SET_COMPUTER_PLAYER`), so a generated or custom map may be enough. The AI's terrain analysis (`ta_run`), which such maps need, is ported but untested. Computer players in multiplayer are harder: the original blocks them in network games, and they would have to stay in lockstep.
 * **Saving and resuming multiplayer matches:** the original can't.
 * **A map editor:** the editor's logic is in the game logic and is ported: tile tools, path editing (`editpath.c`), the path table (`pathtable.c`), saving maps and their scenario descriptions (`scensave.c`, `sdlsave.c`), and exporting the map as a bitmap. But no editor program shipped, and no known menu, key or switch opens editor mode. First check whether the game's script (`DOMINION.bin`) still leads there; then build our own editor screen on this logic. Its saving has never run in a test and has known bugs (`HIDDEN_AND_UNUSED.md`).
@@ -41,7 +47,7 @@ Phase 2 builds on main, after the faithful release (v1.0.0). Changes that alter 
 * **From the original plan** (`PHASE0_ANALYSIS.md`, Phase 2):
   * crash fixes;
   * multiplayer: a lobby or relay server, rejoining after a disconnect;
-  * quality of life: any resolution, rebindable keys, larger selections, faster game speeds (a window and scaling came with v1.0.0).
+  * quality of life: any resolution (above), rebindable keys, larger selections, faster game speeds (a window and scaling came with v1.0.0).
 
 ## Phase 3: a "Definitive Edition"
 

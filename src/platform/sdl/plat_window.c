@@ -302,7 +302,21 @@ PlatWindow plat_window_create(const char *title, int w, int h)
         scale = 2;
     if (full) /* (the screen's size; a window remembers its own) */
         scale = 1;
-    win->sdl = SDL_CreateWindow(utf8, scale * w, scale * h, (full ? SDL_WINDOW_FULLSCREEN : 0) | SDL_WINDOW_RESIZABLE);
+    int ww = scale * w, wh = scale * h;
+    SDL_Rect usable;
+    if (!full && SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable) && usable.w > 0 && usable.h > 0) {
+        /* the larger video modes: a smaller scale, so that the window fits on the screen */
+        while (scale > 1 && (scale * w > usable.w || scale * h > usable.h))
+            scale--;
+        ww = scale * w, wh = scale * h;
+        if (ww > usable.w || wh > usable.h) { /* (still too large: smaller, the same shape) */
+            if ((int64_t)usable.w * h < (int64_t)usable.h * w)
+                ww = usable.w, wh = (int)((int64_t)usable.w * h / w);
+            else
+                wh = usable.h, ww = (int)((int64_t)usable.h * w / h);
+        }
+    }
+    win->sdl = SDL_CreateWindow(utf8, ww, wh, (full ? SDL_WINDOW_FULLSCREEN : 0) | SDL_WINDOW_RESIZABLE);
     if (!full)
         SDL_SetWindowFullscreenMode(win->sdl, NULL); /* (Alt+Enter: the desktop's size) */
     if (!win->sdl)

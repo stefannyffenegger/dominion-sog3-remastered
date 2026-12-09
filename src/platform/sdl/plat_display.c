@@ -13,8 +13,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define DESKTOP_W 640
-#define DESKTOP_H 480
+/* the desktop is the size of the game's video mode (VideoMode in Dominion.ini), as the Wine
+ * set-up made its virtual desktop: the engine takes the screen's size from the desktop */
+#define DESKTOP_W desktop_w()
+#define DESKTOP_H desktop_h()
 #define DESKTOP_DEPTH 32
 #define VIDEO_MEMORY 0x4ffb5000u /* what Wine reports */
 #define DDERR_INVALIDRECT ((PlatDdResult)0x88760096)
@@ -55,13 +57,35 @@ struct PlatWinPalette {
 };
 
 static PlatDisplay g_display;         /* the one with the screen (exclusive) */
-static uint32_t g_desktop[DESKTOP_W * DESKTOP_H]; /* the desktop's picture, 0x00rrggbb */
+static uint32_t *g_desktop;           /* the desktop's picture, 0x00rrggbb */
+static uint32_t g_desktop_w, g_desktop_h;
 static uint32_t *g_frame;             /* the picture shown, at the screen's size */
 static size_t g_frame_size;
 static int g_dirty;
 static uint64_t g_last_present;
 
 /* ---- the screen ---- */
+
+static void desktop_init(void)
+{
+    if (g_desktop)
+        return;
+    switch (plat_ini_int("Dominion", "VideoMode", 640, "Dominion.ini")) {
+    case 800: g_desktop_w = 800, g_desktop_h = 600; break;
+    case 1024: g_desktop_w = 1024, g_desktop_h = 768; break;
+    case 1280: g_desktop_w = 1280, g_desktop_h = 1024; break;
+    default: g_desktop_w = 640, g_desktop_h = 480;
+    }
+    g_desktop = calloc((size_t)g_desktop_w * g_desktop_h, 4);
+    if (!g_desktop) { /* (the smallest, then) */
+        g_desktop_w = 640, g_desktop_h = 480;
+        static uint32_t small[640 * 480];
+        g_desktop = small;
+    }
+}
+
+static uint32_t desktop_w(void) { desktop_init(); return g_desktop_w; }
+static uint32_t desktop_h(void) { desktop_init(); return g_desktop_h; }
 
 void sdl_screen_mode(uint32_t *w, uint32_t *h, uint32_t *depth)
 {
@@ -566,8 +590,8 @@ void sdl_screen_fill(const PlatRect *r, uint32_t colorref)
         return;
     }
     uint32_t px = pixel_of(colorref, 32);
-    for (int32_t y = r->top < 0 ? 0 : r->top; y < r->bottom && y < DESKTOP_H; y++)
-        for (int32_t x = r->left < 0 ? 0 : r->left; x < r->right && x < DESKTOP_W; x++)
+    for (int32_t y = r->top < 0 ? 0 : r->top; y < r->bottom && y < (int32_t)DESKTOP_H; y++)
+        for (int32_t x = r->left < 0 ? 0 : r->left; x < r->right && x < (int32_t)DESKTOP_W; x++)
             g_desktop[y * DESKTOP_W + x] = px;
     g_dirty = 1;
 }
@@ -639,7 +663,7 @@ static int compose(uint32_t *w_out, uint32_t *h_out)
         g_frame_size = (size_t)w * h;
     }
     if (!f) {
-        memcpy(g_frame, g_desktop, sizeof g_desktop);
+        memcpy(g_frame, g_desktop, (size_t)w * h * 4);
     } else if (f->depth == 8) {
         uint32_t lut[256];
         for (int i = 0; i < 256; i++) {
