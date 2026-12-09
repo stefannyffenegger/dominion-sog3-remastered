@@ -12,7 +12,6 @@
 #include "crashlog.h"
 #else
 #include <fcntl.h>
-#include <malloc.h>
 #include <sys/mman.h>
 #include <ucontext.h>
 #include <sys/file.h>
@@ -86,11 +85,7 @@ int main(int argc, char **argv)
 {
 #if UINTPTR_MAX > 0xffffffffu && !defined(_WIN32)
     if (!g_on_low_stack) {
-        /* all memory comes from the C library's main heap (brk), which starts after this
-         * non-PIE program, below 4 GB: no allocations by mmap, no per-thread heaps (both would
-         * be above it) */
-        mallopt(M_MMAP_MAX, 0);
-        mallopt(M_ARENA_MAX, 1);
+        /* (all memory comes from a heap below 4 GB: lowmalloc.c) */
         /* the 4 GB above: kept unmapped, so an offset that wraps on 32-bit (a "negative"
          * unsigned one) and lands there on 64-bit faults at once (ptr32.h: PTR32_OFF) */
         mmap((void *)0x100000000ull, 0x100000000ull, PROT_NONE,

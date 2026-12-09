@@ -215,7 +215,7 @@ uint32_t __stdcall net_queue_receive(uint8_t *iso, int32_t from, int32_t system,
 
 /* 0x10045ab0: the network thread. It waits for one of its three events (iso+0xd807), then
  * reads every waiting message into the queue (up to 0x200 bytes each) and hands it on.
- * When the game state is gone or iso+0xd803 is set, it closes the events and ends */
+ * When the game state is gone or iso+0xd803 is set, it closes its two events and ends */
 uint32_t __stdcall IsoNetworkLoop(uint8_t *iso)
 {
     g_iso_SET(iso);
@@ -229,7 +229,10 @@ uint32_t __stdcall IsoNetworkLoop(uint8_t *iso)
     for (;;) {
         if (!g_iso || (plat_event_wait_any(3, NET_EVENTS, PLAT_FOREVER), !g_iso) ||
             I(int32_t, 0xd803)) {
-            plat_event_close(IP(PlatEvent, 0xd807));
+            /* (ours: not the player's event +0xd807, which belongs to the network module and
+             * which it closes itself when it is freed: the original closed it here too, and on
+             * Windows the module's second close of the handle only failed; ours is memory, and
+             * the module may still signal it after this) */
             plat_event_close(IP(PlatEvent, 0xd80b));
             plat_event_close(IP(PlatEvent, 0xd80f));
             end_thread(1);

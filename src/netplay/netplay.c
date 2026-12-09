@@ -495,6 +495,7 @@ void __cdecl RtLibFree(Ctx *c)
         net_destroy_player(c->my_id);
     net_shutdown();
     free_buffers(c);
+    np_free(c->held);
     close_file(c);
     if (c->event)
         plat_event_close(c->event);
