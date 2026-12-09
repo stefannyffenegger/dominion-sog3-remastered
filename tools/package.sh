@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Makes the release archives from both builds (docs/INSTALL.md):
-#   dist/dominion-sog3-VERSION-linux.tar.gz   dominion-setup + program/dominion (needs the
-#                                             distribution's 32-bit SDL3: SDL3.i686)
+#   dist/dominion-sog3-VERSION-linux.tar.gz   dominion-setup + program/dominion, 64-bit (the
+#                                             distribution's SDL3)
+#   dist/dominion-sog3-VERSION-linux-i686.tar.gz  the same, 32-bit (needs the distribution's
+#                                             32-bit SDL3: SDL3.i686)
 #   dist/dominion-sog3-VERSION-windows.zip    dominion-setup.exe + SDL3.dll + program/ (our
 #                                             dominion.exe and modules on SDL3: platform.dll,
 #                                             SDL3.dll; modern Windows has no 8-bit DirectDraw)
 # usage: tools/package.sh VERSION
 # Uses build (cmake/mingw32.cmake: the installer, with mingw32-SDL3), build-wsdl (the same
-# with -DDOM_WINDOWS_SDL=ON: the Windows game, made here if missing) and build-linux
-# (cmake/linux32.cmake). No game data goes into the archives.
+# with -DDOM_WINDOWS_SDL=ON: the Windows game, made here if missing), build-linux64
+# (cmake/linux64.cmake) and build-linux (cmake/linux32.cmake). No game data goes into the
+# archives.
 set -euo pipefail
 V=${1:?usage: package.sh VERSION}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -17,6 +20,7 @@ cd "$ROOT"
 cmake --build build -j8 >/dev/null
 cmake --build build-wsdl -j8 >/dev/null
 cmake --build build-linux -j8 >/dev/null
+cmake --build build-linux64 -j8 >/dev/null
 OUT=$ROOT/dist
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir -p "$OUT"
@@ -38,15 +42,19 @@ repository for details. Licensed under the GNU GPL v3 (LICENSE).
 TXT
 }
 
-# Linux
-L=$T/dominion-sog3-$V-linux
-mkdir -p "$L/program"
-cp build-linux/src/setup/dominion-setup "$L/"
-cp build-linux/src/launcher/dominion "$L/program/"
-strip "$L/dominion-setup" "$L/program/dominion"
-cp LICENSE "$L/"
-readme "Linux, 32-bit: needs SDL3.i686" >"$L/README.txt"
-tar -C "$T" -czf "$OUT/dominion-sog3-$V-linux.tar.gz" "dominion-sog3-$V-linux"
+# Linux: 64-bit, and 32-bit
+linux() { # build-folder archive-suffix description
+    L=$T/dominion-sog3-$V-linux$2
+    mkdir -p "$L/program"
+    cp "$1/src/setup/dominion-setup" "$L/"
+    cp "$1/src/launcher/dominion" "$L/program/"
+    strip "$L/dominion-setup" "$L/program/dominion"
+    cp LICENSE "$L/"
+    readme "$3" >"$L/README.txt"
+    tar -C "$T" -czf "$OUT/dominion-sog3-$V-linux$2.tar.gz" "dominion-sog3-$V-linux$2"
+}
+linux build-linux64 "" "Linux, 64-bit"
+linux build-linux -i686 "Linux, 32-bit: needs SDL3.i686"
 
 # Windows
 W=$T/dominion-sog3-$V-windows

@@ -20,7 +20,7 @@ The original game consisted of `dominion.exe`, an engine (`Rtlib32.dll`, the "7t
 | `WAVEPLAY.R32` | sound effects and music (the CD music from ripped files) |
 | `NETPLAY.R32` | multiplayer (TCP/IP, no DirectPlay needed) |
 
-Under them is a platform layer (`src/platform`): SDL3 for the window, display, sound and input (on Windows too), with Windows' or POSIX's own functions for the rest. A Windows-API version (DirectDraw, DirectSound), the original's way, is kept for the comparison tests under Wine. The Linux build is one program with every module linked in. Next: 64-bit, then optional extras (see [`docs/ROADMAP.md`](docs/ROADMAP.md)).
+Under them is a platform layer (`src/platform`): SDL3 for the window, display, sound and input (on Windows too), with Windows' or POSIX's own functions for the rest. A Windows-API version (DirectDraw, DirectSound), the original's way, is kept for the comparison tests under Wine. The Linux build is one program with every module linked in, 64-bit or 32-bit. Next: optional extras (see [`docs/ROADMAP.md`](docs/ROADMAP.md)).
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
 
@@ -30,10 +30,12 @@ You need the original game: the English Windows release, version 1.1, as its dis
 
 ## Building
 
-* **Linux** (the native build and the Linux installer): CMake 3.20+, GCC with 32-bit support and the 32-bit SDL3 (Fedora: `glibc-devel.i686 libatomic.i686 SDL3-devel.i686`).
+* **Linux** (the native build and the Linux installer): CMake 3.20+, GCC and SDL3 (Fedora: `SDL3-devel`); for the 32-bit build GCC's 32-bit support and the 32-bit SDL3 (Fedora: `glibc-devel.i686 libatomic.i686 SDL3-devel.i686`).
   ```sh
+  cmake -B build-linux64 -DCMAKE_TOOLCHAIN_FILE=cmake/linux64.cmake
+  cmake --build build-linux64      # build-linux64/src/launcher/dominion, build-linux64/src/setup/dominion-setup
   cmake -B build-linux -DCMAKE_TOOLCHAIN_FILE=cmake/linux32.cmake
-  cmake --build build-linux        # build-linux/src/launcher/dominion, build-linux/src/setup/dominion-setup
+  cmake --build build-linux        # the same, 32-bit
   ```
 * **Windows** (cross-compiled): the MinGW-w64 32-bit compiler (Fedora: `mingw32-gcc`) and `mingw32-SDL3`.
   ```sh
@@ -42,7 +44,7 @@ You need the original game: the English Windows release, version 1.1, as its dis
   cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw32.cmake
   cmake --build build              # the Windows-API build (the tests' reference), dominion-setup.exe
   ```
-* `tools/package.sh VERSION` makes both release archives into `dist/`.
+* `tools/package.sh VERSION` makes the release archives into `dist/`.
 
 ### Under Wine, for the comparison tests
 

@@ -4,8 +4,8 @@ You need your own copy of the game: the English Windows release of *Dominion: St
 
 ## Linux
 
-1. Install the 32-bit SDL3 from your distribution (Fedora: `sudo dnf install SDL3.i686`).
-2. Unpack `dominion-sog3-VERSION-linux.tar.gz` and run `dominion-setup` in it.
+1. Install SDL3 from your distribution (Fedora: `sudo dnf install SDL3`; Debian, Ubuntu: `libsdl3-0`).
+2. Unpack `dominion-sog3-VERSION-linux.tar.gz` and run `dominion-setup` in it. (On a 32-bit system, or to play the 32-bit build, take `dominion-sog3-VERSION-linux-i686.tar.gz` instead; it needs the 32-bit SDL3, on Fedora `SDL3.i686`.)
 3. It asks for disc 1 and disc 2: an image file, or the disc itself (a disc in the drive is found by itself). The game goes to `~/.local/share/dominion-sog3/game`, its settings (`Dominion.ini`) to `~/.local/share/dominion-sog3/windows`.
 4. It offers a menu entry and a desktop icon; or start `~/.local/share/dominion-sog3/game/dominion`. "Choose folder..." installs the game elsewhere.
 

@@ -15,7 +15,7 @@ Every part of the original is rewritten, and the game runs natively on Linux and
 | the platform layer (`src/platform`) | everything the modules need from the system: on Windows the Windows API, on Linux SDL3 and POSIX (also on Windows with SDL3, `DOM_WINDOWS_SDL`) |
 | the installers (`src/setup`) | Linux and Windows: from the player's discs or disc images, the music ripped from the discs (`INSTALL.md`) |
 
-* The Linux build is one 32-bit program with every module linked in; the Windows build our `dominion.exe` and modules.
+* The Linux build is one program with every module linked in, 64-bit (since v1.1.0) or 32-bit; the Windows build our `dominion.exe` and modules, 32-bit.
 * It plays like the original: scripted test games compute the same battle tick by tick as the original program, on Windows (under Wine) and natively on Linux; the builds play multiplayer together and with the original, and load each other's saves (`TESTING.md`, `STEP3B_NATIVE.md`).
 * The functions no test reaches (most of parts 330-460, mostly the map editor, network-only and AI code) are ported but unchecked.
 
@@ -27,7 +27,7 @@ The steps were split this way in the plan check of 2026-11-15 (`PHASE0_ANALYSIS.
 2. **Step 3b, our own executable, the platform layer and SDL3** (`STEP3B_NATIVE.md`): done.
 3. **Installers for Linux and Windows** (`INSTALL.md`): done.
 4. **v1.0.0, the faithful release:** the above. Phase 2 starts after it.
-5. **Step 3c, 64-bit** (`STEP3C_64BIT.md`): our code addresses the original's structures by offset, with 32-bit pointers inside them. The plan (2026-12-08): keep the layouts, keep everything they point to below 4 GB, and read pointer fields as 32 bits; naming the structures comes later.
+5. **Step 3c, 64-bit** (`STEP3C_64BIT.md`): our code addresses the original's structures by offset, with 32-bit pointers inside them. The plan (2026-12-08): keep the layouts, keep everything they point to below 4 GB, and read pointer fields as 32 bits; naming the structures comes later. Done for Linux, **v1.1.0**. Windows stays 32-bit (user's decision, 2026-12-09: 64-bit Windows runs it, and a 64-bit Windows build means reworking the per-module DLL build); it comes back if a need appears.
 6. **Tests for the unchecked code:** new scenarios for what no test reaches (`TESTING.md` section 5).
 
 ## Phase 2: changes to the game

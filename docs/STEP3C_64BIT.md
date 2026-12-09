@@ -54,8 +54,11 @@ a prerequisite.
 6. **Verify:** the whole test round on the 64-bit build: state checks against the original,
    two-player matches 64-bit against the original and against the 32-bit build, saves
    exchanged both ways.
-7. **Windows 64-bit** afterwards (image base below 4 GB, no high-entropy ASLR), then a release.
-   Worked out (2026-12-08), for the SDL3 build (the one released for Windows):
+7. **Windows 64-bit:** not done (user's decision, 2026-12-09). 64-bit Windows runs the 32-bit
+   build, and the Windows build is per-module DLLs that are freestanding and 32-bit throughout
+   (import names, `.def` decorations, entry points, assembly), so it would mean reworking how
+   that build is put together. Linux 64-bit was released alone (v1.1.0). If a need appears
+   (Windows dropping 32-bit programs), the plan worked out on 2026-12-08, for the SDL3 build:
    * **Below 4 GB:** the program and every module DLL at a fixed base below 4 GB
      (`--image-base`; x86-64 MinGW defaults are above it) with `--disable-dynamicbase` and
      `--disable-high-entropy-va`, so Windows' ASLR does not move them up. And the program
