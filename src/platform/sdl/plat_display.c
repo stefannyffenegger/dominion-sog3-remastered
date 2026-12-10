@@ -106,6 +106,19 @@ int plat_game_size(uint32_t *w, uint32_t *h)
             a = b = 0;
         }
         if (a > 0 && b > 0) {
+            /* [Remastered] Zoom: screen pixels per game pixel (1, 1.5, 2); auto: the most
+             * that leaves the battle at least 900 rows, so the 1998 sprites stay a sensible
+             * size on large screens. The picture is scaled up to the screen when shown */
+            char z[16];
+            plat_ini_string("Remastered", "Zoom", "auto", z, sizeof z, "Dominion.ini");
+            int z2 = 2; /* the zoom times 2 */
+            if (!SDL_strcasecmp(z, "auto")) {
+                z2 = b * 2 / 4 >= 900 ? 4 : b * 2 / 3 >= 900 ? 3 : 2;
+            } else {
+                double f = SDL_atof(z);
+                z2 = f >= 2 ? 4 : f >= 1.5 ? 3 : 2;
+            }
+            a = a * 2 / z2, b = b * 2 / z2;
             if (a > 4096) a = 4096;
             if (b > 4096) b = 4096;
             if (a < 640) a = 640;

@@ -303,6 +303,11 @@ PlatWindow plat_window_create(const char *title, int w, int h)
     if (full) /* (the screen's size; a window remembers its own) */
         scale = 1;
     int ww = scale * w, wh = scale * h;
+    if (full) { /* (made at the screen's size: without a window manager it would keep its own) */
+        const SDL_DisplayMode *m = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+        if (m && m->w > 0 && m->h > 0)
+            ww = m->w, wh = m->h;
+    }
     SDL_Rect usable;
     if (!full && SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable) && usable.w > 0 && usable.h > 0) {
         /* the larger video modes: a smaller scale, so that the window fits on the screen */
