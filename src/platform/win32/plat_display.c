@@ -239,6 +239,10 @@ void plat_palette_release(PlatPalette p) { IDirectDrawPalette_Release(PAL(p)); }
 /* ---- the desktop's screen ---- */
 
 int32_t plat_screen_width(void) { return GetSystemMetrics(SM_CXSCREEN); }
+int plat_game_size(uint32_t *w, uint32_t *h) { (void)w, (void)h; return 0; } /* (DirectDraw: the original's modes) */
+void plat_set_layout(uint32_t art_w, uint32_t art_h) { (void)art_w, (void)art_h; }
+int plat_layout(uint32_t *art_w, uint32_t *art_h) { (void)art_w, (void)art_h; return 0; }
+void plat_set_art_only(int on) { (void)on; }
 int32_t plat_screen_height(void) { return GetSystemMetrics(SM_CYSCREEN); }
 
 int32_t plat_screen_caps(int what)

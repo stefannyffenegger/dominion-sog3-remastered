@@ -2,6 +2,7 @@
  * the view's size in cells for the screen width, the map arrays, the tiles (from the
  * scenario's tile library, or the editor's autofill), the path finder and the AI. */
 #include "iso_core.h"
+#include "dispexp.h"
 #include "radarmap.h"
 #include "tilelib.h"
 #include "mapedit.h"
@@ -47,7 +48,9 @@ int __stdcall IsoCreateMap(uint8_t *iso, uint32_t w, uint32_t h, int scenario, i
     case 0x100: hi = 2; break;
     case 0x200: hi = 3; break;
     }
-    switch (I(int32_t, 0xd70e)) { /* the screen width */
+    int32_t aw = I(int32_t, 0xd70e), ah;
+    iso_art_size(&aw, &ah); /* (ours, free sizes: the radar's art decides) */
+    switch (aw) { /* the screen width */
     case 640:
         I(uint8_t, 0xd70d) = view_w_640[wi];
         I(uint8_t, 0xd732) = view_h_640[hi];

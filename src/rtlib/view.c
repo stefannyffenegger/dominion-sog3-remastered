@@ -226,7 +226,9 @@ void __stdcall view2_update(const RECT *box)
     } else {
         H(RECT, HSL_VIEW2) = H(RECT, HSL_VIEW);
     }
-    if (HP(uint8_t *, HSL_TILE_MAP))
+    if (HP(uint8_t *, HSL_TILE_MAP) && free_origin_shift(H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT)))
+        ; /* (ours, free sizes: the tiles clip to the map where it is now; tiles.c) */
+    else if (HP(uint8_t *, HSL_TILE_MAP))
         intersect_rect(&H(RECT, HSL_VIEW2), &H(RECT, HSL_VIEW2), HP(uint8_t *, HSL_TILE_MAP) + 0x5c);
     else if (H(uint32_t, HSL_BACKGROUND))
         intersect_rect(&H(RECT, HSL_VIEW2), &H(RECT, HSL_VIEW2), &H(RECT, HSL_SCROLL_LIMITS));
@@ -247,6 +249,7 @@ void __cdecl view_reset(void)
     }
     H(int32_t, HSL_ORIGIN_X) = (sr->right - 1) / 2;
     H(int32_t, HSL_ORIGIN_Y) = (sr->bottom - 1) / 2;
+    H(int32_t, HSL_ORIGIN_Y) += free_origin_shift(sr->right, sr->bottom); /* (ours: free sizes) */
     rc_offset(sr, -H(int32_t, HSL_ORIGIN_X), -H(int32_t, HSL_ORIGIN_Y));
     H(RECT, HSL_SCROLL_LIMITS) = *sr;
     if (H(RECT, HSL_CLIP_BOX).left < H(RECT, HSL_CLIP_BOX).right)

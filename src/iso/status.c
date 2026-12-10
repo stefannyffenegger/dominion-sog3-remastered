@@ -8,6 +8,7 @@
 #include "imports.h"
 #include "platform.h"
 #include "strfmt.h"
+#include "dispexp.h"
 
 #define orig_strcpy crt_strcpy
 #define orig_memset memset
@@ -108,7 +109,7 @@ void __cdecl view_scroll_to(int32_t x, int32_t y)
     int32_t h = I(int32_t, 0xd71a) < 0 ? -(I(int32_t, 0xd71a) >> 1) : I(int32_t, 0xd71a) >> 1;
     x += h;
     h = I(int32_t, 0xd72e) < 0 ? -(I(int32_t, 0xd72e) >> 1) : I(int32_t, 0xd72e) >> 1;
-    y += h;
+    y += h + iso_free_shift(); /* (ours: + free sizes) */
     if ((x < 0 ? -x : x) & 1)
         x++;
     SpriteSetScrollPos(IP(void *, 0x181e), -x, -y);

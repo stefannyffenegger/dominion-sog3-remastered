@@ -182,6 +182,16 @@ void __stdcall ini_get_int(LPCSTR file, LPCSTR section, LPCSTR key, int32_t *out
     if (crypt)
         ini_unscramble(g_value, *key);
     *out = crt_atoi(g_value);
+    uint32_t gw, gh;
+    if (!crypt && !plat_text_compare(key, "VideoMode", 1) && plat_game_size(&gw, &gh)) {
+        /* ours, free sizes: the video mode picks the interface's art, at most the largest
+         * that fits in the battle's size */
+        static const int32_t modes[4][2] = {{640, 480}, {800, 600}, {1024, 768}, {1280, 1024}};
+        int k = 3;
+        while (k > 0 && (modes[k][0] > *out || modes[k][0] > (int32_t)gw || modes[k][1] > (int32_t)gh))
+            k--;
+        *out = modes[k][0];
+    }
 }
 
 /* 0x1001b6c3: writes a string; an empty or blank one deletes the key */

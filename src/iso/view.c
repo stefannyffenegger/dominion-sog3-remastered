@@ -2,6 +2,7 @@
  * screen edges, gliding to a stop, screen shake), the radar's view box, and the
  * players' selections. */
 #include "iso_core.h"
+#include "dispexp.h"
 #include "status.h"
 #include "mouse.h"
 #include "cursor.h"
@@ -93,7 +94,17 @@ int __cdecl view_set_scroll_box(void)
     I(int32_t, 0xd69f) -= (w - 640) / 2;
     /* original: unset for other widths; we take 640's */
     int32_t box[4] = {-0x13f, -0xef, 0x141, 0x83};
-    if (w == 800) {
+    int32_t aw, ah;
+    if (iso_art_size(&aw, &ah)) {
+        /* ours, free sizes: the whole width, from the top down to the panel (the original's
+         * four boxes follow the same rule, the panel 109, 137, 175 or 219 pixels high). The
+         * art's screen sits at the bottom: the middle of the coordinates is the middle of
+         * that screen, h - ah pixels further down */
+        int32_t panel = aw == 800 ? 137 : aw == 1024 ? 175 : aw == 1280 ? 219 : 109;
+        box[0] = -(w / 2 - 1), box[1] = -(ah / 2 - 1) - (h - ah), box[2] = w / 2 + 1, box[3] = ah / 2 - panel;
+        I(int32_t, 0xd6a7) = -0xec - (ah - 480) / 2 - (h - ah);
+        I(int32_t, 0xd69b) = 0xec + (ah - 480) / 2;
+    } else if (w == 800) {
         box[0] = -0x18f, box[1] = -299, box[2] = 0x191, box[3] = 0xa3;
     } else if (w == 0x400) {
         box[0] = -0x1ff, box[1] = -0x17f, box[2] = 0x201, box[3] = 0xd1;
@@ -117,7 +128,7 @@ int __cdecl IsoCheckRadarScreenAreaUpdate(uint8_t *iso)
     g_iso_SET(iso);
     uint8_t *radar = IP(uint8_t *, 0xbefe);
     int32_t vx = I(int32_t, ISO_SCROLL_X) + I(int32_t, 0xd71a) / 2;
-    int32_t vy = I(int32_t, ISO_SCROLL_Y) + I(int32_t, 0xd72e) / 2;
+    int32_t vy = I(int32_t, ISO_SCROLL_Y) + I(int32_t, 0xd72e) / 2 - iso_free_shift(); /* (ours: - free sizes) */
     int32_t x = ftol((long double)vx / (long double)(I(int32_t, 0xd6f1) - 0x80) *
                      (long double)P(uint32_t, radar, 8));
     int32_t y = ftol((long double)vy / (long double)(I(int32_t, 0xd6f5) - 0x40) *

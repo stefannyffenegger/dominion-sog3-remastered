@@ -5,6 +5,7 @@
 #include "centretext.h"
 #include "crt.h"
 #include "imports.h"
+#include "dispexp.h"
 
 #define HSL IP(void *, 0x181e)
 #define BF_BlastText ((int(__cdecl *)(void *, void *, uint32_t, void *, int, int, const char *, int))imp_BF_BlastText)
@@ -41,7 +42,7 @@ void __cdecl show_text(const char *text, int32_t timed)
     if (!dib)
         return;
     G(int32_t, 0x1015727c) = (int32_t)((dib->pitch >> 1) - (uint32_t)(I(int32_t, 0xd70e) >> 1)) + 2;
-    G(int32_t, 0x10157280) = (int32_t)((dib->height >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1));
+    G(int32_t, 0x10157280) = (int32_t)((dib->height >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1)) - iso_free_shift();
     void *spr = IP(void *, 0xd9b6);
     set_scrollable(IP(void *, ISO_APP), spr, 0);
     SpriteSetPosition(HSL, spr, G(int32_t, 0x1015727c), G(int32_t, 0x10157280), 0);

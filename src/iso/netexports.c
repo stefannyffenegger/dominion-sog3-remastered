@@ -8,6 +8,7 @@
 #include "imports.h"
 #include "platform.h"
 #include "strfmt.h"
+#include "dispexp.h"
 
 #define dp_send ((uint32_t(__cdecl *)(uint32_t, uint32_t, int, int, const void *, size_t))imp_DPSendMsg)
 #define dp_player_event ((PlatEvent(__cdecl *)(uint32_t))imp_DPGetPlayerEvent) /* DPGetPlayerEvent */
@@ -334,7 +335,9 @@ void __stdcall IsoActivateNetPlayerInfoWindowC(uint8_t *iso)
     if (!dib)
         return;
     SpriteSetPosition(HSL, IP(void *, 0xbe79), (I(int32_t, 0xd70e) >> 1) - (int32_t)(P(uint32_t, dib, 8) >> 1),
-                      (I(int32_t, 0xd722) >> 1) + I(int32_t, 0xd72e) - (int32_t)(P(uint32_t, dib, 0xc) >> 1) - 1, 0);
+                      (I(int32_t, 0xd722) >> 1) + I(int32_t, 0xd72e) - (int32_t)(P(uint32_t, dib, 0xc) >> 1) - 1 -
+                          iso_free_shift(),
+                      0);
     for (int i = 0; i < 8; i++) {
         uint32_t c = RtCopy(IP(void *, ISO_APP), I(uint32_t, 0xbe7d));
         RtLoad(IP(void *, ISO_APP), c);

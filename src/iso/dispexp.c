@@ -3,6 +3,48 @@
 #include "imports.h"
 #include "debugtime.h"
 #include "dispexp.h"
+#include "platform.h"
+
+static int32_t g_art_w, g_art_h;
+
+int iso_art_size(int32_t *w, int32_t *h)
+{
+    if (!g_art_w)
+        return 0;
+    *w = g_art_w, *h = g_art_h;
+    return 1;
+}
+
+/* ours, free sizes: how much lower than the screen's middle the coordinates' origin lies
+ * (the art's screen sits at the bottom of the larger one; spritelib.c free_origin_shift):
+ * the original places some sprites from the screen's size as if the origin were in the
+ * middle. 0 in the original's modes */
+int32_t iso_free_shift(void)
+{
+    uint32_t gw, gh;
+    int32_t h = I(int32_t, 0xd722);
+    if (!g_art_w || !plat_game_size(&gw, &gh) || I(int32_t, 0xd70e) != (int32_t)gw || h != (int32_t)gh ||
+        g_art_h > h)
+        return 0;
+    return (g_art_h - 1) / 2 + (h - g_art_h) - (h - 1) / 2;
+}
+
+/* free sizes: the battle at the game's size, with the art of the mode the script chose */
+static void free_size(int32_t *w, int32_t *h)
+{
+    uint32_t gw, gh;
+    if (!plat_game_size(&gw, &gh))
+        return;
+    if (g_art_w && *w == (int32_t)gw && *h == (int32_t)gh)
+        return; /* (the game's size again: the same art) */
+    g_art_w = g_art_h = 0;
+    plat_set_layout(0, 0);
+    if ((*w == 640 && *h == 480) || (*w == 800 && *h == 600) || (*w == 1024 && *h == 768) || (*w == 1280 && *h == 1024)) {
+        g_art_w = *w, g_art_h = *h;
+        *w = (int32_t)gw, *h = (int32_t)gh;
+        plat_set_layout((uint32_t)g_art_w, (uint32_t)g_art_h);
+    }
+}
 
 /* IsoSetScrollRate: the scroll steps (iso+0xd712, 0xd726) and the scroll delay (iso+0x130,
  * the previous one returned) */
@@ -56,6 +98,7 @@ int32_t __stdcall IsoSetScreenResC(uint8_t *iso, int32_t w, int32_t h, uint32_t 
                                    int32_t set, uint32_t v128)
 {
     g_iso_SET(iso);
+    free_size(&w, &h); /* (ours) */
     view_size(w, h, ox, oy);
     I(uint32_t, 0x128) = v128;
     I(int32_t, 0xd70e) = w;

@@ -6,6 +6,7 @@
 #include "imports.h"
 #include "platform.h"
 #include "strfmt.h"
+#include "dispexp.h"
 
 /* 0x1007bd4c: what a wall line from `player`'s post finds in cell (x, y) going `dir` (only
  * the low 16 bits count): 0 free (no blocking bits 0 and 1) or a wall piece lying along the
@@ -167,7 +168,8 @@ void __cdecl messages_draw(void)
                 if (!dib)
                     return;
                 uint32_t w = P(uint32_t, dib, 8), h = P(uint32_t, dib, 0xc);
-                G(uint32_t, 0x10157280) = ((h >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1)) + (h + 2) * (uint32_t)n;
+                G(uint32_t, 0x10157280) = ((h >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1)) + (h + 2) * (uint32_t)n -
+                                          (uint32_t)iso_free_shift();
                 G(uint32_t, 0x1015727c) = ((w >> 1) - (uint32_t)(I(int32_t, 0xd70e) >> 1)) + 2;
                 void *sprite = IP(void *, LINE_SPRITE(n));
                 SpriteSendMessage(HSL, sprite, 4, ORIG_PTR(0x10157278));

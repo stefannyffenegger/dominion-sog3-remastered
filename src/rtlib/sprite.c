@@ -1244,6 +1244,9 @@ void __stdcall sprite_set_interface(uint8_t *hsl, int off)
 {
     g_hsl_SET(hsl);
     H(uint32_t, HSL_IFACE_ON) = H(uint32_t, HSL_IFACE) && !off;
+    /* (ours) at free sizes the briefing's art (the pause screen) covers only its part of the
+     * screen; nothing else is kept up to date, so the rest is shown black */
+    plat_set_art_only(off && free_origin_shift(H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT)));
     if (H(uint32_t, HSL_DIRECTDRAW)) {
         SpritePaintDirectDrawSurfacesBlack(hsl, H(uint32_t, HSL_WIDTH), H(uint32_t, HSL_HEIGHT));
         sprites_clear_dirty_flag();

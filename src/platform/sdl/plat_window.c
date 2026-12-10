@@ -273,7 +273,7 @@ int plat_window_class(PlatWndProc proc, PlatIcon icon)
     return 0xc037; /* (the atom Wine gave it) */
 }
 
-static void sdl_init(void)
+void sdl_video_init(void)
 {
     if (SDL_WasInit(SDL_INIT_VIDEO))
         return;
@@ -286,7 +286,7 @@ PlatWindow plat_window_create(const char *title, int w, int h)
 {
     struct PlatWindow *win = &g_window;
     keys_init();
-    sdl_init();
+    sdl_video_init();
     if (win->exists)
         return NULL;
     char utf8[512];
@@ -853,7 +853,7 @@ static void cursor_apply(void)
 PlatCursor plat_cursor_system(uint32_t id)
 {
     static struct PlatCursor arrow, wait;
-    sdl_init();
+    sdl_video_init();
     PlatCursor c = id == PLAT_CURSOR_WAIT ? &wait : &arrow;
     if (!c->c)
         c->c = SDL_CreateSystemCursor(id == PLAT_CURSOR_WAIT ? SDL_SYSTEM_CURSOR_WAIT : SDL_SYSTEM_CURSOR_DEFAULT);

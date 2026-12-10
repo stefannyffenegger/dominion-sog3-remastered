@@ -13,6 +13,7 @@ uint8_t *__stdcall SpriteInitLibrary(PlatWindow hwnd, void *dc, int depth);
 void __stdcall SpriteResetLibrary(uint8_t *hsl);
 void __stdcall set_screen_mode(uint8_t *hsl, uint32_t mode, uint32_t top_down, uint32_t v9f0, int a, int b, int c);
 void __stdcall screen_size_from_desktop(uint8_t *hsl);
+int32_t free_origin_shift(int32_t w, int32_t h);
 uint32_t __stdcall SpriteSetComposeFlags(uint8_t *hsl, uint32_t top_down, uint32_t resized, uint32_t dib_section);
 void __stdcall set_8c0(uint8_t *hsl, int a, int b, int c);
 void __stdcall set_b60(uint8_t *hsl, uint32_t v);

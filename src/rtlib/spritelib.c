@@ -289,19 +289,33 @@ void __stdcall set_screen_mode(uint8_t *hsl, uint32_t mode, uint32_t top_down, u
     set_8c0(hsl, a, b, c);
 }
 
+/* ours, free sizes: how far the origin of sprite coordinates (the middle of the screen)
+ * moves down in a battle of the game's size, so that the interface art's screen (laid out
+ * around its own middle) sits at the bottom of the screen and the battle view fills the
+ * rest; 0 otherwise */
+int32_t free_origin_shift(int32_t w, int32_t h)
+{
+    uint32_t gw, gh, aw, ah;
+    if (!plat_layout(&aw, &ah) || !plat_game_size(&gw, &gh) || (uint32_t)w != gw || (uint32_t)h != gh ||
+        (int32_t)ah > h)
+        return 0;
+    return ((int32_t)ah - 1) / 2 + (h - (int32_t)ah) - (h - 1) / 2;
+}
+
 /* Takes the screen size from the desktop and clears to no background */
 void __stdcall screen_size_from_desktop(uint8_t *hsl)
 {
     g_hsl_SET(hsl);
     H(int32_t, HSL_WIDTH) = plat_screen_width();
     H(int32_t, HSL_HEIGHT) = plat_screen_height();
+    int32_t shift = free_origin_shift(H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT)); /* (ours) */
     RECT *v = &H(RECT, HSL_VIEW);
     v->left = -((H(int32_t, HSL_WIDTH) - 1) / 2);
-    v->top = -((H(int32_t, HSL_HEIGHT) - 1) / 2);
+    v->top = -((H(int32_t, HSL_HEIGHT) - 1) / 2) - shift;
     v->right = v->left + H(int32_t, HSL_WIDTH);
     v->bottom = v->top + H(int32_t, HSL_HEIGHT);
     plat_window_set_origin(HP(PlatWindow, HSL_HWND), (int32_t)(H(uint32_t, HSL_WIDTH) >> 1),
-                           (int32_t)(H(uint32_t, HSL_HEIGHT) >> 1));
+                           (int32_t)(H(uint32_t, HSL_HEIGHT) >> 1) + shift);
     H(uint32_t, HSL_PALETTE_DEVICE) = 1; /* Phase 1a palette fix built in (see SpriteInitLibrary) */
     SpriteSetBackground(hsl, (uint8_t *)-1, NULL);
 }

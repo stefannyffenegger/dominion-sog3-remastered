@@ -32,6 +32,7 @@
 #include "orders2.h"
 #include "unitorder.h"
 #include "strfmt.h"
+#include "dispexp.h"
 
 #define player_count_type ((void(__cdecl *)(uint32_t, uint8_t))(void *)&player_unit_lost)
 #define unit_set_mode ((void(__cdecl *)(uint32_t, uint8_t))(void *)&unit_set_state)
@@ -777,7 +778,8 @@ static int countdown_show(uint8_t *r)
         I(int32_t, 0xcd8a) = 0;
         return 1;
     }
-    int32_t x = (int32_t)((P(uint32_t, IP(uint8_t *, 0xcd92), 0xc) >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1)) + 2;
+    int32_t x = (int32_t)((P(uint32_t, IP(uint8_t *, 0xcd92), 0xc) >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1)) + 2 -
+                iso_free_shift();
     SpriteSetPosition(IP(void *, ISO_HSL), IP(void *, 0xcd96), 0, x, 0);
     I(int32_t, 0xcd9a) = V(r, 0) * 1000 + I(int32_t, 0x1093);
     I(int32_t, 0xcd8a) = 1;

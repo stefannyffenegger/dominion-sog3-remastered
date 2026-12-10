@@ -14,6 +14,7 @@
 #include "draw.h"
 #include "display.h"
 #include "view.h"
+#include "spritelib.h"
 #include "utils.h"
 #include "res.h"
 #include "platform.h"
@@ -465,7 +466,8 @@ int __cdecl display_set_size(uint32_t w, uint32_t h, uint32_t depth)
     HP_SET(uint8_t *, HSL_SCREEN_DIB, dib);
     HS(uint32_t, dib, 0xc) = h;
     HS(uint32_t, dib, 0x10) |= 0x40;
-    plat_window_set_origin(HP(PlatWindow, HSL_WND), (int)(w >> 1), (int)(h >> 1));
+    int32_t shift = free_origin_shift((int32_t)w, (int32_t)h); /* (ours) */
+    plat_window_set_origin(HP(PlatWindow, HSL_WND), (int)(w >> 1), (int)(h >> 1) + shift);
     H(int32_t, HSL_SCREEN_RECT + 4) = 0;
     H(int32_t, HSL_SCREEN_RECT) = 0;
     H(uint32_t, HSL_WIDTH) = w;
@@ -474,7 +476,7 @@ int __cdecl display_set_size(uint32_t w, uint32_t h, uint32_t depth)
     H(uint32_t, HSL_SCREEN_RECT + 12) = h;
     H(uint32_t, HSL_DEPTH) = depth;
     H(int32_t, HSL_ORIGIN_X) = (H(int32_t, HSL_SCREEN_RECT + 8) - 1) / 2;
-    H(int32_t, HSL_ORIGIN_Y) = (H(int32_t, HSL_SCREEN_RECT + 12) - 1) / 2;
+    H(int32_t, HSL_ORIGIN_Y) = (H(int32_t, HSL_SCREEN_RECT + 12) - 1) / 2 + shift;
     rc_offset((RECT *)(g_hsl + HSL_SCREEN_RECT), -H(int32_t, HSL_ORIGIN_X), -H(int32_t, HSL_ORIGIN_Y));
     /* original: GetDeviceCaps(RASTERCAPS) & RC_PALETTE. A modern true-color desktop says
      * no, and the engine then takes an untested path that crashes (Phase 1a, problem 2);
@@ -787,7 +789,8 @@ void __cdecl back_unlock_rect(int32_t *rect)
 static void scroll_surface(PlatSurface s, PlatSurface restore, int dx, int dy, const int32_t *rect)
 {
     int x0 = (int)(H(uint32_t, HSL_WIDTH) >> 1) + rect[0] - 1;
-    int y0 = (int)(H(uint32_t, HSL_HEIGHT) >> 1) + rect[1];
+    int y0 = (int)(H(uint32_t, HSL_HEIGHT) >> 1) + rect[1] +
+             free_origin_shift(H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT)); /* (ours) */
     int w, h, sx, sy;
     RECT src;
     PlatDdResult e;

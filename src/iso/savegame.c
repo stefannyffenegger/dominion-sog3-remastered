@@ -35,6 +35,7 @@
 #include "crt.h"
 #include "platform.h"
 #include "strfmt.h"
+#include "dispexp.h"
 
 #define FILE_H IP(PlatMmio, 0xe028)
 #define FILE_H_SET(v_) IP_SET(PlatMmio, 0xe028, v_)
@@ -1108,7 +1109,9 @@ int32_t __cdecl save_read_state(const uint8_t *saved)
             return 0;
         }
         SpriteSetPosition(IP(void *, ISO_HSL), IP(void *, 0xcd96), 0,
-                          (int)((P(uint32_t, IP(uint8_t *, 0xcd92), 0xc) >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1)) + 2, 0);
+                          (int)((P(uint32_t, IP(uint8_t *, 0xcd92), 0xc) >> 1) - (uint32_t)(I(int32_t, 0xd722) >> 1)) + 2 -
+                              iso_free_shift(),
+                          0);
     }
     save_restore_wells(saved);
     for (uint32_t p = 0; (int32_t)p < 8; p++) {

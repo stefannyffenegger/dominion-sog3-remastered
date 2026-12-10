@@ -491,6 +491,14 @@ void plat_palette_release(PlatPalette p);
 #define PLAT_CAPS_COLORS 24 /* reserved colours of a palette screen; -1 above 8 bits */
 int32_t plat_screen_width(void);
 int32_t plat_screen_height(void);
+/* ours: the size of the battle in free-size mode ([Remastered] Resolution=WxH or screen);
+ * 0 in the original's mode (Resolution=classic: VideoMode's size) */
+int plat_game_size(uint32_t *w, uint32_t *h);
+/* ours: in a free-size battle, the original video mode whose interface art it shows (the
+ * game logic sets it, the sprite engine lays the screen out by it); 0, 0: none */
+void plat_set_layout(uint32_t art_w, uint32_t art_h);
+int plat_layout(uint32_t *art_w, uint32_t *art_h);
+void plat_set_art_only(int on); /* free sizes: only the art's rectangle (bottom centre) shows */
 int32_t plat_screen_caps(int what);
 void plat_system_palette(uint32_t first, uint32_t n, PlatColor *out);
 void plat_system_palette_static(int keep); /* SetSystemPaletteUse */

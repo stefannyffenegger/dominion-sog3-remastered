@@ -12,5 +12,9 @@ int32_t __stdcall IsoSetScreenResC(uint8_t *iso, int32_t w, int32_t h, uint32_t 
 int32_t __stdcall IsoSetDisplayModeC(uint8_t *iso, int32_t w, int32_t h, uint32_t bpp, int32_t ox, int32_t oy,
                                      int32_t set, int32_t flags, uint32_t unused);
 void __stdcall IsoGetScreenPosC(uint8_t *iso, int32_t *x, int32_t *y);
+/* ours, free sizes: the original video mode whose interface art the battle uses (the size
+ * the script asked for), in the battle at the game's size; 0 in the original's modes */
+int iso_art_size(int32_t *w, int32_t *h);
+int32_t iso_free_shift(void);
 
 #endif

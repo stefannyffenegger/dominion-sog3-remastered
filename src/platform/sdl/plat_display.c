@@ -70,7 +70,9 @@ static void desktop_init(void)
 {
     if (g_desktop)
         return;
-    switch (plat_ini_int("Dominion", "VideoMode", 640, "Dominion.ini")) {
+    if (plat_game_size(&g_desktop_w, &g_desktop_h))
+        ;
+    else switch (plat_ini_int("Dominion", "VideoMode", 640, "Dominion.ini")) {
     case 800: g_desktop_w = 800, g_desktop_h = 600; break;
     case 1024: g_desktop_w = 1024, g_desktop_h = 768; break;
     case 1280: g_desktop_w = 1280, g_desktop_h = 1024; break;
@@ -82,6 +84,54 @@ static void desktop_init(void)
         static uint32_t small[640 * 480];
         g_desktop = small;
     }
+}
+
+/* free sizes: the battle at any size (a multiple of 4 wide, at least 640x480). Fixed when
+ * the game starts; "screen" is the display's own size */
+int plat_game_size(uint32_t *w, uint32_t *h)
+{
+    static int known;
+    static uint32_t gw, gh;
+    if (!known) {
+        known = 1;
+        char v[32];
+        plat_ini_string("Remastered", "Resolution", "classic", v, sizeof v, "Dominion.ini");
+        int a = 0, b = 0;
+        if (!SDL_strcasecmp(v, "screen")) {
+            sdl_video_init();
+            const SDL_DisplayMode *m = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+            if (m)
+                a = m->w, b = m->h;
+        } else if (SDL_sscanf(v, "%dx%d", &a, &b) != 2) {
+            a = b = 0;
+        }
+        if (a > 0 && b > 0) {
+            if (a > 4096) a = 4096;
+            if (b > 4096) b = 4096;
+            if (a < 640) a = 640;
+            if (b < 480) b = 480;
+            gw = (uint32_t)a & ~3u, gh = (uint32_t)b;
+        }
+    }
+    if (!gw)
+        return 0;
+    *w = gw, *h = gh;
+    return 1;
+}
+
+static uint32_t g_art_w, g_art_h;
+static int g_art_only;
+
+void plat_set_art_only(int on) { g_art_only = on; }
+
+void plat_set_layout(uint32_t art_w, uint32_t art_h) { g_art_w = art_w, g_art_h = art_h; }
+
+int plat_layout(uint32_t *art_w, uint32_t *art_h)
+{
+    if (!g_art_w)
+        return 0;
+    *art_w = g_art_w, *art_h = g_art_h;
+    return 1;
 }
 
 static uint32_t desktop_w(void) { desktop_init(); return g_desktop_w; }
@@ -688,6 +738,18 @@ static int compose(uint32_t *w_out, uint32_t *h_out)
     } else {
         for (uint32_t y = 0; y < h; y++)
             memcpy(g_frame + (size_t)y * w, f->bits + (size_t)y * (size_t)f->pitch, (size_t)w * 4);
+    }
+    if (f && g_art_only && g_art_w && g_art_w <= w && g_art_h <= h) { /* (free sizes) */
+        uint32_t x0 = (w - g_art_w) / 2, y0 = h - g_art_h;
+        for (uint32_t y = 0; y < h; y++) {
+            uint32_t *d = g_frame + (size_t)y * w;
+            if (y < y0) {
+                memset(d, 0, (size_t)w * 4);
+            } else {
+                memset(d, 0, (size_t)x0 * 4);
+                memset(d + x0 + g_art_w, 0, (size_t)(w - x0 - g_art_w) * 4);
+            }
+        }
     }
     *w_out = w, *h_out = h;
     return 1;

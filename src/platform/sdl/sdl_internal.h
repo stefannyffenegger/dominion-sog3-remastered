@@ -25,6 +25,7 @@ extern PlatWndProc g_class_proc;
 
 /* the screen's size and depth now: the desktop's, or the display mode's */
 void sdl_screen_mode(uint32_t *w, uint32_t *h, uint32_t *depth);
+void sdl_video_init(void); /* SDL's video, once */
 /* shows the screen: the display's front surface, or the desktop (now: at once; else when a
  * frame is due) */
 void sdl_present(int now);

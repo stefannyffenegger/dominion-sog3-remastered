@@ -9,6 +9,7 @@
 #include "blit.h"
 #include "tileblit.h"
 #include "tiles.h"
+#include "spritelib.h"
 #include "draw.h"
 #include "view.h"
 #include "strfmt.h"
@@ -319,7 +320,7 @@ uint8_t *__stdcall tiles_create(uint8_t *map)
         S(uint32_t, bm, 0x10) |= 0x40;
     RECT box = {0, 0, S(int, bm, 4), S(int, bm, 0xc)};
     S(int, map, MAP_ORG_X) = (box.right - 1) / 2;
-    S(int, map, MAP_ORG_Y) = (box.bottom - 1) / 2;
+    S(int, map, MAP_ORG_Y) = (box.bottom - 1) / 2 + free_origin_shift(box.right, box.bottom); /* (ours: free sizes) */
     rc_offset(&box, -S(int, map, MAP_ORG_X), -S(int, map, MAP_ORG_Y));
     rect_intersect((int32_t *)(map + MAP_CLIP), r, (const int32_t *)&box);
     return bm;
@@ -331,12 +332,43 @@ static void tables_ready(void)
         tile_tables_make(H(uint32_t, HSL_DIRECTDRAW) ? H(int, HSL_DD_PITCH) : H(int, HSL_WIDTH));
 }
 
+/* ours, free sizes: the view can be larger than a small map, and reaches further up than
+ * down from the middle of the coordinates, so the map's clip box, made once for the view
+ * as it is when the map lies centred, does not fit. The map's rectangle where it is now
+ * (scrolled) clips instead, and what lies outside it is painted black (into dst, unless
+ * 0). 1: done so */
+static int free_map_clip(uint32_t dst)
+{
+    if (!free_origin_shift(H(int, HSL_WIDTH), H(int, HSL_HEIGHT)))
+        return 0;
+    uint8_t *map = HP(uint8_t *, HSL_TILE_MAP);
+    RECT m = *(const RECT *)(map + MAP_RECT), all = g_rect;
+    m.left += H(int, HSL_SCROLL_X), m.right += H(int, HSL_SCROLL_X);
+    m.top += H(int, HSL_SCROLL_Y), m.bottom += H(int, HSL_SCROLL_Y);
+    if (!rect_intersect((int32_t *)&g_rect, (const int32_t *)&g_rect, (const int32_t *)&m))
+        g_rect.left = g_rect.right = all.left, g_rect.top = g_rect.bottom = all.top;
+    if (dst) {
+        int ox = S(int, map, MAP_ORG_X), oy = S(int, map, MAP_ORG_Y);
+        RECT band[4] = {{all.left, all.top, all.right, g_rect.top},
+                        {all.left, g_rect.bottom, all.right, all.bottom},
+                        {all.left, g_rect.top, g_rect.left, g_rect.bottom},
+                        {g_rect.right, g_rect.top, all.right, g_rect.bottom}};
+        for (int i = 0; i < 4; i++)
+            if (band[i].left < band[i].right && band[i].top < band[i].bottom)
+                dib_fill8((void *)(uintptr_t)dst, band[i].left + ox, band[i].top + oy, band[i].right - band[i].left,
+                          band[i].bottom - band[i].top, 0);
+    }
+    return 1;
+}
+
 /* Clips the pass to the view, r and the map; 0 when nothing is left */
-static int pass_rect(const RECT *r)
+static int pass_rect(const RECT *r, uint32_t dst)
 {
     g_rect = H(RECT, HSL_VIEW2);
     if (r && !rect_intersect((int32_t *)&g_rect, (const int32_t *)&g_rect, (const int32_t *)r))
         return 0;
+    if (free_map_clip(dst)) /* (ours) */
+        return g_rect.left < g_rect.right && g_rect.top < g_rect.bottom;
     return rect_intersect((int32_t *)&g_rect, (const int32_t *)&g_rect,
                           (const int32_t *)(HP(uint8_t *, HSL_TILE_MAP) + MAP_CLIP));
 }
@@ -352,7 +384,7 @@ void __stdcall tiles_draw(const RECT *r, uint32_t dst, uint32_t clip)
     if (H(uint32_t, HSL_DIRECTDRAW))
         clip = 0;
     tables_ready();
-    if (!pass_rect(r))
+    if (!pass_rect(r, dst))
         return;
     if (is_iso(HP(uint8_t *, HSL_TILE_MAP)))
         tiles_draw_iso(dst, 1, clip);
@@ -367,7 +399,7 @@ void __stdcall tiles_overlay(const RECT *r, uint32_t dst)
     uint32_t quality = H(uint32_t, HSL_QUALITY);
     H(uint32_t, HSL_QUALITY) = H(uint32_t, HSL_OVERLAY_QUALITY);
     tables_ready();
-    if (!pass_rect(r))
+    if (!pass_rect(r, 0))
         return;
     if (is_iso(HP(uint8_t *, HSL_TILE_MAP)))
         tiles_draw_iso(dst, 3, 0);
