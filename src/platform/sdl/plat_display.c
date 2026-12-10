@@ -95,7 +95,7 @@ int plat_game_size(uint32_t *w, uint32_t *h)
     if (!known) {
         known = 1;
         char v[32];
-        plat_ini_string("Remastered", "Resolution", "classic", v, sizeof v, "Dominion.ini");
+        plat_ini_string("Remastered", "Resolution", "screen", v, sizeof v, "Dominion.ini");
         int a = 0, b = 0;
         if (!SDL_strcasecmp(v, "screen")) {
             sdl_video_init();

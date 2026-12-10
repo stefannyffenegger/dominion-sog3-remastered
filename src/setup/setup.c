@@ -263,8 +263,9 @@ static int write_settings(void)
         while (end < start + len && *end != '\r' && *end != '\n')
             end++;
         size_t n = (size_t)(end - line);
-        if (!SDL_strncasecmp(line, "VideoMode=", 10))
-            at += (size_t)SDL_snprintf(out + at, 64, "VideoMode=640");
+        if (!SDL_strncasecmp(line, "VideoMode=", 10)) /* (the interface's largest art: at the
+                                                        * screen's size, the largest that fits) */
+            at += (size_t)SDL_snprintf(out + at, 64, "VideoMode=1280");
         else if (!SDL_strncasecmp(line, "CineDir=", 8))
             at += (size_t)SDL_snprintf(out + at, 64, "CineDir=.\\\\CINE\\\\");
         else if (!SDL_strncasecmp(line, "MapsDir=", 8))
