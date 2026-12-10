@@ -93,11 +93,12 @@ void __cdecl ai_script_241a0(uint32_t p, int g, int target, uint32_t a, int b)
 /* (ours) the category of a structure the script asks for: 4, the ordinary buildings. A
  * beacon or tower (kinds 0x10-0x13) built that way is never placed: its build tab is not
  * the one category 4 watches, so the build is dropped each turn and, asked for again,
- * started (and paid for) from the beginning. In a skirmish they get category 3, the one
- * their placing looks in; the missions keep the original (see HIDDEN_AND_UNUSED.md) */
+ * started (and paid for) from the beginning; the same goes for bridges (0x22-0x27). In a
+ * skirmish they get category 3, the one their placing looks in; the missions keep the
+ * original (see HIDDEN_AND_UNUSED.md) */
 static int request_category(int kind)
 {
-    return skirmish_active() && kind >= 0x10 && kind <= 0x13 ? 3 : 4;
+    return skirmish_active() && ((kind >= 0x10 && kind <= 0x13) || (kind >= 0x22 && kind <= 0x27)) ? 3 : 4;
 }
 
 /* 0x10024267 */

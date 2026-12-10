@@ -9,7 +9,9 @@
  * its rules (skirmish_turn): the build order following depends.tbl, refineries on free wells
  * with Energy Beacons to bring power there, power kept ahead of the refineries (their yield
  * falls with the grid's load), units from the spare materials, scouting of the other start
- * positions and attack waves. */
+ * positions and attack waves. Where an enemy start lies across water (the map's ground in
+ * parts that are not connected), it builds a bridge there, bringing power to its place with
+ * beacons, and its scouts find their way over the bridges. */
 #include "iso_core.h"
 #include "skirmish.h"
 #include "ringtest.h"
@@ -28,8 +30,8 @@
 #include "power.h"
 #include "orders2.h"
 #include "aiconds.h"
-#include "sectorpath.h"
 #include "pathtable.h"
+#include "bridgeadd.h"
 
 #define START_X(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x2dc3)
 #define START_Y(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x2dc7)
@@ -42,7 +44,7 @@ enum { BUILD_STRUCTURE_AT = 3, BUILD_STRUCTURE = 4, UPGRADE = 22, STRIKE = 16, B
        RESERVES = 52, RESERVES_TYPE = 53, THREATS = 57 };
 enum { LT, LE, GT, GE, EQ, NE };
 enum { RECON_UNIT = 15, BEACON = 16, ROCKET_TOWER = 18, MAIN_PLANT = 20, HEADQUARTERS = 21, REFINERY = 23, CHASSIS = 26, SEMICONDUCTOR = 27, PROPULSION = 28,
-       WEAPON = 29, ARMOR = 30, COLONY = 31, POWER = 32, CANNON_TOWER = 17 };
+       WEAPON = 29, ARMOR = 30, COLONY = 31, POWER = 32, CANNON_TOWER = 17, BRIDGE = 34, BRIDGE2 = 37 };
 
 
 #define ME -99 /* (in a step: this player) */
@@ -63,6 +65,17 @@ static void rule(int32_t p, const int32_t (*st)[5])
 #define RULE(...) do { const int32_t s_[][5] = {__VA_ARGS__, {0}}; rule(p, s_); } while (0)
 
 static int g_active; /* this game is a skirmish */
+
+/* each computer player's planner state, cleared when a game starts */
+static struct Planner {
+    uint32_t well_skip;              /* wells found unreachable, a bit each, until rechecked */
+    uint32_t scout_next, scout_target, scout_since;
+    uint32_t attack_next, wave, turn;
+    uint32_t bridge_next;            /* when the bridge's place is looked for again */
+    int32_t site[3];                 /* the bridge's place: x, y, its type (0: none) */
+    int32_t beacons, closest, last[2]; /* beacons brought toward it, the nearest, the last */
+    int32_t bad[8][2], bad_n;        /* places given up (no way to bring power there) */
+} g_plan[8];
 
 /* the fixed rules (three records a player: the game keeps 60 for all players): defence,
  * attacks on known threats, scouting while none are known. The rest is skirmish_turn */
@@ -130,6 +143,14 @@ static int well_taken(int32_t x, int32_t y)
     return 0;
 }
 
+/* whether a structure of `kind` may stand at (x, y): the game's test, for places well inside
+ * the map only (the footprint test reads the map's cells without checking its edges) */
+static int spot_ok(uint32_t p, int32_t kind, int32_t side, int32_t x, uint32_t y)
+{
+    return point_on_map(x - 192, (int32_t)y - 128) && point_on_map(x + 192, (int32_t)y + 128) &&
+           build_spot_ok(p, kind, side, x, y);
+}
+
 /* the distance from (x, y) to the nearest energy well (any state), at most `most` */
 static int32_t well_distance(int32_t x, int32_t y, int32_t most)
 {
@@ -156,7 +177,7 @@ static int site_near(int32_t p, int32_t kind, uint32_t side, int32_t x, int32_t 
                     continue;
                 int32_t px = (x + i * 160) & ~0x3f, py = (y + j * 96) & ~0x1f;
                 if (well_distance(px, py, 256) < 256 ||
-                    !build_spot_ok((uint32_t)p, kind, (int32_t)side, px, (uint32_t)py))
+                    !spot_ok((uint32_t)p, kind, (int32_t)side, px, (uint32_t)py))
                     continue;
                 at[0] = px, at[1] = py;
                 return 1;
@@ -199,13 +220,12 @@ static int want(int32_t p, int32_t kind, uint32_t side, const int32_t *base, int
  * the line to the base, where the game lets a beacon stand. 1 when something was asked for */
 static int expand(int32_t p, uint32_t side, const int32_t *base)
 {
-    static uint32_t skip[8]; /* wells found unreachable, a bit each, until rechecked */
     if (I(uint32_t, 0x17dd) % 6000 < 200)
-        skip[p] = 0;
+        g_plan[p].well_skip = 0;
     int32_t best = -1, bd = 0;
     for (int32_t i = 0; i < 0x28 && i < 32; i++) {
         uint8_t *w = g_iso + i * 0x2b + 0x1097;
-        if (P(uint8_t, w, 0x14) != 2 || P(int32_t, w, 0xc) <= 0 || (skip[p] >> i & 1))
+        if (P(uint8_t, w, 0x14) != 2 || P(int32_t, w, 0xc) <= 0 || (g_plan[p].well_skip >> i & 1))
             continue;
         int32_t d = crt_abs(P(int32_t, w, 4) - base[0]) + crt_abs(P(int32_t, w, 8) - base[1]);
         if ((best == -1 || d < bd) && !well_taken(P(int32_t, w, 4), P(int32_t, w, 8)))
@@ -215,19 +235,249 @@ static int expand(int32_t p, uint32_t side, const int32_t *base)
         return 0;
     uint8_t *w = g_iso + best * 0x2b + 0x1097;
     int32_t wx = P(int32_t, w, 4), wy = P(int32_t, w, 8);
-    if (build_spot_ok((uint32_t)p, REFINERY, (int32_t)side, wx, (uint32_t)wy)) {
+    if (spot_ok((uint32_t)p, REFINERY, (int32_t)side, wx, (uint32_t)wy)) {
         act(p, BUILD_STRUCTURE_AT, 1, REFINERY, wx, wy);
         return 1;
     }
     int32_t steps = bd / 32;
     for (int32_t k = 7; k < steps; k++) { /* (not within 224 pixels: its footprint) */
         int32_t x = wx + (base[0] - wx) * k / steps, y = wy + (base[1] - wy) * k / steps;
-        if (build_spot_ok((uint32_t)p, BEACON, (int32_t)side, x & ~0x1f, (uint32_t)(y & ~0xf))) {
+        if (spot_ok((uint32_t)p, BEACON, (int32_t)side, x & ~0x1f, (uint32_t)(y & ~0xf))) {
             act(p, BUILD_STRUCTURE_AT, 1, BEACON, x & ~0x1f, y & ~0xf);
             return 1;
         }
     }
-    skip[p] |= 1u << best;
+    g_plan[p].well_skip |= 1u << best;
+    return 0;
+}
+
+/* ---- the ground: the connected parts of the path table's open cells, and bridges ---- */
+
+static int16_t g_part[0x10000];   /* per map cell: its part of the ground, -1 where blocked */
+static int16_t g_cxy[0x10000][2]; /* a map cell's centre */
+static int32_t g_cells, g_cols, g_parts;
+static uint64_t g_reach[8];       /* the parts (below 64) each player's ground reaches, bridges included */
+static int32_t g_bridges, g_bridge[32][6]; /* the bridges on the map: each end's part, then x, y */
+
+/* the map cells next to cell c (staggered rows: the diagonal neighbours lean by the row's
+ * parity); their number */
+static int neighbours(int32_t c, int32_t *out)
+{
+    int32_t rows = g_cells / g_cols, r = c / g_cols, k = c % g_cols, o = (r & 1) ? 1 : -1, n = 0;
+    const int32_t nb[8][2] = {{r - 2, k}, {r + 2, k}, {r, k - 1}, {r, k + 1}, {r - 1, k}, {r + 1, k}, {r - 1, k + o}, {r + 1, k + o}};
+    for (int j = 0; j < 8; j++)
+        if (nb[j][0] >= 0 && nb[j][0] < rows && nb[j][1] >= 0 && nb[j][1] < g_cols)
+            out[n++] = nb[j][0] * g_cols + nb[j][1];
+    return n;
+}
+
+/* the parts of the ground (flood fill over the path table's cells that are not blocked) and
+ * each cell's centre; once a game */
+static void ground_parts(void)
+{
+    uint8_t *t = IP(uint8_t *, 0xe113);
+    g_cells = g_parts = 0;
+    if (!t || P(int16_t, t, 0x18) * P(int16_t, t, 0x1a) > 0x10000)
+        return;
+    g_cols = P(int16_t, t, 0x1a);
+    g_cells = P(int16_t, t, 0x18) * g_cols;
+    uint8_t *c = PP(uint8_t *, t, 0x1c);
+    static int32_t queue[0x10000];
+    for (int32_t i = 0; i < g_cells; i++)
+        g_part[i] = -1, g_cxy[i][0] = g_cxy[i][1] = -0x8000;
+    for (int32_t i = 0; i < g_cells; i++) {
+        if (c[i] == 0xff || g_part[i] >= 0)
+            continue;
+        int32_t head = 0, tail = 0;
+        queue[tail++] = i;
+        g_part[i] = (int16_t)g_parts;
+        while (head < tail) {
+            int32_t nb[8], n = neighbours(queue[head++], nb);
+            for (int j = 0; j < n; j++)
+                if (c[nb[j]] != 0xff && g_part[nb[j]] < 0)
+                    g_part[nb[j]] = (int16_t)g_parts, queue[tail++] = nb[j];
+        }
+        g_parts++;
+    }
+    for (int32_t y = 1 - I(int32_t, 0xd71e); y < I(int32_t, 0xd6f5) - I(int32_t, 0xd71e); y += 16)
+        for (int32_t x = 1 - I(int32_t, 0xd709); x < I(int32_t, 0xd6f1) - I(int32_t, 0xd709); x += 32) {
+            int tx = x, ty = y, sx, sy;
+            int32_t k = IsoVTilePos(g_iso, &tx, &ty, &sx, &sy);
+            if (k >= 0 && k < g_cells && g_cxy[k][0] == -0x8000)
+                g_cxy[k][0] = (int16_t)(sx + 0x20), g_cxy[k][1] = (int16_t)(sy + 0x10);
+        }
+}
+
+/* the part at (x, y), or the nearest within `r` pixels that is not `not`; -1 for none */
+static int32_t part_near(int32_t x, int32_t y, int32_t r, int32_t not)
+{
+    int32_t best = -1, bd = 0x7fffffff;
+    for (int32_t i = -r; i <= r; i += 16)
+        for (int32_t j = -r; j <= r; j += 16) {
+            int32_t d = crt_abs(i) + crt_abs(j) * 2;
+            if (d >= bd || !point_on_map(x + i, y + j))
+                continue;
+            int tx = x + i, ty = y + j, a, b;
+            int32_t k = IsoVTilePos(g_iso, &tx, &ty, &a, &b);
+            if (k >= 0 && k < g_cells && g_part[k] >= 0 && g_part[k] != not)
+                best = g_part[k], bd = d;
+        }
+    return best;
+}
+
+/* the parts player p's ground reaches from its start, across every bridge on the map (any
+ * player's: a bridge in place is finished, its two ends linked into the paths) */
+static void reach_update(int32_t p)
+{
+    int32_t (*ends)[6] = g_bridge, n = 0, s = part_near(START_X(p), START_Y(p), 128, -1);
+    g_reach[p] = s >= 0 && s < 64 ? 1ull << s : 0;
+    for (int i = 0; i < I(int, ISO_UNIT_COUNT) && n < 32; i++) {
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
+        uint8_t *u = (int16_t)v ? iso_unit((int)(v & 0xffff)) : NULL;
+        if (!u || P(int32_t, u, U_ID_TYPE) < 0x88 || P(int32_t, u, U_ID_TYPE) > 0x9f || P(int16_t, u, 0xf8))
+            continue;
+        uint8_t *last = u;
+        for (int k = 0; k < 64 && P(int16_t, last, 0xf6) && iso_unit(P(uint16_t, last, 0xf6)); k++)
+            last = iso_unit(P(uint16_t, last, 0xf6));
+        int32_t a = part_near(P(int16_t, u, U_X), P(int16_t, u, U_Y), 128, -1);
+        int32_t b = part_near(P(int16_t, last, U_X), P(int16_t, last, U_Y), 128, a);
+        if (a >= 0 && a < 64 && b >= 0 && b < 64) {
+            ends[n][0] = a, ends[n][1] = b;
+            ends[n][2] = P(int16_t, u, U_X), ends[n][3] = P(int16_t, u, U_Y);
+            ends[n][4] = P(int16_t, last, U_X), ends[n][5] = P(int16_t, last, U_Y);
+            n++;
+        }
+    }
+    g_bridges = n;
+    for (int changed = 1; changed;) {
+        changed = 0;
+        for (int32_t k = 0; k < n; k++)
+            for (int e = 0; e < 2; e++)
+                if ((g_reach[p] >> ends[k][e] & 1) && !(g_reach[p] >> ends[k][!e] & 1))
+                    g_reach[p] |= 1ull << ends[k][!e], changed = 1;
+    }
+}
+
+/* the bridge footprint test without the status line's messages: the length (cells) of the
+ * way across the water, 0 where a bridge of `type` cannot stand at (x, y) */
+static uint32_t bridge_fits(int32_t p, uint32_t type, int32_t x, int32_t y, int32_t power, int32_t *dir)
+{
+    int32_t quiet = I(int32_t, 0x16c);
+    I(int32_t, 0x16c) = 1;
+    uint32_t len = IsoCheckBridgeFootprint(g_iso, type, x, (uint32_t)y, power, (uint32_t)p, dir, 1);
+    I(int32_t, 0x16c) = quiet;
+    return len == 0xffffffff ? 0 : len;
+}
+
+/* the enemy start nearest the base that player p's ground does not reach; -1 for none */
+static int32_t unreached_enemy(int32_t p, const int32_t *base)
+{
+    int32_t best = -1, bd = 0x7fffffff;
+    for (int32_t q = 0; q < I(int32_t, 0x1b1f); q++) {
+        int32_t s = part_near(START_X(q), START_Y(q), 128, -1);
+        if (q == p || s < 0 || s >= 64 || (g_reach[p] >> s & 1))
+            continue;
+        int32_t d = crt_abs(START_X(q) - base[0]) + crt_abs(START_Y(q) - base[1]);
+        if (d < bd)
+            best = q, bd = d;
+    }
+    return best;
+}
+
+/* the best place for a bridge toward start q: on a shore cell of the ground the player
+ * reaches, the way across landing on ground it does not; the nearest to the base plus the
+ * far end's distance to q. 1 and x, y, the type in `site` */
+static int bridge_site(int32_t p, uint32_t side, const int32_t *base, int32_t q, int32_t *site)
+{
+    static const int8_t way[8][2] = {{0, 0}, {1, 1}, {0, 0}, {-1, 1}, {0, 0}, {-1, -1}, {0, 0}, {1, -1}};
+    int32_t bd = 0x7fffffff;
+    uint8_t *c = PP(uint8_t *, IP(uint8_t *, 0xe113), 0x1c);
+    for (int32_t i = 0; i < g_cells; i++) {
+        if (g_part[i] < 0 || g_part[i] >= 64 || !(g_reach[p] >> g_part[i] & 1) || g_cxy[i][0] == -0x8000)
+            continue;
+        int32_t nb[8], n = neighbours(i, nb), shore = 0;
+        for (int j = 0; j < n; j++)
+            shore |= c[nb[j]] == 0xff;
+        if (!shore)
+            continue;
+        int32_t x = g_cxy[i][0], y = g_cxy[i][1];
+        int32_t near = crt_abs(x - base[0]) + crt_abs(y - base[1]), given_up = 0;
+        if (near >= bd)
+            continue;
+        for (int32_t k = 0; k < g_plan[p].bad_n; k++)
+            given_up |= crt_abs(g_plan[p].bad[k][0] - x) + crt_abs(g_plan[p].bad[k][1] - y) < 192;
+        if (given_up)
+            continue;
+        for (int32_t kind = BRIDGE; kind <= BRIDGE2; kind += BRIDGE2 - BRIDGE) {
+            uint32_t type = (uint32_t)kind * 4 + side;
+            int32_t dir = -1;
+            uint32_t len = bridge_fits(p, type, x, y, 0, &dir);
+            if (!len || dir < 0 || dir > 7 || !way[dir][0])
+                continue;
+            int32_t fx = x + way[dir][0] * 32 * (int32_t)len, fy = y + way[dir][1] * 16 * (int32_t)len;
+            int32_t f = part_near(fx, fy, 64, g_part[i]);
+            if (f < 0 || f >= 64 || (g_reach[p] >> f & 1))
+                continue;
+            int32_t d = near + crt_abs(fx - START_X(q)) + crt_abs(fy - START_Y(q));
+            if (d < bd)
+                bd = d, site[0] = x, site[1] = y, site[2] = (int32_t)type;
+        }
+    }
+    return bd != 0x7fffffff;
+}
+
+/* when an enemy start lies across water: a bridge toward it (its prerequisites first), with
+ * Energy Beacons to bring power to its place (as for wells). 1 when something was asked for */
+static int bridge_step(int32_t p, uint32_t side, const int32_t *base)
+{
+    struct Planner *pl = &g_plan[p];
+    int32_t *site = pl->site;
+    if (!g_cells)
+        return 0;
+    reach_update(p);
+    int32_t q = unreached_enemy(p, base);
+    if (q < 0)
+        return 0;
+    uint32_t now = I(uint32_t, 0x17dd);
+    if (!site[2] || now >= pl->bridge_next) {
+        int32_t was[2] = {site[0], site[1]};
+        pl->bridge_next = now + 2000;
+        site[2] = 0;
+        if (!bridge_site(p, side, base, q, site))
+            return 0;
+        if (site[0] != was[0] || site[1] != was[1])
+            pl->beacons = 0, pl->closest = 0x7fffffff;
+    }
+    int32_t kind = site[2] >> 2, x = site[0], y = site[1], dir;
+    if (!can_build(p, kind, side, 0))
+        return want(p, kind, side, base, 0);
+    if (bridge_fits(p, (uint32_t)site[2], x, y, 1, &dir)) {
+        act(p, BUILD_STRUCTURE_AT, 1, kind, x, y);
+        return 1;
+    }
+    /* a beacon on the place nearest the bridge's where one may stand (in reach of the power
+     * already there), not within 160 pixels of it (the bridge's footprint); while each one
+     * gets nearer, at most 16 for a place: else that place is given up */
+    int32_t best = 0x7fffffff, at[2] = {0, 0};
+    for (int32_t i = -1024; i <= 1024; i += 64)
+        for (int32_t j = -512; j <= 512; j += 32) {
+            int32_t d = crt_abs(i) + crt_abs(j) * 2;
+            if (d < 160 || d >= best)
+                continue;
+            int32_t bx = (x + i) & ~0x1f, by = (y + j) & ~0xf;
+            if (spot_ok((uint32_t)p, BEACON, (int32_t)side, bx, (uint32_t)by))
+                best = d, at[0] = bx, at[1] = by;
+        }
+    if (best != 0x7fffffff && pl->beacons < 16 && (best < pl->closest || (at[0] == pl->last[0] && at[1] == pl->last[1]))) {
+        if (at[0] != pl->last[0] || at[1] != pl->last[1])
+            pl->beacons++, pl->last[0] = at[0], pl->last[1] = at[1];
+        pl->closest = best;
+        act(p, BUILD_STRUCTURE_AT, 1, BEACON, at[0], at[1]);
+        return 1;
+    }
+    if (pl->bad_n < 8)
+        pl->bad[pl->bad_n][0] = x, pl->bad[pl->bad_n][1] = y, pl->bad_n++;
+    site[2] = 0;
     return 0;
 }
 
@@ -241,7 +491,7 @@ static int main_plant_site(int32_t p, uint32_t side, int32_t *at)
     int32_t best = -1;
     for (unsigned k = 0; k < sizeof off / sizeof off[0]; k++) {
         int32_t x = START_X(p) + off[k][0] * 64, y = START_Y(p) + off[k][1] * 32;
-        if (!build_spot_ok((uint32_t)p, MAIN_PLANT, (int32_t)side, x, (uint32_t)y))
+        if (!spot_ok((uint32_t)p, MAIN_PLANT, (int32_t)side, x, (uint32_t)y))
             continue;
         int32_t d = well_distance(x, y, 0x7fffffff);
         if (d > best)
@@ -257,36 +507,88 @@ static int knows_enemy(int32_t p)
     return ai_condition_value(p, ai_global_condition(THREATS - 29), (uint32_t)p, GT, 0, 0) != 0;
 }
 
+/* the next place on the ground's way from (x, y) to part `to`: (x, y) itself in that part;
+ * else the nearer end of the first bridge on the way (breadth first over the bridges), its
+ * far end once there. 0 without a way */
+static int way_point(int32_t x, int32_t y, int32_t to, int32_t *at)
+{
+    int32_t from = part_near(x, y, 64, -1), via[64], queue[64], head = 0, tail = 0;
+    if (from < 0 || from >= 64 || to < 0 || to >= 64)
+        return 0;
+    if (from == to) {
+        at[0] = x, at[1] = y;
+        return 1;
+    }
+    for (int i = 0; i < 64; i++)
+        via[i] = -2;
+    via[from] = -1;
+    queue[tail++] = from;
+    while (head < tail && via[to] == -2) {
+        int32_t a = queue[head++];
+        for (int32_t k = 0; k < g_bridges; k++)
+            for (int e = 0; e < 2; e++)
+                if (g_bridge[k][e] == a && via[g_bridge[k][!e]] == -2) {
+                    via[g_bridge[k][!e]] = k * 2 + e; /* (the bridge, entered at end e) */
+                    queue[tail++] = g_bridge[k][!e];
+                }
+    }
+    if (via[to] == -2)
+        return 0;
+#define BEFORE(pt) g_bridge[via[pt] / 2][via[pt] % 2] /* the part a part was reached from */
+    int32_t pt = to;
+    while (BEFORE(pt) != from)
+        pt = BEFORE(pt);
+#undef BEFORE
+    int32_t step = via[pt];
+    const int32_t *b = g_bridge[step / 2];
+    int e = step % 2;
+    at[0] = b[2 + e * 2], at[1] = b[3 + e * 2];
+    if (crt_abs(at[0] - x) + crt_abs(at[1] - y) < 96)
+        at[0] = b[2 + !e * 2], at[1] = b[3 + !e * 2];
+    return 1;
+}
+
 /* until it knows of an enemy, the Recon units go to the other start positions in turn
  * (every player sees the start tiles on the map), in hops of at most 600 pixels every 300
  * ticks (the units' own paths fall short over long distances); the next start once one is
  * near, or after 6000 ticks */
 static void scout(int32_t p, uint32_t now)
 {
-    static uint32_t next[8], target[8], since[8];
-    if (now < next[p])
+    struct Planner *pl = &g_plan[p];
+    if (now < pl->scout_next)
         return;
-    next[p] = now + 300;
+    pl->scout_next = now + 300;
     if (knows_enemy(p))
         return;
+    if (g_cells)
+        reach_update(p);
     int32_t players = I(int32_t, 0x1b1f);
-    if ((int32_t)(target[p] % (uint32_t)players) == p)
-        target[p]++;
-    int32_t q = (int32_t)(target[p] % (uint32_t)players), tx = START_X(q), ty = START_Y(q), near = 0;
+    if ((int32_t)(pl->scout_target % (uint32_t)players) == p)
+        pl->scout_target++;
+    int32_t q = (int32_t)(pl->scout_target % (uint32_t)players), tx = START_X(q), ty = START_Y(q), near = 0;
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
         uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
         uint8_t *u = (int16_t)v ? iso_unit((int)(v & 0xffff)) : NULL;
         if (!u || P(uint8_t, u, U_PLAYER) != p || P(int32_t, u, U_ID_TYPE) >> 2 != RECON_UNIT)
             continue;
-        int32_t x = P(int16_t, u, U_X), y = P(int16_t, u, U_Y), d = crt_abs(tx - x) + crt_abs(ty - y);
+        int32_t x = P(int16_t, u, U_X), y = P(int16_t, u, U_Y), d = crt_abs(tx - x) + crt_abs(ty - y), at[2];
         if (d < 300)
             near = 1;
+        if (!g_cells) {
+            at[0] = tx, at[1] = ty;
+        } else if (!way_point(x, y, part_near(tx, ty, 128, -1), at)) {
+            near = 1; /* (no way there yet: the next start) */
+            continue;
+        } else if (at[0] == x && at[1] == y) {
+            at[0] = tx, at[1] = ty;
+        }
+        d = crt_abs(at[0] - x) + crt_abs(at[1] - y);
         int32_t f = d > 600 ? 600 : d;
         if (d)
-            unit_move_to(v & 0xffff, x + (tx - x) * f / d, (uint32_t)(y + (ty - y) * f / d), 0);
+            unit_move_to(v & 0xffff, x + (at[0] - x) * f / d, (uint32_t)(y + (at[1] - y) * f / d), 0);
     }
-    if (near || now - since[p] > 6000)
-        target[p]++, since[p] = now;
+    if (near || now - pl->scout_since > 6000)
+        pl->scout_target++, pl->scout_since = now;
 }
 
 
@@ -295,12 +597,12 @@ static void scout(int32_t p, uint32_t now)
  * Plant when the army is large enough, larger each time, or after a while in any case */
 static void skirmish_turn(int32_t p)
 {
-    static const int32_t plan[][2] = {{POWER, 1},         {COLONY, 1},  {REFINERY, 1}, {HEADQUARTERS, 1}, {REFINERY, 2},
+    static const int32_t plan[][2] = {{POWER, 1},         {COLONY, 1},  {REFINERY, 1}, {HEADQUARTERS, 1}, {REFINERY, 2}, {BRIDGE, 0},
                                       {CHASSIS, 1},       {POWER, 2},   {PROPULSION, 1}, {WEAPON, 1},     {ARMOR, 1},
                                       {REFINERY, 3},      {POWER, 3},   {SEMICONDUCTOR, 1}, {CANNON_TOWER, 2}, {POWER, 4},
                                       {REFINERY, 4},      {ROCKET_TOWER, 2}, {POWER, 5}};
     static const int32_t mix[] = {0, 1, 2, 6, 8, 10, 12, 14, 7, 9, 11, 13, 0, 1};
-    static uint32_t next_attack[8], wave[8], turn[8];
+    struct Planner *pl = &g_plan[p];
     uint32_t side = P(uint8_t, AI + p * 0x143, 0xd), now = I(uint32_t, 0x17dd);
     int32_t base[2] = {START_X(p), START_Y(p)};
     int busy = 0;
@@ -316,11 +618,14 @@ static void skirmish_turn(int32_t p)
     if (used > 20 && count(p, POWER, NULL) < 12)
         busy = want(p, POWER, side, base, 0);
     for (unsigned k = 0; k < sizeof plan / sizeof plan[0] && !busy; k++) {
-        if (count(p, plan[k][0], NULL) >= plan[k][1])
+        if (plan[k][0] != BRIDGE && count(p, plan[k][0], NULL) >= plan[k][1])
             continue;
-        busy = plan[k][0] == REFINERY ? expand(p, side, base) : want(p, plan[k][0], side, base, 0);
+        if (plan[k][0] == BRIDGE)
+            busy = bridge_step(p, side, base);
+        else
+            busy = plan[k][0] == REFINERY ? expand(p, side, base) : want(p, plan[k][0], side, base, 0);
     }
-    turn[p]++;
+    pl->turn++;
     scout(p, now);
     int32_t army = count(p, -1, NULL);
     /* units only with a refinery, and with materials left over for the plan */
@@ -328,20 +633,20 @@ static void skirmish_turn(int32_t p)
         if (!count(p, RECON_UNIT, NULL) && can_build(p, RECON_UNIT, side, 0))
             act(p, BUILD_UNIT, RECON_UNIT, 0, 0, 0);
         for (unsigned k = 0; k < sizeof mix / sizeof mix[0]; k++) {
-            int32_t u = mix[(turn[p] + k) % (sizeof mix / sizeof mix[0])];
+            int32_t u = mix[(pl->turn + k) % (sizeof mix / sizeof mix[0])];
             if (can_build(p, u, side, 0)) {
                 act(p, BUILD_UNIT, u, 0, 0, 0);
                 break;
             }
         }
     }
-    if (!wave[p])
-        wave[p] = 8, next_attack[p] = 9000;
-    if (now >= next_attack[p] && (army >= (int32_t)wave[p] || (now >= 18000 && army >= 4))) {
+    if (!pl->wave)
+        pl->wave = 8, pl->attack_next = 9000;
+    if (now >= pl->attack_next && (army >= (int32_t)pl->wave || (now >= 18000 && army >= 4))) {
         act(p, STRIKE, MAIN_PLANT, 0, 0, 0);
-        if (wave[p] < 30)
-            wave[p] += 4;
-        next_attack[p] = now + 4000;
+        if (pl->wave < 30)
+            pl->wave += 4;
+        pl->attack_next = now + 4000;
     }
 }
 
@@ -357,6 +662,8 @@ void __cdecl skirmish_place_starts(void)
 {
     char env[16];
     g_active = 0;
+    for (int i = 0; i < 8; i++)
+        g_plan[i] = (struct Planner){0};
     if (!plat_getenv("DOMINION_SKIRMISH", env, sizeof env) || I(int32_t, 0x175))
         return;
     int units = crt_atoi(env);
@@ -404,6 +711,8 @@ void __cdecl skirmish_place_starts(void)
             g_active = 1;
         }
     }
+    if (g_active)
+        ground_parts();
     int32_t me = I(int32_t, ISO_LOCAL_PLAYER); /* (as net_start) */
     iso_reveal(START_X(me), START_Y(me), (uint32_t)me, 8, 0xffffffff, 0, 0);
     view_scroll_to(START_X(me), START_Y(me));

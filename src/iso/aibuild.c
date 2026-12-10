@@ -440,10 +440,20 @@ void __cdecl build_place(uint32_t player, int32_t kind, int32_t side, int32_t x,
         if (!r)
             return;
     }
+    /* (ours) a bridge runs the way its footprint test finds; the original passes no
+     * direction, so the AI's bridge would get no length (see HIDDEN_AND_UNUSED.md) */
+    int32_t dir = 0;
+    if (type >= 0x88 && type <= 0x9f) {
+        int32_t quiet = I(int32_t, 0x16c);
+        I(int32_t, 0x16c) = 1;
+        if (!IsoCheckBridgeFootprint(g_iso, type, x, y, 0, player, &dir, 1) || dir < 0)
+            dir = 0;
+        I(int32_t, 0x16c) = quiet;
+    }
     if (!I(int32_t, 0x175))
-        IsoAddUnitC(g_iso, player, type, (uint32_t)side, x, y, 0, 0, 1, 1);
+        IsoAddUnitC(g_iso, player, type, (uint32_t)side, x, y, (uint32_t)dir, 0, 1, 1);
     else
-        IsoRequestAddUnit(g_iso, player, (uint8_t)type, (uint8_t)side, (uint32_t)x, y, 0, 1, 0, 1);
+        IsoRequestAddUnit(g_iso, player, (uint8_t)type, (uint8_t)side, (uint32_t)x, y, (uint8_t)dir, 1, 0, 1);
 }
 
 /* 0x10092504: a place for build task `t` to put `kind`: from its squad (+0x38, the player's

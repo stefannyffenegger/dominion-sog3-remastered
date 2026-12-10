@@ -13,6 +13,7 @@
 #include "buildqueue.h"
 #include "playerinfo.h"
 #include "buildtick.h"
+#include "skirmish.h"
 
 #define MSG ((uint32_t *)ORIG_PTR(0x101572c0))
 
@@ -25,9 +26,14 @@ static void light(uint32_t res, uint32_t fail)
         SpriteSendMessage(IP(void *, 0x181e), s, 4, MSG);
 }
 
+/* (ours) a bridge (0x88-0x9f) the AI built went the units' way: added at (0, 0) without a
+ * direction, where it cannot stand, so the AI never built one. In a skirmish it is placed as
+ * the AI's structures are; the missions keep the original (see HIDDEN_AND_UNUSED.md) */
 static void finish(uint8_t p, int32_t kind)
 {
-    if (kind < 0x40 || kind > 0x87)
+    if (kind >= 0x88 && kind <= 0x9f && skirmish_active())
+        building_place_start(p, kind / 4);
+    else if (kind < 0x40 || kind > 0x87)
         unit_place_new(p, (uint32_t)kind, I(uint8_t, p * ISO_PLAYER_SIZE + 0x1b9f), 0, 0, 0, 1);
     else
         building_place_start(p, kind / 4);
