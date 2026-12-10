@@ -507,9 +507,13 @@ void __cdecl build_place_step(int32_t t, uint32_t kind)
         }
         x = TASK(t, 0x54);
         y = (uint32_t)TASK(t, 0x58);
-        if (!build_spot_ok(player, (int32_t)kind, side, x, y))
+        if (!build_spot_ok(player, (int32_t)kind, side, x, y)) {
             task_type_done((int32_t)player, (int32_t)kind, 0);
-        return;
+            return;
+        }
+        /* (ours) the original returns here: this step runs once per finished building, so a
+         * building whose site had to be chosen was never placed. No mission builds without a
+         * site (ACTN_BUILD_STRUCTURE_TYPE); skirmish does. See HIDDEN_AND_UNUSED.md */
     }
     if (!build_spot_ok(player, (int32_t)kind, side, x, y)) {
         task_type_done((int32_t)player, (int32_t)kind, 0);

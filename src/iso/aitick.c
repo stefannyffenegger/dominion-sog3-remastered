@@ -9,6 +9,7 @@
 #include "airule.h"
 #include "aihandlers.h"
 #include "platform.h"
+#include "skirmish.h"
 
 #define AI GP(uint8_t *, 0x1018b604)
 #define AI_SET(v_) GP_SET(uint8_t *, 0x1018b604, v_)
@@ -24,6 +25,7 @@ void __cdecl ai_player_rules(int32_t k)
     if (P(uint32_t, PLAYER(k), 0xe) < P(uint32_t, PLAYER(k), 0x12))
         return;
     DWORD start = iso_time_ms();
+    skirmish_ai_turn(k); /* (ours: skirmish, see skirmish.c) */
     for (int32_t i = 0; i < P(uint16_t, AI, 0xa26); i++) {
         uint8_t *r = ai_record(i);
         if (P(int32_t, r, 0) && P(int32_t, r, 0xc) && P(int32_t, r, 4) == k)

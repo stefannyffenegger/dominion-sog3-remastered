@@ -6,6 +6,7 @@
 #include "unitinfo.h"
 #include "aibase.h"
 #include "aiglue.h"
+#include "skirmish.h"
 #include "aigroup.h"
 #include "ailists.h"
 #include "aislots.h"
@@ -89,6 +90,16 @@ void __cdecl ai_script_241a0(uint32_t p, int g, int target, uint32_t a, int b)
     ai_group_done(p);
 }
 
+/* (ours) the category of a structure the script asks for: 4, the ordinary buildings. A
+ * beacon or tower (kinds 0x10-0x13) built that way is never placed: its build tab is not
+ * the one category 4 watches, so the build is dropped each turn and, asked for again,
+ * started (and paid for) from the beginning. In a skirmish they get category 3, the one
+ * their placing looks in; the missions keep the original (see HIDDEN_AND_UNUSED.md) */
+static int request_category(int kind)
+{
+    return skirmish_active() && kind >= 0x10 && kind <= 0x13 ? 3 : 4;
+}
+
 /* 0x10024267 */
 void __cdecl ai_script_24267(uint32_t p, int g, int target, int32_t a, int32_t b)
 {
@@ -99,7 +110,7 @@ void __cdecl ai_script_24267(uint32_t p, int g, int target, int32_t a, int32_t b
         return;
     ai_set_base_squad(p, group);
     int t = task_of_type(p, 0xb);
-    int n = ai_request_unit(p, 4, target, 7, t, 0, 4);
+    int n = ai_request_unit(p, request_category(target), target, 7, t, 0, 4);
     if (n == -1)
         return;
     TASK(n, 0x38) = group;
@@ -115,7 +126,7 @@ void __cdecl ai_script_243d6(uint32_t p, int g, int target)
         return;
     int t = task_of_type(p, 0xb);
     ai_set_base_squad(p, group);
-    int n = ai_request_unit(p, 4, target, 7, t, 0, 4);
+    int n = ai_request_unit(p, request_category(target), target, 7, t, 0, 4);
     if (n != -1)
         TASK(n, 0x38) = P(int16_t, g_ai_players + p * 0x143, 0x121);
 }

@@ -16,6 +16,7 @@
 #include "crt.h"
 #include "platform.h"
 #include "strfmt.h"
+#include "skirmish.h"
 
 #define link_possible ((int(__cdecl *)(uint32_t, uint32_t))(void *)&unit_fire_line_clear)
 #define g_strcpy crt_strcpy
@@ -252,6 +253,7 @@ int __cdecl sdc_load(char *file, char *dir, int run)
     if (run && I(int32_t, ISO_HAVE_SPRITES) && !G(int32_t, 0x10139e68)) {
         if (I(int, 0x175) && !I(int32_t, 0x138))
             return 1;
+        skirmish_place_starts(); /* (ours) */
         ta_run(g_iso);
     }
     return 1;
