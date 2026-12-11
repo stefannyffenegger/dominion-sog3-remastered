@@ -1,14 +1,51 @@
 # Dominion: Storm Over Gift 3 — Remastered
 
-A source port of *Dominion: Storm Over Gift 3* (Ion Storm, 1998), a real-time strategy game. The goal is a game that runs natively on today's Windows and Linux, plays exactly like the original, and later gets optional extras (higher resolutions, upscaled cutscenes).
+A source port of *Dominion: Storm Over Gift 3* (Ion Storm, 1998), a real-time strategy game. It runs natively on today's Windows and Linux, plays exactly like the original, and adds optional extras: any screen size and computer players to skirmish against, with more to come.
 
 **You need your own copy of the game.** This repository contains no game data: no graphics, sounds, videos, music, maps or original program files. The tools here only work with the files from your own discs.
 
-## Status
+## Download and play
 
-Playable natively on Linux and Windows, without Wine and without any of the original's code: the original files are read only as data (graphics, maps, missions, sounds, videos, texts, and the original engine and game logic's tables). It plays exactly like the original: scripted test games compute the same battle, tick by tick, as the original program, and the Linux and Windows builds play multiplayer together and with the original.
+**[Download the latest release](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/latest)** (currently [1.2.0](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/tag/v1.2.0)). You need the original game: the English Windows release, version 1.1, as its two discs or as disc images (`DOMINION1.iso`, `DOMINION2.iso`).
 
-The original game consisted of `dominion.exe`, an engine (`Rtlib32.dll`, the "7th Level Runtime Player") and plugin modules. Each was rewritten, tested against the original:
+**Windows** (64-bit or 32-bit, no administrator rights needed):
+
+1. Download `dominion-sog3-VERSION-windows.zip` and unpack it.
+2. Run `dominion-setup.exe` and pick disc 1 and disc 2 (an image file, or the disc in the drive).
+3. Start the game from the Start menu or the desktop shortcut.
+
+**Linux:**
+
+1. Install SDL3 (Fedora: `sudo dnf install SDL3`; Debian, Ubuntu: `libsdl3-0`).
+2. Download `dominion-sog3-VERSION-linux.tar.gz` (64-bit) and unpack it.
+3. Run `dominion-setup` and pick disc 1 and disc 2; start the game from the menu entry or the desktop icon.
+
+**The music** is CD audio, which disc images usually lack: the installer offers to rip it from the physical discs, and you can do that later with `dominion-setup --music`. Without it the game plays silently between its sound effects.
+
+**To update**, install the new version over the old one: your settings and saved games stay.
+
+Once in the game:
+
+* It starts full screen; **Alt+Enter** switches to a window and back.
+* The battle fills your screen. For the larger interface, choose Options, Screen Size, 1280x1024 (a new install sets it; an update keeps your old choice).
+* **Against computer players:** Multi Player, TCP/IP, Host. In the lobby, click an empty row of the player list to add a computer player, its race to change it, its name to remove it. Hosting alone gives a single-player skirmish; with friends, they join and the computer players join the fight.
+* **Multiplayer** is over TCP/IP: a host on your local network is found by itself; over the internet, type the host's address. Windows and Linux players play together.
+
+More detail (install folders, the settings in `Dominion.ini`, ripping the music by hand, installing from scripts): [`docs/INSTALL.md`](docs/INSTALL.md). If the game crashes on Windows, it leaves `crash.txt` in its folder: please attach it to a [bug report](https://github.com/stefannyffenegger/dominion-sog3-remastered/issues).
+
+## What's in it
+
+* **The whole game, native:** all campaigns, the cutscenes, multiplayer, on today's Windows and Linux, without Wine, DirectX or compatibility settings.
+* **Plays exactly like the original:** scripted test games compute the same battle, tick by tick, as the original program, and our builds play multiplayer with the original.
+* **Any screen size** (1.2.0): the original's four video modes work, the battle fills the screen, and a zoom setting keeps the sprites a sensible size on large screens.
+* **Computer players** (1.2.0): skirmish against the computer on the multiplayer maps, alone or with friends. A first, "normal" opponent: no difficulty levels yet.
+* Coming: saved multiplayer games, a Single Player menu entry for skirmish, difficulty levels, a mouse-button swap option and a map editor. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
+
+## How it works
+
+Nothing of the original's code runs: the original files are read only as data (graphics, maps, missions, sounds, videos, texts, and the original engine and game logic's tables). The original game consisted of `dominion.exe`, an engine (`Rtlib32.dll`, the "7th Level Runtime Player") and plugin modules. Each was rewritten, tested against the original:
 
 | Module | What it does |
 |---|---|
@@ -20,13 +57,7 @@ The original game consisted of `dominion.exe`, an engine (`Rtlib32.dll`, the "7t
 | `WAVEPLAY.R32` | sound effects and music (the CD music from ripped files) |
 | `NETPLAY.R32` | multiplayer (TCP/IP, no DirectPlay needed) |
 
-Under them is a platform layer (`src/platform`): SDL3 for the window, display, sound and input (on Windows too), with Windows' or POSIX's own functions for the rest. A Windows-API version (DirectDraw, DirectSound), the original's way, is kept for the comparison tests under Wine. The Linux build is one program with every module linked in, 64-bit or 32-bit. Extras so far: any screen size with a zoom setting, and computer players in multiplayer games (the host clicks an empty row of the lobby's player list to add one, its race to change it, its name to remove it; hosting alone makes it a single-player game). More are planned: see [`docs/ROADMAP.md`](docs/ROADMAP.md).
-
-Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
-
-## Installing and playing
-
-You need the original game: the English Windows release, version 1.1, as its discs or disc images (`DOMINION1.iso`, `DOMINION2.iso`). Download a release, run `dominion-setup` and follow it; it unpacks the game from your discs and can rip the music (CD audio, which disc images usually lack) from the physical discs. See [`docs/INSTALL.md`](docs/INSTALL.md).
+Under them is a platform layer (`src/platform`): SDL3 for the window, display, sound and input (on Windows too), with Windows' or POSIX's own functions for the rest. A Windows-API version (DirectDraw, DirectSound), the original's way, is kept for the comparison tests under Wine. The Linux build is one program with every module linked in, 64-bit or 32-bit.
 
 ## Building
 
