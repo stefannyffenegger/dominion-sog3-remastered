@@ -66,3 +66,4 @@ EXPORTS
     RtLibFree @63
     RtLibInit @64
     DPLoadReady @65
+    DPIsComputerPlayer @66

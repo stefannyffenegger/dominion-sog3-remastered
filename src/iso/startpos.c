@@ -9,6 +9,7 @@
 #include "objects.h"
 #include "engineexp.h"
 #include "debugtime.h"
+#include "skirmish.h"
 #include "crt.h"
 #include "imports.h"
 
@@ -98,6 +99,7 @@ int __cdecl IsoPlaceEggStartsRemote(void *iso, void *msg)
     DebugStr((const char *)ORIG_PTR(0x1013db88), I(int32_t, 0x1b1b));       /* "pState->NumPlayers=%d" */
     DebugStr((const char *)ORIG_PTR(0x1013dba0), I(int32_t, 0x1b65));       /* "pState->PlayerId=%d" */
     I(uint8_t, 0xd90d) = P(uint8_t, m, 4);
+    skirmish_starts_begin(); /* (ours: computer players) */
     for (int32_t s = 0; s < I(int32_t, 0x1b1f); s++) {
         if (SLOT_PLAYER(m, s) == 0xff)
             continue;
@@ -108,6 +110,7 @@ int __cdecl IsoPlaceEggStartsRemote(void *iso, void *msg)
         int32_t kind = side + 0x78;
         uint8_t *objs = IP(uint8_t *, 0x1930);
         int32_t info = P(int32_t, PTR32_AT(uint8_t *, objs, 0), P(int32_t, objs, 0x2c) * kind * 4 + 0xc);
+        skirmish_start_begin((int32_t)p);
         IsoAddObjectC(iso, kind, START_X(p), START_Y(p), info, -1, -1);
         int32_t cells[20], at[2] = {START_X(p), START_Y(p)};
         for (int32_t n = 0, ring = 1; n < P(uint8_t, m, 4); ring++)
@@ -115,7 +118,9 @@ int __cdecl IsoPlaceEggStartsRemote(void *iso, void *msg)
         for (int32_t u = 0; u < P(uint8_t, m, 4); u++)
             IsoAddUnitC(iso, (int)p, (uint32_t)G(uint8_t, 0x1013d6f8 + u) + side, side, cells[u * 2],
                        (uint32_t)cells[u * 2 + 1], SLOT_FACING(m, s), 1, 0, 0);
+        skirmish_start_end((int32_t)p);
     }
+    skirmish_starts_done();
     net_send_ready(); /* the original passes this player's id, which it does not read */
     return 1;
 }

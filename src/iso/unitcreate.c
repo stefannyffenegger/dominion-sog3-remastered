@@ -5,6 +5,7 @@
  * main plant (iso+0xd6cb), which takes damage when it is marked (+0x3e bit 12). The result
  * is the unit's id; 0 or a negative code when it fails (the reason in 0x1017df58). */
 #include "iso_core.h"
+#include "skirmish.h"
 #include "footprint.h"
 #include "powericon.h"
 #include "structdamage.h"
@@ -172,7 +173,7 @@ uint32_t __cdecl unit_create(uint32_t id, uint32_t player, uint32_t kind, uint32
         P(uint32_t, U(id), 0x10e) &= 0xffff7fff;
     if (P(int32_t, U(id), 0x10) == 0x50 && !PLANT(player))
         PLANT(player) = (uint16_t)id;
-    if (!I(int32_t, 0x175) && I(int32_t, ISO_HAVE_SPRITES) && !a10) {
+    if ((!I(int32_t, 0x175) || skirmish_net_ai()) && I(int32_t, ISO_HAVE_SPRITES) && !a10) { /* (ours: or lobby computers) */
         iso_debug_print();
         if (P(uint8_t, U(id), 0x14) == player)
             ai_event(player, 0, id & 0xffff, 0);

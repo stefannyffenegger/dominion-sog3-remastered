@@ -318,6 +318,13 @@ static Player *find_player(uint32_t id)
     return NULL;
 }
 
+/* a player of this game's that is not its own */
+static int is_computer(uint32_t id)
+{
+    Player *p = id ? find_player(id) : NULL;
+    return p && p->owner == N.my_proc && id != N.local_id;
+}
+
 static int count_players(void)
 {
     int n = 0;
@@ -658,6 +665,8 @@ static void handle_frame(Peer *p, const uint8_t *d, uint32_t n)
             break;
         if (to == 0 || to == N.local_id)
             queue_msg(from, N.local_id, d + 9, n - 9);
+        else if (is_computer(to))
+            queue_msg(from, to, d + 9, n - 9);
         break;
     }
     case F_BYE:
@@ -1227,6 +1236,35 @@ int net_create_player(const char *short_name, const char *long_name, PlatEvent e
     return NET_OK;
 }
 
+/* (ours) A player of this game's other than its own: a computer player the host runs. The
+ * others hear of it as of any player, and so does this game (a system message). Messages
+ * to it are kept for it (net_receive with its id); what it sends to everyone comes here too. */
+int net_create_computer(const char *name, const void *data, uint32_t size, uint32_t *id)
+{
+    Buf *b;
+    Player *p;
+    if (!net_in_session())
+        return NET_ERR;
+    b = np_alloc(sizeof *b);
+    if (!b)
+        return NET_ERR;
+    plat_mutex_lock(&N.lock);
+    if (!N.local_id || (uint32_t)count_players() >= N.smax ||
+        !(p = add_player(((uint32_t)N.my_proc << 16) | ++N.next_seq, N.my_proc, name, name, data, size))) {
+        plat_mutex_unlock(&N.lock);
+        np_free(b);
+        return NET_ERR;
+    }
+    *id = p->id;
+    frame_start(b, F_PLAYER_CREATE);
+    put_player(b, p);
+    send_frame_all(b);
+    queue_sys_player(SYS_CREATE, p);
+    plat_mutex_unlock(&N.lock);
+    np_free(b);
+    return NET_OK;
+}
+
 int net_destroy_player(uint32_t id)
 {
     Buf *b;
@@ -1246,6 +1284,21 @@ int net_destroy_player(uint32_t id)
     frame_start(b, F_PLAYER_DESTROY);
     put32(b, id);
     send_frame_all(b);
+    if (id != N.local_id) { /* (a computer player: this game hears of it too) */
+        queue_sys_player(SYS_DESTROY, p);
+        Msg **at = &N.qhead;
+        N.qtail = NULL;
+        while (*at) {
+            Msg *m = *at;
+            if (m->to == id) {
+                *at = m->next;
+                np_free(m);
+            } else {
+                N.qtail = m;
+                at = &m->next;
+            }
+        }
+    }
     p->used = 0;
     if (id == N.local_id) {
         N.local_id = 0;
@@ -1379,6 +1432,8 @@ int net_send(uint32_t from, uint32_t to, const void *data, uint32_t size)
     put(b, data, size);
     if (to == 0) {
         send_frame_all(b);
+        if (is_computer(from))
+            queue_msg(from, N.local_id, data, size);
     } else if ((p = find_player(to)) == NULL) {
         r = NET_ERR;
     } else if (p->owner == N.my_proc) {

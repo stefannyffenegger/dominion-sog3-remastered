@@ -78,6 +78,7 @@ int net_set_session(uint32_t flags, uint32_t max_players); /* host only */
 int net_create_player(const char *short_name, const char *long_name, PlatEvent event,
                       const void *data, uint32_t size, uint32_t *id);
 int net_destroy_player(uint32_t id);
+int net_create_computer(const char *name, const void *data, uint32_t size, uint32_t *id); /* (ours) */
 int net_get_player_name(uint32_t id, char *short_name, int short_size, char *long_name,
                         int long_size);
 int net_get_player_data(uint32_t id, void *data, uint32_t *size);

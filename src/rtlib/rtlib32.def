@@ -432,3 +432,4 @@ EXPORTS
     winmalloc=winmalloc@8 @428
     winptrcpy=winptrcpy@4 @429
     winrealloc=winrealloc@12 @430
+    RtSetClickHook=RtSetClickHook @431

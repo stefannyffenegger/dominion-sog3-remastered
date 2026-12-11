@@ -21,6 +21,7 @@ extern void *imp_DPGetReceiveBytes __asm__("__imp__DPGetReceiveBytes");
 extern void *imp_DPGetSendBytes __asm__("__imp__DPGetSendBytes");
 extern void *imp_DPGetStartUpInfo __asm__("__imp__DPGetStartUpInfo");
 extern void *imp_DPGetTransferBuf __asm__("__imp__DPGetTransferBuf");
+extern void *imp_DPIsComputerPlayer __asm__("__imp__DPIsComputerPlayer"); /* (ours) */
 extern void *imp_DPIsMPlayer __asm__("__imp__DPIsMPlayer");
 extern void *imp_DPLoadReady __asm__("__imp__DPLoadReady");
 extern void *imp_DPReceiveMsgDirect __asm__("__imp__DPReceiveMsgDirect");

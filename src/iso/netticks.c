@@ -9,6 +9,7 @@
 #include "netticks.h"
 #include "mappath.h"
 #include "netleave.h"
+#include "skirmish.h"
 #include "imports.h"
 #include "platform.h"
 
@@ -125,7 +126,7 @@ uint32_t __cdecl net_send_ticks(void)
         other_wait = 1;
     for (int32_t p = 0; p < I(int32_t, 0x1b1f); p++) {
         uint16_t f = NETFLAGS(p);
-        if (me == p || !(f >> 9 & 1) || (f >> 3 & 1))
+        if (me == p || !(f >> 9 & 1) || (f >> 3 & 1) || skirmish_runs(p)) /* (ours: computer players) */
             continue;
         if (!(f & 1) && (f >> 1 & 1) && !(f >> 2 & 1))
             continue;  /* answered this turn */
@@ -181,7 +182,7 @@ uint32_t __cdecl net_send_ticks(void)
     unlock();
     m.sent_at = iso_time_ms();
     for (int32_t p = 0; p < I(int32_t, 0x1b1f); p++) {
-        if (!(NETFLAGS(p) >> 9 & 1) || me == p)
+        if (!(NETFLAGS(p) >> 9 & 1) || me == p || skirmish_runs(p))
             continue;
         uint16_t f = NETFLAGS(p);
         m.peer = LAST_TRIP(p);

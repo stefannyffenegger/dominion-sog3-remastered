@@ -23,6 +23,7 @@ int __cdecl RtRunMsg(void *app, void *msg);
 HWND __cdecl RtGetWindow(void *app);
 void __cdecl RtShowGDISurface(void *app);
 void __cdecl RtRestoreFromGDISurface(void *app);
+void __cdecl RtSetClickHook(int(__cdecl *hook)(int x, int y, int button)); /* (ours) */
 
 #define MAX_SLOTS 16
 #define BUF_SIZE 0x10000 /* send/receive buffers; the game is told 0x800 */
@@ -107,6 +108,11 @@ typedef struct Ctx {
     int load_ready;           /* a player: DPLoadReady since then */
     uint8_t *held;            /* a player: MSG_HOST_LOADED, kept back until ready */
     uint32_t held_size, held_from;
+    struct Computer {         /* (ours) the host's computer players */
+        uint32_t id, slot, race;
+    } comp[MAX_SLOTS];
+    uint8_t *comp_buf;
+    int lobby_closed;         /* the host started the match: no more computer players */
 } Ctx;
 
 static Ctx *g_ctx; /* original: DPIsMPlayer and NetTallyMPlayerScores use the last context */
@@ -228,6 +234,8 @@ static void after_leave(Ctx *c)
     c->n_slots = 0;
     memset(c->slots, 0, sizeof c->slots);
     c->have_slots = 0;
+    memset(c->comp, 0, sizeof c->comp);
+    c->lobby_closed = 0;
     c->file_msg = 0;
     c->event = NULL; /* original: forgotten, not closed */
 }
@@ -235,6 +243,175 @@ static void after_leave(Ctx *c)
 static uint32_t ini_int(const char *key, int def)
 {
     return plat_ini_int("Dominion", key, def, "Dominion.ini");
+}
+
+/* ---- computer players (ours) ----
+ *
+ * The original lobby offers only human players. Ours lets the host add computer players: a
+ * click on a free row of the lobby's player list adds one, a click on its race column changes
+ * its race, a click on its name takes it out again. Each is a player of the host's game
+ * (net_create_computer) that the others see as one more player. The lobby's script talks to
+ * every player with its own messages, so the host's module answers for each computer player
+ * the way a joining player's script does (seen in the messages between two games): it says
+ * hello when it has its slot, has every map the host picks, acknowledges the host's settings,
+ * tells newcomers its state, picks Go and its race, and reports in when the host has loaded.
+ * In the match only the host's game logic knows them (DPIsComputerPlayer) and runs them. */
+enum {
+    LM_GO = 0x7d1,        /* {go}: this player's Go */
+    LM_RACE = 0x7d2,      /* {race}: 0 Human, 1 Darken, 2 Scorpion, 3 Mercenary */
+    LM_HELLO = 0x802,     /* a new player: the others send it their state */
+    LM_GO_SEEN = 0x803,   /* the answers to LM_GO, LM_RACE and LM_ALLY */
+    LM_RACE_SEEN = 0x804,
+    LM_ALLY_SEEN = 0x805,
+    LM_ALLY = 0x835,      /* one byte */
+    LM_START = 0x816,     /* the host starts the match */
+    LM_ASK = 0x994,       /* (sent once the map is known; the host answers 0x992) */
+    LM_LOADED = 0x9f6,    /* {slot}: loaded, after MSG_HOST_LOADED */
+    LM_MAP = 0xbb9,       /* the host's map, by name */
+    LM_HAVE_MAP = 0xbba,  /* the name back: this player has it */
+    LM_MAP_FOUND = 0xbbb, /* the host's description of the map, to everyone */
+    LM_MAP_EXISTS = 0xbbc,/* {1, 0} */
+    LM_MAP_VALID = 0xbbd, /* {1, 1} */
+};
+/* the lobby's player list: Go, name, race, ally (from the centre of the 640x480 menu) */
+#define ROW_X0 (76 - 320)
+#define ROW_RACE_X (195 - 320)
+#define ROW_X1 (240 - 320)
+#define ROW_Y0 (86 - 240)
+#define ROW_H 15
+
+static void comp_send(Ctx *c, struct Computer *k, uint32_t to_slot, uint32_t type, const void *data, uint32_t size)
+{
+    uint8_t m[64];
+    uint32_t to = to_slot ? slot_id(c, to_slot) : 0;
+    if (size > sizeof m - 4 || (to_slot && !to))
+        return;
+    memcpy(m, &type, 4);
+    if (size)
+        memcpy(m + 4, data, size);
+    net_send(k->id, to, m, size + 4);
+}
+
+static void comp_send1(Ctx *c, struct Computer *k, uint32_t to_slot, uint32_t type, uint32_t v)
+{
+    comp_send(c, k, to_slot, type, &v, 4);
+}
+
+/* its race, Go and alliances to one player (0: everyone) */
+static void comp_state(Ctx *c, struct Computer *k, uint32_t to_slot)
+{
+    uint8_t ally = 0;
+    comp_send1(c, k, to_slot, LM_RACE, k->race);
+    comp_send1(c, k, to_slot, LM_GO, 1);
+    comp_send(c, k, to_slot, LM_ALLY, &ally, 1);
+}
+
+/* what the host's game, or another player, sends to everyone: the computer players' answers */
+static void comp_observe(Ctx *c, uint32_t from_slot, uint32_t type, const uint8_t *data, uint32_t size)
+{
+    (void)data;
+    (void)size;
+    for (int i = 0; i < MAX_SLOTS; i++) {
+        struct Computer *k = &c->comp[i];
+        if (!k->id || !k->slot)
+            continue;
+        if (type == LM_HELLO && from_slot) {
+            comp_state(c, k, from_slot);
+        } else if (type == LM_MAP_FOUND) {
+            uint32_t v[2] = {1, 1};
+            comp_send(c, k, 0, LM_MAP_VALID, v, sizeof v);
+            comp_send(c, k, 0, LM_ASK, NULL, 0);
+            comp_state(c, k, 0);
+        } else if (type == MSG_HOST_LOADED) {
+            comp_send1(c, k, 0, LM_LOADED, k->slot);
+        }
+    }
+}
+
+/* the messages sent to the computer players */
+static void comp_pump(Ctx *c)
+{
+    if (!c->is_host || !c->my_id)
+        return;
+    if (!c->comp_buf && !(c->comp_buf = np_alloc(BUF_SIZE)))
+        return;
+    for (int i = 0; i < MAX_SLOTS; i++) {
+        struct Computer *k = &c->comp[i];
+        uint32_t from, to = k->id, size = BUF_SIZE;
+        if (!k->id)
+            continue;
+        while (net_receive(&from, &to, NET_RECEIVE_TOPLAYER, c->comp_buf, &size) == NET_OK) {
+            uint32_t *m = (uint32_t *)c->comp_buf, s = id_slot(c, from);
+            if (size >= 12 && m[0] == MSG_YOUR_SLOT && m[2] == k->id) {
+                uint32_t data[2] = {m[1], 0}, msg[3] = {MSG_SLOT, m[1], k->id};
+                k->slot = m[1];
+                net_set_player_data(k->id, data, sizeof data);
+                net_send(k->id, 0, msg, sizeof msg);
+                comp_send(c, k, 0, LM_HELLO, NULL, 0);
+            } else if (size >= 4 && m[0] == LM_MAP && k->slot) {
+                uint32_t v[2] = {1, 0};
+                comp_send(c, k, 0, LM_MAP_EXISTS, v, sizeof v);
+                comp_send(c, k, 0, LM_HAVE_MAP, m + 1, size - 4 < 60 ? size - 4 : 60);
+            } else if (size >= 4 && s && (m[0] == LM_GO || m[0] == LM_RACE || m[0] == LM_ALLY)) {
+                comp_send(c, k, s, m[0] == LM_GO ? LM_GO_SEEN : m[0] == LM_RACE ? LM_RACE_SEEN : LM_ALLY_SEEN, NULL, 0);
+            }
+            to = k->id;
+            size = BUF_SIZE;
+        }
+    }
+}
+
+/* the host's click on the lobby's player list */
+static int __cdecl lobby_click(int x, int y, int button)
+{
+    Ctx *c = g_ctx;
+    if (!c || !c->is_host || !c->my_id || c->lobby_closed || button != 1 || x < ROW_X0 || x >= ROW_X1 ||
+        y < ROW_Y0 || y >= ROW_Y0 + 8 * ROW_H)
+        return 0;
+    uint32_t slot = (uint32_t)(y - ROW_Y0) / ROW_H + 1, id = slot_id(c, slot);
+    plat_mutex_lock(&c->send_lock);
+    int taken = 0;
+    if (!id && x < ROW_RACE_X) {
+        for (int i = 0; i < MAX_SLOTS && !taken; i++) {
+            struct Computer *k = &c->comp[i];
+            uint32_t data[2] = {0xffffffff, 0};
+            if (k->id)
+                continue;
+            taken = 1;
+            k->slot = 0;
+            k->race = 0;
+            if (net_create_computer("Computer", data, sizeof data, &k->id) != NET_OK)
+                k->id = 0;
+        }
+    } else if (id) {
+        for (int i = 0; i < MAX_SLOTS && !taken; i++) {
+            struct Computer *k = &c->comp[i];
+            if (k->id != id)
+                continue;
+            taken = 1;
+            if (x >= ROW_RACE_X) {
+                k->race = (k->race + 1) % 4;
+                comp_send1(c, k, 0, LM_RACE, k->race);
+            } else {
+                net_destroy_player(k->id);
+                memset(k, 0, sizeof *k);
+            }
+        }
+    }
+    plat_mutex_unlock(&c->send_lock);
+    return taken;
+}
+
+/* (ours, for the game logic) whether slot `slot` is a computer player this game runs */
+int __cdecl DPIsComputerPlayer(Ctx *c, uint32_t slot)
+{
+    uint32_t id = slot_id(c, slot);
+    if (!c || !id)
+        return 0;
+    for (int i = 0; i < MAX_SLOTS; i++)
+        if (c->comp[i].id == id)
+            return 1;
+    return 0;
 }
 
 /* ---- file transfer (maps), message type 1 ---- */
@@ -476,6 +653,7 @@ void *__cdecl RtLibInit(void *app)
         return NULL;
     c->app = app;
     g_ctx = c;
+    RtSetClickHook(lobby_click);
     if (net_init() != NET_OK)
         np_debug("NETPLAY: Winsock not available\n");
     return c;
@@ -813,6 +991,8 @@ int __cdecl DPCreateSession(Ctx *c, unsigned name_str, unsigned password_str, un
     c->n_slots = 0;
     c->have_slots = 1;
     c->is_host = 1;
+    memset(c->comp, 0, sizeof c->comp);
+    c->lobby_closed = 0;
     net_enable_new_players(0);
     c->host_slot = 1;
     return 1;
@@ -1187,6 +1367,11 @@ int __cdecl DPSendMsg(Ctx *c, uint32_t slot, uint32_t flags, uint32_t type, cons
     if (data)
         memcpy(c->send_buf + 4, data, size);
     r = send_raw(c, to, c->send_buf, size + 4);
+    if (c->is_host && slot == 0) {
+        if (type == LM_START)
+            c->lobby_closed = 1;
+        comp_observe(c, 0, type, data, size);
+    }
     plat_mutex_unlock(&c->send_lock);
     return r == NET_OK;
 }
@@ -1250,6 +1435,11 @@ int __cdecl DPReceiveMsg(Ctx *c, int *is_sys, uint32_t *slot, uint32_t *type, vo
     uint32_t from, size = c->max_buf, *m, t;
     if (!c->my_id)
         return 0;
+    if (c->is_host) {
+        plat_mutex_lock(&c->send_lock);
+        comp_pump(c);
+        plat_mutex_unlock(&c->send_lock);
+    }
     if (c->held_size) {
         /* (what came after it waits too, so the order stays) */
         if (!load_released(c) || (*slot && id_slot(c, c->held_from) != *slot))
@@ -1309,6 +1499,11 @@ int __cdecl DPReceiveMsg(Ctx *c, int *is_sys, uint32_t *slot, uint32_t *type, vo
     *is_sys = 0;
     *slot = id_slot(c, from);
     t = m[0];
+    if (c->is_host && t == LM_HELLO) {
+        plat_mutex_lock(&c->send_lock);
+        comp_observe(c, *slot, t, NULL, 0);
+        plat_mutex_unlock(&c->send_lock);
+    }
     if (t >= MSG_FILE && t <= MSG_DISCONNECT && t != 5) {
         if (!handle_own(c, from, m, 0))
             return 0;
@@ -1344,6 +1539,11 @@ int __cdecl DPReceiveMsgDirect(Ctx *c, int *is_sys, uint32_t *slot, uint32_t *bu
     int r;
     if (!c->my_id)
         return 0;
+    if (c->is_host) {
+        plat_mutex_lock(&c->send_lock);
+        comp_pump(c);
+        plat_mutex_unlock(&c->send_lock);
+    }
     r = receive(c, &from, (uint8_t *)buf, &n, *slot);
     if (r == NET_OK) {
         c->recv_bytes += n;

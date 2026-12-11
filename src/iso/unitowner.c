@@ -1,6 +1,7 @@
 /* The game logic, 0x10058bf5-0x1005972f: a unit changing its owner (captured, converted or
  * given by a scenario). Not reached by a test. */
 #include "iso_core.h"
+#include "skirmish.h"
 #include "walls.h"
 #include "aievent.h"
 #include "boarded.h"
@@ -80,7 +81,7 @@ void __cdecl unit_change_player(uint32_t id, int16_t player, int32_t tell)
     score_transfer(player, old, P(uint32_t, u, 0x10));
     player_replace_d6cb(id & 0xffff, P(uint8_t, IPA(uint8_t *, ISO_UNITS, id & 0xffff), 0x14));
     player_replace_d6f9(id & 0xffff, P(uint8_t, IPA(uint8_t *, ISO_UNITS, id & 0xffff), 0x14));
-    if (!I(int32_t, 0x175))
+    if ((!I(int32_t, 0x175) || skirmish_net_ai()))
         ai_event(P(uint8_t, IPA(uint8_t *, ISO_UNITS, id & 0xffff), 0x14), 1, id & 0xffff, 1);
     uint8_t np = (uint8_t)player;
     if (type > 0x3f && type < 0xa0) {
@@ -166,7 +167,7 @@ void __cdecl unit_change_player(uint32_t id, int16_t player, int32_t tell)
         build_level_update(P(uint32_t, u, 0x10), np, P(uint8_t, u, 0x30), 1);
         build_level_update(P(uint32_t, u, 0x10), (uint8_t)old, P(uint8_t, u, 0x30), 2);
     }
-    if (!I(int32_t, 0x175))
+    if ((!I(int32_t, 0x175) || skirmish_net_ai()))
         ai_event(P(uint8_t, u, 0x14), 0, id & 0xffff, 0);
     if (!I(int32_t, 0x168))
         player_check_lost((uint8_t)old);

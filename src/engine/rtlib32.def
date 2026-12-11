@@ -28,6 +28,7 @@ EXPORTS
     RtPostMsg
     RtRestoreFromGDISurface
     RtRunMsg
+    RtSetClickHook
     RtSetDisplayMode
     RtSetGameInfo
     RtShowGDISurface

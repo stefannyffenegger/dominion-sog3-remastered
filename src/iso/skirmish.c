@@ -32,6 +32,9 @@
 #include "aiconds.h"
 #include "pathtable.h"
 #include "bridgeadd.h"
+#include "aidata.h"
+#include "aiactivate.h"
+#include "imports.h"
 
 #define START_X(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x2dc3)
 #define START_Y(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x2dc7)
@@ -65,6 +68,7 @@ static void rule(int32_t p, const int32_t (*st)[5])
 #define RULE(...) do { const int32_t s_[][5] = {__VA_ARGS__, {0}}; rule(p, s_); } while (0)
 
 static int g_active; /* this game is a skirmish */
+static uint8_t g_net_ai; /* (network game, host) the players this game's AI runs, a bit each */
 
 /* each computer player's planner state, cleared when a game starts */
 static struct Planner {
@@ -94,6 +98,7 @@ static void act(int32_t p, int32_t action, int32_t a, int32_t b, int32_t c, int3
 
 #define LEVEL(p, kind) I(uint8_t, (p) * 41 + (kind) + 0x182) /* the player's best of a kind: 0, 1, 2 */
 #define REFINED(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x1b9b)
+#define MEN(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x1b97) /* (units only while 120 are left for structures) */
 
 /* the player's units of `kind` (-1: its mobile fighters); with `at`, the first one's place */
 static int32_t count(int32_t p, int32_t kind, int32_t *at)
@@ -617,6 +622,9 @@ static void skirmish_turn(int32_t p)
     int32_t used = refinery_power(p);
     if (used > 20 && count(p, POWER, NULL) < 12)
         busy = want(p, POWER, side, base, 0);
+    /* men run short (a network game starts with few): more Colonies */
+    if (!busy && MEN(p) < 60 && count(p, COLONY, NULL) && count(p, COLONY, NULL) < 3)
+        busy = want(p, COLONY, side, base, 0);
     for (unsigned k = 0; k < sizeof plan / sizeof plan[0] && !busy; k++) {
         if (plan[k][0] != BRIDGE && count(p, plan[k][0], NULL) >= plan[k][1])
             continue;
@@ -629,7 +637,7 @@ static void skirmish_turn(int32_t p)
     scout(p, now);
     int32_t army = count(p, -1, NULL);
     /* units only with a refinery, and with materials left over for the plan */
-    if (count(p, REFINERY, NULL) && REFINED(p) >= (busy ? 2500 : 800) && army < 40) {
+    if (count(p, REFINERY, NULL) && REFINED(p) >= (busy ? 2500 : 800) && army < 40 && MEN(p) >= 120) {
         if (!count(p, RECON_UNIT, NULL) && can_build(p, RECON_UNIT, side, 0))
             act(p, BUILD_UNIT, RECON_UNIT, 0, 0, 0);
         for (unsigned k = 0; k < sizeof mix / sizeof mix[0]; k++) {
@@ -652,6 +660,77 @@ static void skirmish_turn(int32_t p)
 
 int32_t __cdecl skirmish_active(void) { return g_active; }
 
+int32_t __cdecl skirmish_runs(int32_t p) { return g_net_ai >> (p & 7) & 1; }
+
+int32_t __cdecl skirmish_net_ai(void) { return g_net_ai != 0; }
+
+/* (network game, host) whether slot `s` is a computer player added in the lobby */
+static int net_computer(uint32_t s)
+{
+    return I(int32_t, 0x175) && I(int32_t, 0x148) &&
+           ((int(__cdecl *)(uint32_t, uint32_t))imp_DPIsComputerPlayer)(I(uint32_t, 0x1816), s);
+}
+
+int32_t __cdecl skirmish_computers(void)
+{
+    int32_t n = 0;
+    for (uint32_t s = 1; s <= 8; s++)
+        n += net_computer(s);
+    return n;
+}
+
+/* (network game) the start kits are about to be placed: on the host, the computer players
+ * added in the lobby (the slot is the player plus 1) */
+void __cdecl skirmish_starts_begin(void)
+{
+    g_active = 0;
+    g_net_ai = 0;
+    for (int i = 0; i < 8; i++)
+        g_plan[i] = (struct Planner){0};
+    for (uint32_t s = 1; s <= 8; s++)
+        if (net_computer(s))
+            g_net_ai |= (uint8_t)(1u << (s - 1));
+    /* all of them before any unit is made: a unit's target record goes on the lists of the
+     * computer players active when it is made (target_new) */
+    for (int32_t p = 0; p < 8; p++) {
+        if (!skirmish_runs(p))
+            continue;
+        if (!AI)
+            ai_map_loaded();
+        I(int32_t, p * ISO_PLAYER_SIZE + 0x1b69) = 2;
+        ai_player_computer(p, I(uint8_t, p * ISO_PLAYER_SIZE + 0x1b9f), 0, -1);
+    }
+}
+
+/* (network game) a computer player's start kit, as the host deals it (startpos.c): the
+ * host's game makes it a computer player, its start kit its base, and gives it the rules */
+void __cdecl skirmish_start_begin(int32_t p)
+{
+    if (!skirmish_runs(p))
+        return;
+    ai_command(2, p, 1); /* DEFBASE */
+}
+
+void __cdecl skirmish_start_end(int32_t p)
+{
+    if (!skirmish_runs(p))
+        return;
+    ai_set_base_squad(p, -1);
+    skirmish_rules(p);
+    g_active = 1;
+}
+
+void __cdecl skirmish_starts_done(void)
+{
+    if (!g_active)
+        return;
+    ground_parts();
+    /* the AI's turns (iso+0xd837 ms apart): a network game has none, a single-player game
+     * starts them every 30 ms (IsoInitAIProcess) */
+    I(int32_t, 0xd837) = 0x1e;
+    I(uint32_t, 0xd83b) = iso_time_ms();
+}
+
 void __cdecl skirmish_ai_turn(int32_t p)
 {
     if (g_active)
@@ -662,6 +741,7 @@ void __cdecl skirmish_place_starts(void)
 {
     char env[16];
     g_active = 0;
+    g_net_ai = 0;
     for (int i = 0; i < 8; i++)
         g_plan[i] = (struct Planner){0};
     if (!plat_getenv("DOMINION_SKIRMISH", env, sizeof env) || I(int32_t, 0x175))

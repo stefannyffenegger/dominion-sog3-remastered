@@ -221,6 +221,14 @@ void __cdecl unit_ai_state2(uint32_t id)
             return;
         }
         P(uint32_t, u, 0x199) = 0;
+        /* (ours) an attack still waiting to be sent goes now: with a network delay of one
+         * tick the step after the order already falls on its tick, and the original then
+         * dropped the attack (the unit went idle without a target) */
+        if (NET && unit_is_local_u(u) && P(uint8_t, u, 0x197) == 0xb && (S193(u) >> 11 & 1)) {
+            fn_100dcabd(id, HW(u, 0x17f));
+            net_send_attack(id, HW(u, 0x17f), 0);
+            S193(u) &= 0xf7ff;
+        }
     }
     uint32_t tid = P(uint16_t, u, 0x17d);
     uint8_t *target = UNIT(tid);

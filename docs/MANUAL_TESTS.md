@@ -18,6 +18,7 @@ machines on one network, which is better). "A" and "B" are the two players.
 | 5 | Sending a custom map | Host a custom map the other player doesn't have. | The map is sent (`DPSendFile`) and the match starts on both. | |
 | 6 | Waiting for a player | `PauseNetForTaskSwitch=1` under `[Dominion]` in both `Dominion.ini`. During a match B switches to another window for ten seconds. | A's game waits until B comes back, then both go on. Without the setting, nobody waits. | |
 | 7 | Chat | T, a line of text, Return, on each side. | The line shows on both screens, in the sender's colour. (`mp_extras.sh` sends chat, but its screenshots are often garbled.) | |
+| 8 | Computer players | The host picks a map for three or more, clicks an empty row of the player list, clicks the new player's race twice, then Go. Play 15 minutes. | A "Computer" row appears on both sides with the chosen race; in the match it builds a base, scouts and attacks; both players see its units in the same places. A click on its name in the lobby removes it. | |
 
 ## Single player
 

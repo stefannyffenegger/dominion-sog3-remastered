@@ -15,6 +15,7 @@ EXPORTS
     DPGetSendBytes
     DPGetStartUpInfo
     DPGetTransferBuf
+    DPIsComputerPlayer
     DPIsMPlayer
     DPLoadReady
     DPReceiveMsgDirect

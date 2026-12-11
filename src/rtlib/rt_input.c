@@ -231,6 +231,15 @@ void __stdcall mouse_to_view(POINT *pt)
     }
 }
 
+/* (ours) a module that sees mouse clicks before the scripts do: netplay, so the host can add
+ * computer players in the lobby. The point is in the scripts' coordinates; 1 = taken */
+static int(__cdecl *g_click_hook)(int x, int y, int button);
+
+void __cdecl RtSetClickHook(int(__cdecl *hook)(int x, int y, int button))
+{
+    g_click_hook = hook;
+}
+
 /* 0x1000b55d: a mouse button went down (msg 0x201 left, 0x204 right) */
 void __stdcall mouse_down(uint32_t msg, uint32_t keys, uint32_t lparam)
 {
@@ -251,6 +260,8 @@ void __stdcall mouse_down(uint32_t msg, uint32_t keys, uint32_t lparam)
     if (R(uint32_t, RT_MODE) == 3 || R(uint32_t, RT_MODE) == 4 || R(uint32_t, RT_DRAG_SPRITE))
         return;
     mouse_to_view(&pt);
+    if (g_click_hook && g_click_hook(pt.x, pt.y, msg == PLAT_WM_LBUTTONDOWN ? 1 : 2))
+        return;
     R(uint32_t, RT_BUTTON) = msg == PLAT_WM_LBUTTONDOWN ? 1 : 2;
     R(int, RT_DOWN_X) = pt.x;
     R(int, RT_DOWN_Y) = pt.y;

@@ -6,6 +6,7 @@
 #include "wintypes.h"
 
 void __stdcall click_set(uint8_t *c);
+void __cdecl RtSetClickHook(int(__cdecl *hook)(int x, int y, int button)); /* (ours, exported) */
 void __stdcall mouse_down(uint32_t msg, uint32_t keys, uint32_t lparam);
 int __stdcall mouse_handler(uint32_t what);
 int __stdcall handler_run(uint32_t handler, uint32_t arg);

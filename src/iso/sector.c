@@ -4,6 +4,7 @@
  * a player's slots. */
 #include "iso_core.h"
 #include "sector.h"
+#include "skirmish.h"
 
 #define U_SECTOR 0x1a1
 #define U_NEXT 0x393
@@ -70,7 +71,7 @@ void __cdecl sector_enter(uint8_t *u, int16_t *s, int16_t sector)
 /* 0x10010a60 */
 int __cdecl unit_is_local(uint32_t id)
 {
-    return P(uint8_t, iso_unit((int)(id & 0xffff)), U_PLAYER) == I(uint32_t, ISO_LOCAL_PLAYER);
+    return unit_is_local_u(iso_unit((int)(id & 0xffff)));
 }
 
 /* 0x10010ab0: actions that use up a path step */
@@ -85,7 +86,11 @@ int __cdecl action_counts(uint8_t a)
 }
 
 /* 0x10010b40 */
-int __cdecl unit_is_local_u(uint8_t *u) { return P(uint8_t, u, U_PLAYER) == I(uint32_t, ISO_LOCAL_PLAYER); }
+int __cdecl unit_is_local_u(uint8_t *u)
+{
+    /* (ours) and the computer players this game runs */
+    return P(uint8_t, u, U_PLAYER) == I(uint32_t, ISO_LOCAL_PLAYER) || skirmish_runs(P(uint8_t, u, U_PLAYER));
+}
 
 /* 0x10010b80: a free slot (of 128, 16 bytes each at +0xa42 of the player's block), cleared
  * and taken; -1 when none */

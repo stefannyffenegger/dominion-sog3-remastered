@@ -8,6 +8,7 @@
 #include "startpos.h"
 #include "playerset.h"
 #include "vision.h"
+#include "skirmish.h"
 #include "imports.h"
 #include "platform.h"
 
@@ -78,7 +79,7 @@ uint32_t __cdecl net_receive_ready(uint8_t *iso, int32_t player, const uint32_t 
     READY_COUNT++;
     dp_num_players(NET_SESSION);  /* only for the debug print */
     NETFLAGS(player) |= 0x80;
-    if (dp_num_players(NET_SESSION) != (uint32_t)READY_COUNT)
+    if (dp_num_players(NET_SESSION) - (uint32_t)skirmish_computers() != (uint32_t)READY_COUNT) /* (ours) */
         return 1;
     start[0] = 0;
     start[1] = (uint32_t)net_delay();

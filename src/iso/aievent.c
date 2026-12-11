@@ -1,5 +1,6 @@
 /* The game logic, 0x100e42a6-0x100e487c: events and alerts for the computer players. */
 #include "iso_core.h"
+#include "skirmish.h"
 #include "aihandlers.h"
 #include "squadmerge.h"
 #include "aiactivate.h"
@@ -59,10 +60,11 @@ static void virus_count(int32_t k, const uint8_t *u, int delta)
 }
 
 /* 0x100e42a6: event `ev` of player `k`, about unit `unit`. Events 0, 1 and 0x10 are noted for
- * every game; the others only for a computer player once the game runs. */
+ * every game; the others only for a computer player once the game runs. None in a network
+ * game, unless (ours) this game runs computer players added in the lobby. */
 void __cdecl ai_event(int32_t k, uint32_t ev, uint32_t unit, uint32_t arg)
 {
-    if (I(int32_t, 0x175) || !AI)
+    if ((I(int32_t, 0x175) && !skirmish_net_ai()) || !AI)
         return;
     uint8_t *u = unit ? IPA(uint8_t *, ISO_UNITS, unit) : 0;
     int32_t target = u ? P(int16_t, u, 0x1b1) : -1;

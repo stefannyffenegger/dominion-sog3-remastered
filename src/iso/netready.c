@@ -8,6 +8,7 @@
 #include "msgbox.h"
 #include "netchat.h"
 #include "netleave.h"
+#include "skirmish.h"
 #include "crt.h"
 #include "imports.h"
 
@@ -86,7 +87,7 @@ uint32_t __cdecl net_receive_player_ready(uint32_t unused, int32_t from, const u
         return 0;
     }
     I(uint16_t, (from - 1) * ISO_PLAYER_SIZE + 0x2fc7) |= 0x40;
-    if ((int32_t)dp_num_players(I(uint32_t, 0x1816)) == READY)
+    if ((int32_t)dp_num_players(I(uint32_t, 0x1816)) - skirmish_computers() == READY) /* (ours: computer players) */
         start_when_all_ready();
     return 1;
 }

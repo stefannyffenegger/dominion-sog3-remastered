@@ -3,6 +3,7 @@
  * units of types with one), its sprites, objects and memory freed, and the counts, the AI
  * and the scores told. */
 #include "iso_core.h"
+#include "skirmish.h"
 #include "flight.h"
 #include "boarded.h"
 #include "objects.h"
@@ -75,7 +76,7 @@ int32_t __stdcall IsoDeleteUnitC(uint8_t *iso, uint32_t id, int32_t mark)
         iso_debug_print();
         virus_remove(id, 1);
     }
-    if (!I(int32_t, 0x175) && I(int32_t, ISO_HAVE_SPRITES)) {
+    if ((!I(int32_t, 0x175) || skirmish_net_ai()) && I(int32_t, ISO_HAVE_SPRITES)) {
         iso_debug_print();
         ai_event(P(uint8_t, u, 0x14), 1, id, ~(P(uint32_t, u, 0x3e) >> 17) & 1);
     }

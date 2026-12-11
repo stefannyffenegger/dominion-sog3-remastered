@@ -1,6 +1,7 @@
 /* The game logic, 0x100e1073-0x100e12af: the commands of the mission script to the AI. */
 #include <stdarg.h>
 #include "iso_core.h"
+#include "skirmish.h"
 #include "aitables.h"
 #include "aibase.h"
 #include "aicommand.h"
@@ -13,13 +14,14 @@
 #define fn_100e25ba ((int32_t(__cdecl *)(void))(void *)&ai_current_value)
 #define fn_100f4430 ((void(__cdecl *)(int32_t))(void *)&ai_order_begin)
 
-/* 0x100e1073: one AI command with its arguments; nothing in a network game (0). 2: select a
+/* 0x100e1073: one AI command with its arguments; nothing in a network game (0), unless (ours)
+ * this game runs computer players added in the lobby. 2: select a
  * player's new base; 3: end it (always for player 0, see HIDDEN_AND_UNUSED); 4: a new squad;
  * 5-8: the rule records; 10, 13: load and save the databases; 14: 0x100e315a. An unknown
  * command returns 0, the others 1 or their result */
 int32_t __cdecl ai_command(int32_t cmd, ...)
 {
-    if (I(int32_t, 0x175))
+    if (I(int32_t, 0x175) && !skirmish_net_ai())
         return 0;
     int32_t result = 1, player = 0;
     va_list ap;

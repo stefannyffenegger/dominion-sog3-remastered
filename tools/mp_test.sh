@@ -14,6 +14,7 @@
 # native program) runs that player natively instead of under Wine. MP_HOST_LOG and MP_JOIN_LOG (Windows
 # paths without spaces) write each player's unit state log.
 # MP_JOIN_TRACE (a path) gives the joiner DOMINION_EXTERN_TRACE: which exported functions it called.
+# MP_LOBBY_ACTIONS (a script, sourced) clicks in the lobby before the players pick Go.
 # MP_TASKSWITCH=1 sets [Dominion] PauseNetForTaskSwitch=1 in both installs' Dominion.ini (the
 # others wait while a player's window has lost the focus); otherwise it is set to 0.
 #
@@ -82,6 +83,7 @@ start)
     clear_field :98; type_on :98 127.0.0.1
     join key Return; sleep 10             # finds the game and joins it
     [ -n "${MP_MAP_ROW:-}" ] && { host click 420 $((281 + 12 * MP_MAP_ROW)); sleep 6; }  # map list entry
+    [ -n "${MP_LOBBY_ACTIONS:-}" ] && . "$MP_LOBBY_ACTIONS"  # clicks in the lobby (host, join, X)
     [ -n "${MP_LOBBY_SHOT:-}" ] && host shot "$MP_LOBBY_SHOT"
     join click 86 108; sleep 2            # Go (ready)
     host click 86 93; sleep 4

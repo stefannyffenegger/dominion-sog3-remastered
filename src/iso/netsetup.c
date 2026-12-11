@@ -4,6 +4,7 @@
 #include "netsetup.h"
 #include "startpos.h"
 #include "netticks.h"
+#include "skirmish.h"
 #include "display.h"
 #include "crt.h"
 #include "imports.h"
@@ -154,7 +155,7 @@ void __stdcall IsoSendReadyToStart(uint8_t *iso)
     }
     READY++;
     I(int32_t, 0x160) = 1;
-    if (I(int32_t, 0x148) && (int32_t)dp_num_players(I(uint32_t, 0x1816)) == READY) {
+    if (I(int32_t, 0x148) && (int32_t)dp_num_players(I(uint32_t, 0x1816)) - skirmish_computers() == READY) {
         I(int32_t, 0xd94e) = 1;
         IsoHostSetStartLocations(g_iso);
     }

@@ -4,6 +4,7 @@
  * are vectors, iso+0x1984, 0x12 bytes each: +4/+6 the point, +9 a direction, +0xa flags,
  * +0xc a wait, +0xe the next. */
 #include "iso_core.h"
+#include "skirmish.h"
 #include "unitstand.h"
 #include "unitrel.h"
 #include "pathtrim.h"
@@ -53,7 +54,7 @@ static uint32_t hi(const void *p, uint16_t v)
 /* the AI's and player's messages when a recon or guard unit finds no route */
 static int tells_player(uint8_t *u)
 {
-    return I(int32_t, 0x175) || !player_is_ai(P(uint8_t, u, 0x14));
+    return (I(int32_t, 0x175) && !skirmish_net_ai()) || !player_is_ai(P(uint8_t, u, 0x14)); /* (ours: lobby computers) */
 }
 
 static int either_is(uint8_t *u, int a)
@@ -240,7 +241,7 @@ int32_t __cdecl path_start(uint32_t unit, int32_t keep, int32_t a3, int32_t forc
                     path_release(unit, -1, 1, 0);
                     if (F & 1) {
                         unit_hold(unit, 1);
-                        if (!I(int32_t, 0x175) && player_is_ai(P(uint8_t, u, 0x14)))
+                        if ((!I(int32_t, 0x175) || skirmish_net_ai()) && player_is_ai(P(uint8_t, u, 0x14)))
                             ai_event(P(uint8_t, u, 0x14), 0xf, unit & 0xffff, 0);
                     } else if (P(uint16_t, u, 0x17d) > 0) {
                         unit_set_target(unit, 0);
