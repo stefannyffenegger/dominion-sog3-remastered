@@ -20,7 +20,7 @@ The original game consisted of `dominion.exe`, an engine (`Rtlib32.dll`, the "7t
 | `WAVEPLAY.R32` | sound effects and music (the CD music from ripped files) |
 | `NETPLAY.R32` | multiplayer (TCP/IP, no DirectPlay needed) |
 
-Under them is a platform layer (`src/platform`): SDL3 for the window, display, sound and input (on Windows too), with Windows' or POSIX's own functions for the rest. A Windows-API version (DirectDraw, DirectSound), the original's way, is kept for the comparison tests under Wine. The Linux build is one program with every module linked in, 64-bit or 32-bit. Extras so far: any screen size with a zoom setting, and computer players in multiplayer games (the host clicks an empty row of the lobby's player list to add one, its race to change it, its name to remove it). More are planned: see [`docs/ROADMAP.md`](docs/ROADMAP.md).
+Under them is a platform layer (`src/platform`): SDL3 for the window, display, sound and input (on Windows too), with Windows' or POSIX's own functions for the rest. A Windows-API version (DirectDraw, DirectSound), the original's way, is kept for the comparison tests under Wine. The Linux build is one program with every module linked in, 64-bit or 32-bit. Extras so far: any screen size with a zoom setting, and computer players in multiplayer games (the host clicks an empty row of the lobby's player list to add one, its race to change it, its name to remove it; hosting alone makes it a single-player game). More are planned: see [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
 

@@ -35,6 +35,9 @@
 #include "aidata.h"
 #include "aiactivate.h"
 #include "imports.h"
+#include "targets.h"
+#include "aitasks.h"
+#include "ailists.h"
 
 #define START_X(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x2dc3)
 #define START_Y(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x2dc7)
@@ -73,7 +76,7 @@ static uint8_t g_net_ai; /* (network game, host) the players this game's AI runs
 /* each computer player's planner state, cleared when a game starts */
 static struct Planner {
     uint32_t well_skip;              /* wells found unreachable, a bit each, until rechecked */
-    uint32_t scout_next, scout_target, scout_since;
+    uint32_t scout_next, scout_target, scout_since, march_next, hunt;
     uint32_t attack_next, wave, turn;
     uint32_t bridge_next;            /* when the bridge's place is looked for again */
     int32_t site[3];                 /* the bridge's place: x, y, its type (0: none) */
@@ -556,7 +559,8 @@ static int way_point(int32_t x, int32_t y, int32_t to, int32_t *at)
 /* until it knows of an enemy, the Recon units go to the other start positions in turn
  * (every player sees the start tiles on the map), in hops of at most 600 pixels every 300
  * ticks (the units' own paths fall short over long distances); the next start once one is
- * near, or after 6000 ticks */
+ * near, or after 6000 ticks. Once an attack wave is due, the whole army hunts so too (its
+ * idle units): the attack (the AI's strike task) needs an enemy in sight */
 static void scout(int32_t p, uint32_t now)
 {
     struct Planner *pl = &g_plan[p];
@@ -574,7 +578,8 @@ static void scout(int32_t p, uint32_t now)
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
         uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
         uint8_t *u = (int16_t)v ? iso_unit((int)(v & 0xffff)) : NULL;
-        if (!u || P(uint8_t, u, U_PLAYER) != p || P(int32_t, u, U_ID_TYPE) >> 2 != RECON_UNIT)
+        if (!u || P(uint8_t, u, U_PLAYER) != p || P(int32_t, u, U_ID_TYPE) >= 0x40 ||
+            (P(int32_t, u, U_ID_TYPE) >> 2 != RECON_UNIT && (!pl->hunt || P(uint8_t, u, 0x147))))
             continue;
         int32_t x = P(int16_t, u, U_X), y = P(int16_t, u, U_Y), d = crt_abs(tx - x) + crt_abs(ty - y), at[2];
         if (d < 300)
@@ -596,6 +601,46 @@ static void scout(int32_t p, uint32_t now)
         pl->scout_target++, pl->scout_since = now;
 }
 
+
+#define AI_TASK(t, off) P(int32_t, GP(uint8_t *, 0x1018b600), (t) * 0x74 + (off))
+#define AI_SQUAD(s, off) P(int32_t, GP(uint8_t *, 0x1018b608), (s) * 0x130 + (off))
+#define AI_TARGET(t, off) P(int32_t, GP(uint8_t *, 0x1018b610), (t) * 0x120 + (off))
+
+/* the attack wave on its way: the units' own attack chase gives up after the first leg of a
+ * long way (a bridge, or simply far), so while the AI's strike task (type 0x10) attacks
+ * (step 6), its squad's idle units more than 600 pixels from the target go there in hops of
+ * at most 600 pixels, across the bridges as the scouts do; near it, their attack goes on */
+static void march(int32_t p, uint32_t now)
+{
+    struct Planner *pl = &g_plan[p];
+    if (now < pl->march_next)
+        return;
+    pl->march_next = now + 300;
+    for (int32_t t = ai_list_first(p, 7); t != -1; t = task_next(t)) {
+        if (AI_TASK(t, 0x30) != 0x10 || AI_TASK(t, 0x2c) != 6 || AI_TASK(t, 0x44) == -1 || AI_TASK(t, 0x38) == -1)
+            continue;
+        uint8_t *e = AI_TARGET(AI_TASK(t, 0x44), 0x20) ? iso_unit(AI_TARGET(AI_TASK(t, 0x44), 0x20)) : NULL;
+        if (!e)
+            continue;
+        int32_t tx = P(int16_t, e, U_X), ty = P(int16_t, e, U_Y), to = g_cells ? part_near(tx, ty, 128, -1) : -1;
+        if (g_cells)
+            reach_update(p);
+        for (int32_t k = AI_SQUAD(AI_TASK(t, 0x38), 0x24); k != -1; k = target_next(p, k)) {
+            uint32_t id = (uint32_t)AI_TARGET(k, 0x20);
+            uint8_t *u = id ? iso_unit((int)id) : NULL;
+            if (!u || P(uint8_t, u, 0x147) || P(int32_t, u, U_ID_TYPE) >= 0x40)
+                continue;
+            int32_t x = P(int16_t, u, U_X), y = P(int16_t, u, U_Y), at[2] = {tx, ty};
+            if (crt_abs(tx - x) + crt_abs(ty - y) <= 600)
+                continue;
+            if (g_cells && (!way_point(x, y, to, at) || (at[0] == x && at[1] == y)))
+                at[0] = tx, at[1] = ty;
+            int32_t d = crt_abs(at[0] - x) + crt_abs(at[1] - y), f = d > 600 ? 600 : d;
+            if (d)
+                unit_move_to(id, x + (at[0] - x) * f / d, (uint32_t)(y + (at[1] - y) * f / d), 0);
+        }
+    }
+}
 
 /* a computer player's turn (with its rules): the base and economy first, in the order of the
  * plan; units when nothing it waits for needs the money; an attack on the enemy's Main
@@ -635,6 +680,7 @@ static void skirmish_turn(int32_t p)
     }
     pl->turn++;
     scout(p, now);
+    march(p, now);
     int32_t army = count(p, -1, NULL);
     /* units only with a refinery, and with materials left over for the plan */
     if (count(p, REFINERY, NULL) && REFINED(p) >= (busy ? 2500 : 800) && army < 40 && MEN(p) >= 120) {
@@ -652,6 +698,7 @@ static void skirmish_turn(int32_t p)
         pl->wave = 8, pl->attack_next = 9000;
     if (now >= pl->attack_next && (army >= (int32_t)pl->wave || (now >= 18000 && army >= 4))) {
         act(p, STRIKE, MAIN_PLANT, 0, 0, 0);
+        pl->hunt = 1;
         if (pl->wave < 30)
             pl->wave += 4;
         pl->attack_next = now + 4000;
