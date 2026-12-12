@@ -2,7 +2,7 @@
 
 You need your own copy of the game: the English Windows release of *Dominion: Storm Over Gift 3*, version 1.1, as its two discs or as disc images (`DOMINION1.iso`, `DOMINION2.iso`). Nothing of the game is included in this project; the installer takes everything from your discs.
 
-Download the archive for your system from the [latest release](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/latest) (currently [1.2.1](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/tag/v1.2.1)). To update, download the new version and install it over the old one the same way: your settings (`Dominion.ini`) and saved games stay.
+Download the archive for your system from the [latest release](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/latest) (currently [1.2.1](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/tag/v1.2.1)). To update, download the new version and run its `dominion-setup`: it finds the installed game and offers to update it, which replaces only the program (no discs needed; your saved games and music stay). If any of your `[Remastered]` settings differ from the defaults, it lists them and asks whether to keep them or reset them. "Install again..." installs from the discs as the first time did.
 
 ## Linux
 

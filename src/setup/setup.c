@@ -15,6 +15,9 @@
  *      folder it goes into, for music ripped before;
  *   6. adds shortcuts, as the player chooses: the Start menu or application menu, the desktop
  *      (with the original's icon).
+ * An installed game (the folder noted in game-folder.txt, or the default) can instead be
+ * updated: our program replaced, no discs, and the settings our program reads that differ
+ * from the defaults listed, to keep or reset.
  *
  * Folders: Linux ~/.local/share/dominion-sog3/{game,windows}; Windows
  * %LOCALAPPDATA%\dominion-sog3\{game,windows}.
@@ -314,6 +317,165 @@ static int copy_program(void)
     return ok;
 }
 
+/* ---- an update: an installed game gets the new program only ---- */
+
+/* where the game was installed (a folder chosen may not be the default): a note in the
+ * settings root, written by each install */
+static void game_folder_path(char *out, size_t n)
+{
+    join(out, n, g_root, "game-folder.txt");
+}
+
+static void remember_game_folder(void)
+{
+    char note[1200];
+    game_folder_path(note, sizeof note);
+    SDL_SaveFile(note, g_game, strlen(g_game));
+}
+
+/* a game folder with the discs' data and our program in it */
+static int is_installed(const char *dir)
+{
+    static const char *const need[] = {"ISO_orig.dll", "Rtlib32_orig.dll",
+#ifdef _WIN32
+                                       "dominion.exe"};
+#else
+                                       "dominion"};
+#endif
+    for (unsigned i = 0; i < sizeof need / sizeof *need; i++) {
+        char path[1600];
+        SDL_PathInfo info;
+        join(path, sizeof path, dir, need[i]);
+        if (!SDL_GetPathInfo(path, &info))
+            return 0;
+    }
+    return 1;
+}
+
+/* the installed game's folder into g_game: the one noted, else the default */
+static int find_installed(void)
+{
+    char note[1200];
+    game_folder_path(note, sizeof note);
+    size_t size = 0;
+    char *noted = SDL_LoadFile(note, &size);
+    if (noted && size && size < sizeof g_game && is_installed(noted)) {
+        SDL_strlcpy(g_game, noted, sizeof g_game);
+        SDL_free(noted);
+        return 1;
+    }
+    SDL_free(noted);
+    return is_installed(g_game);
+}
+
+/* our settings ([Remastered] in Dominion.ini) and their defaults, as the program has them */
+static const char *const remastered_defaults[][2] = {
+    {"Fullscreen", "1"}, {"WindowScale", "2"}, {"Scale", "fit"}, {"Resolution", "screen"}, {"Zoom", "auto"},
+};
+
+/* the settings the player has set apart from the defaults: listed, and reset if they want
+ * (a new version may handle them better; the program adds the missing ones itself) */
+static void review_settings(void)
+{
+    char ini[1200];
+    join(ini, sizeof ini, g_windows, "Dominion.ini");
+    size_t size = 0;
+    char *d = SDL_LoadFile(ini, &size);
+    if (!d)
+        return;
+    char list[1024] = "";
+    int changed[sizeof remastered_defaults / sizeof *remastered_defaults] = {0}, any = 0, in_ours = 0;
+    for (size_t at = 0; at < size;) {
+        size_t end = at;
+        while (end < size && d[end] != '\r' && d[end] != '\n')
+            end++;
+        const char *line = d + at;
+        size_t n = end - at;
+        if (n && line[0] == '[')
+            in_ours = n >= 12 && !SDL_strncasecmp(line, "[Remastered]", 12);
+        else if (in_ours)
+            for (unsigned k = 0; k < sizeof remastered_defaults / sizeof *remastered_defaults; k++) {
+                size_t kl = strlen(remastered_defaults[k][0]);
+                const char *def = remastered_defaults[k][1];
+                if (n > kl && line[kl] == '=' && !SDL_strncasecmp(line, remastered_defaults[k][0], kl) &&
+                    (n - kl - 1 != strlen(def) || SDL_strncasecmp(line + kl + 1, def, n - kl - 1))) {
+                    char item[160];
+                    SDL_snprintf(item, sizeof item, "  %.*s   (default: %s)\n", (int)(n < 100 ? n : 100), line, def);
+                    SDL_strlcat(list, item, sizeof list);
+                    changed[k] = 1, any = 1;
+                }
+            }
+        while (end < size && (d[end] == '\r' || d[end] == '\n'))
+            end++;
+        at = end;
+    }
+    if (!any) {
+        SDL_free(d);
+        return;
+    }
+    char text[1600];
+    SDL_snprintf(text, sizeof text,
+                 "These settings in Dominion.ini are not the defaults:\n\n%s\n"
+                 "Keep them, or set them back to the defaults?",
+                 list);
+    static const char *const keep[] = {"Keep mine", "Use the defaults"};
+    if (ask(SDL_MESSAGEBOX_INFORMATION, text, 2, keep) != 1) {
+        SDL_free(d);
+        return;
+    }
+    /* the same file with those lines' values replaced */
+    char *out = SDL_malloc(size + 256);
+    size_t o = 0;
+    in_ours = 0;
+    for (size_t at = 0; at < size;) {
+        size_t end = at;
+        while (end < size && d[end] != '\r' && d[end] != '\n')
+            end++;
+        const char *line = d + at;
+        size_t n = end - at;
+        int done = 0;
+        if (n && line[0] == '[')
+            in_ours = n >= 12 && !SDL_strncasecmp(line, "[Remastered]", 12);
+        else if (in_ours)
+            for (unsigned k = 0; k < sizeof remastered_defaults / sizeof *remastered_defaults && !done; k++) {
+                size_t kl = strlen(remastered_defaults[k][0]);
+                if (changed[k] && n > kl && line[kl] == '=' && !SDL_strncasecmp(line, remastered_defaults[k][0], kl)) {
+                    o += (size_t)SDL_snprintf(out + o, 64, "%s=%s", remastered_defaults[k][0], remastered_defaults[k][1]);
+                    done = 1;
+                }
+            }
+        if (!done) {
+            memcpy(out + o, line, n);
+            o += n;
+        }
+        size_t eol = end;
+        while (eol < size && (d[eol] == '\r' || d[eol] == '\n'))
+            eol++;
+        memcpy(out + o, d + end, eol - end);
+        o += eol - end;
+        at = eol;
+    }
+    if (SDL_SaveFile(ini, out, o))
+        say("reset the settings in %s", ini);
+    else
+        tell(SDL_MESSAGEBOX_ERROR, "Dominion.ini could not be written.");
+    SDL_free(out);
+    SDL_free(d);
+}
+
+static int update(void)
+{
+    say("updating our program in %s", g_game);
+    if (!copy_program()) {
+        tell(SDL_MESSAGEBOX_ERROR, "The program could not be copied (dominion-setup needs its program/ folder next to it, "
+                                   "and the game must not be running).");
+        return 0;
+    }
+    remember_game_folder();
+    review_settings();
+    return 1;
+}
+
 static int install(Disc *d1, Disc *d2)
 {
     char path[1200];
@@ -364,6 +526,7 @@ static int install(Disc *d1, Disc *d2)
         tell(SDL_MESSAGEBOX_ERROR, "The program could not be copied (dominion-setup needs its program/ folder next to it).");
         return 0;
     }
+    remember_game_folder();
     return 1;
 }
 
@@ -763,6 +926,32 @@ int main(int argc, char **argv)
         return 0;
     }
     char text[2048];
+    if (!dest && find_installed()) {
+        SDL_snprintf(text, sizeof text,
+                     "Dominion is already installed in:\n%s\n\n"
+                     "Update it to this version? Only the program is replaced: the discs are not needed, "
+                     "and your settings, saves and music stay.\n\n"
+                     "Or install it again from the discs.",
+                     g_game);
+        static const char *const how[] = {"Update", "Install again...", "Cancel"};
+        int b = ask(SDL_MESSAGEBOX_INFORMATION, text, 3, how);
+        if (b == 0) {
+            if (!update())
+                return 1;
+            SDL_snprintf(text, sizeof text, "Dominion is updated.\n\nStart it with:\n%s%s", g_game,
+#ifdef _WIN32
+                         "\\dominion.exe"
+#else
+                         "/dominion"
+#endif
+            );
+            tell(SDL_MESSAGEBOX_INFORMATION, text);
+            SDL_Quit();
+            return 0;
+        }
+        if (b != 1)
+            return 1;
+    }
     for (;;) {
         SDL_snprintf(text, sizeof text,
                      "This installs Dominion: Storm Over Gift 3 (remastered) from your game discs or disc images.\n\n"
