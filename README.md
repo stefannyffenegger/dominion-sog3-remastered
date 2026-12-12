@@ -6,7 +6,7 @@ A source port of *Dominion: Storm Over Gift 3* (Ion Storm, 1998), a real-time st
 
 ## Download and play
 
-**[Download the latest release](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/latest)** (currently [1.2.0](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/tag/v1.2.0)). You need the original game: the English Windows release, version 1.1, as its two discs or as disc images (`DOMINION1.iso`, `DOMINION2.iso`).
+**[Download the latest release](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/latest)** (currently [1.2.1](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/tag/v1.2.1)). You need the original game: the English Windows release, version 1.1, as its two discs or as disc images (`DOMINION1.iso`, `DOMINION2.iso`).
 
 **Windows** (64-bit or 32-bit, no administrator rights needed):
 
