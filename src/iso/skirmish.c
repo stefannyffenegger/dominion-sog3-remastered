@@ -50,7 +50,7 @@ enum { BUILD_STRUCTURE_AT = 3, BUILD_STRUCTURE = 4, UPGRADE = 22, STRIKE = 16, B
        RESERVES = 52, RESERVES_TYPE = 53, THREATS = 57 };
 enum { LT, LE, GT, GE, EQ, NE };
 enum { RECON_UNIT = 15, BEACON = 16, ROCKET_TOWER = 18, MAIN_PLANT = 20, HEADQUARTERS = 21, REFINERY = 23, CHASSIS = 26, SEMICONDUCTOR = 27, PROPULSION = 28,
-       WEAPON = 29, ARMOR = 30, COLONY = 31, POWER = 32, CANNON_TOWER = 17, BRIDGE = 34, BRIDGE2 = 37 };
+       WEAPON = 29, ARMOR = 30, COLONY = 31, POWER = 32, UMBILICAL = 33, CANNON_TOWER = 17, BRIDGE = 34, BRIDGE2 = 37 };
 
 
 #define ME -99 /* (in a step: this player) */
@@ -223,9 +223,16 @@ static int want(int32_t p, int32_t kind, uint32_t side, const int32_t *base, int
     return 0;
 }
 
-/* the next refinery: on the nearest free, grown well (state 2, not empty), or one Energy
- * Beacon nearer to it when its power does not reach it yet: the point nearest the well, on
- * the line to the base, where the game lets a beacon stand. 1 when something was asked for */
+/* what carries the power further: a Power Umbilical (reach 8), which comes with the
+ * beacon; an Energy Beacon (reach 2, a fence post) only while no umbilical can be built */
+static int32_t relay(int32_t p, uint32_t side)
+{
+    return can_build(p, UMBILICAL, side, 0) ? UMBILICAL : BEACON;
+}
+
+/* the next refinery: on the nearest free, grown well (state 2, not empty), or one power
+ * relay nearer to it when its power does not reach it yet: the point nearest the well, on
+ * the line to the base, where the game lets a relay stand. 1 when something was asked for */
 static int expand(int32_t p, uint32_t side, const int32_t *base)
 {
     if (I(uint32_t, 0x17dd) % 6000 < 200)
@@ -247,11 +254,11 @@ static int expand(int32_t p, uint32_t side, const int32_t *base)
         act(p, BUILD_STRUCTURE_AT, 1, REFINERY, wx, wy);
         return 1;
     }
-    int32_t steps = bd / 32;
+    int32_t steps = bd / 32, rk = relay(p, side);
     for (int32_t k = 7; k < steps; k++) { /* (not within 224 pixels: its footprint) */
         int32_t x = wx + (base[0] - wx) * k / steps, y = wy + (base[1] - wy) * k / steps;
-        if (spot_ok((uint32_t)p, BEACON, (int32_t)side, x & ~0x1f, (uint32_t)(y & ~0xf))) {
-            act(p, BUILD_STRUCTURE_AT, 1, BEACON, x & ~0x1f, y & ~0xf);
+        if (spot_ok((uint32_t)p, rk, (int32_t)side, x & ~0x1f, (uint32_t)(y & ~0xf))) {
+            act(p, BUILD_STRUCTURE_AT, 1, rk, x & ~0x1f, y & ~0xf);
             return 1;
         }
     }
@@ -463,24 +470,24 @@ static int bridge_step(int32_t p, uint32_t side, const int32_t *base)
         act(p, BUILD_STRUCTURE_AT, 1, kind, x, y);
         return 1;
     }
-    /* a beacon on the place nearest the bridge's where one may stand (in reach of the power
-     * already there), not within 160 pixels of it (the bridge's footprint); while each one
-     * gets nearer, at most 16 for a place: else that place is given up */
-    int32_t best = 0x7fffffff, at[2] = {0, 0};
+    /* a power relay on the place nearest the bridge's where one may stand (in reach of the
+     * power already there), not within 160 pixels of it (the bridge's footprint); while each
+     * one gets nearer, at most 16 for a place: else that place is given up */
+    int32_t best = 0x7fffffff, at[2] = {0, 0}, rk = relay(p, side);
     for (int32_t i = -1024; i <= 1024; i += 64)
         for (int32_t j = -512; j <= 512; j += 32) {
             int32_t d = crt_abs(i) + crt_abs(j) * 2;
             if (d < 160 || d >= best)
                 continue;
             int32_t bx = (x + i) & ~0x1f, by = (y + j) & ~0xf;
-            if (spot_ok((uint32_t)p, BEACON, (int32_t)side, bx, (uint32_t)by))
+            if (spot_ok((uint32_t)p, rk, (int32_t)side, bx, (uint32_t)by))
                 best = d, at[0] = bx, at[1] = by;
         }
     if (best != 0x7fffffff && pl->beacons < 16 && (best < pl->closest || (at[0] == pl->last[0] && at[1] == pl->last[1]))) {
         if (at[0] != pl->last[0] || at[1] != pl->last[1])
             pl->beacons++, pl->last[0] = at[0], pl->last[1] = at[1];
         pl->closest = best;
-        act(p, BUILD_STRUCTURE_AT, 1, BEACON, at[0], at[1]);
+        act(p, BUILD_STRUCTURE_AT, 1, rk, at[0], at[1]);
         return 1;
     }
     if (pl->bad_n < 8)
