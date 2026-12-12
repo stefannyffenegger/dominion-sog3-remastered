@@ -1327,6 +1327,30 @@ uint32_t __stdcall sprite_scroll_box(int32_t *r, int32_t *pos)
     const int32_t *m = HP(uint8_t *, HSL_SCROLL_MARGINS_ALT) ? (int32_t *)(HP(uint8_t *, HSL_SCROLL_MARGINS_ALT) + 0x5c)
                                                              : &H(int32_t, HSL_SCROLL_MARGINS);
     int32_t ml = m[0], mt = m[1], mr = m[2], mb = m[3];
+    /* (ours) a map no wider (or taller) than the view, as a small one can be at the free
+     * sizes: both of the original's tests hold and each scroll threw it from one edge to
+     * the other. It stays centred instead, at an odd x as scrolling keeps it */
+    if (mr - ml <= r[2] - r[0] || mb - mt <= r[3] - r[1]) {
+        int32_t cx = H(int32_t, HSL_SCROLL_X) + pos[0], cy = H(int32_t, HSL_SCROLL_Y) + pos[1];
+        if (mr - ml <= r[2] - r[0]) {
+            cx = (r[0] + r[2]) / 2 - (ml + mr) / 2;
+            if (!(cx & 1))
+                cx++;
+        } else if (r[0] < cx + ml) {
+            cx = r[0] - ml;
+        } else if (cx + mr < r[2]) {
+            cx = r[2] - mr;
+        }
+        if (mb - mt <= r[3] - r[1])
+            cy = (r[1] + r[3]) / 2 - (mt + mb) / 2;
+        else if (r[1] < cy + mt)
+            cy = r[1] - mt;
+        else if (cy + mb < r[3])
+            cy = r[3] - mb;
+        pos[0] = cx - H(int32_t, HSL_SCROLL_X);
+        pos[1] = cy - H(int32_t, HSL_SCROLL_Y);
+        return pos[1] | pos[0];
+    }
     if (r[0] < H(int32_t, HSL_SCROLL_X) + pos[0] + ml)
         pos[0] = r[0] - ml - H(int32_t, HSL_SCROLL_X);
     else if (H(int32_t, HSL_SCROLL_X) + pos[0] + mr < r[2])
