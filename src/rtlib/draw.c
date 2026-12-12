@@ -245,6 +245,31 @@ static RECT view2_inclusive(void)
     return v;
 }
 
+/* (ours, free sizes) The interface surface spans the screen's width, but the panel only
+ * the art's: beside it nothing else is drawn, and what lies there (the pointer, as it
+ * moves) is painted black within rc */
+static void free_side_clear(const RECT *rc)
+{
+    uint32_t aw, ah;
+    int32_t w = H(int32_t, HSL_WIDTH);
+    uint8_t *dib = HP(uint8_t *, HSL_IFACE_DIB);
+    if (!dib || !free_origin_shift(w, H(int32_t, HSL_HEIGHT)) || !plat_layout(&aw, &ah) || (int32_t)aw >= w)
+        return;
+    int32_t ox = H(int32_t, HSL_ORIGIN_X), top = H(int32_t, HSL_VIEW2_BOTTOM) + 1;
+    int32_t x0 = (w - (int32_t)aw) / 2, x1 = x0 + (int32_t)aw;
+    int32_t l = rc->left + ox, r = rc->right + ox, t = rc->top - top, b = rc->bottom - top + 1;
+    if (t < 0)
+        t = 0;
+    if (b > S(int32_t, dib, 0xc))
+        b = S(int32_t, dib, 0xc);
+    if (t >= b)
+        return;
+    int32_t band[2][2] = {{l < 0 ? 0 : l, r < x0 ? r : x0}, {l < x1 ? x1 : l, r > w ? w : r}};
+    for (int i = 0; i < 2; i++)
+        if (band[i][0] < band[i][1])
+            dib_fill8(dib, band[i][0], t, band[i][1] - band[i][0], b - t, 0);
+}
+
 /* Redraws the interface panel's sprites within r */
 int __stdcall draw_iface_rect(const int32_t *r)
 {
@@ -261,6 +286,7 @@ int __stdcall draw_iface_rect(const int32_t *r)
     rc.top = t;
     if (rc.left < H(int32_t, HSL_VIEW))
         rc.left = H(int32_t, HSL_VIEW);
+    free_side_clear(&rc);
     draw_sprites(&rc, 1, 0, NULL);
     return 1;
 }

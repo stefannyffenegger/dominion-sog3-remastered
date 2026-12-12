@@ -252,8 +252,14 @@ void __cdecl view_reset(void)
     H(int32_t, HSL_ORIGIN_Y) += free_origin_shift(sr->right, sr->bottom); /* (ours: free sizes) */
     rc_offset(sr, -H(int32_t, HSL_ORIGIN_X), -H(int32_t, HSL_ORIGIN_Y));
     H(RECT, HSL_SCROLL_LIMITS) = *sr;
-    if (H(RECT, HSL_CLIP_BOX).left < H(RECT, HSL_CLIP_BOX).right)
-        intersect_rect(sr, sr, &H(RECT, HSL_CLIP_BOX));
+    if (H(RECT, HSL_CLIP_BOX).left < H(RECT, HSL_CLIP_BOX).right) {
+        RECT clip = H(RECT, HSL_CLIP_BOX);
+        /* (ours, free sizes: the script's clip box is the art's screen above the panel; the
+         * view reaches out to the sides and up to the top of the larger one) */
+        if (free_origin_shift(H(int32_t, HSL_WIDTH), H(int32_t, HSL_HEIGHT)))
+            clip.left = sr->left, clip.right = sr->right, clip.top = sr->top;
+        intersect_rect(sr, sr, &clip);
+    }
     intersect_rect(sr, sr, &H(RECT, HSL_VIEW));
     view2_update(&H(RECT, HSL_SCROLL_BOX));
 }
