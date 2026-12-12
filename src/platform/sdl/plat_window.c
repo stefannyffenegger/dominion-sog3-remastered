@@ -258,6 +258,19 @@ static void toggle_fullscreen(void)
     plat_ini_write(SETTINGS, "Fullscreen", full ? "1" : "0", SETTINGS_FILE);
 }
 
+/* our settings written into Dominion.ini with their defaults where they are missing, so
+ * players find them there (the game reads the same defaults without them) */
+static void settings_defaults(void)
+{
+    static const char *const keys[][2] = {
+        {"Fullscreen", "1"}, {"WindowScale", "2"}, {"Scale", "fit"}, {"Resolution", "screen"}, {"Zoom", "auto"},
+    };
+    char v[64];
+    for (size_t i = 0; i < SDL_arraysize(keys); i++)
+        if (!plat_ini_string(SETTINGS, keys[i][0], "", v, sizeof v, SETTINGS_FILE))
+            plat_ini_write(SETTINGS, keys[i][0], keys[i][1], SETTINGS_FILE);
+}
+
 static PlatPoint g_mouse; /* the last position seen, client pixels */
 static PlatPoint client_point(float x, float y);
 
@@ -289,6 +302,7 @@ PlatWindow plat_window_create(const char *title, int w, int h)
     sdl_video_init();
     if (win->exists)
         return NULL;
+    settings_defaults();
     char utf8[512];
     utf8_from_1252(title ? title : "", utf8, sizeof utf8);
     /* full screen, as the original, or a window ([Remastered] in Dominion.ini; Alt+Enter
