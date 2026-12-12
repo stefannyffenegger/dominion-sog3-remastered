@@ -11,7 +11,10 @@
  * falls with the grid's load), units from the spare materials, scouting of the other start
  * positions and attack waves. Where an enemy start lies across water (the map's ground in
  * parts that are not connected), it builds a bridge there, bringing power to its place with
- * beacons, and its scouts find their way over the bridges. */
+ * beacons, and its scouts find their way over the bridges. It upgrades its structures from
+ * what is left over (Power Plants and Colonies first when power or men run short; the
+ * factories for the Level 2 units), and with no Main Plant, Headquarters or Refinery and no
+ * materials for a new Main Plant it gives up after a while. */
 #include "iso_core.h"
 #include "skirmish.h"
 #include "ringtest.h"
@@ -37,7 +40,11 @@
 #include "imports.h"
 #include "targets.h"
 #include "aitasks.h"
+#include "aihandlers.h"
+#include "buildtick.h"
 #include "ailists.h"
+#include "netbatch.h"
+#include "nethandlers.h"
 
 #define START_X(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x2dc3)
 #define START_Y(p) I(int32_t, (p) * ISO_PLAYER_SIZE + 0x2dc7)
@@ -82,6 +89,9 @@ static struct Planner {
     int32_t site[3];                 /* the bridge's place: x, y, its type (0: none) */
     int32_t beacons, closest, last[2]; /* beacons brought toward it, the nearest, the last */
     int32_t bad[8][2], bad_n;        /* places given up (no way to bring power there) */
+    uint32_t upgrade_next;           /* when the next upgrade may be asked for */
+    uint32_t beaten_since;           /* since when it has had no way back (0: it has one) */
+    int32_t gave_up;
 } g_plan[8];
 
 /* the fixed rules (three records a player: the game keeps 60 for all players): defence,
@@ -652,6 +662,66 @@ static void march(int32_t p, uint32_t now)
 /* a computer player's turn (with its rules): the base and economy first, in the order of the
  * plan; units when nothing it waits for needs the money; an attack on the enemy's Main
  * Plant when the army is large enough, larger each time, or after a while in any case */
+#define ECON(row, off) P(uint32_t, PP(uint8_t *, IP(uint8_t *, 0x18ec), 0), (off) + P(int32_t, IP(uint8_t *, 0x18ec), 0x2c) * (row) * 4)
+
+/* an upgrade of one of the player's structures of `kind` (level 1, not being changed) when
+ * it can pay for it and keep `reserve` materials and `men_left` men besides: asked for
+ * (ai_upgrade_unit, as the game's own computer players do), 1. One every 600 ticks at most */
+static int upgrade(int32_t p, int32_t kind, uint32_t side, int32_t reserve, int32_t men_left)
+{
+    struct Planner *pl = &g_plan[p];
+    uint32_t now = I(uint32_t, 0x17dd);
+    if (now < pl->upgrade_next || !can_repair((uint8_t)(kind * 4), (uint8_t)p))
+        return 0;
+    int32_t men = (int32_t)ECON(kind * 4 + (int32_t)side, 0x28), mat = (int32_t)ECON(kind * 4 + (int32_t)side, 0x2c);
+    if (MEN(p) < men + men_left || REFINED(p) < mat + reserve)
+        return 0;
+    for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
+        uint8_t *u = (int16_t)v ? iso_unit((int)(v & 0xffff)) : NULL;
+        if (!u || P(uint8_t, u, U_PLAYER) != p || P(int32_t, u, U_ID_TYPE) >> 2 != kind || P(uint8_t, u, 0x30) != 1 ||
+            (P(uint32_t, u, 0x3e) >> 8 & 1) || unit_being_built(v & 0xffff))
+            continue;
+        ai_upgrade_unit(v & 0xffff);
+        pl->upgrade_next = now + 600;
+        return 1;
+    }
+    return 0;
+}
+
+/* a computer player without a Main Plant, Headquarters or Refinery, and without the
+ * materials for a new Main Plant, has no way back: after a while (time for its last units
+ * to turn the game) it gives up. Its units warp out as a player's do who leaves a network
+ * game (net_in_defeat, here and on the others); the last one gone, the game counts it
+ * beaten as ever (player_check_lost) */
+#define GIVE_UP_AFTER 3000 /* ticks */
+static int beaten(int32_t p, uint32_t side, uint32_t now)
+{
+    struct Planner *pl = &g_plan[p];
+    if (pl->gave_up)
+        return 1;
+    if (count(p, MAIN_PLANT, NULL) || count(p, HEADQUARTERS, NULL) || count(p, REFINERY, NULL) ||
+        REFINED(p) >= kind_cost_materials((uint32_t)(MAIN_PLANT * 4) + side)) {
+        pl->beaten_since = 0;
+        return 0;
+    }
+    if (!pl->beaten_since)
+        pl->beaten_since = now ? now : 1;
+    if (now - pl->beaten_since < GIVE_UP_AFTER)
+        return 0;
+    pl->gave_up = 1;
+    char text[0x60];
+    crt_sprintf(text, "%s gives up.", (const char *)(g_iso + p * ISO_PLAYER_SIZE + 0x1b6d));
+    status_text(text, 0);
+    uint8_t m[10] = {0};
+    P(uint32_t, m, 0) = now;
+    m[4] = 0; /* (warping out) */
+    P(uint32_t, m, 5) = (uint32_t)p;
+    net_send_defeat((uint32_t)p, 0, 0);
+    net_in_defeat(g_iso, 0, m);
+    return 1;
+}
+
 static void skirmish_turn(int32_t p)
 {
     static const int32_t plan[][2] = {{POWER, 1},         {COLONY, 1},  {REFINERY, 1}, {HEADQUARTERS, 1}, {REFINERY, 2}, {BRIDGE, 0},
@@ -663,6 +733,8 @@ static void skirmish_turn(int32_t p)
     uint32_t side = P(uint8_t, AI + p * 0x143, 0xd), now = I(uint32_t, 0x17dd);
     int32_t base[2] = {START_X(p), START_Y(p)};
     int busy = 0;
+    if (beaten(p, side, now))
+        return;
     if (!count(p, MAIN_PLANT, base)) {
         int32_t at[2];
         if (main_plant_site(p, side, at))
@@ -672,11 +744,13 @@ static void skirmish_turn(int32_t p)
     /* a refinery yields max * (100 - used power %) / 100 + 1 (building_output): power
      * first whenever a refinery's grid is more than a fifth used */
     int32_t used = refinery_power(p);
+    /* (an upgraded Power Plant gives six times the power, an upgraded Colony four times the
+     * men: worth more than another one while it can be paid for) */
     if (used > 20 && count(p, POWER, NULL) < 12)
-        busy = want(p, POWER, side, base, 0);
+        busy = upgrade(p, POWER, side, 0, 10) || want(p, POWER, side, base, 0);
     /* men run short (a network game starts with few): more Colonies */
     if (!busy && MEN(p) < 60 && count(p, COLONY, NULL) && count(p, COLONY, NULL) < 3)
-        busy = want(p, COLONY, side, base, 0);
+        busy = upgrade(p, COLONY, side, 0, 10) || want(p, COLONY, side, base, 0);
     for (unsigned k = 0; k < sizeof plan / sizeof plan[0] && !busy; k++) {
         if (plan[k][0] != BRIDGE && count(p, plan[k][0], NULL) >= plan[k][1])
             continue;
@@ -684,6 +758,17 @@ static void skirmish_turn(int32_t p)
             busy = bridge_step(p, side, base);
         else
             busy = plan[k][0] == REFINERY ? expand(p, side, base) : want(p, plan[k][0], side, base, 0);
+    }
+    /* the factories' upgrades (the Level 2 units of the mix), the Headquarters', then more
+     * men and power, from materials left over (the plan may wait long for something: a
+     * refinery's well, a bridge's place) */
+    {
+        static const int32_t ups[] = {WEAPON, CHASSIS, ARMOR, PROPULSION, HEADQUARTERS, COLONY, POWER};
+        int asked = 0;
+        for (unsigned k = 0; k < sizeof ups / sizeof ups[0] && !asked; k++)
+            if ((ups[k] != COLONY || MEN(p) < 300) && (ups[k] != POWER || used > 10))
+                asked = upgrade(p, ups[k], side, 1500, 120);
+        busy |= asked;
     }
     pl->turn++;
     scout(p, now);
