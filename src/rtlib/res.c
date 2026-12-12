@@ -293,6 +293,139 @@ int __stdcall res_open_data_files(ResFile *rf, LPCSTR path)
     return 1;
 }
 
+/* (ours) multiplayer saves: the in-game menu of a network game offers LOAD/SAVE as in single
+ * player, and its save screen SAVE but not LOAD (a saved network game is resumed from the
+ * lobby). In the game's script (DOMINION.bin), handler 55130 switches the panels' rows off:
+ * in a network game rows 0 (LOAD/SAVE) and 3 (RESTART) of the main panel (iso var 0xbd0 =
+ * 0), "(row == 0 || row == 3) && network && panel == 0". It becomes "row + 3 * panel == 3
+ * && network": RESTART of the main panel and LOAD of the save screen (panel 1) are off.
+ * The network menu's panel (bitmap 4797) has the two rows blank; it gets the LOAD/SAVE
+ * label of the single-player panel (4795). Each is done only where the bytes are as
+ * expected. */
+#define MENU_ROWS_HANDLER 55130
+#define MENU_PANEL_SP 4795
+#define MENU_PANEL_NET 4797
+static ResFile *g_menu_rf; /* the file with the script whose menu this is */
+
+static void res_patch_menu_script(ResFile *rf)
+{
+    /* (row: var 0x13ff, network: 0x1402, panel: 0xbd0; 0x26/0x27 the skips of || and &&) */
+    static const uint8_t old[] = {0x02, 0xff, 0x13, 0, 0, 0x01, 0, 0, 0, 0, 0x17, 0x26, 0x0f, 0, 0, 0, 0x02, 0xff, 0x13,
+                                  0, 0, 0x01, 3, 0, 0, 0, 0x17, 0x1e, 0x27, 0x09, 0, 0, 0, 0x02, 0x02, 0x14, 0, 0, 0x1d,
+                                  0x27, 0x0f, 0, 0, 0, 0x02, 0xd0, 0x0b, 0, 0, 0x01, 0, 0, 0, 0, 0x17, 0x1d, 0x00};
+    static const uint8_t new_expr[] = {0x02, 0xff, 0x13, 0, 0, 0x02, 0xd0, 0x0b, 0, 0, 0x01, 3, 0, 0, 0, 0x14, 0x12,
+                                       0x01, 3, 0, 0, 0, 0x17, 0x02, 0x02, 0x14, 0, 0, 0x1d, 0x00};
+    if (rf->n_index <= MENU_ROWS_HANDLER || res_entry(rf, MENU_ROWS_HANDLER)->type != 0x13)
+        return;
+    uint32_t size = 0;
+    uint8_t *h = ResLoadResource(rf, MENU_ROWS_HANDLER, &size), *at = NULL;
+    for (uint32_t i = 0; h && i + sizeof old <= size; i++)
+        if (!memcmp(h + i, old, sizeof old)) {
+            if (at)
+                return; /* (twice: not the script we know) */
+            at = h + i;
+        }
+    if (!at)
+        return;
+    memcpy(at, new_expr, sizeof new_expr); /* (the rest of the old one is no longer read) */
+    g_menu_rf = rf;
+}
+
+/* A run-length coded bitmap (flags 0x80) has the sprites' row format: rows bottom first,
+ * each a 16-bit count of segments (low byte), then per segment a 16-bit word, the type in
+ * the top 5 bits (3: that many pixels follow, padded to even; others transparent) and the
+ * length in the low 11. `rows` gets each row's pixels (width bytes, transparent ones 0);
+ * 0 if the data does not fit those dimensions */
+static int res_coded_rows(const uint8_t *coded, uint32_t coded_size, uint8_t *rows)
+{
+    const ResDib *c = (const ResDib *)coded;
+    const uint8_t *s = coded + sizeof(ResDib), *end = coded + coded_size;
+    uint32_t w = (uint32_t)c->width;
+    for (uint32_t y = 0; y < c->height; y++) {
+        uint8_t *out = rows + y * w;
+        uint32_t x = 0;
+        if (s + 2 > end)
+            return 0;
+        uint32_t n = s[0];
+        s += 2;
+        for (uint32_t k = 0; k < n; k++) {
+            if (s + 2 > end)
+                return 0;
+            uint32_t seg = (uint32_t)s[0] | (uint32_t)s[1] << 8, len = seg & 0x7ff;
+            s += 2;
+            if (x + len > w)
+                return 0;
+            if (seg >> 11 == 3) {
+                if (s + len > end)
+                    return 0;
+                memcpy(out + x, s, len);
+                s += len + (len & 1);
+            } else {
+                memset(out + x, 0, len);
+            }
+            x += len;
+        }
+        if (x != w)
+            return 0;
+    }
+    return 1;
+}
+
+/* the network menu's panel with the single-player one's LOAD/SAVE label: the two differ
+ * in exactly two bands of rows (the LOAD/SAVE and RESTART rows); the upper one on the
+ * screen (the second, rows being bottom first) is taken from the single-player panel.
+ * The result is coded again, every row one segment of pixels */
+static uint8_t *res_patch_menu_panel(ResFile *rf, uint32_t id, uint8_t *bm, uint32_t *size)
+{
+    if (rf != g_menu_rf || id != MENU_PANEL_NET || !bm || !(((ResDib *)bm)->flags & DIB_RLE))
+        return bm;
+    uint8_t *sp = ResLoadResource(rf, MENU_PANEL_SP, NULL);
+    ResDib *ds = (ResDib *)sp, *dn = (ResDib *)bm;
+    uint8_t *a = NULL, *b = NULL, *out = NULL;
+    uint32_t w = (uint32_t)dn->width, h = dn->height;
+    if (!sp || !(ds->flags & DIB_RLE) || ds->width != dn->width || ds->height != h || dn->width <= 0 || w > 0x7ff ||
+        !(a = winmalloc(w * h, 0)) || !(b = winmalloc(w * h, 0)) ||
+        !res_coded_rows(sp, (uint32_t)plat_heap_size(sp), a) || !res_coded_rows(bm, (uint32_t)plat_heap_size(bm), b))
+        goto done;
+    int32_t band[4], k = 0, in = 0;
+    for (uint32_t y = 0; y < h && k <= 4; y++) {
+        int diff = memcmp(a + y * w, b + y * w, w) != 0;
+        if (diff != in) {
+            if (k < 4)
+                band[k] = (int32_t)y;
+            k++, in = diff;
+        }
+    }
+    if (in && k < 4)
+        band[k++] = (int32_t)h;
+    if (k != 4)
+        goto done;
+    memcpy(b + band[2] * w, a + band[2] * w, (size_t)(band[3] - band[2]) * w);
+    uint32_t row = 4 + w + (w & 1), n = sizeof(ResDib) + h * row;
+    if (!(out = winmalloc(n, 1)))
+        goto done;
+    memcpy(out, bm, sizeof(ResDib));
+    ((ResDib *)out)->bits = PTR32_INIT(out + sizeof(ResDib));
+    for (uint32_t y = 0; y < h; y++) {
+        uint8_t *r = out + sizeof(ResDib) + y * row;
+        r[0] = 1;
+        r[2] = (uint8_t)w, r[3] = (uint8_t)(3 << 3 | w >> 8);
+        memcpy(r + 4, b + y * w, w);
+    }
+    winfree(bm);
+    bm = out;
+    if (size)
+        *size = n;
+done:
+    if (a)
+        winfree(a);
+    if (b)
+        winfree(b);
+    if (sp)
+        winfree(sp);
+    return bm;
+}
+
 ResFile *__stdcall ResOpenFile(LPSTR path, uint32_t flags)
 {
     ResFile *rf = plat_heap_alloc(sizeof *rf, 1);
@@ -310,6 +443,7 @@ ResFile *__stdcall ResOpenFile(LPSTR path, uint32_t flags)
         !res_load_variables(rf) || !res_load_const_strings(rf) || !res_load_scripts(rf) ||
         !res_open_data_files(rf, path))
         return (ResFile *)(uintptr_t)ResCloseFile(rf);
+    res_patch_menu_script(rf);
     return rf;
 }
 
@@ -327,6 +461,8 @@ void __stdcall res_close_data_files(ResFile *rf)
 
 int __stdcall ResCloseFile(ResFile *rf)
 {
+    if (rf && rf == g_menu_rf)
+        g_menu_rf = NULL;
     if (!rf)
         return 0;
     if (rf->decomp)
@@ -430,8 +566,10 @@ uint8_t *__stdcall ResLoadResource(ResFile *rf, uint32_t id, uint32_t *size)
         if (!res_seek(f, (LONG)e->offset))
             return NULL;
         rf->cb_unknown = 0;
-        if (e->type == RTYPE_BITMAP)
-            return res_load_bitmap(rf, f, e->size, size);
+        if (e->type == RTYPE_BITMAP) {
+            uint8_t *bm = res_load_bitmap(rf, f, e->size, size);
+            return res_patch_menu_panel(rf, id, bm, size);
+        }
         p = winmalloc(e->size, 0);
         if (!p)
             return NULL;

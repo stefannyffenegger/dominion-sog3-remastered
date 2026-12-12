@@ -614,6 +614,8 @@ int32_t __cdecl save_write_key_terrain(void)
 {
     DebugStr(S(0x10147a5c));
     int32_t c[5] = {0x334, 0x14};
+    if (!GP(uint8_t *, 0x10139e84)) /* (ours: a network game has no list; the original faulted) */
+        return 1;
     for (int32_t *k = dlist_first(GP(uint8_t *, 0x10139e84)); k; k = dlist_next(GP(uint8_t *, 0x10139e84), k)) {
         c[2] = k[0];
         c[3] = k[1];
@@ -639,6 +641,8 @@ int32_t __cdecl save_write_aoa(void)
 {
     DebugStr(S(0x10147ac0));
     int32_t c[10] = {0x33e, 0x28}, sc[5] = {0x348, 0x14};
+    if (!GP(uint8_t *, 0x10139e80)) /* (ours: a network game has no list; the original faulted) */
+        return 1;
     for (int32_t *a = dlist_first(GP(uint8_t *, 0x10139e80)); a; a = dlist_next(GP(uint8_t *, 0x10139e80), a)) {
         for (int k = 1; k <= 8; k++)
             c[k + 1] = a[k];
