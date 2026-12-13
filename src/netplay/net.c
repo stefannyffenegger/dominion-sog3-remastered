@@ -961,22 +961,27 @@ static int start_thread(void)
 }
 
 int net_create_session(const char *name, const char *password, uint32_t flags,
-                       uint32_t max_players, const uint32_t user[4])
+                       uint32_t max_players, const uint32_t user[4], int local)
 {
     uint16_t port = ini_port();
     if (!N.ready)
         return NET_ERR;
     net_close();
     plat_mutex_lock(&N.lock);
-    N.listen_s = plat_tcp_listen(port, &N.listen_port);
-    if (!N.listen_s) {
-        np_debug("NETPLAY: cannot listen on TCP port %d\n", port);
-        plat_mutex_unlock(&N.lock);
-        return NET_ERR;
+    if (local) {
+        /* (ours) a skirmish: no one joins, so no sockets at all */
+        np_debug("NETPLAY: a local session, no network\n");
+    } else {
+        N.listen_s = plat_tcp_listen(port, &N.listen_port);
+        if (!N.listen_s) {
+            np_debug("NETPLAY: cannot listen on TCP port %d\n", port);
+            plat_mutex_unlock(&N.lock);
+            return NET_ERR;
+        }
+        N.udp_s = plat_udp_open(port, 0);
+        if (!N.udp_s)
+            np_debug("NETPLAY: UDP port %d busy, the game can only be joined by address\n", port);
     }
-    N.udp_s = plat_udp_open(port, 0);
-    if (!N.udp_s)
-        np_debug("NETPLAY: UDP port %d busy, the game can only be joined by address\n", port);
     make_guid(N.guid);
     copy_name(N.sname, sizeof N.sname, name);
     copy_name(N.password, sizeof N.password, password);

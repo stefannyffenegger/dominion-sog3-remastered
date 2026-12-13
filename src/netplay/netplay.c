@@ -24,6 +24,7 @@ HWND __cdecl RtGetWindow(void *app);
 void __cdecl RtShowGDISurface(void *app);
 void __cdecl RtRestoreFromGDISurface(void *app);
 void __cdecl RtSetClickHook(int(__cdecl *hook)(int x, int y, int button)); /* (ours) */
+int __cdecl RtTakeLocalSession(void); /* (ours) 1: the session is a skirmish, kept off the network */
 
 #define MAX_SLOTS 16
 #define BUF_SIZE 0x10000 /* send/receive buffers; the game is told 0x800 */
@@ -984,7 +985,7 @@ int __cdecl DPCreateSession(Ctx *c, unsigned name_str, unsigned password_str, un
         return 0;
     c->sess_flags = 0x40; /* DPSESSION_KEEPALIVE */
     c->sess_max = c->max_players;
-    if (net_create_session(name, pw ? pw : "", c->sess_flags, c->sess_max, c->game_data) != NET_OK)
+    if (net_create_session(name, pw ? pw : "", c->sess_flags, c->sess_max, c->game_data, RtTakeLocalSession()) != NET_OK)
         return 0;
     c->n_sessions = 0;
     memset(c->slots, 0, sizeof c->slots);

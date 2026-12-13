@@ -8,6 +8,7 @@
 #include "rt_interp.h"
 #include "platform.h"
 #include "strfmt.h"
+#include "skirmish_menu.h"
 
 #define RU(off) R(U, off)
 #define RB(off) R(uint8_t, off)
@@ -287,6 +288,10 @@ U __stdcall handler_exec(U id)
  * count is not taken back, as in the original.) */
 U __stdcall script_run(U id)
 {
+    if (skirmish_menu_action(id)) { /* (ours: Single Player's SKIRMISH) */
+        RU(RT_RESULT) = 1;
+        return 1;
+    }
     if (RU(RT_STOPPED) || !obj_is(id, 0x13))
         return 0;
     if (++RU(RT_CALL_DEPTH) < MAX_DEPTH) {
@@ -295,7 +300,8 @@ U __stdcall script_run(U id)
         RU(RT_SCRIPT_INDEX) = id;
         U r = handler_exec(id);
         RU(RT_SCRIPT_INDEX) = old;
-        RU(RT_CALL_DEPTH)--;
+        if (!--RU(RT_CALL_DEPTH))
+            skirmish_menu_after(); /* (ours) */
         return r;
     }
     if (!RB(RT_SCRIPT_DEBUG)) {

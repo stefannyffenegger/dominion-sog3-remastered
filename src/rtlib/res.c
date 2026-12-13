@@ -9,6 +9,7 @@
 #include "blit.h"
 #include "platform.h"
 #include "strfmt.h"
+#include "skirmish_menu.h"
 
 /* globals of the original */
 #define g_res_module GP(HMODULE, 0x1008f900)
@@ -568,7 +569,7 @@ uint8_t *__stdcall ResLoadResource(ResFile *rf, uint32_t id, uint32_t *size)
         rf->cb_unknown = 0;
         if (e->type == RTYPE_BITMAP) {
             uint8_t *bm = res_load_bitmap(rf, f, e->size, size);
-            return res_patch_menu_panel(rf, id, bm, size);
+            return skirmish_menu_bitmap(rf, id, res_patch_menu_panel(rf, id, bm, size), size);
         }
         p = winmalloc(e->size, 0);
         if (!p)

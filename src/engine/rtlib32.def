@@ -29,6 +29,7 @@ EXPORTS
     RtRestoreFromGDISurface
     RtRunMsg
     RtSetClickHook
+    RtTakeLocalSession
     RtSetDisplayMode
     RtSetGameInfo
     RtShowGDISurface

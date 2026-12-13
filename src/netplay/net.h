@@ -66,7 +66,7 @@ void net_shutdown(void);
 void net_set_target(const char *address); /* "" = search the LAN; "host[:port]" */
 int net_enum_sessions(NetSessionInfo *out, int max);
 int net_create_session(const char *name, const char *password, uint32_t flags,
-                       uint32_t max_players, const uint32_t user[4]);
+                       uint32_t max_players, const uint32_t user[4], int local); /* local: no sockets */
 int net_join_session(const NetSessionInfo *s, const char *password);
 void net_close(void);
 int net_in_session(void);

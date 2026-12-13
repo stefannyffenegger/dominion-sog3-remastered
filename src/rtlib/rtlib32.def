@@ -433,3 +433,4 @@ EXPORTS
     winptrcpy=winptrcpy@4 @429
     winrealloc=winrealloc@12 @430
     RtSetClickHook=RtSetClickHook @431
+    RtTakeLocalSession=RtTakeLocalSession @432
