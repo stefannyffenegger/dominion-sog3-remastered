@@ -14,7 +14,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 DH=${DOMINION_HOME:-$HOME/.local/share/dominion-remastered}
 DISP=${XVFB_DISPLAY:-:99}
-SIZE=$("$HERE/desktop_size.sh" "$DH")
+SIZE=${XVFB_SIZE:-$("$HERE/desktop_size.sh" "$DH")} # XVFB_SIZE (WxH): another screen size
 export WINEPREFIX="$DH/prefix"
 
 case "${1:-}" in

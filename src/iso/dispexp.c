@@ -98,7 +98,16 @@ int32_t __stdcall IsoSetScreenResC(uint8_t *iso, int32_t w, int32_t h, uint32_t 
                                    int32_t set, uint32_t v128)
 {
     g_iso_SET(iso);
-    free_size(&w, &h); /* (ours) */
+    /* (ours) free sizes for a battle view, which leaves room for the interface (offsets);
+     * a screen without offsets (the statistics at a match's end, 640x480) is shown as the
+     * menus are, scaled to the window */
+    uint32_t gw, gh;
+    if (ox || oy) {
+        free_size(&w, &h);
+    } else if (plat_game_size(&gw, &gh)) {
+        g_art_w = g_art_h = 0;
+        plat_set_layout(0, 0);
+    }
     view_size(w, h, ox, oy);
     I(uint32_t, 0x128) = v128;
     I(int32_t, 0xd70e) = w;
