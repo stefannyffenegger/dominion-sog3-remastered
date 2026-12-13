@@ -1,0 +1,80 @@
+# The map editor (Phase 2)
+
+Decided with the user (2026-12-13): the first version makes **skirmish and multiplayer maps**
+(map size and tile set, terrain, trees and rocks, energy wells, start places for 2-8
+players), saved as `N_Name.wxm` + `.sdc` so that they appear in the Multi Player and
+SKIRMISH map list. It is built **inside the game** (an entry in the menus, the game's own
+map display, the original's file code). Missions (`.wxp` with units, objectives, AI rules
+and a briefing) can come later.
+
+## What the original left
+
+* **No editor to unlock.** `DOMINION.bin` imports the editor's functions
+  (`IsoMapEditDisplayLoop`, `EDITPATH_*`, `IsoSaveScenario`, `IsoSaveSDCFile`,
+  `IsoAutofillMap`, `IsoSetTile`, `IsoBuildSuperTile`, `IsoGenerateMap`, ...), but no
+  handler of the script calls them, except `IsoInitEngine` (every match) and
+  `IsoResetTileSet` (two debug keys). The editor's screens were not shipped (checked by
+  walking every handler's calls with the `tools/iso/keymap.py` parser).
+* **Ported and usable:** setting a cell's tile (`IsoSetTile`; outside the editor only in
+  debug mode, so the editor writes the cell and the tile background itself), autofill,
+  objects (`IsoAddObjectC`), saving the map (`IsoSaveScenarioC`) and its description
+  (`sdl_save`, `IsoSaveSDCFile`). The saving has never run; `HIDDEN_AND_UNUSED.md` lists its
+  known bugs.
+
+## The files
+
+* **Map (`.wxm`, `.wxp` for missions):** a 0x80-byte header (+0x2e tile set: 0 Desert,
+  1 Arctic, 2 Molten, 3 Grass; +0x2f players; +0x38 height, +0x3a width in cells; the
+  sections' places and sizes), the cells (4 bytes each, the tile in the low 15 bits), the
+  object table (12 bytes an object: used, x, y, type, flags), the tile list, the AI's
+  choke points. Cells are in staggered rows: cell (x, y) is drawn at (64x + 32(y & 1),
+  16y); in lattice terms (u, v) = (2x + (y & 1), y), and the four neighbours of a cell are
+  (u ± 1, v ± 1).
+* **Objects** in the shipped maps: trees and rocks (e.g. 100-104 and 164-169 on Grass),
+  the start tiles 111-118 (0x6f-0x76: the host deals them out, `startpos.c`), the energy
+  wells 263 (0x107).
+* **Description (`.sdc`):** a 0x18-byte header, then 0x5a-byte records. A multiplayer map
+  has only the map's name (70), the player count (170) and per player the tech level (90),
+  computer player (140), race (150), colour (160), men and material (180), and the energy
+  wells (600: position and amounts).
+* **Tile libraries (`.TL2`):** an 18-byte header (+6 the count: Grass 4,943, Desert 4,976,
+  Arctic 3,981, Molten 5,179), then 0x444 bytes a tile: a blocking word (0, 1 or -1) and
+  the diamond's rows of 4, 8, ..., 64, 64, ..., 4 palette indices (0: transparent). The
+  `.TLH` beside it is one radar colour per tile. There is no other metadata.
+
+## The terrain: pictures
+
+Tiles 0-99 are flat fills and markers; the ground is a random mix of 80-88 (autofill).
+From 100 on, the tiles are cut from larger **pictures** (the original editor's "super
+tiles"): riverbeds, ravines, cliffs, plateau edges, made to join one another, each of
+about 30-110 cells. A picture's tiles are numbered in rows: t+1 lies one cell south-east
+of t, and the next row continues one cell south-west, at t+k; the rows differ in length
+and start, so the pictures are not rectangles.
+
+Nothing in the files says which tiles form a picture, but the shipped maps use almost all
+tiles (Grass: 4,759 of 4,943) and always in their picture. For every tile, the tile most
+often found south-east and south-west of it in the maps of its tile set gives the links
+t -> t+1 and t -> t+k; these join the tiles into pictures, each tile at its place. On all
+four tile sets no link contradicts another:
+
+| Tile set | Tiles | Pictures | Their tiles |
+|---|---|---|---|
+| Grass | 4,943 | 99 | 4,409 |
+| Desert | 4,976 | 99 | 4,445 |
+| Arctic | 3,981 | 126 | 3,316 |
+| Molten | 5,179 | 106 | 4,711 |
+
+The rest are single tiles (ground, small decals) and about 100 unused tiles per set.
+`tools/mapedit/pictures.py` does this and draws the pictures. The game does the same at
+run time from the maps on the player's disk, so nothing derived from the game's data is
+shipped. Like the original's artists, the player places pictures and chains them.
+
+## The plan
+
+1. Editor mode in a running map: the ticks stop (`IsoMovementLoop`), the display goes on;
+   stamping a picture or a tile at the mouse.
+2. The entry and the map: new map (size, tile set; ground by autofill) or open one; the
+   map is started like a match with the editor flag.
+3. Tools: pictures and decals, trees and rocks (objects), energy wells, start places, erase;
+   a palette drawn as an overlay by the SDL layer (all shipped builds use it).
+4. Saving `.wxm` + `.sdc` (the original's code, made to work), test play through SKIRMISH.
