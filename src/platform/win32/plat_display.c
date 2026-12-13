@@ -354,3 +354,8 @@ void plat_window_scroll(PlatWindow w, int32_t dx, int32_t dy, const PlatRect *r)
     ScrollDC(dc, dx, dy, (const RECT *)r, (const RECT *)r, NULL, NULL);
     ReleaseDC((HWND)w, dc);
 }
+
+/* (ours) the overlay is the SDL layer's only (the map editor's panel) */
+void plat_overlay_set(PlatOverlayFn fn) { (void)fn; }
+void plat_overlay_text(int x, int y, uint32_t rgb, const char *text) { (void)x, (void)y, (void)rgb, (void)text; }
+void plat_overlay_dirty(void) {}

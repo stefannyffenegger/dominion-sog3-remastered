@@ -2,6 +2,7 @@
  * hidden, the unit under the mouse, the cursor, effects, the interface), the map
  * editor's loop, the debug sprites, "next unit" and selecting groups. */
 #include "iso_core.h"
+#include "editor.h"
 #include "pickat.h"
 #include "netexports.h"
 #include "buildtick.h"
@@ -56,6 +57,8 @@ int __stdcall IsoDisplayLoop(uint8_t *iso)
     uint32_t cursor = 0, over = 0, over_unit = 0;
     uint8_t *last = NULL;
     g_iso_SET(iso);
+    if (editor_active())
+        editor_frame(); /* (ours) the map editor's panel */
     statelog_frame();
     if ((I(int, 0x175) && !I(int, 0x17cd) && !I(uint8_t, 0xd90f)) ||
         ((I(uint8_t, 0x181) || I(uint8_t, 0x17e)) && I(uint32_t, 0x17cd) > 1))

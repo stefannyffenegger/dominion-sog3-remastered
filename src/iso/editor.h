@@ -4,4 +4,5 @@
 int editor_active(void);
 int editor_click(void);
 int editor_right_click(void);
+void editor_frame(void);
 #endif

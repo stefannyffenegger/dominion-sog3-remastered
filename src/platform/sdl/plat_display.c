@@ -11,6 +11,7 @@
  * Windows' 20 static colours. Surfaces are never lost. */
 #include "sdl_internal.h"
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 /* the desktop is the size of the game's video mode (VideoMode in Dominion.ini), as the Wine
@@ -60,6 +61,13 @@ static PlatDisplay g_display;         /* the one with the screen (exclusive) */
 static uint32_t *g_desktop;           /* the desktop's picture, 0x00rrggbb */
 static uint32_t g_desktop_w, g_desktop_h;
 static uint32_t *g_frame;             /* the picture shown, at the screen's size */
+static PlatOverlayFn g_overlay;       /* (ours) the map editor's panel */
+static struct {
+    int x, y;
+    uint32_t rgb;
+    char text[96];
+} g_otext[64];
+static int g_otext_n;
 static size_t g_frame_size;
 static int g_dirty;
 static uint64_t g_last_present;
@@ -710,7 +718,8 @@ void sdl_display_window_ready(void) { sdl_present(1); }
 /* the picture of the screen now, as 0x00rrggbb at the screen's size */
 static int compose(uint32_t *w_out, uint32_t *h_out)
 {
-    uint32_t w, h, depth;
+    uint32_t w, h, depth, lut[256];
+    int have_lut = 0;
     sdl_screen_mode(&w, &h, &depth);
     PlatSurface f = sdl_display_exclusive() ? g_display->primary : NULL;
     if (f) {
@@ -728,11 +737,11 @@ static int compose(uint32_t *w_out, uint32_t *h_out)
     if (!f) {
         memcpy(g_frame, g_desktop, (size_t)w * h * 4);
     } else if (f->depth == 8) {
-        uint32_t lut[256];
         for (int i = 0; i < 256; i++) {
             PlatColor c = f->palette ? f->palette->colors[i] : front_color((uint32_t)i);
             lut[i] = (uint32_t)c.r << 16 | (uint32_t)c.g << 8 | c.b;
         }
+        have_lut = 1;
         for (uint32_t y = 0; y < h; y++) {
             const uint8_t *s = f->bits + (size_t)y * (size_t)f->pitch;
             uint32_t *d = g_frame + (size_t)y * w;
@@ -764,9 +773,30 @@ static int compose(uint32_t *w_out, uint32_t *h_out)
             }
         }
     }
+    g_otext_n = 0;
+    if (f && g_overlay)
+        g_overlay(g_frame, w, h, g_window.origin.x, g_window.origin.y, have_lut ? lut : NULL);
     *w_out = w, *h_out = h;
     return 1;
 }
+
+void plat_overlay_set(PlatOverlayFn fn)
+{
+    g_overlay = fn;
+    g_otext_n = 0;
+    g_dirty = 1;
+}
+
+void plat_overlay_text(int x, int y, uint32_t rgb, const char *text)
+{
+    if (g_otext_n >= (int)(sizeof g_otext / sizeof g_otext[0]))
+        return;
+    g_otext[g_otext_n].x = x, g_otext[g_otext_n].y = y, g_otext[g_otext_n].rgb = rgb;
+    snprintf(g_otext[g_otext_n].text, sizeof g_otext[0].text, "%s", text);
+    g_otext_n++;
+}
+
+void plat_overlay_dirty(void) { g_dirty = 1; }
 
 void sdl_present(int now)
 {
@@ -800,6 +830,11 @@ void sdl_present(int now)
     SDL_SetRenderDrawColor(win->ren, 0, 0, 0, 255);
     SDL_RenderClear(win->ren);
     SDL_RenderTexture(win->ren, win->tex, NULL, NULL);
+    for (int i = 0; i < g_otext_n; i++) { /* (the overlay's text, in the screen's coordinates) */
+        uint32_t c = g_otext[i].rgb;
+        SDL_SetRenderDrawColor(win->ren, (uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c, 255);
+        SDL_RenderDebugText(win->ren, (float)g_otext[i].x, (float)g_otext[i].y, g_otext[i].text);
+    }
     SDL_RenderPresent(win->ren);
     g_last_present = SDL_GetTicksNS();
 }

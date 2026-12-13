@@ -509,6 +509,17 @@ void plat_default_palette(uint32_t first, uint32_t n, PlatColor *out);
 void plat_window_set_origin(PlatWindow w, int32_t x, int32_t y);
 void plat_window_get_origin(PlatWindow w, PlatPoint *p);
 void plat_window_to_logical(PlatWindow w, PlatPoint *p); /* a client point less the origin */
+
+/* (ours) an overlay over the screen (the map editor's panel; SDL layer only, a no-op
+ * elsewhere): `fn` draws into the picture about to be shown (0x00rrggbb, w x h, the
+ * screen's coordinates), with the 8-bit screen's palette (as 0x00rrggbb; NULL when the
+ * screen has none), and may queue text (8x8 pixels a character) drawn above it. A point
+ * (x, y) of the engine's coordinates is (x + ox, y + oy) on it (the window's origin). NULL
+ * ends the overlay. plat_overlay_dirty: show it again without waiting for the game. */
+typedef void (*PlatOverlayFn)(uint32_t *frame, uint32_t w, uint32_t h, int32_t ox, int32_t oy, const uint32_t *palette);
+void plat_overlay_set(PlatOverlayFn fn);
+void plat_overlay_text(int x, int y, uint32_t rgb, const char *text);
+void plat_overlay_dirty(void);
 void plat_window_invalidate(PlatWindow w);               /* all of it, background erased */
 void plat_window_validate(PlatWindow w);
 void plat_window_update(PlatWindow w);  /* a pending paint now */

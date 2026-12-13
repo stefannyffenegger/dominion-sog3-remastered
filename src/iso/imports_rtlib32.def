@@ -8,6 +8,7 @@ EXPORTS
     RtCaptureFrame
     RtFadeOut
     RtMapEditorMode
+    RtSetClickHook
     RtGetDirectDrawMode
     RtGetLibraryState
     RtGetResType
