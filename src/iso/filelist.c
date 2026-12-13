@@ -4,6 +4,7 @@
 #include "iso_core.h"
 #include "misc.h"
 #include "filelist.h"
+#include "netresume.h"
 #include "msgbox.h"
 #include "crt.h"
 #include "platform.h"
@@ -131,7 +132,8 @@ int __stdcall IsoBuildFileList(uint8_t *iso, uint32_t pattern_id)
     I(int32_t, ISO_FILE_COUNT) = count;
     plat_find_close(find);
     g_qsort(IP(void *, ISO_FILES), I(uint32_t, ISO_FILE_COUNT), 0x104, name_compare);
-    return count;
+    netresume_list(); /* (ours) the host's network saves after the maps */
+    return I(int32_t, ISO_FILE_COUNT);
 }
 
 #define g_strcmp crt_strcmp
@@ -232,6 +234,7 @@ int __stdcall IsoGetWXPInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
         rc = 1;
     }
     str_copy(title, (const char *)h + 6);
+    netresume_title(index, name, title); /* (ours) */
     header_info(h, info);
     *is_wxm = !g_strcmp((const char *)h, (const char *)ORIG_PTR(0x10131674));
     return rc;

@@ -936,3 +936,45 @@ void __cdecl skirmish_place_starts(void)
     iso_reveal(START_X(me), START_Y(me), (uint32_t)me, 8, 0xffffffff, 0, 0);
     view_scroll_to(START_X(me), START_Y(me));
 }
+
+/* (multiplayer saves) the planners' state, saved with a network game and taken back when it
+ * is resumed; the computer players are the slots this host runs again */
+uint32_t __cdecl skirmish_state_size(void) { return sizeof g_plan; }
+void __cdecl skirmish_state_get(void *out) { memcpy(out, g_plan, sizeof g_plan); }
+void __cdecl skirmish_state_set(const void *in) { memcpy(g_plan, in, sizeof g_plan); }
+
+/* a resumed match: which slots this host runs (as skirmish_starts_begin), the AI's tables
+ * ready for the saved game's AI chunk */
+void __cdecl skirmish_resume_begin(void)
+{
+    g_active = 0;
+    g_net_ai = 0;
+    for (int i = 0; i < 8; i++)
+        g_plan[i] = (struct Planner){0};
+    for (uint32_t s = 1; s <= 8; s++)
+        if (net_computer(s))
+            g_net_ai |= (uint8_t)(1u << (s - 1));
+    if (g_net_ai && !AI)
+        ai_map_loaded();
+}
+
+/* the saved game loaded: its computer players go on (their rules and records came with
+ * it); a player that was not one in the save (`saved`: a bit per player that was) is made
+ * one now, as at a start but without a start kit */
+void __cdecl skirmish_resume_end(uint8_t saved)
+{
+    for (int32_t p = 0; p < 8; p++) {
+        if (!skirmish_runs(p))
+            continue;
+        I(int32_t, p * ISO_PLAYER_SIZE + 0x1b69) = 2;
+        if (!(saved >> p & 1)) {
+            if (!AI)
+                ai_map_loaded();
+            ai_player_computer(p, I(uint8_t, p * ISO_PLAYER_SIZE + 0x1b9f), 0, -1);
+            ai_set_base_squad(p, -1);
+            skirmish_rules(p);
+        }
+        g_active = 1;
+    }
+    skirmish_starts_done();
+}

@@ -121,7 +121,16 @@ int32_t __cdecl ai_data_read(int32_t f)
     PlatMmio h = (PlatMmio)(uintptr_t)f;
     if (!GP(char *, 0x1018b604))
         ai_map_loaded();
-    return plat_mmio_read(h, GP(char *, 0x1018b604), 0xa4c) >= 1 && plat_mmio_read(h, GP(char *, 0x1018b610), 0x8ca00) >= 1 &&
+    if (plat_mmio_read(h, GP(char *, 0x1018b604), 0xa4c) < 1)
+        return 0;
+    /* (ours) the group records as many as the saved game had: a game without computer
+     * players (a network game resumed) made none */
+    if (G(int32_t, 0x1017c898) != P(int32_t, GP(uint8_t *, 0x1018b604), 0xa3c)) {
+        groups_free();
+        if (!records_1017c888_alloc(P(int32_t, GP(uint8_t *, 0x1018b604), 0xa3c)))
+            return 0;
+    }
+    return plat_mmio_read(h, GP(char *, 0x1018b610), 0x8ca00) >= 1 &&
            plat_mmio_read(h, GP(char *, 0x1018b600), 0x38a40) >= 1 && plat_mmio_read(h, GP(char *, 0x1018b608), 0x94700) >= 1 &&
            ai_records_read(h) && groups_read(h);
 }

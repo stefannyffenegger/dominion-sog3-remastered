@@ -2,6 +2,7 @@
  * string of the host's to a player, building a unit, selling one (and how long a sale may
  * wait for the host), and a structure marked for sale. */
 #include "iso_core.h"
+#include "netresume.h"
 #include "unitinfo.h"
 #include "netunitin.h"
 #include "netsellin.h"
@@ -28,6 +29,7 @@ uint32_t __stdcall IsoSendWXPInfoChange(uint8_t *iso, uint32_t to, int32_t index
     g_iso_SET(iso);
     if (!IP(uint8_t *, 0x18f0) || !I(int32_t, 0x148) || !((uintptr_t)IP(uint8_t *, 0x18f0) + (uint32_t)index * 0x104))
         return 0;
+    netresume_choose(to, index); /* (ours) */
     return dp_send(I(uint32_t, 0x1816), to, 1, MSG_WXP_INFO, WXP(index), (size_t)str_len(WXP(index)) + 1);
 }
 

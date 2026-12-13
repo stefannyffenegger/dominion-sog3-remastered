@@ -17,6 +17,7 @@
 #include "platform.h"
 #include "strfmt.h"
 #include "skirmish.h"
+#include "netresume.h"
 
 #define link_possible ((int(__cdecl *)(uint32_t, uint32_t))(void *)&unit_fire_line_clear)
 #define g_strcpy crt_strcpy
@@ -271,7 +272,7 @@ int __cdecl IsoLoadSDCFile(uint8_t *iso, uint32_t file_id, uint32_t dir_id, int 
     if (!dir)
         return 0;
     DebugStr((const char *)ORIG_PTR(0x10136390), file);
-    return sdc_load(file, dir, run);
+    return sdc_load((char *)netresume_scenario(file), dir, run); /* (ours) a network save: its map */
 }
 
 /* 0x1002e6f7: looks through the description for records of type `type` until the one of

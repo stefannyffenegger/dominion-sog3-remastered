@@ -30,6 +30,7 @@ Once in the game:
 * The battle fills your screen. For the larger interface, choose Options, Screen Size, 1280x1024 (a new install sets it; an update keeps your old choice).
 * **Against computer players:** Multi Player, TCP/IP, Host. In the lobby, click an empty row of the player list to add a computer player, its race to change it, its name to remove it. Hosting alone gives a single-player skirmish; with friends, they join and the computer players join the fight.
 * **Multiplayer** is over TCP/IP: a host on your local network is found by itself; over the internet, type the host's address. Windows and Linux players play together.
+* **Saving a network game:** Escape, LOAD/SAVE, SAVE, as in single player. To go on later, the host opens the lobby again and picks "Saved <name>" at the end of the map list; the others join as usual and get the saved game from the host when the match starts. Each player takes the side of their row in the lobby.
 
 More detail (install folders, the settings in `Dominion.ini`, ripping the music by hand, installing from scripts): [`docs/INSTALL.md`](docs/INSTALL.md). If the game crashes on Windows, it leaves `crash.txt` in its folder: please attach it to a [bug report](https://github.com/stefannyffenegger/dominion-sog3-remastered/issues).
 
@@ -39,7 +40,8 @@ More detail (install folders, the settings in `Dominion.ini`, ripping the music 
 * **Plays exactly like the original:** scripted test games compute the same battle, tick by tick, as the original program, and our builds play multiplayer with the original.
 * **Any screen size** (1.2.0): the original's four video modes work, the battle fills the screen, and a zoom setting keeps the sprites a sensible size on large screens.
 * **Computer players** (1.2.0): skirmish against the computer on the multiplayer maps, alone or with friends. A first, "normal" opponent: no difficulty levels yet.
-* Coming: saved multiplayer games, a Single Player menu entry for skirmish, difficulty levels, a mouse-button swap option and a map editor. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+* **Saved network games:** save a multiplayer or skirmish match and go on with it later, computer players included.
+* Coming: a Single Player menu entry for skirmish, difficulty levels, a mouse-button swap option and a map editor. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
 

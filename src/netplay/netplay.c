@@ -1505,8 +1505,13 @@ int __cdecl DPReceiveMsg(Ctx *c, int *is_sys, uint32_t *slot, uint32_t *type, vo
         plat_mutex_unlock(&c->send_lock);
     }
     if (t >= MSG_FILE && t <= MSG_DISCONNECT && t != 5) {
+        int silent = t == MSG_FILE && !((FileChunk *)m)->msg;
         if (!handle_own(c, from, m, 0))
             return 0;
+        /* (ours) a transfer without a progress message (DPSendFileTo) is not reported: the
+         * lobby's script takes message 1 for one of its own. The next message instead */
+        if (silent)
+            return DPReceiveMsg(c, is_sys, slot, type, out, out_size, copy);
         /* original: these sizes were written even without a size pointer */
         if (t == MSG_FILE) {
             if (copy)
@@ -1709,9 +1714,31 @@ int __cdecl DPSetPlayerLatency(Ctx *c, uint32_t slot, uint32_t latency)
 
 /* Sends a file (a custom map) to slot "slot". The receiver stores it in MapsDir.
  * *chunks gets the number of pieces; message msg reports progress on both sides. */
+static int send_file(Ctx *c, uint32_t slot, const char *path, uint32_t *chunks, uint32_t msg);
+
 int __cdecl DPSendFile(Ctx *c, uint32_t slot, unsigned path_str, uint32_t *chunks, uint32_t msg)
 {
-    const char *path = RtGetString(c->app, path_str);
+    return send_file(c, slot, RtGetString(c->app, path_str), chunks, msg);
+}
+
+/* (ours, for the game logic) a file to slot `slot`, or with 0 to every other player that
+ * is not a computer player: a saved game the match will resume. 1 if every send started */
+int __cdecl DPSendFileTo(Ctx *c, uint32_t slot, const char *path)
+{
+    uint32_t chunks;
+    int ok = 1;
+    if (!c)
+        return 0;
+    for (uint32_t s = 1; s <= c->n_slots; s++) {
+        uint32_t id = slot_id(c, s);
+        if ((!slot || s == slot) && id && id != c->my_id && !DPIsComputerPlayer(c, s))
+            ok &= send_file(c, s, path, &chunks, 0);
+    }
+    return ok;
+}
+
+static int send_file(Ctx *c, uint32_t slot, const char *path, uint32_t *chunks, uint32_t msg)
+{
     const char *name;
     FileChunk h;
     uint32_t to, name_len, room;

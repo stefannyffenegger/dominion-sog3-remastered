@@ -15,5 +15,10 @@ void __cdecl skirmish_starts_begin(void);
 void __cdecl skirmish_start_begin(int32_t player); /* around a player's start kit */
 void __cdecl skirmish_start_end(int32_t player);
 void __cdecl skirmish_starts_done(void);
+uint32_t __cdecl skirmish_state_size(void); /* (multiplayer saves) */
+void __cdecl skirmish_state_get(void *out);
+void __cdecl skirmish_state_set(const void *in);
+void __cdecl skirmish_resume_begin(void);
+void __cdecl skirmish_resume_end(uint8_t saved_computers);
 
 #endif

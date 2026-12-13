@@ -10,6 +10,8 @@
 #include "engineexp.h"
 #include "debugtime.h"
 #include "skirmish.h"
+#include "netresume.h"
+#include "msgbox.h"
 #include "crt.h"
 #include "imports.h"
 
@@ -80,6 +82,8 @@ int __cdecl IsoHostSetStartLocations(void *iso)
     for (p = 0; p < 8; p++)
         iso_debug_print(0x19, (const char *)ORIG_PTR(0x1013db40), SLOT_PLAYER(m, p), SLOT_X(m, p), SLOT_Y(m, p),
                     SLOT_FACING(m, p));
+    if (netresume_send()) /* (ours) */
+        P(uint8_t, m, 4) = RESUME_MARK;
     net_send_start_positions((uint32_t *)m);
     net_receive_start_positions(iso, I(int32_t, 0x1b65) + 1, m);
     winfree(m);
@@ -98,6 +102,12 @@ int __cdecl IsoPlaceEggStartsRemote(void *iso, void *msg)
     DebugStr((const char *)ORIG_PTR(0x1013db6c));                           /* "IsoPlaceEggStartsRemote()" */
     DebugStr((const char *)ORIG_PTR(0x1013db88), I(int32_t, 0x1b1b));       /* "pState->NumPlayers=%d" */
     DebugStr((const char *)ORIG_PTR(0x1013dba0), I(int32_t, 0x1b65));       /* "pState->PlayerId=%d" */
+    if (P(uint8_t, m, 4) == RESUME_MARK) { /* (ours) a saved game instead of the start kits */
+        if (!netresume_load())
+            message_box(0, "The saved game could not be loaded.", "Dominion", 0);
+        net_send_ready();
+        return 1;
+    }
     I(uint8_t, 0xd90d) = P(uint8_t, m, 4);
     skirmish_starts_begin(); /* (ours: computer players) */
     for (int32_t s = 0; s < I(int32_t, 0x1b1f); s++) {

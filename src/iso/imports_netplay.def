@@ -19,5 +19,6 @@ EXPORTS
     DPIsMPlayer
     DPLoadReady
     DPReceiveMsgDirect
+    DPSendFileTo
     DPSendMsg
     DPSetGameData

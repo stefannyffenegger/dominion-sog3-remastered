@@ -32,6 +32,9 @@
 #include "misc.h"
 #include "unitbusy.h"
 #include "savegame.h"
+#include "aitables.h"
+#include "netresume.h"
+#include "skirmish.h"
 #include "crt.h"
 #include "platform.h"
 #include "strfmt.h"
@@ -363,13 +366,17 @@ int32_t __cdecl save_read_sdl(const uint8_t *chunk)
 int32_t __cdecl save_write_ai(void)
 {
     DebugStr(S(0x10148b48));
+    /* (ours) no AI in this game: none made, or a network game without computer players
+     * (whose AI does nothing, ai_command refusing) */
+    if (!GP(char *, 0x1018b604) || (I(int32_t, 0x175) && !skirmish_net_ai()))
+        return 1;
     int32_t c[3] = {600, 0xc, 0};
     if (!save_chunk_write(c)) {
         DebugStr(S(0x10148b64));
         return 0;
     }
     LONG from = plat_mmio_seek(FILE_H, 0, SEEK_END);
-    if (!ai_command(0xd, FILE_H))
+    if (!ai_data_write((int32_t)(intptr_t)FILE_H)) /* (ours) as ai_command(0xd), which refuses in a network game */
         return 0;
     DebugStr(S(0x10148ba8), plat_mmio_seek(FILE_H, 0, SEEK_END) - from);
     return 1;
@@ -381,7 +388,9 @@ int32_t __cdecl save_read_ai(const uint8_t *chunk)
     (void)chunk;
     DebugStr(S(0x10148bc8));
     str_printf(MSG, S(0x10148be4));
-    if (!ai_command(10, FILE_H)) {
+    /* (ours) not through ai_command, which refuses in a network game without computer
+     * players: a resumed network game reads the saved AI all the same */
+    if (!ai_data_read((int32_t)(intptr_t)FILE_H)) {
         DebugStr(S(0x10148c44));
         return 0;
     }
@@ -1177,10 +1186,10 @@ int32_t __cdecl save_game(const char *name, int32_t keep)
         return 0;
     if (!keep)
         orig_strcpy((char *)(g_iso + 0xc0dd), name);
-    return save_write_header() && save_write_map_path() && save_write_sdl() && save_write_state() && save_write_reserve() &&
-           save_write_vectors() && save_write_map() && save_write_timers() && save_write_selection() && save_write_fog() &&
-           save_write_mask() && save_write_sectors() && save_write_ai() && save_write_commander() && save_write_aoa() &&
-           save_write_key_terrain() && save_write_units();
+    return save_write_header() && netsave_write() && save_write_map_path() && save_write_sdl() && save_write_state() &&
+           save_write_reserve() && save_write_vectors() && save_write_map() && save_write_timers() && save_write_selection() &&
+           save_write_fog() && save_write_mask() && save_write_sectors() && save_write_ai() && save_write_commander() &&
+           save_write_aoa() && save_write_key_terrain() && save_write_units();
 }
 
 /* 0x10085111: the open saved game read chunk by chunk until its end (each through its
@@ -1209,6 +1218,7 @@ int32_t __cdecl save_load_chunks(void)
         case 0x14:
             if (!save_read_state(c))
                 failed = 1;
+            netsave_after_state(); /* (ours) */
             IsoPauseGame(g_iso, 1, 1);
             I(uint32_t, 0x17f5) = 1;
             ta_init();
@@ -1238,6 +1248,7 @@ int32_t __cdecl save_load_chunks(void)
         case 0x348: failed = !save_read_aoa_sector(c); break;
         case 0x352: failed = !save_read_hover(c); break;
         case 0x35c: failed = !save_read_walls(c); break;
+        case 1000: failed = !netsave_read(c); break; /* (ours) */
         default:
             str_printf(MSG, S(0x10148e8c), type);
             message_box(0, MSG, S(0x10148ea8), 0);

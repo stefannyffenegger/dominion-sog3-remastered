@@ -67,3 +67,4 @@ EXPORTS
     RtLibInit @64
     DPLoadReady @65
     DPIsComputerPlayer @66
+    DPSendFileTo @67
