@@ -25,6 +25,7 @@
 #include "crt.h"
 #include "strfmt.h"
 #include "platform.h"
+#include "buttons.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define unit_can_reach ((int(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_can_attack)
@@ -321,6 +322,12 @@ static int select_kind_on_screen(uint16_t clicked)
 {
     uint8_t *cu = iso_unit(clicked);
     if (!box_selectable(clicked, cu))
+        return 0;
+    /* the original's double click (a click on the unit selected alone) has its own action
+     * for some kinds: the Recon scouts, the transport pads land, some fire. Those keep it;
+     * the others only showed their weapon's range */
+    void *special = (void *)unit_special_handler(P(int32_t, cu, U_ID_TYPE));
+    if (special && special != (void *)unit_show_range)
         return 0;
     int32_t type = P(int32_t, cu, U_ID_TYPE), voice = 0;
     RECT view = *(RECT *)(g_iso + MAP_RECT), r;
