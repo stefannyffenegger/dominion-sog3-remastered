@@ -3,6 +3,7 @@
  * with GDI or DirectDraw while the mouse is held down. */
 #include <string.h>
 #include "iso_core.h"
+#include "editor.h"
 #include "view.h"
 #include "cursor.h"
 #include "records.h"
@@ -344,6 +345,8 @@ dispatch:
         I(int, RIGHT_DOWN) = 1;
     } else if (msg == PLAT_WM_RBUTTONUP) {
         I(int, RIGHT_DOWN) = 0;
+        if (!taken && in_map_rect() && editor_right_click())
+            taken = 1;
         if (!taken && in_map_rect() && I(int, ISO_HAVE_SPRITES) && !I(int, POPUP_SHOWN)) {
             /* (ours) the modern buttons: a short right click orders the selection; a longer
              * press, or one without a selection, is the original's (the popup menu) */

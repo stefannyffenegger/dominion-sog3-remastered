@@ -7,6 +7,7 @@ EXPORTS
     MemMgrSize
     RtCaptureFrame
     RtFadeOut
+    RtMapEditorMode
     RtGetDirectDrawMode
     RtGetLibraryState
     RtGetResType

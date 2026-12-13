@@ -434,3 +434,4 @@ EXPORTS
     winrealloc=winrealloc@12 @430
     RtSetClickHook=RtSetClickHook @431
     RtTakeLocalSession=RtTakeLocalSession @432
+    RtMapEditorMode=RtMapEditorMode @433

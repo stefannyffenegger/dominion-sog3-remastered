@@ -34,6 +34,7 @@ extern void *imp_GetAngle __asm__("__imp__GetAngle");
 extern void *imp_MemMgrSize __asm__("__imp__MemMgrSize");
 extern void *imp_RtCaptureFrame __asm__("__imp__RtCaptureFrame");
 extern void *imp_RtFadeOut __asm__("__imp__RtFadeOut");
+extern void *imp_RtMapEditorMode __asm__("__imp__RtMapEditorMode");
 extern void *imp_RtGetDirectDrawMode __asm__("__imp__RtGetDirectDrawMode");
 extern void *imp_RtGetLibraryState __asm__("__imp__RtGetLibraryState");
 extern void *imp_RtGetResType __asm__("__imp__RtGetResType");

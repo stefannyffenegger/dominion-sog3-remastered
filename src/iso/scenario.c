@@ -4,6 +4,7 @@
  * points (versions x.3-x.5). */
 #include <stdio.h> /* SEEK_SET and the rest */
 #include "iso_core.h"
+#include "editor.h"
 #include "radarmap.h"
 #include "tilelib.h"
 #include "maptiles.h"
@@ -275,7 +276,7 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
     char *lib = (char *)(g_iso + h[0x2e] * 0x104 + 0xc352);
     /* the high halves of two arguments are the header's address, as in the original */
     uint32_t hi = (uint32_t)(uintptr_t)h & 0xffff0000u;
-    if (!P(uint32_t, h, 0x5a) || no_embedded) {
+    if (!P(uint32_t, h, 0x5a) || no_embedded || editor_active()) { /* (ours: the editor needs every tile) */
         rc = tilelib_load(lib, 0, 0, 0, 1);
         DebugStr((const char *)ORIG_PTR(0x101313e4), rc);
     } else {

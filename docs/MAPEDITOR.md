@@ -78,3 +78,16 @@ shipped. Like the original's artists, the player places pictures and chains them
 3. Tools: pictures and decals, trees and rocks (objects), energy wells, start places, erase;
    a palette drawn as an overlay by the SDL layer (all shipped builds use it).
 4. Saving `.wxm` + `.sdc` (the original's code, made to work), test play through SKIRMISH.
+
+## Status
+
+* **Done (prototype):** Single Player has a MAP MAKER row (label from the letters of
+  CAMPAIGN, BACK and CREATE: no label has a D). It walks into the lobby as SKIRMISH does,
+  with the editor's mode on (`RtMapEditorMode`); a match needs two players, so the walk adds
+  a computer player and presses Go, and the player picks a map and starts. In the editor's
+  mode the whole tile library is loaded, nobody's start kit is placed, the ticks stop, and
+  a left click places a picture, a right click picks the next one (`src/iso/editor.c`). The
+  pictures are built at the first click from the maps in the game folder. The mode ends in
+  the main, Single Player, connection or sessions menu.
+* **Next:** new maps in the lobby's list; the palette overlay; trees, rocks, wells, start
+  places; saving.

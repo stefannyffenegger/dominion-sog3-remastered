@@ -3,6 +3,7 @@
  * (net_pump), timers, the AI, every unit's handlers and movement, and the power and
  * structure updates. */
 #include "iso_core.h"
+#include "editor.h"
 #include "netchat.h"
 #include "power.h"
 #include "netflags.h"
@@ -180,6 +181,10 @@ void __stdcall IsoMovementLoop(uint8_t *iso)
     g_iso_SET(iso);
     if (P(uint8_t, iso, 0x17e) || P(uint8_t, iso, 0x180))
         return;
+    if (editor_active()) { /* (ours) the map editor: time stands still */
+        I(int32_t, 0x17e1) = I(int32_t, 0x17e5);
+        return;
+    }
     if (P(int32_t, iso, 0xe020))
         memcpy(0, 0, 1);
     int32_t due = I(int32_t, 0x17e5) - I(int32_t, 0x17e1);

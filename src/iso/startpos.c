@@ -3,6 +3,7 @@
  * player's base object and starting units there. The 0x35-byte message: +4 the number of
  * starting units, then per slot (6 bytes from +5) x, y, facing and player (0xff: none). */
 #include "iso_core.h"
+#include "editor.h"
 #include "ringtest.h"
 #include "startpos.h"
 #include "netstart.h"
@@ -105,6 +106,10 @@ int __cdecl IsoPlaceEggStartsRemote(void *iso, void *msg)
     if (P(uint8_t, m, 4) == RESUME_MARK) { /* (ours) a saved game instead of the start kits */
         if (!netresume_load())
             message_box(0, "The saved game could not be loaded.", "Dominion", 0);
+        net_send_ready();
+        return 1;
+    }
+    if (editor_active()) { /* (ours) the map editor: the map without anyone's start kit */
         net_send_ready();
         return 1;
     }

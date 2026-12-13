@@ -13,5 +13,6 @@ int skirmish_menu_action(uint32_t id);
 void skirmish_menu_after(void);
 /* NETPLAY: whether the session being created is the skirmish's (exported, once) */
 int __cdecl RtTakeLocalSession(void);
+int __cdecl RtMapEditorMode(void); /* (ours, exported) 1: MAP MAKER was chosen */
 
 #endif

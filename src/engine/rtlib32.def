@@ -30,6 +30,7 @@ EXPORTS
     RtRunMsg
     RtSetClickHook
     RtTakeLocalSession
+    RtMapEditorMode
     RtSetDisplayMode
     RtSetGameInfo
     RtShowGDISurface

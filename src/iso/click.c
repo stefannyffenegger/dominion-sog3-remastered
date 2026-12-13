@@ -26,6 +26,7 @@
 #include "strfmt.h"
 #include "platform.h"
 #include "buttons.h"
+#include "editor.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define unit_can_reach ((int(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_can_attack)
@@ -394,6 +395,8 @@ int __cdecl map_left_click(void)
     static uint16_t last_id;
     if (I(int32_t, 0xdaf0))
         return 0;
+    if (editor_click())
+        return 1;
     int32_t dx = CLICK_X - I(int32_t, 0xbf34), dy = CLICK_Y - I(int32_t, 0xbf38);
     int click = dx >= -10 && dx <= 10 && dy >= -10 && dy <= 10; /* (mouse_click_kind's test) */
     uint16_t id = click ? MOUSE_UNIT : 0;
