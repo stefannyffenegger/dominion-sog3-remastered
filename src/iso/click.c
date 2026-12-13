@@ -24,6 +24,7 @@
 #include "lineofsight.h"
 #include "crt.h"
 #include "strfmt.h"
+#include "platform.h"
 
 /* not rewritten yet (names ours, provisional) */
 #define unit_can_reach ((int(__cdecl *)(uint32_t, uint32_t, int, int))(void *)&unit_can_attack)
@@ -171,6 +172,11 @@ int __cdecl structure_link(uint32_t id)
     return 0;
 }
 
+/* (ours) how map_click is used: the original's left click, or with the modern mouse
+ * buttons the right click's orders (no selecting) */
+enum { CLICK_CLASSIC, CLICK_ORDER };
+static int g_click_mode = CLICK_CLASSIC;
+
 /* 0x10018711: a left click (or a drag) on the map has ended */
 int __cdecl map_click(void)
 {
@@ -214,7 +220,7 @@ int __cdecl map_click(void)
     int32_t n = SELECTED_N(LOCAL);
     if (P(int32_t, u, U_CLASS) >= 0x88 && P(int32_t, u, U_CLASS) <= 0x9f && !MOD_FORCE && (SEL_CAN & 0x80))
         return click_move();
-    if (own && MOD_ADD && !MOD_ORDER) {
+    if (own && MOD_ADD && !MOD_ORDER && g_click_mode != CLICK_ORDER) {
         if (P(uint8_t, u, U_SELECTED)) {
             selection_remove(id, (uint32_t)LOCAL, 1);
             return 1;
@@ -266,6 +272,8 @@ int __cdecl map_click(void)
                 }
             }
     }
+    if (!done && g_click_mode == CLICK_ORDER)
+        return n ? click_move() : 0; /* (ours: no order for that unit: go there) */
     if (own && !done) {
         for (int p = 0; p < I(int32_t, 0x1b1f); p++)
             if (LOCAL != p || !MOD_FORCE)
@@ -277,4 +285,132 @@ int __cdecl map_click(void)
         done = selection_foreign(id);
     }
     return done;
+}
+
+/* ---- (ours) the modern mouse buttons and the double click ---- */
+
+#define MOUSE_UNIT I(uint16_t, 0xd781) /* the unit under the mouse */
+#define MOUSE_OP I(int32_t, 0xd77d)    /* the cursor's operation (6 sell, 8 repair, 10 upgrade) */
+#define SEL_MODE I(uint32_t, 0xc303)   /* a selection mode's handler for the next click */
+#define MAP_RECT 0xd787                /* the map's part of the screen */
+#define DOUBLE_CLICK_MS 500
+
+/* [Remastered] MouseButtons=modern: the left button selects, the right one gives orders */
+int mouse_buttons_modern(void)
+{
+    static int known = -1;
+    if (known < 0) {
+        char v[16];
+        plat_ini_string("Remastered", "MouseButtons", "classic", v, sizeof v, "Dominion.ini");
+        known = (v[0] | 0x20) == 'm';
+    }
+    return known;
+}
+
+/* a unit the drag box could select (box_select's test) */
+static int box_selectable(uint16_t id, uint8_t *u)
+{
+    return id && u && unit_selectable(id) && (P(uint32_t, u, U_FLAGS) & 0x40) && !(P(uint32_t, u, 0x10e) & 0x8000) &&
+           P(uint8_t, u, U_PLAYER) == (uint32_t)LOCAL && P(int32_t, u, U_ID_TYPE) < 0x50 &&
+           P(int32_t, u, U_CLASS) != 0x40 && (P(uint8_t, u, 0x147) != 'E' || P(int32_t, PP(uint8_t *, u, 0x32), 0x74) == 1);
+}
+
+/* a double click on one of the local player's units: all of its kind on the screen (added
+ * to the selection with the add modifier) */
+static int select_kind_on_screen(uint16_t clicked)
+{
+    uint8_t *cu = iso_unit(clicked);
+    if (!box_selectable(clicked, cu))
+        return 0;
+    int32_t type = P(int32_t, cu, U_ID_TYPE), voice = 0;
+    RECT view = *(RECT *)(g_iso + MAP_RECT), r;
+    view.left += I(int32_t, 0xcd82), view.right += I(int32_t, 0xcd82);
+    view.top += I(int32_t, 0xcd86), view.bottom += I(int32_t, 0xcd86);
+    if (!MOD_ADD)
+        for (int p = 0; p < I(int32_t, 0x1b1f); p++)
+            selection_clear(p);
+    for (int i = 0; i < I(int32_t, ISO_UNIT_COUNT); i++) {
+        uint16_t id = (uint16_t)IP(uint32_t *, ISO_UNIT_LIST)[i];
+        uint8_t *u = iso_unit(id);
+        if (!box_selectable(id, u) || P(int32_t, u, U_ID_TYPE) != type || P(uint8_t, u, U_SELECTED))
+            continue;
+        SpriteGetBounds(IP(void *, ISO_HSL), PP(void *, u, 4), (RECT *)(u + 0xc6));
+        if (!rc_intersect(&r, &view, (RECT *)(u + 0xc6)))
+            continue;
+        select_into(LOCAL, id, u);
+        unit_health_bar(id, 0);
+        if (!voice)
+            voice = unit_voice(u, 1, 0, 1);
+    }
+    return 1;
+}
+
+/* the modern left click: selects, never orders (the cursor's tools, a selection mode and
+ * the order modifier keep the original click) */
+static int click_select(void)
+{
+    uint8_t kind;
+    uint16_t id;
+    int voice = 0;
+    if (MOUSE_OP == 6 || MOUSE_OP == 8 || MOUSE_OP == 10 || SEL_MODE || MOD_ORDER)
+        return map_click();
+    if (!mouse_click_kind(&kind, &id))
+        return box_select();
+    uint8_t *u = id ? iso_unit(id) : NULL;
+    if (!u) {
+        for (int p = 0; p < I(int32_t, 0x1b1f); p++)
+            selection_clear(p);
+        return 1;
+    }
+    if (P(uint8_t, u, U_PLAYER) != (uint32_t)LOCAL) {
+        for (int p = 0; p < I(int32_t, 0x1b1f); p++)
+            selection_clear(p);
+        return selection_foreign(id);
+    }
+    if (MOD_ADD) {
+        if (P(uint8_t, u, U_SELECTED)) {
+            selection_remove(id, (uint32_t)LOCAL, 1);
+            return 1;
+        }
+        return selection_add(id, &voice);
+    }
+    for (int p = 0; p < I(int32_t, 0x1b1f); p++)
+        selection_clear(p);
+    return selection_add(id, &voice);
+}
+
+/* the left button came up after a click or drag (drag_end): a double click on one of the
+ * local player's units selects its kind on the screen; otherwise the scheme's click */
+int __cdecl map_left_click(void)
+{
+    static uint32_t last_at;
+    static uint16_t last_id;
+    if (I(int32_t, 0xdaf0))
+        return 0;
+    int32_t dx = CLICK_X - I(int32_t, 0xbf34), dy = CLICK_Y - I(int32_t, 0xbf38);
+    int click = dx >= -10 && dx <= 10 && dy >= -10 && dy <= 10; /* (mouse_click_kind's test) */
+    uint16_t id = click ? MOUSE_UNIT : 0;
+    uint32_t now = iso_time_ms();
+    if (id && id == last_id && now - last_at <= DOUBLE_CLICK_MS && !MOD_ORDER && !MOD_FORCE && !SEL_MODE &&
+        MOUSE_OP != 6 && MOUSE_OP != 8 && MOUSE_OP != 10) {
+        last_id = 0;
+        if (select_kind_on_screen(id))
+            return 1;
+    }
+    last_id = id, last_at = now;
+    return mouse_buttons_modern() ? click_select() : map_click();
+}
+
+/* the modern right click on the map with units selected: the original left click's
+ * orders at the mouse. 0 if it is not one (nothing selected) */
+int __cdecl map_right_click(void)
+{
+    if (I(int32_t, 0xdaf0) || !SELECTED_N(LOCAL) || SEL_MODE)
+        return 0;
+    I(int32_t, 0xbf2c) = I(int32_t, 0xbf34) = I(int32_t, 0xd76d);
+    I(int32_t, 0xbf30) = I(int32_t, 0xbf38) = I(int32_t, 0xd771);
+    g_click_mode = CLICK_ORDER;
+    map_click();
+    g_click_mode = CLICK_CLASSIC;
+    return 1;
 }

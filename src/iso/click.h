@@ -11,5 +11,8 @@ int __cdecl click_move(void);
 int __cdecl box_select(void);
 int __cdecl structure_link(uint32_t id);
 int __cdecl move_marker(int x, int y);
+int mouse_buttons_modern(void);
+int __cdecl map_left_click(void);
+int __cdecl map_right_click(void);
 
 #endif

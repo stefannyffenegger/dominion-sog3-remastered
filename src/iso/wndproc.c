@@ -131,7 +131,7 @@ int __stdcall drag_end(int cancel)
         }
         for (int k = 0; k < 4; k++)
             I(int32_t, 0xbf2c + 4 * k) = I(int32_t, DRAG_BOX + 4 * k);
-        map_click();
+        map_left_click(); /* (ours: map_click, the double click and the modern buttons) */
         if (I(uint32_t, DRAG_HANDLER)) {
             uint8_t rec[0x22];
             memset(rec, 0, sizeof rec);
@@ -344,8 +344,15 @@ dispatch:
         I(int, RIGHT_DOWN) = 1;
     } else if (msg == PLAT_WM_RBUTTONUP) {
         I(int, RIGHT_DOWN) = 0;
-        if (!taken && in_map_rect() && I(int, ISO_HAVE_SPRITES) && !I(int, POPUP_SHOWN))
-            taken = right_click_popup();
+        if (!taken && in_map_rect() && I(int, ISO_HAVE_SPRITES) && !I(int, POPUP_SHOWN)) {
+            /* (ours) the modern buttons: a short right click orders the selection; a longer
+             * press, or one without a selection, is the original's (the popup menu) */
+            if (mouse_buttons_modern() && !I(int, DRAGGING) &&
+                iso_time_ms() - I(uint32_t, RIGHT_DOWN_AT) < I(uint32_t, POPUP_DELAY) && map_right_click())
+                taken = 1;
+            else
+                taken = right_click_popup();
+        }
     } else if (msg == PLAT_WM_LBUTTONDOWN && I(int, HANDLE_MOUSE) && !I(int, POPUP_SHOWN)) {
         taken = drag_start(lp);
     } else {

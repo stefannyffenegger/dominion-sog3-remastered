@@ -264,6 +264,7 @@ static void settings_defaults(void)
 {
     static const char *const keys[][2] = {
         {"Fullscreen", "1"}, {"WindowScale", "2"}, {"Scale", "fit"}, {"Resolution", "screen"}, {"Zoom", "auto"},
+        {"MouseButtons", "classic"},
     };
     char v[64];
     for (size_t i = 0; i < SDL_arraysize(keys); i++)
@@ -444,7 +445,14 @@ void plat_window_set_title(PlatWindow w, const char *title)
 }
 
 void plat_window_topmost(PlatWindow w) { (void)w; }
-void plat_window_double_clicks(PlatWindow w) { (void)w; }
+/* as Windows' CS_DBLCLKS: only a window that asks gets double clicks (the game does not:
+ * a quick second press is a press) */
+static int g_double_clicks;
+void plat_window_double_clicks(PlatWindow w)
+{
+    (void)w;
+    g_double_clicks = 1;
+}
 
 int plat_window_client_rect(PlatWindow w, PlatRect *r)
 {
@@ -714,7 +722,7 @@ static void pump(void)
                          : e.button.button == SDL_BUTTON_MIDDLE ? (down ? PLAT_WM_MBUTTONDOWN : 0x0208u) : 0;
             if (!msg)
                 break;
-            if (down) { /* a second press soon and near: a double click (500 ms, 4 pixels) */
+            if (down && g_double_clicks) { /* a second press soon and near: a double click (500 ms, 4 pixels) */
                 uint64_t now = SDL_GetTicks();
                 if (msg == g_click_msg && now - g_click_time <= 500 && SDL_abs(g_mouse.x - g_click_at.x) <= 2 &&
                     SDL_abs(g_mouse.y - g_click_at.y) <= 2) {

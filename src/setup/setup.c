@@ -371,6 +371,7 @@ static int find_installed(void)
 /* our settings ([Remastered] in Dominion.ini) and their defaults, as the program has them */
 static const char *const remastered_defaults[][2] = {
     {"Fullscreen", "1"}, {"WindowScale", "2"}, {"Scale", "fit"}, {"Resolution", "screen"}, {"Zoom", "auto"},
+    {"MouseButtons", "classic"},
 };
 
 /* the settings the player has set apart from the defaults: listed, and reset if they want

@@ -29,6 +29,8 @@ Once in the game:
 * It starts full screen; **Alt+Enter** switches to a window and back.
 * The battle fills your screen. For the larger interface, choose Options, Screen Size, 1280x1024 (a new install sets it; an update keeps your old choice).
 * **Against computer players:** Single Player, SKIRMISH opens the lobby for a game of your own (no network is opened). In the lobby, click an empty row of the player list to add a computer player, its race to change it, its name to remove it. With friends: Multi Player, TCP/IP, Host; they join and the computer players join the fight.
+* **Selecting:** double-click one of your units to select all of its kind on the screen (with Shift: add them). Handy for giving soldiers alone orders such as Crawl.
+* **Modern mouse buttons** (optional): set `MouseButtons=modern` in `Dominion.ini` (`[Remastered]`): the left button selects, the right button gives orders; hold the right button for the popup menu.
 * **Multiplayer** is over TCP/IP: a host on your local network is found by itself; over the internet, type the host's address. Windows and Linux players play together.
 * **Saving a network game:** Escape, LOAD/SAVE, SAVE, as in single player. To go on later, the host opens the lobby again and picks "Saved <name>" at the end of the map list; the others join as usual and get the saved game from the host when the match starts. Each player takes the side of their row in the lobby.
 
@@ -42,7 +44,8 @@ More detail (install folders, the settings in `Dominion.ini`, ripping the music 
 * **Computer players** (1.2.0): skirmish against the computer on the multiplayer maps, alone or with friends. A first, "normal" opponent: no difficulty levels yet.
 * **Saved network games:** save a multiplayer or skirmish match and go on with it later, computer players included.
 * **Single Player, SKIRMISH:** straight to a lobby of your own, without the multiplayer menus or a network port.
-* Coming: difficulty levels, a mouse-button swap option and a map editor. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+* **Mouse:** a double click selects all units of a kind on the screen; optional modern buttons (left selects, right orders).
+* Coming: difficulty levels and a map editor. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
 
