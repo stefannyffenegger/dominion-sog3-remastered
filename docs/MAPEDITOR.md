@@ -91,3 +91,24 @@ shipped. Like the original's artists, the player places pictures and chains them
   pictures are built at the first click from the maps in the game folder. The mode ends in
   the main, Single Player, connection or sessions menu.
 * **Next:** new maps of any size and terrain set; undo; missions.
+
+## Possible additions (noted 2026-12-14)
+
+For multiplayer and skirmish maps, roughly in the order of use:
+
+* **New maps of any size and terrain set:** a NEW choice (size, Desert, Arctic, Molten, Grass) instead of CLEAR on a map of that kind.
+* **The lobby's map list** scrolling to new maps (it didn't in the tests; the maps were named "AAA" to come first).
+* **Undo** (and redo) of the last placements, removals and CLEAR.
+* **Only the playable shape:** no placing in the black area outside the map's visible hexagon.
+* **Brushes:** ground and single tiles painted while the button is held, in sizes 1, 3, 5; a fill of an area with one tile kind.
+* **Objects:** mirrored (flag 2) and blocking or not (flag 1) to choose, a random pick of the set's trees or rocks for a forest, an energy well's amount.
+* **Checks before SAVE:** start places on reachable ground and not too close, wells near each start, a warning for a map without any.
+* **Symmetry** for fair maps: placing in 2 or 4 mirrored copies at once.
+* **Copy and paste** of an area; loading one's own saved map again to go on (works now through the lobby list; a direct LOAD would be quicker).
+* **A minimap** of the whole map in the panel, to jump around.
+* **Keys:** the tabs, the next and previous item, rotation through the pictures with the wheel.
+* **Title and description** typed for the map list, not only the file name.
+* **Test-play:** a match on the map from the editor, back to editing after.
+
+Missions (`.wxp`) later: units and buildings of each side, the computer players' rules, objectives and triggers (the SDL commands the shipped missions use), briefing texts.
+

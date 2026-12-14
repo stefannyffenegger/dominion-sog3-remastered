@@ -30,7 +30,7 @@ Once in the game:
 * The battle fills your screen. For the larger interface, choose Options, Screen Size, 1280x1024 (a new install sets it; an update keeps your old choice).
 * **Against computer players:** Single Player, SKIRMISH opens the lobby for a game of your own (no network is opened). In the lobby, click an empty row of the player list to add a computer player, its race to change it, its name to remove it. With friends: Multi Player, TCP/IP, Host; they join and the computer players join the fight.
 * **Selecting:** double-click one of your units to select all of its kind on the screen (with Shift: add them). Handy for giving soldiers alone orders such as Crawl.
-* **Modern mouse buttons** (optional): set `MouseButtons=modern` in `Dominion.ini` (`[Remastered]`): the left button selects, the right button gives orders; hold the right button for the popup menu.
+* **Modern mouse buttons** (the default): the left button selects, the right button gives orders; hold the right button for the popup menu. `MouseButtons=classic` in `Dominion.ini` (`[Remastered]`) brings back the original's buttons.
 * **Multiplayer** is over TCP/IP: a host on your local network is found by itself; over the internet, type the host's address. Windows and Linux players play together.
 * **Saving a network game:** Escape, LOAD/SAVE, SAVE, as in single player. To go on later, the host opens the lobby again and picks "Saved <name>" at the end of the map list; the others join as usual and get the saved game from the host when the match starts. Each player takes the side of their row in the lobby.
 
@@ -44,7 +44,7 @@ More detail (install folders, the settings in `Dominion.ini`, ripping the music 
 * **Computer players** (1.2.0): skirmish against the computer on the multiplayer maps, alone or with friends. A first, "normal" opponent: no difficulty levels yet.
 * **Saved network games:** save a multiplayer or skirmish match and go on with it later, computer players included.
 * **Single Player, SKIRMISH:** straight to a lobby of your own, without the multiplayer menus or a network port.
-* **Mouse:** a double click selects all units of a kind on the screen; optional modern buttons (left selects, right orders).
+* **Mouse:** a double click selects all units of a kind on the screen; modern buttons by default (left selects, right orders; the original's as an option).
 * **Map editor** (first version): Single Player, MAP MAKER. Edit or clear a multiplayer map in the game itself: terrain pictures, tiles, trees and rocks, energy wells, start places, saved as a new map for multiplayer and skirmish.
 * Coming: difficulty levels, missions in the map editor. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 

@@ -270,7 +270,7 @@ static void settings_defaults(void)
 {
     static const char *const keys[][2] = {
         {"Fullscreen", "1"}, {"WindowScale", "2"}, {"Scale", "fit"}, {"Resolution", "screen"}, {"Zoom", "auto"},
-        {"MouseButtons", "classic"},
+        {"MouseButtons", "modern"},
     };
     char v[64];
     for (size_t i = 0; i < SDL_arraysize(keys); i++)

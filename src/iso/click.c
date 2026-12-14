@@ -297,14 +297,15 @@ int __cdecl map_click(void)
 #define MAP_RECT 0xd787                /* the map's part of the screen */
 #define DOUBLE_CLICK_MS 500
 
-/* [Remastered] MouseButtons=modern: the left button selects, the right one gives orders */
+/* [Remastered] MouseButtons: modern (the default) the left button selects, the right one
+ * gives orders; classic the original's */
 int mouse_buttons_modern(void)
 {
     static int known = -1;
     if (known < 0) {
         char v[16];
-        plat_ini_string("Remastered", "MouseButtons", "classic", v, sizeof v, "Dominion.ini");
-        known = (v[0] | 0x20) == 'm';
+        plat_ini_string("Remastered", "MouseButtons", "modern", v, sizeof v, "Dominion.ini");
+        known = (v[0] | 0x20) != 'c'; /* anything but classic */
     }
     return known;
 }
