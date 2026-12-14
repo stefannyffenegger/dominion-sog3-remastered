@@ -30,6 +30,7 @@ Once in the game:
 * The battle fills your screen. For the larger interface, choose Options, Screen Size, 1280x1024 (a new install sets it; an update keeps your old choice).
 * **Against computer players:** Single Player, SKIRMISH opens the lobby for a game of your own (no network is opened). In the lobby, click an empty row of the player list to add a computer player, its race to change it, its name to change its level (Normal AI, Hard AI, Easy AI); a right click on its name removes it. With friends: Multi Player, TCP/IP, Host; they join and the computer players join the fight.
 * **Game speed:** Num+ and Num- (or + and - on the main keyboard) change it, as in the original. Against computer players only, it now goes up to 20 ms a tick, three times the usual speed (a game with other people stops at 40 ms, as before); the host sets it.
+* **Keys:** a `[Keys]` section in `Dominion.ini` rebinds them, e.g. `F9=Num+` or WASD scrolling; see [`docs/INSTALL.md`](docs/INSTALL.md).
 * **Selecting:** double-click one of your units to select all of its kind on the screen (with Shift: add them). Handy for giving soldiers alone orders such as Crawl.
 * **Modern mouse buttons** (the default): the left button selects, the right button gives orders; hold the right button for the popup menu. `MouseButtons=classic` in `Dominion.ini` (`[Remastered]`) brings back the original's buttons.
 * **Multiplayer** is over TCP/IP: a host on your local network is found by itself; over the internet, type the host's address. Windows and Linux players play together.
@@ -48,7 +49,8 @@ More detail (install folders, the settings in `Dominion.ini`, ripping the music 
 * **Mouse** (1.3.0): a double click selects all units of a kind on the screen; modern buttons by default (left selects, right orders; the original's as an option).
 * **Map editor** (1.3.0, first version): Single Player, MAP MAKER. Start a new map (four terrain sets, four sizes) or edit a multiplayer map in the game itself: terrain pictures, tiles, trees and rocks, energy wells, start places, saved as a new map for multiplayer and skirmish.
 * **Faster game speed:** a skirmish against computer players runs up to three times the usual speed; + and - on the main keyboard work like the keypad's.
-* Coming: rebindable keys. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+* **Rebindable keys:** any key can do what another does, or nothing (`[Keys]` in `Dominion.ini`).
+* What comes next: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
 

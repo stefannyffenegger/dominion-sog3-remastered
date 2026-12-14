@@ -3,6 +3,7 @@
  * with GDI or DirectDraw while the mouse is held down. */
 #include <string.h>
 #include "iso_core.h"
+#include "keys.h"
 #include "editor.h"
 #include "view.h"
 #include "cursor.h"
@@ -60,8 +61,16 @@ typedef void(__cdecl *click_hook)(uint32_t, int32_t, int32_t, uint32_t, uint32_t
 
 static int key_down(int vk) { return (int16_t)plat_key_now(vk) & 0x8000; }
 
+static uint32_t g_forced; /* (ours) 0x100 | KEYS_*: the modifiers of a key of [Keys] */
+
 static void read_modifiers(void)
 {
+    if (g_forced) {
+        I(uint32_t, KEY_CTRL) = (g_forced & KEYS_CTRL) != 0;
+        I(uint32_t, KEY_SHIFT) = (g_forced & KEYS_SHIFT) != 0;
+        I(uint32_t, KEY_ALT) = (g_forced & KEYS_ALT) != 0;
+        return;
+    }
     I(uint32_t, KEY_CTRL) = key_down(PLAT_VK_CONTROL);
     I(uint32_t, KEY_SHIFT) = key_down(PLAT_VK_SHIFT);
     I(uint32_t, KEY_ALT) = key_down(PLAT_VK_MENU);
@@ -237,7 +246,7 @@ static int right_click_popup(void)
 }
 
 /* 0x1005e5e0: the game window's message handler */
-intptr_t PLAT_CALL iso_window_proc(PlatWindow wnd, uint32_t msg, uintptr_t wp, intptr_t lp)
+static intptr_t window_proc(PlatWindow wnd, uint32_t msg, uintptr_t wp, intptr_t lp)
 {
     PlatMsg m;
     int taken = 0;
@@ -396,4 +405,33 @@ dispatch:
     if (!taken)
         return plat_window_call_proc(I(PlatWndProc, OLD_PROC), wnd, msg, wp, lp);
     return 0;
+}
+
+/* (ours) the game window's message handler with the keys of [Keys] (keys.c): in a game,
+ * unless text is typed, a key message is handed on as the key it stands for, with that
+ * key's modifiers in the game's own (read_modifiers gives those while it is handled; Alt
+ * without Ctrl makes it a system key, as Windows does); a key made to do nothing is
+ * dropped */
+intptr_t PLAT_CALL iso_window_proc(PlatWindow wnd, uint32_t msg, uintptr_t wp, intptr_t lp)
+{
+    int key = msg == PLAT_WM_KEYDOWN || msg == PLAT_WM_KEYUP || msg == PLAT_WM_SYSKEYDOWN || msg == PLAT_WM_SYSKEYUP;
+    if (!key || !I(int, 0xa1e) || I(int, 0x124) || wp > 0xff)
+        return window_proc(wnd, msg, wp, lp);
+    int down = msg == PLAT_WM_KEYDOWN || msg == PLAT_WM_SYSKEYDOWN;
+    uint32_t vk = (uint32_t)wp, mods = (key_down(PLAT_VK_SHIFT) ? KEYS_SHIFT : 0) |
+                                       (key_down(PLAT_VK_CONTROL) ? KEYS_CTRL : 0) | (key_down(PLAT_VK_MENU) ? KEYS_ALT : 0);
+    uint32_t to = 0;
+    int r = keys_translate(down, mods, &vk, &to);
+    if (r < 0)
+        return 0;
+    if (!r)
+        return window_proc(wnd, msg, wp, lp);
+    int sys = (to & KEYS_ALT) && !(to & KEYS_CTRL);
+    msg = down ? (sys ? PLAT_WM_SYSKEYDOWN : PLAT_WM_KEYDOWN) : (sys ? PLAT_WM_SYSKEYUP : PLAT_WM_KEYUP);
+    g_forced = 0x100 | to;
+    read_modifiers();
+    intptr_t res = window_proc(wnd, msg, vk, lp);
+    g_forced = 0;
+    read_modifiers();
+    return res;
 }
