@@ -235,6 +235,8 @@ intptr_t PLAT_CALL iso_window_proc(PlatWindow wnd, uint32_t msg, uintptr_t wp, i
     PlatMsg m;
     int taken = 0;
 
+    if (editor_key(msg, wp)) /* (ours) the map editor's name field */
+        return 0;
     if (msg == PLAT_WM_CHAR && I(int, 0x14c)) {
         iso_debug_print(0x1a, (const char *)ORIG_PTR(0x1013f800));
         return 0;

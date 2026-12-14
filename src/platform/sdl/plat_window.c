@@ -16,6 +16,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* a key message's modifiers when it was made (lp bits 25-28: reserved in Windows) */
+#define LP_SHIFT (1u << 25)
+#define LP_CAPS (1u << 26)
+#define LP_MODE (1u << 27)
+#define LP_CTRL (1u << 28)
+
 struct PlatWindow g_window;
 PlatWndProc g_class_proc;
 static PlatIcon g_class_icon;
@@ -701,6 +707,10 @@ static void pump(void)
             int alt = (e.key.mod & SDL_KMOD_ALT) != 0, ctrl = (e.key.mod & SDL_KMOD_CTRL) != 0;
             int sys = (alt && !ctrl) || vk == PLAT_VK_F10 || (vk == PLAT_VK_MENU && !ctrl);
             uint32_t lp = 1u | (uint32_t)k.scan << 16 | (uint32_t)k.ext << 24 | (alt ? 1u << 29 : 0);
+            /* (ours, in bits Windows keeps free: the modifiers as they were, for the character;
+             * by the time the message is handled they may be up) */
+            lp |= (e.key.mod & SDL_KMOD_SHIFT ? LP_SHIFT : 0) | (e.key.mod & SDL_KMOD_CAPS ? LP_CAPS : 0) |
+                  (e.key.mod & SDL_KMOD_MODE ? LP_MODE : 0) | (ctrl ? LP_CTRL : 0);
             if (!down)
                 lp |= 1u << 30 | 1u << 31;
             else if (e.key.repeat)
@@ -820,14 +830,17 @@ intptr_t plat_msg_dispatch(const PlatMsg *m)
                 sc = (SDL_Scancode)i;
                 break;
             }
-        SDL_Keymod mod = SDL_GetModState();
+        SDL_Keymod mod = (m->lp & LP_SHIFT ? SDL_KMOD_SHIFT : 0) | (m->lp & LP_CAPS ? SDL_KMOD_CAPS : 0) |
+                         (m->lp & LP_MODE ? SDL_KMOD_MODE : 0) | (m->lp & LP_CTRL ? SDL_KMOD_CTRL : 0) |
+                         (m->lp & (1 << 29) ? SDL_KMOD_ALT : 0);
         int c = -1;
         if (m->wp >= 0x60 && m->wp <= 0x69) /* the keypad's digits */
             c = '0' + (int)(m->wp - 0x60);
         else if (m->wp == 0x6a || m->wp == 0x6b || m->wp == 0x6d || m->wp == 0x6e || m->wp == 0x6f)
             c = "*+?-./"[m->wp - 0x6a];
         else if (sc != SDL_SCANCODE_UNKNOWN) {
-            SDL_Keycode k = SDL_GetKeyFromScancode(sc, mod & (SDL_KMOD_SHIFT | SDL_KMOD_CAPS | SDL_KMOD_MODE), true);
+            SDL_Keycode k = SDL_GetKeyFromScancode(sc, mod & (SDL_KMOD_SHIFT | SDL_KMOD_CAPS | SDL_KMOD_MODE), false);
+            /* (false: the character with the modifiers; true would give the key's own) */
             if (!(k & SDLK_SCANCODE_MASK))
                 c = to_1252(k);
         }

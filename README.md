@@ -45,7 +45,8 @@ More detail (install folders, the settings in `Dominion.ini`, ripping the music 
 * **Saved network games:** save a multiplayer or skirmish match and go on with it later, computer players included.
 * **Single Player, SKIRMISH:** straight to a lobby of your own, without the multiplayer menus or a network port.
 * **Mouse:** a double click selects all units of a kind on the screen; optional modern buttons (left selects, right orders).
-* Coming: difficulty levels and a map editor. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+* **Map editor** (first version): Single Player, MAP MAKER. Edit or clear a multiplayer map in the game itself: terrain pictures, tiles, trees and rocks, energy wells, start places, saved as a new map for multiplayer and skirmish.
+* Coming: difficulty levels, missions in the map editor. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
 

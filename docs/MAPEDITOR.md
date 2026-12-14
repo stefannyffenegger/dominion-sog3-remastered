@@ -81,6 +81,7 @@ shipped. Like the original's artists, the player places pictures and chains them
 
 ## Status
 
+* **Done (first version):** the panel (an overlay the SDL layer lets the game logic draw over the frame, its clicks taken by an engine click hook before the interface's): PICTURES, TILES (GROUND: random ground tiles of the set), OBJECTS (energy well, start place, the set's objects with the flags the maps use most; their looks are the first frames of their sprites). The chosen item follows the mouse where a click puts it; a right click removes the object at the mouse's cell (start places then renumber). CLEAR twice: bare ground, no objects. NAME and SAVE: `<players>_<name>.wxm`, `.sdl` and `.sdc` (see the ROADMAP for how and what was fixed). Earlier:
 * **Done (prototype):** Single Player has a MAP MAKER row (label from the letters of
   CAMPAIGN, BACK and CREATE: no label has a D). It walks into the lobby as SKIRMISH does,
   with the editor's mode on (`RtMapEditorMode`); a match needs two players, so the walk adds
@@ -89,5 +90,4 @@ shipped. Like the original's artists, the player places pictures and chains them
   a left click places a picture, a right click picks the next one (`src/iso/editor.c`). The
   pictures are built at the first click from the maps in the game folder. The mode ends in
   the main, Single Player, connection or sessions menu.
-* **Next:** new maps in the lobby's list; the palette overlay; trees, rocks, wells, start
-  places; saving.
+* **Next:** new maps of any size and terrain set; undo; missions.

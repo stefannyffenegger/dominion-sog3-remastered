@@ -49,15 +49,20 @@ static int32_t fail(PlatMmio f, int32_t code)
  * negative code: -0x6e no file, -0x78 header, -0x82 cells, -0x8c/-0x96 objects, -0xa0
  * tiles, -0xc3 description, -0xaa choke points, -0xbe the final header. (On the last
  * three failures outside the game the unit count stays 0, as in the original.)
- * The 6th argument is not read. */
+ * The 6th argument is not read. (ours: scenario_save takes the names themselves, for our
+ * map editor) */
 int32_t __stdcall IsoSaveScenarioC(uint8_t *iso, uint32_t name_id, uint32_t title_id, int32_t players,
                                    const int32_t *races, int32_t unused, int32_t is_wxm)
 {
     (void)unused;
     g_iso_SET(iso);
-    uint8_t *h = iso + 0xbf40;
-    const char *path = RtGetString(IP(void *, ISO_APP), name_id);
-    const char *title = RtGetString(IP(void *, ISO_APP), title_id);
+    return scenario_save(RtGetString(IP(void *, ISO_APP), name_id), RtGetString(IP(void *, ISO_APP), title_id),
+                         players, races, is_wxm);
+}
+
+int32_t scenario_save(const char *path, const char *title, int32_t players, const int32_t *races, int32_t is_wxm)
+{
+    uint8_t *h = g_iso + 0xbf40;
     int32_t race[8];
     for (int i = 0; i < 8; i++)
         race[i] = races[i];

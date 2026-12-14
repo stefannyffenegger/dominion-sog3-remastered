@@ -49,6 +49,7 @@ void *__cdecl crt_bsearch(const void *key, const void *base, size_t num, size_t 
  * does nothing */
 void *__cdecl crt_fopen(const char *name, const char *mode);
 int __cdecl crt_fclose(void *f);
+int __cdecl crt_feof(void *p);
 char *__cdecl crt_fgets(char *buf, int n, void *f);
 int __cdecl crt_fputs(const char *s, void *f);
 int __cdecl crt_fseek(void *f, long off, int whence);

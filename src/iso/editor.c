@@ -1,9 +1,14 @@
-/* (ours) The map editor (docs/MAPEDITOR.md): the editor mode of a running map, and the
- * terrain pictures.
+/* (ours) The map editor (docs/MAPEDITOR.md): the editor mode of a running map, the
+ * terrain pictures, the panel, saving.
  *
- * In the editor the game's ticks stop (IsoMovementLoop) while the display goes on, the
- * whole tile library is loaded (not only the map's tiles), and a click on the map places
- * the chosen picture.
+ * In the editor the game's ticks stop (IsoMovementLoop) while the display goes on, and the
+ * whole tile library is loaded (not only the map's tiles). The panel at the bottom is
+ * drawn over the composed frame (plat_overlay_set; its clicks come through the engine's
+ * click hook): pictures, single tiles, objects (an energy well, a start place, the tile
+ * set's objects), CLEAR, the name, SAVE, EXIT. The chosen item follows the mouse where a
+ * left click on the map puts it; a right click removes an object. SAVE writes the map and
+ * its description with the original's code, the game state set as the original's editor
+ * had it (editor_save).
  *
  * The pictures (the original editor's "super tiles") are recovered at run time from how
  * the maps in the game folder use the tiles of the map's tile set: tile t+1 lies one cell
@@ -21,6 +26,13 @@
 #include "platform.h"
 #include "strfmt.h"
 #include "imports.h"
+#include "objects.h"
+#include "scensave.h"
+#include "sdl.h"
+#include "sdcget.h"
+#include "pathtable.h"
+#include "aiglue.h"
+#include "playerset.h"
 
 #define SW_MAX 40
 #define FIRST_TILE 100
@@ -41,6 +53,13 @@ static Picture *g_pics;
 static PicCell *g_cells;
 static uint16_t *g_singles; /* single tiles: the ground (80-88), then the used ones of no picture */
 static int g_single_n;
+
+/* the objects of the tile set's maps (trees, rocks, ...): their types and usual flags */
+#define OBJ_TYPES 0x200
+#define OBJ_FLAGS 16
+static uint32_t (*g_objc)[OBJ_FLAGS]; /* while scanning: per type, how often each flags value */
+static uint16_t g_obj_type[OBJ_TYPES], g_obj_flags[OBJ_TYPES];
+static int g_obj_n;
 
 /* the editor's mode: MAP MAKER was chosen in the menus (the engine knows) */
 int editor_active(void)
@@ -89,7 +108,36 @@ static void count_map(const char *path, int set, int ntiles, Count *c)
     }
     if (cells)
         winfree(cells);
+    /* the objects: 12 bytes each (used, x, y, type, flags) */
+    uint32_t size = P(uint32_t, h, 0x4c);
+    uint8_t *objs = g_objc && size && size < 0x10000 ? winmalloc(size, 0) : NULL;
+    if (objs && plat_mmio_seek(f, P(int32_t, h, 0x50), SEEK_SET) >= 0 && plat_mmio_read(f, objs, (LONG)size) == (LONG)size)
+        for (uint32_t i = 0; i + 12 <= size; i += 12) {
+            uint16_t type = P(uint16_t, objs, i + 8), flags = P(uint16_t, objs, i + 10);
+            if (P(int32_t, objs, i) > 0 && type < OBJ_TYPES && flags < OBJ_FLAGS)
+                g_objc[type][flags]++;
+        }
+    if (objs)
+        winfree(objs);
     plat_mmio_close(f);
+}
+
+/* the object types offered: those of the maps, but the start places (0x6f-0x7b, made by
+ * the editor's own tool), the mission's (0xb4-0x103), the wells (0x104-0x107, their own
+ * tool) and 0x118 (a part of another) */
+static void objects_choose(void)
+{
+    g_obj_n = 0;
+    for (int t = 0; t < OBJ_TYPES; t++) {
+        if ((t >= 0x6f && t <= 0x7b) || (t >= 0xb4 && t <= 0x107) || t == 0x118)
+            continue;
+        int best = -1;
+        for (int f = 0; f < OBJ_FLAGS; f++)
+            if (g_objc[t][f] && (best < 0 || g_objc[t][f] > g_objc[t][best]))
+                best = f;
+        if (best >= 0)
+            g_obj_type[g_obj_n] = (uint16_t)t, g_obj_flags[g_obj_n++] = (uint16_t)best;
+    }
 }
 
 static void pictures_free(void)
@@ -100,7 +148,7 @@ static void pictures_free(void)
         winfree(g_cells);
     if (g_singles)
         winfree(g_singles);
-    g_pics = NULL, g_cells = NULL, g_singles = NULL, g_pic_n = 0, g_single_n = 0, g_tileset = -1;
+    g_pics = NULL, g_cells = NULL, g_singles = NULL, g_pic_n = 0, g_single_n = 0, g_obj_n = 0, g_tileset = -1;
 }
 
 /* the pictures of tile set `set` (ntiles tiles), from the maps in folder `dir` */
@@ -115,7 +163,9 @@ static void pictures_build(const char *dir, int set, int ntiles)
     int *stack = winmalloc((SIZE_T)ntiles * sizeof *stack, 1);
     g_pics = winmalloc((SIZE_T)ntiles * sizeof *g_pics, 1);
     g_cells = winmalloc((SIZE_T)ntiles * sizeof *g_cells, 1);
-    if (!c || !down || !seen || !pu || !pv || !stack || !g_pics || !g_cells)
+    g_objc = winmalloc(OBJ_TYPES * sizeof *g_objc, 1);
+    if (!g_objc ||
+        !c || !down || !seen || !pu || !pv || !stack || !g_pics || !g_cells)
         goto done;
     for (const char *const *ext = (const char *const[]){"*.wxm", "*.wxp", NULL}; *ext; ext++) {
         str_printf(path, "%s%s", dir, *ext);
@@ -183,6 +233,7 @@ static void pictures_build(const char *dir, int set, int ntiles)
         if (seen[t] == 1 && (c[t].total_se || c[t].total_sw))
             g_singles[g_single_n++] = (uint16_t)t;
     }
+    objects_choose();
     g_tileset = set;
 done:
     if (c)
@@ -197,6 +248,9 @@ done:
         winfree(pv);
     if (stack)
         winfree(stack);
+    if (g_objc)
+        winfree(g_objc);
+    g_objc = NULL;
     if (g_tileset < 0)
         pictures_free();
 }
@@ -213,6 +267,8 @@ static void pictures_ready(void)
 }
 
 /* ---- placing ---- */
+
+static int on_map(int x, int y) { return x >= 0 && y >= 0 && x < I(int32_t, ISO_MAP_W) && y < I(int32_t, ISO_MAP_H); }
 
 /* cell (x, y) gets tile `tile`, also in the tile background */
 static void set_tile(int x, int y, int tile)
@@ -255,12 +311,36 @@ static int ground_shown(void) { return ground_first[I(uint16_t, 0xc340) & 3] + 4
 
 /* ---- the panel ---- */
 
-enum { TAB_PICTURES, TAB_TILES, TABS };
-static const char *const tab_names[TABS] = {"PICTURES", "TILES"};
+enum { TAB_PICTURES, TAB_TILES, TAB_OBJECTS, TABS };
+static const char *const tab_names[TABS] = {"PICTURES", "TILES", "OBJECTS"};
+/* the objects tab: an energy well, a start place, then the map objects */
+enum { ITEM_WELL, ITEM_START, ITEM_OBJECTS };
+#define START_FIRST 0x6f
+#define STARTS 8
+#define WELL_AMOUNT 30000 /* (the shipped maps' wells: 30000 of 30000, every 200 ticks) */
+#define WELL_INTERVAL 200
 static int g_tab, g_pick[TABS], g_first[TABS]; /* the chosen item, the first shown */
 static uint32_t g_frame_at;                     /* the last editor frame (iso_time_ms) */
 static int g_hooked;
 static int32_t g_ox, g_oy, g_sw, g_sh; /* the screen: the engine's origin on it, its size */
+static char g_name[24] = "MyMap";     /* the map's name: saved as <players>_<name>.wxm */
+static int g_name_focus;              /* typing into the name */
+static char g_msg[96];                /* a message on the status line, for a while */
+static uint32_t g_msg_at;
+static char g_saved[40];              /* the file saved last (replaced without asking) */
+static char g_replace[40];            /* a file asked to be replaced: SAVE again does */
+
+/* the tab row: the tabs, then CLEAR, the name, SAVE and EXIT */
+#define TAB_STEP 80
+#define CLEAR_X(pr) ((pr)[2] - 392)
+#define CLEAR_W 56
+#define NAME_X(pr) ((pr)[2] - 332)
+#define NAME_W 186
+#define SAVE_X(pr) ((pr)[2] - 140)
+#define SAVE_W 64
+#define EXIT_X(pr) ((pr)[2] - 70)
+#define EXIT_W 64
+static uint32_t g_clear_at, g_exit_at; /* CLEAR, EXIT asked: again within a few seconds does it */
 
 #define BOX_W 88 /* a preview's box */
 #define TAB_H 14
@@ -294,6 +374,91 @@ static void lib_ready(void)
         }
     }
     plat_mmio_close(f);
+}
+
+/* an object's look: the first frame of its sprite, as palette indices; kind 3 a pixel,
+ * 1 shadow, 0 none. (ox, oy): the frame's top left from the object's place */
+typedef struct {
+    int w, h, ox, oy;
+    uint8_t *pix, *kind;
+} Thumb;
+static Thumb g_thumbs[ITEM_OBJECTS + OBJ_TYPES];
+static int g_thumbs_set = -1;
+
+static void thumbs_free(void)
+{
+    for (int i = 0; i < ITEM_OBJECTS + OBJ_TYPES; i++) {
+        if (g_thumbs[i].pix)
+            winfree(g_thumbs[i].pix);
+        g_thumbs[i] = (Thumb){0};
+    }
+    g_thumbs_set = -1;
+}
+
+/* the look of object type `type`: a copy of its sprite (as IsoAddObjectC makes it), its
+ * first frame decoded, the copy dropped */
+static void thumb_make(Thumb *th, int type)
+{
+    void *app = IP(void *, ISO_APP);
+    uint8_t *table = IP(uint8_t *, 0x1930);
+    if (!table)
+        return;
+    int32_t res = P(int32_t, PP(uint8_t *, table, 0), P(int32_t, table, 0x2c) * type * 4);
+    if (res < 1)
+        return;
+    uint32_t obj = RtCopy(app, (unsigned)res);
+    RtLoad(app, obj);
+    uint8_t *spr = PTR32_AT(uint8_t *, RtGetResource(app, obj), 1);
+    uint8_t *dib = spr && RtGetResType(app, obj) == 0x14 && PP(void *, spr, 0x24) && PP(uint32_t *, spr, 0x24)[0] >> 16 /* (a bitmap, not a resource id) */
+                       ? PPA(uint8_t *, spr, 0x24, 0)
+                       : NULL;
+    int w = dib ? P(int32_t, dib, 4) : 0, h = dib ? P(int32_t, dib, 0xc) : 0;
+    const uint8_t *bits = dib ? PP(const uint8_t *, dib, 0x20) : NULL;
+    if (bits && w > 0 && h > 0 && w <= 1024 && h <= 1024 && (th->pix = winmalloc((SIZE_T)w * h * 2, 1)) != NULL) {
+        th->kind = th->pix + w * h;
+        th->w = w, th->h = h;
+        th->ox = -(w - 1) / 2 + P(int32_t, dib, 0x14), th->oy = -(h - 1) / 2 + P(int32_t, dib, 0x18);
+        if (P(uint32_t, dib, 0x10) & 0x80) { /* coded rows, bottom first */
+            const uint8_t *q = bits;
+            for (int r = 0; r < h; r++) {
+                int y = h - 1 - r, x = 0, n = q[0];
+                q += 2;
+                for (int k = 0; k < n && x < w; k++) {
+                    int v = q[0] | q[1] << 8, len = v & 0x7ff, t = v >> 11;
+                    q += 2;
+                    for (int i = 0; i < len && x + i < w; i++) {
+                        th->kind[y * w + x + i] = (uint8_t)(t == 3 ? 3 : t == 1 ? 1 : 0);
+                        th->pix[y * w + x + i] = t == 3 ? q[i] : 0;
+                    }
+                    if (t == 3)
+                        q += len + (len & 1);
+                    x += len;
+                }
+            }
+        } else { /* plain rows, bottom first, colour 0 clear */
+            int pitch = P(int32_t, dib, 8);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    uint8_t v = bits[(h - 1 - y) * pitch + x];
+                    th->pix[y * w + x] = v, th->kind[y * w + x] = v ? 3 : 0;
+                }
+        }
+    }
+    RtDelete(app, obj);
+}
+
+/* the objects' looks for the tile set (in the game's own time: from editor_frame) */
+static void thumbs_ready(void)
+{
+    int set = I(uint16_t, 0xc340);
+    if (g_thumbs_set == set || g_tileset != set)
+        return;
+    thumbs_free();
+    g_thumbs_set = set;
+    thumb_make(&g_thumbs[ITEM_WELL], 0x104 + set);
+    thumb_make(&g_thumbs[ITEM_START], START_FIRST);
+    for (int i = 0; i < g_obj_n; i++)
+        thumb_make(&g_thumbs[ITEM_OBJECTS + i], g_obj_type[i]);
 }
 
 typedef struct {
@@ -362,7 +527,35 @@ static void draw_picture(Canvas *cv, const uint32_t *pal, int k, int x, int y, i
     }
 }
 
-static int item_count(int tab) { return tab == TAB_PICTURES ? g_pic_n : g_single_n; }
+/* an object's look with its place at (x, y), 1/step size */
+static void draw_thumb(Canvas *cv, const uint32_t *pal, const Thumb *th, int x, int y, int alpha, int step,
+                       const int clip[4])
+{
+    if (!th->pix || !pal)
+        return;
+    for (int ty = 0; ty < th->h; ty += step) {
+        int dy = y + th->oy / step + ty / step;
+        if (dy < clip[1] || dy >= clip[3])
+            continue;
+        for (int tx = 0; tx < th->w; tx += step) {
+            int dx = x + th->ox / step + tx / step, k = th->kind[ty * th->w + tx];
+            if (!k || dx < clip[0] || dx >= clip[2])
+                continue;
+            uint32_t *d = &cv->px[dy * cv->stride + dx];
+            if (k == 3)
+                blend(d, pal[th->pix[ty * th->w + tx]], alpha);
+            else
+                blend(d, 0, alpha / 3);
+        }
+    }
+}
+
+static int item_count(int tab)
+{
+    return tab == TAB_PICTURES ? g_pic_n : tab == TAB_TILES ? g_single_n : ITEM_OBJECTS + g_obj_n;
+}
+
+static const char *const item_names[ITEM_OBJECTS] = {"WELL", "START"};
 
 /* the panel, on the screen: below the map's part (the engine's coordinates have their
  * origin at (g_ox, g_oy) on the screen) */
@@ -385,13 +578,22 @@ static void draw_panel(Canvas *cv, const uint32_t *pal)
     fill(cv, pr[0], pr[1], pr[2], pr[1] + 1, 0x8a6a30, 256);
     /* the tabs */
     for (int t = 0; t < TABS; t++) {
-        int x = 6 + t * 90;
+        int x = 6 + t * TAB_STEP;
         if (t == g_tab)
-            fill(cv, x - 2, pr[1] + 2, x + 84, pr[1] + TAB_H, 0x8a6a30, 256);
+            fill(cv, x - 2, pr[1] + 2, x + TAB_STEP - 6, pr[1] + TAB_H, 0x8a6a30, 256);
         plat_overlay_text(x + 2, pr[1] + 4, t == g_tab ? 0x000000 : 0xd8c088, tab_names[t]);
     }
-    str_copy(text, "MAP MAKER");
-    plat_overlay_text(pr[2] - 8 * 10, pr[1] + 4, 0x8a6a30, text);
+    /* the name and SAVE */
+    fill(cv, NAME_X(pr), pr[1] + 2, NAME_X(pr) + NAME_W, pr[1] + TAB_H, g_name_focus ? 0x303830 : 0x202420, 256);
+    frame_rect(cv, NAME_X(pr), pr[1] + 2, NAME_X(pr) + NAME_W, pr[1] + TAB_H, g_name_focus ? 0xffd040 : 0x505050);
+    str_printf(text, "NAME %s%s", g_name, g_name_focus && (iso_time_ms() / 400) & 1 ? "_" : "");
+    plat_overlay_text(NAME_X(pr) + 4, pr[1] + 4, 0xd8c088, text);
+    fill(cv, CLEAR_X(pr), pr[1] + 2, CLEAR_X(pr) + CLEAR_W, pr[1] + TAB_H, 0x5a4020, 256);
+    plat_overlay_text(CLEAR_X(pr) + (CLEAR_W - 40) / 2, pr[1] + 4, 0xd8c088, "CLEAR");
+    fill(cv, SAVE_X(pr), pr[1] + 2, SAVE_X(pr) + SAVE_W, pr[1] + TAB_H, 0x8a6a30, 256);
+    plat_overlay_text(SAVE_X(pr) + (SAVE_W - 32) / 2, pr[1] + 4, 0x000000, "SAVE");
+    fill(cv, EXIT_X(pr), pr[1] + 2, EXIT_X(pr) + EXIT_W, pr[1] + TAB_H, 0x5a4020, 256);
+    plat_overlay_text(EXIT_X(pr) + (EXIT_W - 32) / 2, pr[1] + 4, 0xd8c088, "EXIT");
     /* the previews, with arrows to page */
     int n = item_count(g_tab), shown = boxes_shown(pr), y0 = pr[1] + TAB_H + 4, y1 = pr[3] - STATUS_H - 4;
     if (g_first[g_tab] > n - shown)
@@ -409,6 +611,16 @@ static void draw_panel(Canvas *cv, const uint32_t *pal)
             while (pw / step > BOX_W - 4 || ph / step > y1 - y0 - 4)
                 step++;
             draw_picture(cv, pal, k, x0 + (BOX_W - pw / step) / 2, y0 + (y1 - y0 - ph / step) / 2, 256, step, clip);
+        } else if (g_tab == TAB_OBJECTS) {
+            const Thumb *th = &g_thumbs[k];
+            int step = 1;
+            while (th->w / step > BOX_W - 4 || th->h / step > y1 - y0 - 4)
+                step++;
+            /* (its place is where its frame's middle comes in the box) */
+            draw_thumb(cv, pal, th, x0 + BOX_W / 2 - (th->ox + th->w / 2) / step,
+                       (y0 + y1) / 2 - (th->oy + th->h / 2) / step, 256, step, clip);
+            if (k < ITEM_OBJECTS)
+                plat_overlay_text(x0 + 4, y0 + 4, 0xffffff, item_names[k]);
         } else {
             int t = g_singles[k] == GROUND ? ground_shown() : g_singles[k];
             draw_tile(cv, pal, t, x0 + (BOX_W - 64) / 2, y0 + (y1 - y0 - 32) / 2, 256, 1, clip);
@@ -419,10 +631,15 @@ static void draw_panel(Canvas *cv, const uint32_t *pal)
     }
     /* the status line */
     if (g_tab == TAB_PICTURES)
-        str_printf(text, "Picture %d of %d.  Left click: place.  Wheel or < >: more.", g_pick[g_tab] + 1, n);
+        str_printf(text, "Picture %d of %d.  Left click: place.  Right click: remove an object.", g_pick[g_tab] + 1, n);
+    else if (g_tab == TAB_TILES)
+        str_printf(text, "Tile %d of %d.  Left click: place.  Right click: remove an object.", g_pick[g_tab] + 1, n);
     else
-        str_printf(text, "Tile %d of %d.  Left click: place.", g_pick[g_tab] + 1, n);
-    plat_overlay_text(6, pr[3] - STATUS_H, 0xa0a0a0, text);
+        str_printf(text, "Object %d of %d.  Left click: place.  Right click: remove one.", g_pick[g_tab] + 1, n);
+    if (g_msg[0] && iso_time_ms() - g_msg_at < 6000)
+        plat_overlay_text(6, pr[3] - STATUS_H, 0xffd040, g_msg);
+    else
+        plat_overlay_text(6, pr[3] - STATUS_H, 0xa0a0a0, text);
 }
 
 /* the chosen picture (or tile) under the mouse, see-through, where a click would put it */
@@ -434,10 +651,16 @@ static void draw_ghost(Canvas *cv, const uint32_t *pal)
         return;
     int x = mx + I(int32_t, 0xcd82), y = my + I(int32_t, 0xcd86), sx, sy;
     IsoVTilePos(g_iso, &x, &y, &sx, &sy);
+    if (!on_map(x, y))
+        return;
     /* (sx, sy: the cell's corner less 0xd709/0xd71e; the mouse's point went in less the
      * scroll and plus those) */
     sx += -I(int32_t, 0xcd82) + g_ox, sy += -I(int32_t, 0xcd86) + g_oy;
     int clip[4] = {0, 0, cv->w, pr[1]};
+    if (g_tab == TAB_OBJECTS) { /* (an object's place: the cell's middle) */
+        draw_thumb(cv, pal, &g_thumbs[g_pick[g_tab]], sx + 0x20, sy + 0x10, 170, 1, clip);
+        return;
+    }
     if (g_tab == TAB_TILES) {
         draw_tile(cv, pal, g_singles[g_pick[g_tab]] == GROUND ? ground_shown() : g_singles[g_pick[g_tab]], sx, sy, 150, 1, clip);
         return;
@@ -448,6 +671,37 @@ static void draw_ghost(Canvas *cv, const uint32_t *pal)
         cu++;
     /* the mouse's cell is where the picture's (cu, cv) goes; its corner is (sx, sy) */
     draw_picture(cv, pal, g_pick[g_tab], sx + (p->u0 - cu) * 32, sy + (p->v0 - cv_) * 16, 150, 1, clip);
+}
+
+/* the objects' table (iso+0x192c: 0x800 slots of 0x12 bytes: +0 used, +4/+6 the place,
+ * +8 the type, +0xa the flags) */
+#define OBJ(k) (IP(uint8_t *, 0x192c) + (k) * 0x12)
+#define OBJ_SLOTS 0x800
+
+/* the start places, numbered in the table's order (the host deals out the first ones of
+ * the table): their cells marked with their number (they are not shown in the game) */
+static void draw_starts(Canvas *cv)
+{
+    int pr[4], n = 0;
+    char num[4];
+    panel_rect(pr);
+    if (!IP(uint8_t *, 0x192c))
+        return;
+    for (int k = 0; k < OBJ_SLOTS; k++) {
+        uint16_t type = P(uint16_t, OBJ(k), 8);
+        if (P(int32_t, OBJ(k), 0) <= 0 || type < START_FIRST || type >= START_FIRST + STARTS)
+            continue;
+        int x = P(int16_t, OBJ(k), 4) - I(int32_t, 0xcd82) + g_ox, y = P(int16_t, OBJ(k), 6) - I(int32_t, 0xcd86) + g_oy;
+        n++;
+        if (y - 16 < 0 || y + 16 > pr[1] || x < 32 || x > cv->w - 32)
+            continue;
+        for (int r = -15; r <= 15; r++) { /* the cell's diamond */
+            int half = 2 * (16 - (r < 0 ? -r : r));
+            fill(cv, x - half, y + r, x + half, y + r + 1, 0x2060ff, 110);
+        }
+        str_printf(num, "%d", n);
+        plat_overlay_text(x - 4, y - 4, 0xffffff, num);
+    }
 }
 
 /* the overlay: while the editor's map is up (no frame for a while, as in the game's menu
@@ -462,8 +716,192 @@ static void editor_draw(uint32_t *frame, uint32_t w, uint32_t h, int32_t ox, int
     Canvas cv = {frame, (int)w, (int)h, (int)w};
     pictures_ready();
     lib_ready();
+    draw_starts(&cv);
     draw_ghost(&cv, pal);
     draw_panel(&cv, pal);
+}
+
+static int starts_count(void);
+
+static void message(const char *text)
+{
+    str_copy(g_msg, text);
+    g_msg_at = iso_time_ms();
+}
+
+/* rule set 0 of the shipped multiplayer maps (nearly all have it): two rules, and the
+ * objectives won and lost */
+static const char standard_rules[] = "  DEFRULE\n"
+                                     "    DEFSLOT = 31\n"
+                                     "    DEFSLOT = 8\n"
+                                     "  DEFRULE_END\n"
+                                     "  DEFRULE\n"
+                                     "    DEFSLOT = 30\n"
+                                     "    DEFSLOT = 9, 3\n"
+                                     "  DEFRULE_END\n"
+                                     "\n"
+                                     "OBJECTIVE = 0, 0\n"
+                                     "  GAME_WON\n"
+                                     "OBJECTIVE = 1, 0\n"
+                                     "  GAME_LOST\n";
+
+/* the game state the description is written from, as the original's editor had it: the
+ * players' men and material (1000 and 10000 of each kind), tech level 13, colours 0, the
+ * AI's temporary files (rule set 0 the shipped maps' one); `back` puts it all back and
+ * removes the files */
+static void description_state(int back)
+{
+    static uint8_t keep[0xc8];
+    static int32_t colour[8];
+    if (!back) {
+        memcpy(keep, g_iso + 0xd9e6, sizeof keep);
+        for (int p = 0; p < 8; p++)
+            colour[p] = I(int32_t, p * ISO_PLAYER_SIZE + 0x1ba2), I(int32_t, p * ISO_PLAYER_SIZE + 0x1ba2) = 0;
+        IsoInitMapEditAITempFiles();
+        void *f = crt_fopen("_AITemp0.txt", "w");
+        if (f) {
+            crt_fputs(standard_rules, f);
+            crt_fclose(f);
+        }
+        return;
+    }
+    memcpy(g_iso + 0xd9e6, keep, sizeof keep);
+    for (int p = 0; p < 8; p++)
+        I(int32_t, p * ISO_PLAYER_SIZE + 0x1ba2) = colour[p];
+    for (int k = 0; k < 9; k++) {
+        char name[16];
+        str_printf(name, "_AITemp%d.txt", k);
+        plat_file_delete(name);
+    }
+}
+
+/* saves the map as <players>_<name>.wxm in the game's folder, with its description
+ * (<players>_<name>.sdl, written by the original's code, and compiled as the original did
+ * to the .sdc the map lists read). The players: the start places. */
+static void editor_save(void)
+{
+    char file[40], sdl[40], sdc[40], dir[sizeof g_saved + 260];
+    int players = starts_count();
+    if (players < 2) {
+        message("Place at least 2 start places first (OBJECTS: START).");
+        return;
+    }
+    if (!g_name[0]) {
+        message("Give the map a name first.");
+        return;
+    }
+    str_printf(file, "%d_%s.wxm", players, g_name);
+    PlatMmio f = plat_mmio_open(file, 0);
+    if (f) {
+        plat_mmio_close(f);
+        if (crt_strcmpi(file, g_saved) && crt_strcmpi(file, g_replace)) {
+            str_copy(g_replace, file);
+            str_printf(g_msg, "%s exists. SAVE again to replace it.", file);
+            g_msg_at = iso_time_ms();
+            return;
+        }
+    }
+    g_replace[0] = 0;
+    int32_t races[8] = {0};
+    /* (as the original's editor saved, outside a game: the AI's choke points are made, no
+     * terrain analysis is written, as in the shipped maps) */
+    int32_t in_game = I(int32_t, 0x154);
+    I(int32_t, 0x154) = 0;
+    int own_buffer = !GP(void *, 0x10152f6c); /* (the choke points' fill stack: the original's
+                                                 path editing made it) */
+    if (own_buffer)
+        path_buffer_alloc();
+    /* (the cells' top byte: which players have seen them; not saved) */
+    uint32_t ncells = (uint32_t)I(int32_t, ISO_MAP_H) << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f);
+    uint8_t *seen = winmalloc(ncells, 0);
+    if (seen)
+        for (uint32_t i = 0; i < ncells; i++) {
+            seen[i] = (uint8_t)(IP(uint32_t *, ISO_MAP)[i] >> 24);
+            IP(uint32_t *, ISO_MAP)[i] &= 0xffffff;
+        }
+    description_state(0);
+    int32_t err = seen ? scenario_save(file, g_name, players, races, 1) : -1;
+    description_state(1);
+    if (seen) {
+        for (uint32_t i = 0; i < ncells; i++)
+            IP(uint32_t *, ISO_MAP)[i] |= (uint32_t)seen[i] << 24;
+        winfree(seen);
+    }
+    if (own_buffer)
+        path_buffer_free();
+    I(int32_t, 0x154) = in_game;
+    int ok = !err;
+    if (ok) { /* (the description: compiled, not carried out, as outside a network game) */
+        str_copy(sdl, file), str_copy(sdc, file);
+        str_copy(sdl + crt_strlen(sdl) - 3, "sdl"), str_copy(sdc + crt_strlen(sdc) - 3, "sdc");
+        str_copy(dir, (const char *)(g_iso + 0xc1e1));
+        int32_t net = I(int32_t, 0x175);
+        I(int32_t, 0x175) = 0;
+        ok = sdl_load(sdl, dir, 0) && sdc_save(sdc, 0) == 1;
+        I(int32_t, 0x175) = net;
+    }
+    if (ok) {
+        str_copy(g_saved, file);
+        str_printf(g_msg, "Saved as %s (%d players).", file, players);
+    } else {
+        str_printf(g_msg, "Could not save %s (%d).", file, (int)err);
+    }
+    g_msg_at = iso_time_ms();
+}
+
+/* CLEAR, twice: the whole map bare ground, every object gone (a new map of this one's size
+ * and tile set) */
+static void editor_clear(void)
+{
+    if (iso_time_ms() - g_clear_at > 4000) {
+        g_clear_at = iso_time_ms();
+        message("CLEAR again to make the whole map bare ground, without objects.");
+        return;
+    }
+    g_clear_at = 0;
+    for (int k = 0; k < OBJ_SLOTS; k++)
+        if (P(int32_t, OBJ(k), 0) > 0)
+            IsoDeleteObjectC(g_iso, (uint32_t)k);
+    for (int y = 0; y < I(int32_t, ISO_MAP_H); y++)
+        for (int x = 0; x < I(int32_t, ISO_MAP_W); x++)
+            set_tile(x, y, ground_tile());
+    IsoRescanMap(g_iso);
+    IsoRefreshScreen(g_iso);
+    message("Cleared.");
+}
+
+/* EXIT, twice: the match ends (as lost: the script goes on to the statistics and the
+ * menus; the game's own Escape waits for the frozen ticks) */
+static void editor_exit(void)
+{
+    if (iso_time_ms() - g_exit_at > 4000) {
+        g_exit_at = iso_time_ms();
+        message("EXIT again to leave the editor (what is not saved is lost).");
+        return;
+    }
+    g_exit_at = 0;
+    plat_overlay_set(NULL);
+    game_over(0, 0);
+}
+
+/* a key while the name is being typed: taken (letters, digits, - and _; backspace; return
+ * or escape ends) */
+int editor_key(uint32_t msg, uintptr_t wp)
+{
+    if (!g_name_focus || !editor_active())
+        return 0;
+    if (msg == PLAT_WM_CHAR) {
+        int n = (int)crt_strlen(g_name), c = (int)wp;
+        if (c == 8 && n)
+            g_name[n - 1] = 0;
+        else if (c == 13 || c == 27)
+            g_name_focus = 0;
+        else if (n + 1 < (int)sizeof g_name && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                                                (c >= '0' && c <= '9') || c == '-' || c == '_'))
+            g_name[n] = (char)c, g_name[n + 1] = 0;
+        plat_overlay_dirty();
+    }
+    return msg == PLAT_WM_CHAR || msg == PLAT_WM_KEYDOWN || msg == PLAT_WM_KEYUP;
 }
 
 /* a click on the panel (the engine's click hook: before the interface's buttons) */
@@ -474,12 +912,23 @@ static int __cdecl editor_panel_click(int x, int y, int button)
         return 0;
     x += g_ox, y += g_oy; /* (to the screen) */
     panel_rect(pr);
-    if (y < pr[1])
+    if (y < pr[1]) {
+        g_name_focus = 0;
         return 0;
+    }
     (void)button;
     int shown = boxes_shown(pr), y0 = pr[1] + TAB_H + 4;
-    if (y < pr[1] + TAB_H) {
-        int t = (x - 4) / 90;
+    g_name_focus = 0;
+    if (y < pr[1] + TAB_H && x >= NAME_X(pr) && x < NAME_X(pr) + NAME_W) {
+        g_name_focus = 1;
+    } else if (y < pr[1] + TAB_H && x >= SAVE_X(pr) && x < SAVE_X(pr) + SAVE_W) {
+        editor_save();
+    } else if (y < pr[1] + TAB_H && x >= CLEAR_X(pr) && x < CLEAR_X(pr) + CLEAR_W) {
+        editor_clear();
+    } else if (y < pr[1] + TAB_H && x >= EXIT_X(pr) && x < EXIT_X(pr) + EXIT_W) {
+        editor_exit();
+    } else if (y < pr[1] + TAB_H) {
+        int t = (x - 4) / TAB_STEP;
         if (t >= 0 && t < TABS)
             g_tab = t;
     } else if (x < 20 && y >= y0) {
@@ -499,11 +948,48 @@ static int __cdecl editor_panel_click(int x, int y, int button)
 void editor_frame(void)
 {
     g_frame_at = iso_time_ms();
+    pictures_ready();
+    thumbs_ready();
     if (!g_hooked) { /* (the engine keeps it; it looks at the editor's state itself) */
         ((void(__cdecl *)(int(__cdecl *)(int, int, int)))imp_RtSetClickHook)(editor_panel_click);
         g_hooked = 1;
     }
     plat_overlay_set(editor_draw);
+}
+
+/* the slot of the object (not a start place: any) at the middle (x, y), or -1 */
+static int object_at(int x, int y)
+{
+    for (int k = OBJ_SLOTS - 1; k >= 0; k--)
+        if (P(int32_t, OBJ(k), 0) > 0 && P(int16_t, OBJ(k), 4) == x && P(int16_t, OBJ(k), 6) == y)
+            return k;
+    return -1;
+}
+
+static int starts_count(void)
+{
+    int n = 0;
+    for (int k = 0; k < OBJ_SLOTS; k++)
+        n += P(int32_t, OBJ(k), 0) > 0 && P(uint16_t, OBJ(k), 8) >= START_FIRST &&
+             P(uint16_t, OBJ(k), 8) < START_FIRST + STARTS;
+    return n;
+}
+
+/* the chosen object at the cell with its corner at (x, y), in place of one there */
+static void place_object(int item, int x, int y)
+{
+    int k = object_at(x + 0x20, y + 0x10);
+    if (k >= 0)
+        IsoDeleteObjectC(g_iso, (uint32_t)k);
+    if (item == ITEM_WELL) {
+        IsoAddEnergyWellC(g_iso, x, y, WELL_AMOUNT, WELL_AMOUNT, WELL_INTERVAL, I(uint16_t, 0xc340), 1);
+    } else if (item == ITEM_START) {
+        int n = starts_count();
+        if (n < STARTS)
+            IsoAddObjectC(g_iso, START_FIRST + n, x, y, 0x100u << n, -1, -1);
+    } else {
+        IsoAddObjectC(g_iso, g_obj_type[item - ITEM_OBJECTS], x, y, g_obj_flags[item - ITEM_OBJECTS], -1, -1);
+    }
 }
 
 /* a left click on the map (the left button came up): placing; 1 when taken */
@@ -516,8 +1002,12 @@ int editor_click(void)
         return 1;
     int x = I(int32_t, 0xd76d) + I(int32_t, 0xcd82), y = I(int32_t, 0xd771) + I(int32_t, 0xcd86), cx, cy;
     IsoVTilePos(g_iso, &x, &y, &cx, &cy);
+    if (!on_map(x, y))
+        return 1;
     if (g_tab == TAB_PICTURES) {
         place_picture(g_pick[g_tab], x, y);
+    } else if (g_tab == TAB_OBJECTS) {
+        place_object(g_pick[g_tab], cx, cy); /* (cx, cy: the cell's corner) */
     } else {
         int t = g_singles[g_pick[g_tab]];
         set_tile(x, y, t == GROUND ? ground_tile() : t);
@@ -527,5 +1017,25 @@ int editor_click(void)
     return 1;
 }
 
-/* a right click on the map: nothing yet (taken, so no popup) */
-int editor_right_click(void) { return editor_active(); }
+/* a right click on the map: the object at the mouse's cell goes (a start place: the
+ * later ones move up a number) */
+int editor_right_click(void)
+{
+    if (!editor_active())
+        return 0;
+    int x = I(int32_t, 0xd76d) + I(int32_t, 0xcd82), y = I(int32_t, 0xd771) + I(int32_t, 0xcd86), cx, cy;
+    IsoVTilePos(g_iso, &x, &y, &cx, &cy);
+    int k = object_at(cx + 0x20, cy + 0x10);
+    if (k < 0)
+        return 1;
+    IsoDeleteObjectC(g_iso, (uint32_t)k);
+    for (int j = 0, n = 0; j < OBJ_SLOTS; j++) { /* (the start places: numbers again) */
+        uint16_t type = P(uint16_t, OBJ(j), 8);
+        if (P(int32_t, OBJ(j), 0) > 0 && type >= START_FIRST && type < START_FIRST + STARTS) {
+            P(uint16_t, OBJ(j), 8) = (uint16_t)(START_FIRST + n);
+            P(uint16_t, OBJ(j), 0xa) = (uint16_t)(0x100u << n);
+            n++;
+        }
+    }
+    return 1;
+}

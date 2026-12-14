@@ -43,7 +43,7 @@
  * number of values (negative: strings), the number required */
 #define CMD(k) ((const uint8_t *)ORIG_PTR(0x101320e0 + (k) * 0x1e))
 
-static int is_eof(void *f) { return P(int32_t, f, 0xc) & 0x10; }
+static int is_eof(void *f) { return crt_feof(f); } /* (the original: the FILE's flag 0x10 at +0xc) */
 
 /* 0x100257f2: `file` in folder `dir`; `check` checks the records as they are read */
 int __cdecl sdl_load(char *file, char *dir, int check)

@@ -975,6 +975,13 @@ char *__cdecl crt_fgets(char *buf, int n, void *p)
     return buf;
 }
 
+/* (the original reads the C library's end-of-file flag in the FILE itself) */
+int __cdecl crt_feof(void *p)
+{
+    IsoFile *f = p;
+    return f && f->used && f->eof;
+}
+
 int __cdecl crt_fputs(const char *s, void *p)
 {
     IsoFile *f = p;

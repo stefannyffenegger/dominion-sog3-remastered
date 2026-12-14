@@ -129,7 +129,9 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
     put(f, line);
     for (int32_t p = 1; p < players; p++) {
         static const uint32_t postures[4] = {0x10134bfc, 0x10134c10, 0x10134c24, 0x10134c38};
-        uint8_t k = *IP(uint8_t *, p * ISO_PLAYER_SIZE + 0x2dfd);
+        /* (ours: the posture is kept only in the original's editor; else 0) */
+        const uint8_t *kp = IP(const uint8_t *, p * ISO_PLAYER_SIZE + 0x2dfd);
+        uint8_t k = kp ? *kp : 0;
         if (k < 4)
             g_strcpy(posture, S(postures[k]));
         str_printf(line, S(0x10134c4c), p, posture);
@@ -246,12 +248,14 @@ int32_t __cdecl sdl_save(const char *map, int32_t is_wxm, int32_t players, const
         g_fseek(t, 0, 0);
         g_memset(buf, 0, 0x400);
         g_fgets(buf, 0x400, t);
-        if (!buf[0])
-            continue; /* (the file stays open, as in the original) */
+        if (!buf[0]) { /* (ours: closed; the original left it open, a file handle each time) */
+            g_fclose(t);
+            continue;
+        }
         g_fseek(t, 0, 0);
         str_printf(line, S(0x10135118), k);
         put(f, line);
-        while (!(P(uint32_t, t, 0xc) & 0x10)) { /* the C library's end-of-file flag */
+        while (!crt_feof(t)) { /* the C library's end-of-file flag (the original: in the FILE) */
             ruleset[k] = 1;
             g_memset(buf, 0, 0x400);
             g_fgets(buf, 0x400, t);
