@@ -72,7 +72,7 @@ Phase 2 builds on main, after the faithful release (v1.0.0). Changes that alter 
 
 ## Phase 3: a "Definitive Edition"
 
-New renderer, art, UI and sound; the outlook on AI upscaling is in `PHASE3_UPSCALING.md`. It needs tools to export and load the game's assets (sprites, tiles, videos), the part of Phase 0 that was skipped.
+Planned 2026-12-14 in `PHASE3_PLAN.md`: first a live upscaling filter over the frame, then an HD renderer that draws every blit a second time in true colour at 2x (classic stays exact), export tools and an HD pack format, an AI upscaling pipeline that players run on their own copy (upscaled art isn't published; the GPU work runs on the user's other PC), cutscenes with subtitles, a scalable interface, sound. The outlook on AI upscaling is in `PHASE3_UPSCALING.md`.
 
 ## Open questions
 
@@ -95,4 +95,5 @@ New renderer, art, UI and sound; the outlook on AI upscaling is in `PHASE3_UPSCA
 | `TESTING.md` | how the rewrite is checked against the original, and what the tests miss |
 | `MANUAL_TESTS.md` | quick checks by hand for what the automated tests can't do reliably |
 | `HIDDEN_AND_UNUSED.md` | hidden settings, cheats, debug features, unused content and the original's bugs |
+| `PHASE3_PLAN.md` | the Phase 3 plan: the frame filter, the HD renderer, HD packs, the AI pipeline, cutscenes, interface, sound |
 | `PHASE3_UPSCALING.md` | the outlook on AI upscaling of art, cutscenes and sound |

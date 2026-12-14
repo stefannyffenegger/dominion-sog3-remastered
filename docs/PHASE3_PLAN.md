@@ -1,0 +1,72 @@
+# Phase 3 plan: a "Definitive Edition"
+
+Written 2026-12-14, after Phase 2 (1.4.0). The background is `PHASE0_ANALYSIS.md` (Phase 3) and `PHASE3_UPSCALING.md` (what there is to upscale, the routes, the models).
+
+## Decisions (user, 2026-12-14)
+* **Order:** the HD renderer first, then the art pipeline, cutscenes, the interface, sound.
+* **HD art reaches players in two ways.** Everyone gets a live upscaling filter computed by the game (an algorithm, no assets, nothing to publish). The AI pipeline is published as scripts: each player builds an HD pack from their own copy of the game. Upscaled art is derived from the original and is not published with the remaster.
+* **GPU:** the AI models run on the user's other PC (it has a GPU); this machine (Intel graphics) writes and tests the scripts and the game side.
+
+## The ground rules
+* **Classic stays exact.** The game logic is untouched; HD is only another way to draw the same frame. A classic/HD switch, and the state checks (`TESTING.md`) still compare classic runs with the original.
+* **Fallbacks everywhere.** An asset without an HD version is drawn from the original (filtered). A missing pack, a bad file or an old PC gives the classic picture, never a crash.
+* **Same files on Windows and Linux.** Packs are plain folders of PNG files with a small manifest; the game reads them the same way on both.
+
+## Step 1: the frame filter (a quick first win)
+The finished 8-bit frame is scaled to the screen already (`Zoom`, `Scale`). Add filters to that step, chosen in `[Remastered]` (`Filter=none|xbrz|scalefx|...`): edge-aware pixel-art scalers (xBRZ, ScaleFX, HQx families) at 2x-4x, computed per frame on the CPU, or later in a shader.
+* Cheap to build (the frame is already converted to 32 bits for SDL), works for the battle, the interface, the menus and the cutscenes at once.
+* Its limit: it sees the composed frame, so sprite edges blend with the ground behind them and the shroud's edges. Good enough to judge which filter suits the art; step 2 does it per asset.
+* Measure the cost at 1920x1080 and 2560x1440 on this laptop; a filter too slow on the CPU moves to an SDL GPU shader.
+
+## Step 2: the HD renderer
+The engine draws everything through our code: the drawing pass (`draw.c`) redraws dirty rectangles into the 8-bit screen bitmap with the tile blitters (`tileblit.c`), the sprite merges (`blit.c`: plain, run-length, colour map, shadow, effects) and the overlays. The HD renderer draws the same calls a second time into a true-colour buffer at 2x (later 3x or 4x), beside the 8-bit one:
+* **Each blit has an HD twin.** A tile, a sprite cell or a bitmap is looked up in the HD pack by its resource id and cell; found, its HD image is drawn at the doubled position; not found, the original cell is upscaled once with the step 1 filter (per asset, so with clean edges) and cached.
+* **The palette tricks become per-pixel operations:**
+  * Team colours: the original's colour map remaps a range of palette indices. An HD image carries a team-colour mask (exact, taken from the original cell's indices), and the renderer tints the masked pixels with the player's colour.
+  * Shadows, shading and effects (fog, "being built", damage looks, the blend and effect tables of `SpriteSetBlitFX`): derived from the original's tables as brightness and blend factors per index range, applied to the HD pixels.
+  * Palette animation (if the game cycles colours anywhere, e.g. water, energy wells): the original cells keep an index plane in the HD buffer for those pixels.
+  * The shroud and the tile overlays: drawn as their own layers.
+* **Presenting:** the HD buffer replaces the 8-bit frame in `plat_display.c`; `Zoom` is then in HD pixels (2x art at zoom 2 shows the same part of the map as today, sharper).
+* **Checks:** an HD run's 8-bit frame must stay identical to a classic run's (the twin draws, it never changes the original); screenshot pairs for the art; frame time on this laptop at 1080p.
+* Later, if needed: the blits as GPU sprite batches (SDL GPU) for 4x art, smooth zoom and high refresh rates. The design above keeps that open: the twin calls are a draw list.
+
+## Step 3: export tools and the HD pack format
+Needed by step 2's lookups and by the AI pipeline (Phase 0 item 3, never done):
+* `tools/export`: every sprite cell (with its offsets, team-colour mask and shadow mask), tile set, interface bitmap, font, sound and video, from the game's own files, through our decoders (bit-exact already). Output: PNG strips per animation and a manifest (resource id, cells, offsets, size).
+* The pack format: `hd/<pack>/manifest.json` and PNGs by resource id; the game loads packs from the settings folder (`[Remastered] HDPack=...`).
+* A viewer page (HTML, opened locally): original and pack side by side per asset, for judging.
+
+## Step 4: the AI pipeline (run on the GPU PC)
+Per `PHASE3_UPSCALING.md`, sections 4 and 5:
+* A bake-off first: five sprites (a soldier, a vehicle, two structures, an effect), one tile set, three cutscenes; faithful upscalers (the Real-ESRGAN family, models trained on pre-rendered game art) against generative ones; judged in the viewer for fidelity, stability across cells and facings, and team colours.
+* Then the full run as scripts: export, upscale per animation strip, rebuild the masks, check tiles for seams, write the pack. A player runs one command (`build_hd_pack`) with a GPU; its settings, model names and checksums are published, not its output.
+* Route B (3D models rendered again, the Age of Empires DE way) only for the assets where the upscalers fail, structures and vehicles first.
+
+## Step 5: cutscenes
+77 Smacker clips, 61 minutes at 320x200 and 15 frames a second.
+* Playback of a replacement: our Smacker player gets a second decoder for a modern file (a small, dependency-light codec library, e.g. MPEG-1 via `pl_mpeg`, or AV1/VP9 if quality needs it); the original plays where none is found. The step 1 filter already improves the originals.
+* The pipeline (export, de-dither, upscale 4x, optional 30 frames a second, encode) joins the step 4 scripts.
+* Subtitles: speech-to-text drafts (Whisper-type) corrected by hand, shown with the overlay we already have (`plat_overlay_set`); our own text, so publishable.
+* Decide once: 4:3 (as on 1998 screens) or the pixel shape of the files.
+
+## Step 6: the interface
+* The interface panel at 1080p, 1440p and 4K: drawn from HD art (by hand or upscaled and cleaned), at a size that fits the screen instead of the largest classic video mode.
+* Fonts: a matching outline font for the bitmap fonts.
+* Modern additions: a larger minimap, tooltips with costs, a queue display. Each one a switch, classic stays.
+
+## Step 7: sound
+* Effects and voices: audio super-resolution as part of the pipeline (judged by ear, the originals switchable).
+* Music is already ripped from the CD; nothing to do unless remastered music is wanted.
+
+## Order and size
+| Step | What | Size | Needs |
+|---|---|---|---|
+| 1 | frame filter | days | nothing |
+| 2 | HD renderer, per-asset filter | weeks | step 1's filter |
+| 3 | export tools, pack format, viewer | a week | nothing (can go with step 2) |
+| 4 | AI bake-off, then the pipeline | weeks, mostly GPU time | 3; the GPU PC |
+| 5 | cutscenes | a week of code, GPU days | 3, 4 |
+| 6 | interface | weeks | 2 |
+| 7 | sound | days | 3 |
+
+Each step ends in a release that plays like the one before with HD switched off.
