@@ -3,6 +3,7 @@
  * scenario), linking two energy wall towers, and saving and loading the compiled
  * description (.sdc). */
 #include "iso_core.h"
+#include "editor.h"
 #include "terrain.h"
 #include "netbatch.h"
 #include "power.h"
@@ -272,6 +273,7 @@ int __cdecl IsoLoadSDCFile(uint8_t *iso, uint32_t file_id, uint32_t dir_id, int 
     if (!dir)
         return 0;
     DebugStr((const char *)ORIG_PTR(0x10136390), file);
+    editor_map_chosen(file); /* (ours) the editor's blank map: its files */
     return sdc_load((char *)netresume_scenario(file), dir, run); /* (ours) a network save: its map */
 }
 

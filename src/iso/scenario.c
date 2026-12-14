@@ -351,7 +351,7 @@ int __stdcall scenario_load(uint8_t *iso, const char *name, int no_embedded, int
         if (fixed)
             message_box(0, (const char *)ORIG_PTR(0x10131414), (const char *)ORIG_PTR(0x10131404), 0);
     }
-    if (I(int32_t, ISO_HAVE_SPRITES) && !IP(void *, 0xe113))
+    if (I(int32_t, ISO_HAVE_SPRITES) && !IP(void *, 0xe113) && !editor_active()) /* (ours: a blank map) */
         message_box(0, (const char *)ORIG_PTR(0x10131438), (const char *)ORIG_PTR(0x10131430), 0);
     return 0;
 }

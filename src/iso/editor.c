@@ -16,7 +16,10 @@
  * For every tile, when at least 60% of the cells south-east of it hold t+1 (south-west:
  * t+k) in the maps, the two are linked; the links join the tiles into pictures, each tile
  * at its lattice place (u, v) (cell (x, y) is lattice (2x + (y & 1), y); a step south-east
- * is (1, 1), south-west (-1, 1)). Tiles below 100 are ground and markers. */
+ * is (1, 1), south-west (-1, 1)). Tiles below 100 are ground and markers.
+ *
+ * New maps: the lobby's list starts with blank maps of each tile set and size, written as
+ * files when chosen (see "new maps" below). */
 #include <stdio.h> /* SEEK_SET */
 #include "iso_core.h"
 #include "editor.h"
@@ -33,6 +36,7 @@
 #include "pathtable.h"
 #include "aiglue.h"
 #include "playerset.h"
+#include "mappath.h"
 
 #define SW_MAX 40
 #define FIRST_TILE 100
@@ -708,7 +712,7 @@ static void draw_starts(Canvas *cv)
  * or after the match: gone) */
 static void editor_draw(uint32_t *frame, uint32_t w, uint32_t h, int32_t ox, int32_t oy, const uint32_t *pal)
 {
-    if (!editor_active() || !IP(void *, ISO_MAP) || iso_time_ms() - g_frame_at > 500) {
+    if (!editor_active() || !g_iso || !IP(void *, ISO_MAP) || iso_time_ms() - g_frame_at > 500) {
         plat_overlay_set(NULL);
         return;
     }
@@ -807,12 +811,13 @@ static void editor_save(void)
      * terrain analysis is written, as in the shipped maps) */
     int32_t in_game = I(int32_t, 0x154);
     I(int32_t, 0x154) = 0;
-    int own_buffer = !GP(void *, 0x10152f6c); /* (the choke points' fill stack: the original's
-                                                 path editing made it) */
-    if (own_buffer)
-        path_buffer_alloc();
     /* (the cells' top byte: which players have seen them; not saved) */
     uint32_t ncells = (uint32_t)I(int32_t, ISO_MAP_H) << (I(uint8_t, ISO_MAP_SHIFT) & 0x1f);
+    /* (the choke points' fill stack: the original's path editing made it, 0x20000 bytes,
+     * enough where choke points cut the map into small regions; a cell is pushed at most
+     * four times, so here one big enough for a map that is one open region) */
+    void *old_stack = GP(void *, 0x10152f6c), *stack = winmalloc(ncells * 5 * 8 + 0x100, 0);
+    GP_SET(void *, 0x10152f6c, stack);
     uint8_t *seen = winmalloc(ncells, 0);
     if (seen)
         for (uint32_t i = 0; i < ncells; i++) {
@@ -820,15 +825,16 @@ static void editor_save(void)
             IP(uint32_t *, ISO_MAP)[i] &= 0xffffff;
         }
     description_state(0);
-    int32_t err = seen ? scenario_save(file, g_name, players, races, 1) : -1;
+    int32_t err = seen && stack ? scenario_save(file, g_name, players, races, 1) : -1;
     description_state(1);
     if (seen) {
         for (uint32_t i = 0; i < ncells; i++)
             IP(uint32_t *, ISO_MAP)[i] |= (uint32_t)seen[i] << 24;
         winfree(seen);
     }
-    if (own_buffer)
-        path_buffer_free();
+    if (stack && GP(void *, 0x10152f6c) == stack) /* (a failed save freed it: path_table_free) */
+        winfree(stack);
+    GP_SET(void *, 0x10152f6c, old_stack);
     I(int32_t, 0x154) = in_game;
     int ok = !err;
     if (ok) { /* (the description: compiled, not carried out, as outside a network game) */
@@ -944,10 +950,13 @@ static int __cdecl editor_panel_click(int x, int y, int button)
     return 1;
 }
 
+static void new_loaded(void);
+
 /* every frame of the editor (from the display loop): the panel is on */
 void editor_frame(void)
 {
     g_frame_at = iso_time_ms();
+    new_loaded();
     pictures_ready();
     thumbs_ready();
     if (!g_hooked) { /* (the engine keeps it; it looks at the editor's state itself) */
@@ -1038,4 +1047,239 @@ int editor_right_click(void)
         }
     }
     return 1;
+}
+
+/* ---- new maps ----
+ * In the editor's mode the lobby's map list starts with blank maps, one for each tile set
+ * and size ("New Grassland Medium": Small 64x128, Medium 128x256, Large 256x256, Huge
+ * 256x512, width in cells and height in rows as the shipped maps have them). When the host picks one (map_send_info), its files are written under that name in
+ * the maps folder: the map (random ground of the set, two start places) and its description
+ * (the shipped 2_2Prong's records without its energy wells, the map's name in LOAD_MAP).
+ * They go at the editor's first frame, when another map is picked, and when the list is
+ * made (left behind when the game ended before). */
+#define NEW_TEMPLATE "2_2Prong.sdc"
+#define FILES_AT 0x18f0
+#define FILE_COUNT I(int32_t, 0x179f)
+static const char *const set_names[4] = {"Desert", "Arctic", "Volcanic", "Grassland"}; /* (the lobby's names) */
+static const int new_order[4] = {3, 0, 1, 2};
+static const uint16_t new_w[] = {64, 128, 256, 256}, new_h[] = {128, 256, 256, 512};
+static const char *const size_names[] = {"Small", "Medium", "Large", "Huge"}; /* (the list shows 20 letters;
+                                                                             the lobby gives the size) */
+#define NEW_SIZES ((int)(sizeof new_w / sizeof *new_w))
+#define NEW_COUNT (4 * NEW_SIZES)
+static char g_new_made[0x104]; /* the blank map whose files are written (its list name) */
+
+static void new_name(int i, char *out)
+{
+    str_printf(out, "New %s %s", set_names[new_order[i / NEW_SIZES]], size_names[i % NEW_SIZES]);
+}
+
+/* which blank map `name` (without or with an ending) is, or -1 */
+static int new_index(const char *name)
+{
+    char n[40];
+    if (crt_strncmp(name, "New ", 4))
+        return -1;
+    for (int i = 0; i < NEW_COUNT; i++) {
+        new_name(i, n);
+        size_t len = crt_strlen(n);
+        if (!crt_strncmp(name, n, len) && (!name[len] || name[len] == '.'))
+            return i;
+    }
+    return -1;
+}
+
+/* the blank map's two files deleted */
+static void new_remove(const char *name)
+{
+    char path[0x104];
+    map_path(name, path, 1);
+    plat_file_delete(path);
+    map_path(name, path, 0);
+    plat_file_delete(path);
+}
+
+static void new_forget(void)
+{
+    if (g_new_made[0])
+        new_remove(g_new_made);
+    g_new_made[0] = 0;
+}
+
+/* the map list (IsoBuildFileList, before the network saves are added): without blank
+ * maps' files left behind; in the editor's mode the blank maps first */
+void editor_list_files(void)
+{
+    uint8_t *files = IP(uint8_t *, FILES_AT);
+    int32_t n = FILE_COUNT, kept = 0;
+    if (!files)
+        return;
+    for (int32_t i = 0; i < n; i++) {
+        char *name = (char *)files + i * 0x104;
+        if (new_index(name) >= 0) {
+            new_remove(name);
+            continue;
+        }
+        if (kept != i)
+            memcpy(files + kept * 0x104, name, 0x104);
+        kept++;
+    }
+    FILE_COUNT = kept;
+    g_new_made[0] = 0;
+    if (!editor_active())
+        return;
+    uint8_t *list = winmalloc((SIZE_T)(kept + NEW_COUNT) * 0x104, 1);
+    if (!list)
+        return;
+    for (int i = 0; i < NEW_COUNT; i++) {
+        new_name(i, (char *)list + i * 0x104);
+        str_cat((char *)list + i * 0x104, ".wxm");
+    }
+    memcpy(list + NEW_COUNT * 0x104, files, (size_t)kept * 0x104);
+    winfree(files);
+    IP_SET(uint8_t *, FILES_AT, list);
+    FILE_COUNT = kept + NEW_COUNT;
+}
+
+/* the lobby's info for list entry `name` (no ending) when it is a blank map: its title and
+ * tile set, players, height, width (as a map header gives them) */
+int editor_new_info(const char *name, char *title, uint32_t *info)
+{
+    int i = editor_active() ? new_index(name) : -1;
+    if (i < 0)
+        return 0;
+    new_name(i, title);
+    info[0] = (uint32_t)new_order[i / NEW_SIZES];
+    info[1] = 2;
+    info[2] = new_h[i % NEW_SIZES];
+    info[3] = new_w[i % NEW_SIZES];
+    return 1;
+}
+
+static int write_all(const char *path, const void *a, uint32_t na, const void *b, uint32_t nb, const void *c,
+                     uint32_t nc)
+{
+    PlatMmio f = plat_mmio_open((char *)path, 0x1001);
+    if (!f)
+        return 0;
+    LONG got = plat_mmio_write(f, (const char *)a, (LONG)na);
+    if (nb)
+        got += plat_mmio_write(f, (const char *)b, (LONG)nb);
+    if (nc)
+        got += plat_mmio_write(f, (const char *)c, (LONG)nc);
+    plat_mmio_close(f);
+    return (uint32_t)got == na + nb + nc;
+}
+
+/* blank map `i`'s files, named `name` (with its ending): 1 if written */
+static int new_write(int i, const char *name)
+{
+    int set = new_order[i / NEW_SIZES];
+    uint32_t w = new_w[i % NEW_SIZES], ht = new_h[i % NEW_SIZES], ncells = w * ht;
+    char path[0x104];
+    /* the description: the template's records without the energy wells (600), the map's
+     * name in LOAD_MAP (70) */
+    map_path(NEW_TEMPLATE, path, 1);
+    PlatMmio f = plat_mmio_open(path, 0);
+    if (!f)
+        return 0;
+    uint8_t sh[0x18];
+    LONG got = plat_mmio_read(f, (HPSTR)sh, 0x18);
+    uint32_t n = P(uint32_t, sh, 0x14);
+    uint8_t *rec = got == 0x18 && n && n < 0x1000 ? winmalloc(n * 0x5a, 1) : NULL;
+    if (!rec || plat_mmio_read(f, (HPSTR)rec, (LONG)(n * 0x5a)) != (LONG)(n * 0x5a)) {
+        plat_mmio_close(f);
+        if (rec)
+            winfree(rec);
+        return 0;
+    }
+    plat_mmio_close(f);
+    uint32_t kept = 0;
+    for (uint32_t r = 0; r < n; r++) {
+        uint8_t *q = rec + r * 0x5a;
+        if (P(int32_t, q, 4) == 600)
+            continue;
+        if (P(int32_t, q, 4) == 0x46 && P(int32_t, q, 0) == 0x28) {
+            memset(q + 10, 0, 0x5a - 10);
+            crt_strncpy((char *)q + 10, name, 0x5a - 11);
+        }
+        if (kept != r)
+            memcpy(rec + kept * 0x5a, q, 0x5a);
+        kept++;
+    }
+    sh[6] = (uint8_t)set;
+    sh[7] = 2;
+    P(uint16_t, sh, 8) = (uint16_t)ht;
+    P(uint16_t, sh, 0xa) = (uint16_t)w;
+    P(uint32_t, sh, 0x14) = kept;
+    map_path(name, path, 0);
+    int ok = write_all(path, sh, 0x18, rec, kept * 0x5a, NULL, 0);
+    winfree(rec);
+    if (!ok)
+        return 0;
+    /* the map: random ground, two start places (objects of 12 bytes: used, the cell's
+     * corner + (0x20, 0x10) with the map's middle at (0, 0), type, flags); no tile list (the editor loads the whole library),
+     * no choke points (made when it is saved) */
+    uint8_t h[0x80] = {0}, objs[2 * 12] = {0};
+    uint32_t *cells = winmalloc(ncells * 4, 1);
+    if (!cells)
+        return 0;
+    for (uint32_t c = 0; c < ncells; c++)
+        cells[c] = (uint32_t)(ground_first[set] + (int)(crt_rand() % (uint32_t)ground_n[set]));
+    for (int k = 0; k < 2; k++) {
+        int cx = (int)w * (1 + 2 * k) / 4, cy = (int)ht * (1 + 2 * k) / 4;
+        uint8_t *o = objs + k * 12;
+        P(int32_t, o, 0) = 1;
+        P(int16_t, o, 4) = (int16_t)(64 * cx + 32 * (cy & 1) - 32 * (int)w + 0x20); /* (the map's middle: 0, 0) */
+        P(int16_t, o, 6) = (int16_t)(16 * cy - 8 * (int)ht + 0x10);
+        P(uint16_t, o, 8) = (uint16_t)(START_FIRST + k);
+        P(uint16_t, o, 0xa) = (uint16_t)(0x100u << k);
+    }
+    crt_strcpy((char *)h, (const char *)ORIG_PTR(0x101314c0)); /* "WXM" */
+    h[4] = 1;
+    h[5] = 5;
+    str_copy((char *)h + 6, "New map");
+    h[0x2e] = (uint8_t)set;
+    h[0x2f] = 2;
+    P(uint16_t, h, 0x38) = (uint16_t)ht;
+    P(uint16_t, h, 0x3a) = (uint16_t)w;
+    P(uint32_t, h, 0x3e) = ncells * 4;
+    P(uint32_t, h, 0x42) = 0x80;
+    P(uint32_t, h, 0x46) = ncells * 4;
+    P(uint32_t, h, 0x4c) = sizeof objs;
+    P(uint32_t, h, 0x50) = 0x80 + ncells * 4;
+    P(uint32_t, h, 0x54) = sizeof objs;
+    P(uint32_t, h, 0x5e) = P(uint32_t, h, 0x6c) = 0x80 + ncells * 4 + sizeof objs;
+    map_path(name, path, 1);
+    ok = write_all(path, h, 0x80, cells, ncells * 4, objs, sizeof objs);
+    winfree(cells);
+    return ok;
+}
+
+/* the host's lobby uses map `name` (its .wxm or its description: map_send_info, the
+ * description loaded at the start): a blank map's files written */
+void editor_map_chosen(const char *name)
+{
+    char wxm[0x104];
+    int i = name && editor_active() ? new_index(name) : -1;
+    if (i < 0)
+        return;
+    new_name(i, wxm);
+    str_cat(wxm, ".wxm");
+    if (!crt_strcmpi(wxm, g_new_made))
+        return;
+    new_forget();
+    if (new_write(i, wxm))
+        crt_strncpy(g_new_made, wxm, sizeof g_new_made - 1);
+}
+
+/* at the editor's first frame on a blank map: its files go (loaded), and it gets the path
+ * table (the AI's choke points; made from the terrain when saved) */
+static void new_loaded(void)
+{
+    if (!g_new_made[0])
+        return;
+    new_forget();
+    if (!IP(void *, 0xe113))
+        path_table_init();
 }

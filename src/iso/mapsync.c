@@ -4,6 +4,7 @@
  * a file error message. */
 #include "iso_core.h"
 #include "mapsync.h"
+#include "editor.h"
 #include "misc.h"
 #include "mappath.h"
 #include "msgbox.h"
@@ -156,6 +157,7 @@ uint32_t __cdecl map_send_info(uint8_t *iso, uint32_t player, const char *name)
         return 1;
     m.sdl_override = plat_ini_int((const char *)ORIG_PTR(0x10136de4), (const char *)ORIG_PTR(0x10136dd8), 0, (const char *)ORIG_PTR(0x10136dc8));
     SDL_OVERRIDE = m.sdl_override;
+    editor_map_chosen(name); /* (ours) a blank map of the editor: its files */
     map_path(name, path, 1);
     if (!name || !*name)
         return 1;

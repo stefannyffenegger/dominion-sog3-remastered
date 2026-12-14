@@ -1003,7 +1003,8 @@ int32_t __cdecl path_regions(void)
     uint8_t *cells = PP(uint8_t *, t, 0x1c);
     for (int32_t row = 0; row < P(int16_t, t, 0x18); row++)
         for (int32_t col = 0; col < P(int16_t, t, 0x1a); col++)
-            if (cells[P(int16_t, t, 0x1a) * row + col] == 0xfe) {
+            if (cells[P(int16_t, t, 0x1a) * row + col] == 0xfe && n < 0x80) { /* (ours: the table
+                                                                                has 0x80 regions) */
                 REGION(n)[0] = 0;
                 region_fill(col, row, n);
                 n++;

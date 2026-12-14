@@ -5,6 +5,7 @@
 #include "misc.h"
 #include "filelist.h"
 #include "netresume.h"
+#include "editor.h"
 #include "msgbox.h"
 #include "crt.h"
 #include "platform.h"
@@ -132,6 +133,7 @@ int __stdcall IsoBuildFileList(uint8_t *iso, uint32_t pattern_id)
     I(int32_t, ISO_FILE_COUNT) = count;
     plat_find_close(find);
     g_qsort(IP(void *, ISO_FILES), I(uint32_t, ISO_FILE_COUNT), 0x104, name_compare);
+    editor_list_files(); /* (ours) the editor's blank maps */
     netresume_list(); /* (ours) the host's network saves after the maps */
     return I(int32_t, ISO_FILE_COUNT);
 }
@@ -217,6 +219,10 @@ int __stdcall IsoGetWXPInfo(uint8_t *iso, int index, uint32_t dir_var, uint32_t 
         str_copy(name, NAME(index));
         str_cat(path, name);
         name[g_strlen(name) - 4] = 0;
+        if (editor_new_info(name, title, info)) { /* (ours) a blank map of the editor */
+            *is_wxm = 1;
+            return 1;
+        }
         path_unescape(path);
         memset(h, 0, 0x80);
         PlatMmio f = plat_mmio_open(path, 0);
