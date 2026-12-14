@@ -48,7 +48,7 @@ More detail (install folders, the settings in `Dominion.ini`, ripping the music 
 * **Mouse** (1.3.0): a double click selects all units of a kind on the screen; modern buttons by default (left selects, right orders; the original's as an option).
 * **Map editor** (1.3.0, first version): Single Player, MAP MAKER. Start a new map (four terrain sets, four sizes) or edit a multiplayer map in the game itself: terrain pictures, tiles, trees and rocks, energy wells, start places, saved as a new map for multiplayer and skirmish.
 * **Faster game speed:** a skirmish against computer players runs up to three times the usual speed; + and - on the main keyboard work like the keypad's.
-* Coming: rebindable keys and larger selections. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+* Coming: rebindable keys. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
 

@@ -199,13 +199,13 @@ int32_t __stdcall IsoInitEngineC(uint8_t *iso, uint32_t types, uint32_t res3, ui
             I(uint32_t, 0x120) = 0;
         load_res(res3, 0xcede, 0x1990);
         load_res(res5, 0xceda, 0x1988);
-        if (!realloc_at(0x1938, 0x800))
+        if (!realloc_at(0x1938, SEL_BLOCK))
             return -0x64;
-        str_printf((char *)(g_iso + 0xdea), STR(0x1015773c), 0x800);
+        str_printf((char *)(g_iso + 0xdea), STR(0x1015773c), SEL_BLOCK);
         iso_debug_print();
         for (int p = 0; p < 8; p++) {
             I(uint32_t, p * 4 + 0x1b23) = 0;
-            IP_SET(uint8_t *, p * 4 + 0x193c, IP(uint8_t *, 0x1938) + p * 0x200);
+            IP_SET(uint8_t *, p * 4 + 0x193c, IP(uint8_t *, 0x1938) + p * SEL_STRIDE);
         }
         if (!realloc_at(0x18e8, 0x1600))
             return -0x8c;

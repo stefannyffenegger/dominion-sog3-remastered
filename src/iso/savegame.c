@@ -537,31 +537,42 @@ int32_t __cdecl save_read_timers(const uint8_t *chunk)
     return read_blob(0xcd9e, P(int32_t, chunk, 8), 0x340, 0x10148824, 0x10148840, 0x1014885c, 0x1014889c, 0x101488bc);
 }
 
-/* 0x10083edf: the selections chunk (type 0x46: 0x800 bytes of +0x1938) */
+/* 0x10083edf: the selections chunk (type 0x46: the block at +0x1938; ours is SEL_BLOCK bytes,
+ * the original's 0x800) */
 int32_t __cdecl save_write_selection(void)
 {
-    return write_blob(0x46, IP(uint8_t *, 0x1938), 0x800, 0x1014866c, 0x10148688, 0x101486a8, 0x101486c8);
+    return write_blob(0x46, IP(uint8_t *, 0x1938), SEL_BLOCK, 0x1014866c, 0x10148688, 0x101486a8, 0x101486c8);
 }
 
-/* 0x10083f9d: the selections read back; each player's selection (+0x193c) is its 0x200
- * bytes of the block (the size message only when it differs; the result only when read) */
+/* 0x10083f9d: the selections read back; each player's selection (+0x193c) is its part of the
+ * block (the size message only when it differs; the result only when read). (Ours: the
+ * block is always SEL_BLOCK bytes; an original save's 0x800, 0x200 a player, is spread to
+ * that layout; the lists of players 5-8, which lay past its end, are emptied) */
 int32_t __cdecl save_read_selection(const uint8_t *chunk)
 {
     int32_t len = P(int32_t, chunk, 8);
     DebugStr(S(0x101486e8));
     str_printf(MSG, S(0x10148704));
-    if (len != 0x800)
+    if (len != SEL_BLOCK && len != SEL_BLOCK_ORIGINAL)
         DebugStr(S(0x10148720));
     if (IP(uint8_t *, 0x1938))
         winfree(IP(uint8_t *, 0x1938));
-    IP_SET(uint8_t *, 0x1938, winmalloc((uint32_t)len, 1));
-    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)IP(uint8_t *, 0x1938), len);
+    IP_SET(uint8_t *, 0x1938, winmalloc((uint32_t)(len > SEL_BLOCK ? len : SEL_BLOCK), 1));
+    uint8_t *block = IP(uint8_t *, 0x1938);
+    G(int32_t, 0x101475d8) = plat_mmio_read(FILE_H, (HPSTR)block, len);
     if (len != G(int32_t, 0x101475d8)) {
         DebugStr(S(0x10148764));
         return 0;
     }
+    if (len == SEL_BLOCK_ORIGINAL) {
+        for (int p = 3; p > 0; p--)
+            memcpy(block + p * SEL_STRIDE, block + p * 0x200, 0x200);
+        memset(block + 0x200, 0, SEL_BLOCK_ORIGINAL - 0x200);
+        for (int p = 4; p < 8; p++)
+            SELECTED_N(p) = 0; /* (the state chunk, read before, set them) */
+    }
     for (int p = 0; p < 8; p++)
-        IP_SET(uint8_t *, 0x193c + p * 4, IP(uint8_t *, 0x1938) + p * 0x200);
+        IP_SET(uint8_t *, 0x193c + p * 4, block + p * SEL_STRIDE);
     DebugStr(S(0x10148784), G(int32_t, 0x101475d8));
     return 1;
 }
@@ -1129,7 +1140,7 @@ int32_t __cdecl save_read_state(const uint8_t *saved)
     save_restore_wells(saved);
     for (uint32_t p = 0; (int32_t)p < 8; p++) {
         I(uint32_t, 0x1b23 + p * 4) = P(uint32_t, saved, 0x1b2b + p * 4);
-        IP_SET(uint8_t *, 0x193c + p * 4, IP(uint8_t *, 0x1938) + p * 0x200);
+        IP_SET(uint8_t *, 0x193c + p * 4, IP(uint8_t *, 0x1938) + p * SEL_STRIDE);
         I(uint32_t, p * ISO_PLAYER_SIZE + 0x1ba6) = 0;
         I(uint32_t, p * ISO_PLAYER_SIZE + 0x1b8b) = 0;
         I(uint32_t, p * ISO_PLAYER_SIZE + 0x1b93) = 0;

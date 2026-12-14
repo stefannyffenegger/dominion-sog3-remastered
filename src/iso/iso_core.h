@@ -70,7 +70,13 @@ typedef void(__cdecl *UnitHandler)(uint32_t id);
 
 /* each player's selected units */
 #define ISO_SELECTED_N 0x1b23 /* per player: how many */
-#define ISO_SELECTED 0x193c   /* per player: their ids (16 bits) */
+#define ISO_SELECTED 0x193c   /* per player: their ids (16 bits), in the block at +0x1938 */
+/* (ours) each player's list has room for every unit (2000); the original's had 256 (0x200
+ * bytes), unchecked, in a block of 0x800 bytes that four players' lists fill */
+#define SEL_ROOM 2000
+#define SEL_STRIDE (SEL_ROOM * 2)
+#define SEL_BLOCK (8 * SEL_STRIDE)
+#define SEL_BLOCK_ORIGINAL 0x800 /* (its saves' selections chunk: 0x200 a player) */
 #define SELECTED_N(p) I(int32_t, ISO_SELECTED_N + (p) * 4)
 static inline uint16_t *selected(uint32_t player) { return IP(uint16_t *, ISO_SELECTED + player * 4); }
 #define U_SEL_STATE 0x2d /* byte */
