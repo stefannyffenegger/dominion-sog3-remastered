@@ -57,7 +57,7 @@ Phase 2 builds on main, after the faithful release (v1.0.0). Changes that alter 
 ### Open in Phase 2 (2026-12-14)
 
 * **Computer players:** difficulty levels and a smarter AI; the economy overbuilds Power Plants; in network games a computer unit on a long drive sometimes runs ahead on the host for a while (cause not found; see Skirmish above).
-* **Map editor:** undo; then the further additions in `MAPEDITOR.md`, and missions (`.wxp`).
+* **Map editor:** done for now (2026-12-14); undo, missions (`.wxp`) and the other additions are ideas for later (`MAPEDITOR.md`, Possible additions).
 * **The Hover APC** (above): docking and boarding by click.
 * **From the original plan** (`PHASE0_ANALYSIS.md`, Phase 2), not started:
   * crash fixes (none known open; `crash.txt` reports from players would show them);

@@ -46,7 +46,7 @@ More detail (install folders, the settings in `Dominion.ini`, ripping the music 
 * **Single Player, SKIRMISH** (1.3.0): straight to a lobby of your own, without the multiplayer menus or a network port.
 * **Mouse** (1.3.0): a double click selects all units of a kind on the screen; modern buttons by default (left selects, right orders; the original's as an option).
 * **Map editor** (1.3.0, first version): Single Player, MAP MAKER. Start a new map (four terrain sets, four sizes) or edit a multiplayer map in the game itself: terrain pictures, tiles, trees and rocks, energy wells, start places, saved as a new map for multiplayer and skirmish.
-* Coming: difficulty levels for the computer, undo and missions in the map editor, faster game speeds and rebindable keys. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+* Coming: difficulty levels for the computer, faster game speeds and rebindable keys. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
 

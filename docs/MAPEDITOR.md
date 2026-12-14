@@ -92,9 +92,9 @@ shipped. Like the original's artists, the player places pictures and chains them
   the main, Single Player, connection or sessions menu.
 * **Done: new maps** (2026-12-14). In the editor's mode the lobby's list starts with blank maps: New Grassland, Desert, Arctic, Volcanic (the lobby's names for the tile sets), each Small (64x128), Medium (128x256), Large (256x256) or Huge (256x512), width in cells and height in rows as in the shipped maps. They are no files until used: the lobby shows their info (`editor_new_info`), and when the host's lobby describes the chosen map (`map_send_info`) or loads its description at the start, the files are written under the entry's name: random ground of the set, two start places, and the description of the shipped 2_2Prong without its energy wells. They are deleted at the editor's first frame, and when a list is made. Found on the way: objects are placed with the map's middle at (0, 0) (x within ±32 × width, y within ±8 × height), not the cells' drawing positions; the choke points' fill stack (0x20000 bytes, from the original's path editing) overflows on a map of one large open region, so saving gives it one sized to the map; more than 128 open regions would overrun the region table (now capped); the panel's drawing read the game state after it was freed at shutdown.
 * **The lobby's map list scrolls** with a click on the lower or upper end of the bar right of it (one row a click); the earlier tests missed it.
-* **Next:** undo; missions.
+* **Next:** nothing planned (2026-12-14): the editor is done for now; undo, missions and the rest are ideas for later, below.
 
-## Possible additions (noted 2026-12-14)
+## Possible additions (ideas for later, noted 2026-12-14)
 
 For multiplayer and skirmish maps, roughly in the order of use:
 
