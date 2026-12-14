@@ -1,12 +1,12 @@
 # Dominion: Storm Over Gift 3 — Remastered
 
-A source port of *Dominion: Storm Over Gift 3* (Ion Storm, 1998), a real-time strategy game. It runs natively on today's Windows and Linux, plays exactly like the original, and adds optional extras: any screen size and computer players to skirmish against, with more to come.
+A source port of *Dominion: Storm Over Gift 3* (Ion Storm, 1998), a real-time strategy game. It runs natively on today's Windows and Linux, plays exactly like the original, and adds extras: any screen size, computer players to skirmish against, saved network games, modern mouse buttons and a map editor, with more to come.
 
 **You need your own copy of the game.** This repository contains no game data: no graphics, sounds, videos, music, maps or original program files. The tools here only work with the files from your own discs.
 
 ## Download and play
 
-**[Download the latest release](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/latest)** (currently [1.2.1](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/tag/v1.2.1)). You need the original game: the English Windows release, version 1.1, as its two discs or as disc images (`DOMINION1.iso`, `DOMINION2.iso`).
+**[Download the latest release](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/latest)** (currently [1.3.0](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/tag/v1.3.0)). You need the original game: the English Windows release, version 1.1, as its two discs or as disc images (`DOMINION1.iso`, `DOMINION2.iso`).
 
 **Windows** (64-bit or 32-bit, no administrator rights needed):
 
@@ -22,7 +22,7 @@ A source port of *Dominion: Storm Over Gift 3* (Ion Storm, 1998), a real-time st
 
 **The music** is CD audio, which disc images usually lack: the installer offers to rip it from the physical discs, and you can do that later with `dominion-setup --music`. Without it the game plays silently between its sound effects.
 
-**To update**, install the new version over the old one: your settings and saved games stay.
+**To update**, run the new version's `dominion-setup`: it finds the installed game and updates the program without the discs; your settings and saved games stay.
 
 Once in the game:
 
@@ -42,11 +42,11 @@ More detail (install folders, the settings in `Dominion.ini`, ripping the music 
 * **Plays exactly like the original:** scripted test games compute the same battle, tick by tick, as the original program, and our builds play multiplayer with the original.
 * **Any screen size** (1.2.0): the original's four video modes work, the battle fills the screen, and a zoom setting keeps the sprites a sensible size on large screens.
 * **Computer players** (1.2.0): skirmish against the computer on the multiplayer maps, alone or with friends. A first, "normal" opponent: no difficulty levels yet.
-* **Saved network games:** save a multiplayer or skirmish match and go on with it later, computer players included.
-* **Single Player, SKIRMISH:** straight to a lobby of your own, without the multiplayer menus or a network port.
-* **Mouse:** a double click selects all units of a kind on the screen; modern buttons by default (left selects, right orders; the original's as an option).
-* **Map editor** (first version): Single Player, MAP MAKER. Edit or clear a multiplayer map in the game itself: terrain pictures, tiles, trees and rocks, energy wells, start places, saved as a new map for multiplayer and skirmish.
-* Coming: difficulty levels, missions in the map editor. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+* **Saved network games** (1.3.0): save a multiplayer or skirmish match and go on with it later, computer players included.
+* **Single Player, SKIRMISH** (1.3.0): straight to a lobby of your own, without the multiplayer menus or a network port.
+* **Mouse** (1.3.0): a double click selects all units of a kind on the screen; modern buttons by default (left selects, right orders; the original's as an option).
+* **Map editor** (1.3.0, first version): Single Player, MAP MAKER. Edit or clear a multiplayer map in the game itself: terrain pictures, tiles, trees and rocks, energy wells, start places, saved as a new map for multiplayer and skirmish.
+* Coming: difficulty levels for the computer, new maps of any size and missions in the map editor, faster game speeds and rebindable keys. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).
 

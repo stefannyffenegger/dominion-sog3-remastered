@@ -2,9 +2,9 @@
 
 The current state of the project and what comes next, in one place. The original plan and analysis (2026-11-09) is `PHASE0_ANALYSIS.md`; the other documents are listed at the end.
 
-## Where it stands (2026-12-05)
+## Where it stands (2026-12-14)
 
-Every part of the original is rewritten, and the game runs natively on Linux and Windows without Wine and without any of the original's code: the original files are read only as data. **v1.0.0, the faithful release.**
+Every part of the original is rewritten, and the game runs natively on Linux and Windows without Wine and without any of the original's code: the original files are read only as data. **v1.0.0** (2026-12-05) was the faithful release, **v1.1.0** (2026-12-09) added 64-bit Linux. Phase 2 is under way: **v1.2.0** (2026-12-11) and **v1.2.1** brought any screen size and skirmish against computer players; **v1.3.0** (2026-12-14) brings saved network games, Single Player SKIRMISH, the modern mouse buttons (now the default) and the double click, a map editor for multiplayer maps, and updates without the discs. What Phase 2 still has open is listed at its end (Open in Phase 2).
 
 | Part | Status |
 |---|---|
@@ -17,9 +17,9 @@ Every part of the original is rewritten, and the game runs natively on Linux and
 
 * The Linux build is one program with every module linked in, 64-bit (since v1.1.0) or 32-bit; the Windows build our `dominion.exe` and modules, 32-bit.
 * It plays like the original: scripted test games compute the same battle tick by tick as the original program, on Windows (under Wine) and natively on Linux; the builds play multiplayer together and with the original, and load each other's saves (`TESTING.md`, `STEP3B_NATIVE.md`).
-* The functions no test reaches (most of parts 330-460, mostly the map editor, network-only and AI code) are ported but unchecked.
+* The functions no test reaches (most of parts 330-460, mostly the map editor, network-only and AI code) are ported but unchecked. Our map editor now runs the original's saving code (`scenario_save`, `sdl_save`, `sdl_load`, `sdc_save`), checked by its output: a shipped map saved again matches the shipped files.
 
-## Next
+## Phase 1 (done)
 
 The steps were split this way in the plan check of 2026-11-15 (`PHASE0_ANALYSIS.md` section 6).
 
@@ -28,7 +28,7 @@ The steps were split this way in the plan check of 2026-11-15 (`PHASE0_ANALYSIS.
 3. **Installers for Linux and Windows** (`INSTALL.md`): done.
 4. **v1.0.0, the faithful release:** the above. Phase 2 starts after it.
 5. **Step 3c, 64-bit** (`STEP3C_64BIT.md`): our code addresses the original's structures by offset, with 32-bit pointers inside them. The plan (2026-12-08): keep the layouts, keep everything they point to below 4 GB, and read pointer fields as 32 bits; naming the structures comes later. Done for Linux, **v1.1.0**. Windows stays 32-bit (user's decision, 2026-12-09: 64-bit Windows runs it, and a 64-bit Windows build means reworking the per-module DLL build); it comes back if a need appears.
-6. **Tests for the unchecked code:** new scenarios for what no test reaches (`TESTING.md` section 5).
+6. **Tests for the unchecked code:** new scenarios for what no test reaches (`TESTING.md` section 5). Partly done (aircraft, computer players, multiplayer extras, developer displays, 2026-12-07/08); the rest stays open alongside Phase 2.
 
 ## Phase 2: changes to the game
 
@@ -52,10 +52,17 @@ Phase 2 builds on main, after the faithful release (v1.0.0). Changes that alter 
   * **Next:** new maps of any size and terrain set (now: CLEAR on a map of that kind), the lobby's list scrolling to new maps, undo, missions (units, objectives, AI rules: `.wxp`). More ideas: `MAPEDITOR.md`, "Possible additions".
 * **Mouse: done.** `[Remastered] MouseButtons=modern`, the default since 2026-12-14 (`classic`: the original's): the left button selects, the right one orders (`map_left_click`, `map_right_click` in `src/iso/click.c`: the original's click logic, with the right click's "order only" mode moving the selection where no order fits); a held right press keeps the popup menu. In both schemes a double click on one of the player's units selects its kind on the screen (as in Age of Empires II; the original had nothing like it: its double click, a click on the unit selected alone, runs the kind's own action, which the Recon (scouting), the transport pads (landing) and some firing units keep; for the rest it only showed the range), so that soldiers can be given the infantry-only orders (Crawl, Kneel, Stand) without picking them one by one. Also fixed: the SDL layer sent a quick second press as a double-click message, which no window of the game takes (Windows sends it only to windows that ask), so the second click was lost. Tested on Human mission 1 (32 and 64 bits): selecting, moving, the double click, the popup menu after it with Crawl, the vehicle as a target, the groups test.
 * **The Hover APC:** tedious to use. A click on it while it is docked picks its Hover Pad, and boarding needs a click on its hovering sprite (its ground spot gives a plain move).
-* **From the original plan** (`PHASE0_ANALYSIS.md`, Phase 2):
-  * crash fixes;
-  * multiplayer: a lobby or relay server, rejoining after a disconnect;
-  * quality of life: any resolution (above), rebindable keys, larger selections, faster game speeds (a window and scaling came with v1.0.0).
+
+### Open in Phase 2 (2026-12-14)
+
+* **Computer players:** difficulty levels and a smarter AI; the economy overbuilds Power Plants; in network games a computer unit on a long drive sometimes runs ahead on the host for a while (cause not found; see Skirmish above).
+* **Map editor:** new maps of any size and terrain set, the lobby's map list scrolling to new maps, undo; then the further additions in `MAPEDITOR.md`, and missions (`.wxp`).
+* **The Hover APC** (above): docking and boarding by click.
+* **From the original plan** (`PHASE0_ANALYSIS.md`, Phase 2), not started:
+  * crash fixes (none known open; `crash.txt` reports from players would show them);
+  * multiplayer: a lobby or relay server (now: a host's address typed, or found on the local network), rejoining after a disconnect;
+  * quality of life: rebindable keys, larger selections and control groups, faster game speeds (any resolution, a window and scaling, the mouse buttons are done).
+* **Testing:** Windows itself and matches over real networks (so far: Wine, one machine; the user's Windows 11 install of v1.0.1 worked); the functions still unchecked (`TESTING.md` section 5).
 
 ## Phase 3: a "Definitive Edition"
 
