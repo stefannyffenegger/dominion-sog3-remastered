@@ -78,6 +78,13 @@ static int send_key(uint32_t handler, uintptr_t key)
     return RtRunMsg(APP, rec);
 }
 
+/* (ours) the main keyboard's + and - do what the keypad's do (the game speed), for keyboards
+ * without one */
+static uintptr_t keypad_sign(uintptr_t key)
+{
+    return key == PLAT_VK_OEM_PLUS ? PLAT_VK_ADD : key == PLAT_VK_OEM_MINUS ? PLAT_VK_SUBTRACT : key;
+}
+
 static int in_map_rect(void)
 {
     int x = I(int32_t, MOUSE_X), y = I(int32_t, MOUSE_Y);
@@ -329,7 +336,7 @@ dispatch:
                 return 0;
             if ((msg == PLAT_WM_KEYDOWN && I(int, 0xa1e) && !I(int, 0x124)) || (msg == PLAT_WM_KEYUP && wp == PLAT_VK_SNAPSHOT)) {
                 if ((!I(uint8_t, 0x17e) || wp == PLAT_VK_PAUSE) && (!I(uint8_t, 0x180) || wp == PLAT_VK_ESCAPE))
-                    send_key(I(uint32_t, 0xa1e), wp);
+                    send_key(I(uint32_t, 0xa1e), keypad_sign(wp));
                 taken = 1;
             }
         }
@@ -337,7 +344,7 @@ dispatch:
         I(uint32_t, KEY_ALT) = 1;
         if (I(int, 0xa1e)) {
             if (!I(uint8_t, 0x17e))
-                send_key(I(uint32_t, 0xa1e), wp);
+                send_key(I(uint32_t, 0xa1e), keypad_sign(wp));
             taken = 1;
             I(uint32_t, KEY_ALT) = 0;
         }

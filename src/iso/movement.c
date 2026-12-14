@@ -22,6 +22,7 @@
 #include "wells.h"
 #include "crt.h"
 #include "platform.h"
+#include "skirmish.h"
 
 #define ai_tick ((void(__cdecl *)(void))(void *)&units_patrol_tick)
 #define structures_tick ((void(__cdecl *)(void))(void *)&wells_appear_tick)
@@ -32,7 +33,9 @@ typedef void(__cdecl *unit_fn)(uint32_t);
 
 /* IsoSetMoveDelay: the milliseconds per game tick (trails last half as long). In a network
  * game only the host may change it, to at least 40 ms, once at a time; all players are told
- * the game speeds up (`dir` 1) or down (0). 0 if refused */
+ * the game speeds up (`dir` 1) or down (0). 0 if refused. (Ours: with no other human in the
+ * game, a skirmish against computer players, down to 20 ms, as in single player; the
+ * script's patch in res.c offers those speeds) */
 int32_t __stdcall IsoSetMoveDelay(uint8_t *iso, uint32_t delay, int dir)
 {
     g_iso_SET(iso);
@@ -43,7 +46,7 @@ int32_t __stdcall IsoSetMoveDelay(uint8_t *iso, uint32_t delay, int dir)
         I(uint32_t, 0xd897) = I(uint32_t, 0xd863) >> 1;
         return 1;
     }
-    if (I(int32_t, 0xd8dc) || delay < 0x28)
+    if (I(int32_t, 0xd8dc) || delay < (skirmish_humans() > 1 ? 0x28u : 0x14u))
         return 0;
     if (delay < 6)
         delay = 5; /* never: the check above already refused it */

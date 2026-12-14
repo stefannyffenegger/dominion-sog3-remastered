@@ -328,7 +328,11 @@ typedef struct {
 #define PLAT_VK_DOWN 0x28
 #define PLAT_VK_SNAPSHOT 0x2c
 #define PLAT_VK_DELETE 0x2e
+#define PLAT_VK_ADD 0x6b      /* the keypad's + */
+#define PLAT_VK_SUBTRACT 0x6d /* and - */
 #define PLAT_VK_F4 0x73
+#define PLAT_VK_OEM_PLUS 0xbb  /* the main keyboard's + (= on US keyboards) */
+#define PLAT_VK_OEM_MINUS 0xbd /* and - */
 #define PLAT_VK_F10 0x79
 
 /* the engine's window: one class (its procedure and icon), then the full-screen window */

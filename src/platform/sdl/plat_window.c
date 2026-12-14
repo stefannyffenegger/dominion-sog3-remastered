@@ -138,6 +138,20 @@ static uint8_t keypad_vk(SDL_Scancode sc, uint8_t vk)
     return vk;
 }
 
+/* the main keyboard's + and - by the layout, as Windows gives VK_OEM_PLUS and VK_OEM_MINUS
+ * (the table has the US keys' places); a key there that is neither gets VK_OEM_8 */
+static uint8_t layout_sign_vk(SDL_Scancode sc, uint8_t vk)
+{
+    if (sc >= SDL_SCANCODE_KP_DIVIDE && sc <= SDL_SCANCODE_KP_PERIOD)
+        return vk;
+    SDL_Keycode k = SDL_GetKeyFromScancode(sc, SDL_KMOD_NONE, false);
+    if (k == SDLK_MINUS)
+        return PLAT_VK_OEM_MINUS;
+    if (k == SDLK_PLUS || k == SDLK_EQUALS)
+        return PLAT_VK_OEM_PLUS;
+    return vk == PLAT_VK_OEM_PLUS || vk == PLAT_VK_OEM_MINUS ? 0xdf : vk;
+}
+
 /* the state as the messages so far left it (GetKeyState): bit 7 down, bit 0 toggled */
 static uint8_t g_key_state[256];
 
@@ -702,7 +716,7 @@ static void pump(void)
             Key k = g_keys[e.key.scancode];
             if (!k.vk)
                 break;
-            uint8_t vk = keypad_vk(e.key.scancode, k.vk);
+            uint8_t vk = layout_sign_vk(e.key.scancode, keypad_vk(e.key.scancode, k.vk));
             int down = e.type == SDL_EVENT_KEY_DOWN;
             int alt = (e.key.mod & SDL_KMOD_ALT) != 0, ctrl = (e.key.mod & SDL_KMOD_CTRL) != 0;
             int sys = (alt && !ctrl) || vk == PLAT_VK_F10 || (vk == PLAT_VK_MENU && !ctrl);

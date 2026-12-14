@@ -10,6 +10,7 @@ int32_t __cdecl skirmish_active(void); /* this game is a skirmish */
 /* network game: the computer players the host added in the lobby, run by the host's game */
 int32_t __cdecl skirmish_runs(int32_t player); /* (here: their units count as this game's) */
 int32_t __cdecl skirmish_computers(void);      /* how many this game runs */
+int32_t __cdecl skirmish_humans(void);         /* (host) the humans in the game, this one included */
 int32_t __cdecl skirmish_net_ai(void);         /* this game runs any (the AI works in this network game) */
 void __cdecl skirmish_starts_begin(void);
 void __cdecl skirmish_start_begin(int32_t player); /* around a player's start kit */

@@ -332,6 +332,31 @@ static void res_patch_menu_script(ResFile *rf)
     g_menu_rf = rf;
 }
 
+/* (ours) faster game speeds in a network game: handler 55096 (Num+, Num-) steps the speed
+ * level (var 0x1400 is the highest) through the delays 300, 200, 80, 70, 60, 50, 40, 30 and
+ * 20 ms per tick; in a network game it stops at level 6, 40 ms. The highest becomes 8 there
+ * too: IsoSetMoveDelay refuses under 40 ms while another human is in the game (the script
+ * then steps back), so a skirmish against computer players reaches 20 ms, three times the
+ * usual 60. Done only where the bytes are as expected. */
+#define SPEED_KEYS_HANDLER 55096
+
+static void res_patch_speed_script(ResFile *rf)
+{
+    static const uint8_t old[] = {0x04, 0x00, 0x14, 0, 0, 0x01, 6, 0, 0, 0, 0x08, 0x00}; /* var 0x1400 = 6 */
+    if (rf->n_index <= SPEED_KEYS_HANDLER || res_entry(rf, SPEED_KEYS_HANDLER)->type != 0x13)
+        return;
+    uint32_t size = 0;
+    uint8_t *h = ResLoadResource(rf, SPEED_KEYS_HANDLER, &size), *at = NULL;
+    for (uint32_t i = 0; h && i + sizeof old <= size; i++)
+        if (!memcmp(h + i, old, sizeof old)) {
+            if (at)
+                return; /* (twice: not the script we know) */
+            at = h + i;
+        }
+    if (at)
+        at[6] = 8;
+}
+
 /* A run-length coded bitmap (flags 0x80) has the sprites' row format: rows bottom first,
  * each a 16-bit count of segments (low byte), then per segment a 16-bit word, the type in
  * the top 5 bits (3: that many pixels follow, padded to even; others transparent) and the
@@ -445,6 +470,7 @@ ResFile *__stdcall ResOpenFile(LPSTR path, uint32_t flags)
         !res_open_data_files(rf, path))
         return (ResFile *)(uintptr_t)ResCloseFile(rf);
     res_patch_menu_script(rf);
+    res_patch_speed_script(rf);
     return rf;
 }
 

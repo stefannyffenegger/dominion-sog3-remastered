@@ -965,6 +965,8 @@ int32_t __cdecl skirmish_runs(int32_t p) { return g_net_ai >> (p & 7) & 1; }
 int32_t __cdecl skirmish_net_ai(void) { return g_net_ai != 0; }
 
 /* (network game, host) whether slot `s` is a computer player added in the lobby */
+#define dp_num_players ((uint32_t(__cdecl *)(uint32_t))imp_DPGetNumPlayers)
+
 static int net_computer(uint32_t s)
 {
     return I(int32_t, 0x175) && I(int32_t, 0x148) ?
@@ -977,6 +979,13 @@ int32_t __cdecl skirmish_computers(void)
     for (uint32_t s = 1; s <= 8; s++)
         n += net_computer(s) != 0;
     return n;
+}
+
+/* the humans in this network game, this one included (on the host: the session's players
+ * less the computer players) */
+int32_t __cdecl skirmish_humans(void)
+{
+    return (int32_t)dp_num_players(I(uint32_t, 0x1816)) - skirmish_computers();
 }
 
 /* (network game) the start kits are about to be placed: on the host, the computer players
