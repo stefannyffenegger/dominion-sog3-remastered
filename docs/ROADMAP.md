@@ -62,7 +62,8 @@ Phase 2 builds on main, after the faithful release (v1.0.0). Changes that alter 
   * crash fixes (none known open; `crash.txt` reports from players would show them);
   * multiplayer: a lobby or relay server (now: a host's address typed, or found on the local network), rejoining after a disconnect;
   * quality of life: rebindable keys, larger selections and control groups, faster game speeds (any resolution, a window and scaling, the mouse buttons are done).
-* **Testing:** Windows itself and matches over real networks (so far: Wine, one machine; the user's Windows 11 install of v1.0.1 worked); the functions still unchecked (`TESTING.md` section 5).
+* **Testing:** Windows itself (the user's Windows 11 install of v1.0.1 worked) and the functions still unchecked (`TESTING.md` section 5). Real networks: the user played a whole match with two PCs and two computer players on v1.2.1.
+* **Relay server: left for now** (user's decision, 2026-12-14): there is no open relay fit for a game, and running one needs a hosted service. Without one, these would help: the host's router opened by UPnP or NAT-PMP (most home routers), IPv6 (no NAT), and virtual LANs such as Tailscale or ZeroTier, which work already with a typed address.
 
 ## Phase 3: a "Definitive Edition"
 
@@ -71,7 +72,7 @@ New renderer, art, UI and sound; the outlook on AI upscaling is in `PHASE3_UPSCA
 ## Open questions
 
 * **Single-player state checks agree only up to about tick 950-1000**, even between two runs of the original (`TESTING.md` section 3). Some logic runs per displayed frame rather than per game tick.
-* **Windows and real networks are untested:** so far everything was tested under Wine, with matches on one machine.
+* **Windows is little tested:** our tests run under Wine; the user's Windows 11 install of v1.0.1 and a two-PC match on v1.2.1 worked.
 
 ## Documents
 
