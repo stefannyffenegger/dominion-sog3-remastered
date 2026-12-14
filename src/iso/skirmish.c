@@ -14,7 +14,15 @@
  * beacons, and its scouts find their way over the bridges. It upgrades its structures from
  * what is left over (Power Plants and Colonies first when power or men run short; the
  * factories for the Level 2 units), and with no Main Plant, Headquarters or Refinery and no
- * materials for a new Main Plant it gives up after a while. */
+ * materials for a new Main Plant it gives up after a while.
+ *
+ * Levels (the host picks them in the lobby, DPIsComputerPlayer): Easy, Normal and Hard get
+ * the same materials and men as anyone; they differ in how often they look at their base,
+ * how far they build up (Colonies, refineries, towers, the factories' upgrades), the size of
+ * the army and when and how hard they attack (g_levels). Men are what a computer player runs
+ * short of first: a Colony makes one man every 120 ticks (four when upgraded) and units cost
+ * 1 (soldiers) to 100, so every Colony is upgraded as soon as it can be paid for, and units
+ * are bought from what the plan's next structure leaves over. */
 #include "iso_core.h"
 #include "skirmish.h"
 #include "ringtest.h"
@@ -103,9 +111,15 @@ static void skirmish_rules(int32_t p)
     RULE({THREATS, ME, EQ, 0}, {GAME_TIME, GE, 3000}, {RECON, 2, 1});
 }
 
-/* an action of the AI's script language, as a rule step does it */
+#define AI_TASK(t, off) P(int32_t, GP(uint8_t *, 0x1018b600), (t) * 0x74 + (off)) /* (2000 of them) */
+static int pending(int32_t p, int32_t kind);
+
+/* an action of the AI's script language, as a rule step does it; a unit or structure only
+ * when no request for it waits already (see requests_prune) */
 static void act(int32_t p, int32_t action, int32_t a, int32_t b, int32_t c, int32_t d)
 {
+    if ((action == BUILD_UNIT && pending(p, -1)) || ((action == BUILD_STRUCTURE || action == BUILD_STRUCTURE_AT) && pending(p, b)))
+        return;
     ai_callback((uint32_t)p, (Callback *)ai_action(action - 1), (uint32_t)a, (uint32_t)b, (uint32_t)c, (uint32_t)d);
 }
 
@@ -130,22 +144,6 @@ static int32_t count(int32_t p, int32_t kind, int32_t *at)
         }
     }
     return n;
-}
-
-/* the most used power grid among the player's refineries, in percent (0 without one) */
-static int32_t refinery_power(int32_t p)
-{
-    int32_t most = 0;
-    for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
-        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
-        uint8_t *u = (int16_t)v ? iso_unit((int)(v & 0xffff)) : NULL;
-        if (u && P(uint8_t, u, U_PLAYER) == p && P(int32_t, u, U_ID_TYPE) >> 2 == REFINERY) {
-            int32_t used = power_percent((int16_t)(v & 0xffff));
-            if (used > most)
-                most = used;
-        }
-    }
-    return most;
 }
 
 /* whether any player's refinery stands on the well at (x, y) */
@@ -574,7 +572,7 @@ static int way_point(int32_t x, int32_t y, int32_t to, int32_t *at)
 }
 
 /* until it knows of an enemy, the Recon units go to the other start positions in turn
- * (every player sees the start tiles on the map), in hops of at most 600 pixels every 300
+ * (every player sees the start tiles on the map), then to points spread over the map, in hops of at most 600 pixels every 300
  * ticks (the units' own paths fall short over long distances); the next start once one is
  * near, or after 6000 ticks. Once an attack wave is due, the whole army hunts so too (its
  * idle units): the attack (the AI's strike task) needs an enemy in sight */
@@ -588,10 +586,20 @@ static void scout(int32_t p, uint32_t now)
         return;
     if (g_cells)
         reach_update(p);
-    int32_t players = I(int32_t, 0x1b1f);
-    if ((int32_t)(pl->scout_target % (uint32_t)players) == p)
+    /* the targets in turn: the other start positions, then (enemies may be anywhere once their
+     * bases are gone) nine points spread over the map */
+    int32_t players = I(int32_t, 0x1b1f), n = players + 9;
+    if ((int32_t)(pl->scout_target % (uint32_t)n) == p)
         pl->scout_target++;
-    int32_t q = (int32_t)(pl->scout_target % (uint32_t)players), tx = START_X(q), ty = START_Y(q), near = 0;
+    int32_t q = (int32_t)(pl->scout_target % (uint32_t)n), tx, ty, near = 0;
+    if (q < players) {
+        tx = START_X(q), ty = START_Y(q);
+    } else { /* (the map's size in pixels at iso+0xd6f1, +0xd6f5, its left and top edge at
+              * minus iso+0xd709, +0xd71e): at a fifth, a half and four fifths each way */
+        int32_t k = q - players;
+        tx = I(int32_t, 0xd6f1) * (2 + k % 3 * 3) / 10 - I(int32_t, 0xd709);
+        ty = I(int32_t, 0xd6f5) * (2 + k / 3 * 3) / 10 - I(int32_t, 0xd71e);
+    }
     for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
         uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
         uint8_t *u = (int16_t)v ? iso_unit((int)(v & 0xffff)) : NULL;
@@ -619,7 +627,6 @@ static void scout(int32_t p, uint32_t now)
 }
 
 
-#define AI_TASK(t, off) P(int32_t, GP(uint8_t *, 0x1018b600), (t) * 0x74 + (off))
 #define AI_SQUAD(s, off) P(int32_t, GP(uint8_t *, 0x1018b608), (s) * 0x130 + (off))
 #define AI_TARGET(t, off) P(int32_t, GP(uint8_t *, 0x1018b610), (t) * 0x120 + (off))
 
@@ -722,18 +729,164 @@ static int beaten(int32_t p, uint32_t side, uint32_t now)
     return 1;
 }
 
+/* a test aid: $DOMINION_SKIRMISH_LOG=<file> gets a line per computer player every 500 ticks:
+ * the tick, the player, its materials, men, its most used power grid (percent),
+ * its army, each kind of structure it has (kind:count, "^n" of them upgraded, "+n" being
+ * built), then the kinds of its building requests waiting (the first 12) */
+static int32_t grid_use(int32_t p);
+
+static void plan_log(int32_t p, uint32_t now)
+{
+    static PlatFile log;
+    static int tried;
+    static uint32_t last[8];
+    if (!tried) {
+        char path[260];
+        tried = 1;
+        if (plat_getenv("DOMINION_SKIRMISH_LOG", path, sizeof path))
+            log = plat_file_open(path, PLAT_WRITE | PLAT_SHARE_READ, PLAT_CREATE_ALWAYS);
+    }
+    if (!log || now / 500 == last[p] / 500)
+        return;
+    last[p] = now;
+    int32_t have[42] = {0}, building[42] = {0}, up[42] = {0};
+    for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
+        uint8_t *u = (int16_t)v ? iso_unit((int)(v & 0xffff)) : NULL;
+        int32_t k = u ? P(int32_t, u, U_ID_TYPE) >> 2 : -1;
+        if (!u || P(uint8_t, u, U_PLAYER) != p || k < 15 || k >= 42)
+            continue;
+        have[k]++;
+        building[k] += unit_being_built(v & 0xffff) != 0;
+        up[k] += P(uint8_t, u, 0x30) > 1;
+    }
+    char line[640];
+    int n = crt_sprintf(line, "%u p%d mat %d men %d pow %d army %d |", now, p, REFINED(p), MEN(p), grid_use(p),
+                        count(p, -1, NULL));
+    for (int k = 15; k < 42; k++)
+        if (have[k]) {
+            n += crt_sprintf(line + n, " %d:%d", k, have[k]);
+            if (up[k])
+                n += crt_sprintf(line + n, "^%d", up[k]);
+            if (building[k])
+                n += crt_sprintf(line + n, "+%d", building[k]);
+        }
+    n += crt_sprintf(line + n, " | requests");
+    int r = 0;
+    for (int32_t t = ai_list_first(p, 8); t != -1 && r < 12; t = task_next(t), r++)
+        n += crt_sprintf(line + n, " %d", AI_TASK(t, 0x4c));
+    line[n++] = '\n';
+    uint32_t done;
+    plat_file_write(log, line, (uint32_t)n, &done);
+}
+
+/* the computer players' levels (lobby: Easy, Normal, Hard). No level gets more materials or
+ * men than a player does: they differ in how fast they decide, how far they build up and
+ * how they attack */
+static const struct Level {
+    uint32_t think;               /* the base and economy: every n-th of its turns */
+    int32_t colonies;             /* the Colonies it grows to (men: 100 each at most) */
+    int32_t power_used;           /* more power above this use of a grid (percent) */
+    int32_t refineries, towers;   /* at most */
+    int32_t army;                 /* its units at most */
+    int32_t factory_upgrades;     /* the factories' upgrades (the Level 2 units) */
+    uint32_t first_attack, attack_gap, all_out; /* ticks: the first wave, between waves, any army */
+    int32_t wave, wave_step, wave_max; /* the first wave's size, its growth, the largest */
+} g_levels[4] = {
+    {2, 6, 30, 4, 2, 40, 1, 9000, 4000, 18000, 8, 4, 30},    /* (none: as Normal) */
+    {5, 3, 40, 2, 0, 16, 0, 15000, 7000, 30000, 5, 2, 12},   /* Easy */
+    {2, 6, 30, 4, 2, 40, 1, 9000, 4000, 18000, 8, 4, 30},    /* Normal */
+    {1, 7, 25, 6, 3, 60, 1, 9000, 3500, 18000, 8, 5, 45},    /* Hard */
+};
+static uint8_t g_level[8]; /* each player's: 1 Easy, 2 Normal, 3 Hard */
+
+/* the men a unit or structure of `kind` costs (the economy table's first value) */
+static int32_t men_cost(int32_t kind, uint32_t side) { return (int32_t)ECON(kind * 4 + (int32_t)side, 0); }
+
+/* the most used power grid among the player's structures that use power (refineries and
+ * Colonies yield less as it fills, factories stop when it is overloaded), in percent */
+static int32_t grid_use(int32_t p)
+{
+    int32_t most = 0;
+    for (int i = 0; i < I(int, ISO_UNIT_COUNT); i++) {
+        uint32_t v = IP(uint32_t *, ISO_UNIT_LIST)[i];
+        uint8_t *u = (int16_t)v ? iso_unit((int)(v & 0xffff)) : NULL;
+        if (!u || P(uint8_t, u, U_PLAYER) != p || P(int32_t, u, U_ID_TYPE) < 0x40 || P(int32_t, u, U_ID_TYPE) >= 0x88 ||
+            !ECON(P(int32_t, u, U_ID_TYPE), 0x24) || P(int16_t, u, U_POWER) < 0 || unit_being_built(v & 0xffff))
+            continue;
+        int32_t used = power_percent((int16_t)(v & 0xffff));
+        if (used > most)
+            most = used;
+    }
+    return most;
+}
+
+/* the player's building requests (the AI's list 8: +0x4c the kind, +0x48 the new unit once
+ * built; one being built is in a build slot, +0x13b-+0x147). The AI keeps back the men and
+ * materials of the dearest one, and while one comes first that can't start it starts none
+ * (ai_build_turn). Its own tasks ask for units too (the reserves, the squads). So the planner asks for one unit at a time and for each structure
+ * once, and any request that has waited 3000 ticks, or is for something the player can no
+ * longer build, is dropped (and the reserve worked out again) */
+#define REQ_WAIT 3000
+static uint32_t g_req_since[2000]; /* per task: when its request was first seen (0: not) */
+
+static int pending(int32_t p, int32_t kind) /* kind -1: any unit */
+{
+    for (int32_t t = ai_list_first(p, 8); t != -1; t = task_next(t))
+        if (kind == -1 ? AI_TASK(t, 0x4c) < 0x10 : AI_TASK(t, 0x4c) == kind)
+            return 1;
+    return 0;
+}
+
+static void requests_prune(int32_t p, uint32_t side, uint32_t now)
+{
+    int dropped = 0;
+    for (int32_t t = ai_list_first(p, 8), next; t != -1; t = next) {
+        next = task_next(t);
+        if (t < 0 || t >= 2000)
+            continue;
+        if (!g_req_since[t])
+            g_req_since[t] = now ? now : 1;
+        int32_t kind = AI_TASK(t, 0x4c), building = 0;
+        for (int i = 0; i < 4; i++) /* (in a build slot: being built) */
+            building |= P(int32_t, AI + p * 0x143, 0x13b + i * 4) == t;
+        if (!building && AI_TASK(t, 0x48) == -1 && (now - g_req_since[t] > REQ_WAIT || !can_build(p, kind, side, 0))) {
+            g_req_since[t] = 0;
+            task_finish(t);
+            dropped = 1;
+        }
+    }
+    for (int32_t t = 0; t < 2000; t++) /* (finished elsewhere: built, or taken back) */
+        if (g_req_since[t] && !(AI_TASK(t, 0) && AI_TASK(t, 0x34) == 8))
+            g_req_since[t] = 0;
+    if (dropped)
+        ai_build_done(p);
+}
+
 static void skirmish_turn(int32_t p)
 {
-    static const int32_t plan[][2] = {{POWER, 1},         {COLONY, 1},  {REFINERY, 1}, {HEADQUARTERS, 1}, {REFINERY, 2}, {BRIDGE, 0},
-                                      {CHASSIS, 1},       {POWER, 2},   {PROPULSION, 1}, {WEAPON, 1},     {ARMOR, 1},
-                                      {REFINERY, 3},      {POWER, 3},   {SEMICONDUCTOR, 1}, {CANNON_TOWER, 2}, {POWER, 4},
-                                      {REFINERY, 4},      {ROCKET_TOWER, 2}, {POWER, 5}};
-    static const int32_t mix[] = {0, 1, 2, 6, 8, 10, 12, 14, 7, 9, 11, 13, 0, 1};
+    /* the plan: each kind up to its count, in this order (more Colonies, power, refineries
+     * and towers by the level, below) */
+    static const int32_t plan[][2] = {{POWER, 1},     {COLONY, 1},     {REFINERY, 1},   {COLONY, 2},     {HEADQUARTERS, 1},
+                                      {REFINERY, 2},  {BRIDGE, 0},     {REFINERY, 3},   {WEAPON, 1},     {CHASSIS, 1},
+                                      {POWER, 2},     {COLONY, 3},     {REFINERY, 4},   {PROPULSION, 1}, {ARMOR, 1},
+                                      {SEMICONDUCTOR, 1}, {COLONY, 4}, {CANNON_TOWER, 2}, {REFINERY, 6}, {ROCKET_TOWER, 1},
+                                      {COLONY, 8}};
+    /* (not the special units, kinds 8, 13 and 14: X-Tech and its kin, the transports) */
+    static const int32_t mix[] = {0, 1, 2, 6, 10, 12, 7, 9, 11, 0, 1, 10};
     struct Planner *pl = &g_plan[p];
+    const struct Level *L = &g_levels[g_level[p] & 3];
     uint32_t side = P(uint8_t, AI + p * 0x143, 0xd), now = I(uint32_t, 0x17dd);
     int32_t base[2] = {START_X(p), START_Y(p)};
     int busy = 0;
+    plan_log(p, now);
     if (beaten(p, side, now))
+        return;
+    pl->turn++;
+    requests_prune(p, side, now);
+    scout(p, now);
+    march(p, now);
+    if (pl->turn % L->think)
         return;
     if (!count(p, MAIN_PLANT, base)) {
         int32_t at[2];
@@ -741,59 +894,67 @@ static void skirmish_turn(int32_t p)
             act(p, BUILD_STRUCTURE_AT, 1, MAIN_PLANT, at[0], at[1]);
         return;
     }
-    /* a refinery yields max * (100 - used power %) / 100 + 1 (building_output): power
-     * first whenever a refinery's grid is more than a fifth used */
-    int32_t used = refinery_power(p);
-    /* (an upgraded Power Plant gives six times the power, an upgraded Colony four times the
-     * men: worth more than another one while it can be paid for) */
-    if (used > 20 && count(p, POWER, NULL) < 12)
+    /* a refinery's and a Colony's yield falls with their grid's use (building_output): more
+     * power when a grid is used beyond the level's share; an upgrade first (six times the
+     * power for four times the men of a new plant) */
+    int32_t used = grid_use(p), colonies = count(p, COLONY, NULL), want_men = 0, want_mat = 0;
+    if (used > L->power_used && count(p, POWER, NULL) < 8)
         busy = upgrade(p, POWER, side, 0, 10) || want(p, POWER, side, base, 0);
-    /* men run short (a network game starts with few): more Colonies */
-    if (!busy && MEN(p) < 60 && count(p, COLONY, NULL) && count(p, COLONY, NULL) < 3)
-        busy = upgrade(p, COLONY, side, 0, 10) || want(p, COLONY, side, base, 0);
+    /* men are what units are short of: every Colony upgraded (four times the men) as soon as
+     * it can be paid for */
+    if (!busy && colonies >= 2)
+        busy = upgrade(p, COLONY, side, 300, 0);
     for (unsigned k = 0; k < sizeof plan / sizeof plan[0] && !busy; k++) {
-        if (plan[k][0] != BRIDGE && count(p, plan[k][0], NULL) >= plan[k][1])
+        int32_t kind = plan[k][0], n = plan[k][1];
+        if (kind == COLONY && n > L->colonies)
+            n = L->colonies;
+        if (kind == REFINERY && n > L->refineries)
+            n = L->refineries;
+        if ((kind == CANNON_TOWER || kind == ROCKET_TOWER) && n > L->towers - (kind == ROCKET_TOWER) * 2)
+            n = L->towers - (kind == ROCKET_TOWER) * 2;
+        if (kind != BRIDGE && count(p, kind, NULL) >= n)
             continue;
-        if (plan[k][0] == BRIDGE)
+        if (kind == BRIDGE)
             busy = bridge_step(p, side, base);
         else
-            busy = plan[k][0] == REFINERY ? expand(p, side, base) : want(p, plan[k][0], side, base, 0);
+            busy = kind == REFINERY ? expand(p, side, base) : want(p, kind, side, base, 0);
+        if (busy && kind != BRIDGE) /* (kept for it: the plan's next structure) */
+            want_men = men_cost(kind, side), want_mat = kind_cost_materials((uint32_t)(kind * 4) + side);
     }
     /* the factories' upgrades (the Level 2 units of the mix), the Headquarters', then more
-     * men and power, from materials left over (the plan may wait long for something: a
-     * refinery's well, a bridge's place) */
+     * power, from materials left over (the plan may wait long for something: a refinery's
+     * well, a bridge's place) */
     {
-        static const int32_t ups[] = {WEAPON, CHASSIS, ARMOR, PROPULSION, HEADQUARTERS, COLONY, POWER};
+        static const int32_t ups[] = {WEAPON, CHASSIS, ARMOR, PROPULSION, HEADQUARTERS, POWER};
         int asked = 0;
         for (unsigned k = 0; k < sizeof ups / sizeof ups[0] && !asked; k++)
-            if ((ups[k] != COLONY || MEN(p) < 300) && (ups[k] != POWER || used > 10))
-                asked = upgrade(p, ups[k], side, 1500, 120);
+            if ((ups[k] != POWER || used > 10) && (ups[k] == HEADQUARTERS || ups[k] == POWER || L->factory_upgrades))
+                asked = upgrade(p, ups[k], side, 1500, 60);
         busy |= asked;
     }
-    pl->turn++;
-    scout(p, now);
-    march(p, now);
     int32_t army = count(p, -1, NULL);
-    /* units only with a refinery, and with materials left over for the plan */
-    if (count(p, REFINERY, NULL) && REFINED(p) >= (busy ? 2500 : 800) && army < 40 && MEN(p) >= 120) {
-        if (!count(p, RECON_UNIT, NULL) && can_build(p, RECON_UNIT, side, 0))
+    /* units with a refinery, with the materials and men the plan's next structure needs left
+     * over; the next of the mix that the men left pay for (soldiers cost one) */
+    if (count(p, REFINERY, NULL) && REFINED(p) >= want_mat + 800 && army < L->army) {
+        int32_t spare = MEN(p) - want_men, money = REFINED(p) - want_mat;
+        if (!count(p, RECON_UNIT, NULL) && can_build(p, RECON_UNIT, side, 0) && spare >= men_cost(RECON_UNIT, side))
             act(p, BUILD_UNIT, RECON_UNIT, 0, 0, 0);
         for (unsigned k = 0; k < sizeof mix / sizeof mix[0]; k++) {
-            int32_t u = mix[(pl->turn + k) % (sizeof mix / sizeof mix[0])];
-            if (can_build(p, u, side, 0)) {
+            int32_t u = mix[(pl->turn / L->think + k) % (sizeof mix / sizeof mix[0])];
+            if (men_cost(u, side) <= spare && kind_cost_materials((uint32_t)(u * 4) + side) <= money && can_build(p, u, side, 0)) {
                 act(p, BUILD_UNIT, u, 0, 0, 0);
                 break;
             }
         }
     }
     if (!pl->wave)
-        pl->wave = 8, pl->attack_next = 9000;
-    if (now >= pl->attack_next && (army >= (int32_t)pl->wave || (now >= 18000 && army >= 4))) {
+        pl->wave = (uint32_t)L->wave, pl->attack_next = L->first_attack;
+    if (now >= pl->attack_next && (army >= (int32_t)pl->wave || (now >= L->all_out && army >= 4))) {
         act(p, STRIKE, MAIN_PLANT, 0, 0, 0);
         pl->hunt = 1;
-        if (pl->wave < 30)
-            pl->wave += 4;
-        pl->attack_next = now + 4000;
+        if ((int32_t)pl->wave < L->wave_max)
+            pl->wave += (uint32_t)L->wave_step;
+        pl->attack_next = now + L->attack_gap;
     }
 }
 
@@ -806,15 +967,15 @@ int32_t __cdecl skirmish_net_ai(void) { return g_net_ai != 0; }
 /* (network game, host) whether slot `s` is a computer player added in the lobby */
 static int net_computer(uint32_t s)
 {
-    return I(int32_t, 0x175) && I(int32_t, 0x148) &&
-           ((int(__cdecl *)(uint32_t, uint32_t))imp_DPIsComputerPlayer)(I(uint32_t, 0x1816), s);
+    return I(int32_t, 0x175) && I(int32_t, 0x148) ?
+           ((int(__cdecl *)(uint32_t, uint32_t))imp_DPIsComputerPlayer)(I(uint32_t, 0x1816), s) : 0;
 }
 
 int32_t __cdecl skirmish_computers(void)
 {
     int32_t n = 0;
     for (uint32_t s = 1; s <= 8; s++)
-        n += net_computer(s);
+        n += net_computer(s) != 0;
     return n;
 }
 
@@ -826,8 +987,9 @@ void __cdecl skirmish_starts_begin(void)
     g_net_ai = 0;
     for (int i = 0; i < 8; i++)
         g_plan[i] = (struct Planner){0};
+    memset(g_req_since, 0, sizeof g_req_since);
     for (uint32_t s = 1; s <= 8; s++)
-        if (net_computer(s))
+        if ((g_level[s - 1] = (uint8_t)net_computer(s)))
             g_net_ai |= (uint8_t)(1u << (s - 1));
     /* all of them before any unit is made: a unit's target record goes on the lists of the
      * computer players active when it is made (target_new) */
@@ -881,8 +1043,10 @@ void __cdecl skirmish_place_starts(void)
     char env[16];
     g_active = 0;
     g_net_ai = 0;
+    memset(g_level, 0, sizeof g_level);
     for (int i = 0; i < 8; i++)
         g_plan[i] = (struct Planner){0};
+    memset(g_req_since, 0, sizeof g_req_since);
     if (!plat_getenv("DOMINION_SKIRMISH", env, sizeof env) || I(int32_t, 0x175))
         return;
     int units = crt_atoi(env);
@@ -951,8 +1115,9 @@ void __cdecl skirmish_resume_begin(void)
     g_net_ai = 0;
     for (int i = 0; i < 8; i++)
         g_plan[i] = (struct Planner){0};
+    memset(g_req_since, 0, sizeof g_req_since);
     for (uint32_t s = 1; s <= 8; s++)
-        if (net_computer(s))
+        if ((g_level[s - 1] = (uint8_t)net_computer(s)))
             g_net_ai |= (uint8_t)(1u << (s - 1));
     if (g_net_ai && !AI)
         ai_map_loaded();

@@ -110,7 +110,7 @@ typedef struct Ctx {
     uint8_t *held;            /* a player: MSG_HOST_LOADED, kept back until ready */
     uint32_t held_size, held_from;
     struct Computer {         /* (ours) the host's computer players */
-        uint32_t id, slot, race;
+        uint32_t id, slot, race, level; /* level: 0 Normal, 1 Hard, 2 Easy (the clicks' order) */
     } comp[MAX_SLOTS];
     uint8_t *comp_buf;
     int lobby_closed;         /* the host started the match: no more computer players */
@@ -250,13 +250,16 @@ static uint32_t ini_int(const char *key, int def)
  *
  * The original lobby offers only human players. Ours lets the host add computer players: a
  * click on a free row of the lobby's player list adds one, a click on its race column changes
- * its race, a click on its name takes it out again. Each is a player of the host's game
+ * its race, a right click on its name takes it out again. Each is a player of the host's game
  * (net_create_computer) that the others see as one more player. The lobby's script talks to
  * every player with its own messages, so the host's module answers for each computer player
  * the way a joining player's script does (seen in the messages between two games): it says
  * hello when it has its slot, has every map the host picks, acknowledges the host's settings,
  * tells newcomers its state, picks Go and its race, and reports in when the host has loaded.
- * In the match only the host's game logic knows them (DPIsComputerPlayer) and runs them. */
+ * In the match only the host's game logic knows them (DPIsComputerPlayer) and runs them.
+ * The name tells the level, "Normal AI" at first; a click on the name goes on to Hard,
+ * then Easy, then Normal again (the player is made again under the new name: names can't
+ * change). */
 enum {
     LM_GO = 0x7d1,        /* {go}: this player's Go */
     LM_RACE = 0x7d2,      /* {race}: 0 Human, 1 Darken, 2 Scorpion, 3 Mercenary */
@@ -363,25 +366,26 @@ static void comp_pump(Ctx *c)
 }
 
 /* the host's click on the lobby's player list */
+static const char *const g_level_name[3] = {"Normal AI", "Hard AI", "Easy AI"};
+
 static int __cdecl lobby_click(int x, int y, int button)
 {
     Ctx *c = g_ctx;
-    if (!c || !c->is_host || !c->my_id || c->lobby_closed || button != 1 || x < ROW_X0 || x >= ROW_X1 ||
-        y < ROW_Y0 || y >= ROW_Y0 + 8 * ROW_H)
+    if (!c || !c->is_host || !c->my_id || c->lobby_closed || (button != 1 && button != 2) || x < ROW_X0 ||
+        x >= ROW_X1 || y < ROW_Y0 || y >= ROW_Y0 + 8 * ROW_H)
         return 0;
     uint32_t slot = (uint32_t)(y - ROW_Y0) / ROW_H + 1, id = slot_id(c, slot);
     plat_mutex_lock(&c->send_lock);
     int taken = 0;
-    if (!id && x < ROW_RACE_X) {
+    if (!id && x < ROW_RACE_X && button == 1) {
         for (int i = 0; i < MAX_SLOTS && !taken; i++) {
             struct Computer *k = &c->comp[i];
             uint32_t data[2] = {0xffffffff, 0};
             if (k->id)
                 continue;
             taken = 1;
-            k->slot = 0;
-            k->race = 0;
-            if (net_create_computer("Computer", data, sizeof data, &k->id) != NET_OK)
+            memset(k, 0, sizeof *k);
+            if (net_create_computer(g_level_name[0], data, sizeof data, &k->id) != NET_OK)
                 k->id = 0;
         }
     } else if (id) {
@@ -390,9 +394,16 @@ static int __cdecl lobby_click(int x, int y, int button)
             if (k->id != id)
                 continue;
             taken = 1;
-            if (x >= ROW_RACE_X) {
+            if (x >= ROW_RACE_X && button == 1) {
                 k->race = (k->race + 1) % 4;
                 comp_send1(c, k, 0, LM_RACE, k->race);
+            } else if (button == 1) { /* the next level: the player again, under its name */
+                uint32_t data[2] = {0xffffffff, 0}, race = k->race, level = (k->level + 1) % 3;
+                net_destroy_player(k->id);
+                memset(k, 0, sizeof *k);
+                if (net_create_computer(g_level_name[level], data, sizeof data, &k->id) != NET_OK)
+                    k->id = 0;
+                k->race = race, k->level = level;
             } else {
                 net_destroy_player(k->id);
                 memset(k, 0, sizeof *k);
@@ -403,7 +414,8 @@ static int __cdecl lobby_click(int x, int y, int button)
     return taken;
 }
 
-/* (ours, for the game logic) whether slot `slot` is a computer player this game runs */
+/* (ours, for the game logic) whether slot `slot` is a computer player this game runs: 0 not,
+ * else its level, 1 Easy, 2 Normal, 3 Hard */
 int __cdecl DPIsComputerPlayer(Ctx *c, uint32_t slot)
 {
     uint32_t id = slot_id(c, slot);
@@ -411,7 +423,7 @@ int __cdecl DPIsComputerPlayer(Ctx *c, uint32_t slot)
         return 0;
     for (int i = 0; i < MAX_SLOTS; i++)
         if (c->comp[i].id == id)
-            return 1;
+            return c->comp[i].level == 2 ? 1 : c->comp[i].level == 1 ? 3 : 2;
     return 0;
 }
 
