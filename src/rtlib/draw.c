@@ -99,6 +99,25 @@ typedef void(__stdcall *DrawProc)(uint8_t *, uint8_t *, uint32_t, RECT *);
 
 
 
+/* (ours) the HD renderer (docs/PHASE3_PLAN.md, step 2): w x h pixels at dx, dy of bitmap dst
+ * were drawn; its twin, if it has one, takes them (plat_hd_written) */
+void hd_dib_written(uint32_t dst, int dx, int dy, int w, int h)
+{
+    uint8_t *d = (uint8_t *)(uintptr_t)dst;
+    if (!plat_hd_on() || !d || w < 1 || h < 1 || dx < 0 || dy < 0)
+        return;
+    uint8_t *bits = SP(uint8_t *, d, 0x20);
+    int32_t stride = S(int32_t, d, 8), rows = S(int32_t, d, 0xc);
+    if (!bits || stride < 1 || dy >= rows)
+        return;
+    if (dy + h > rows)
+        h = rows - dy;
+    if (S(uint8_t, d, 0x10) & 0x40) /* top down */
+        plat_hd_written(bits + (size_t)dy * (size_t)stride + (size_t)dx, stride, (uint32_t)w, (uint32_t)h);
+    else
+        plat_hd_written(bits + (size_t)(rows - 1 - dy) * (size_t)stride + (size_t)dx, -stride, (uint32_t)w, (uint32_t)h);
+}
+
 /* 0x10059e74: draws bitmap src (w x h from sx, sy) into dst at dx, dy, with transparency,
  * shadows, flips and an optional color map. Run-length coded sprites are drawn by our C
  * (blit.c); plain bitmaps still by the original assembly (0x10060c14). */
@@ -111,11 +130,15 @@ uint32_t __cdecl dib_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int
         plat_debug_break(); /* original */
         return 0;
     }
-    if (!(S(uint8_t, s, 0x10) & 0x80))
-        return dib_merge_plain_cm(dst, src, w, h, dx, dy, sx, sy, flip, cmap);
+    if (!(S(uint8_t, s, 0x10) & 0x80)) {
+        dib_merge_plain_cm(dst, src, w, h, dx, dy, sx, sy, flip, cmap);
+        hd_dib_written(dst, dx, dy, w, h);
+        return 0;
+    }
     MergeEnv e = {(const uint32_t *)ORIG_PTR(0x1007b7e8), H(uint32_t, 0xb74) && H(uint32_t, HSL_WIDTH) > 0x280,
                   H(uint32_t, 0xb74) && H(uint32_t, HSL_IFACE_ON)};
     dib_merge_rle(&e, (void *)(uintptr_t)dst, s, w, h, dx, dy, sx, sy, flip, (const uint32_t *)(uintptr_t)cmap);
+    hd_dib_written(dst, dx, dy, w, h);
     return 0;
 }
 
@@ -144,11 +167,13 @@ void __cdecl dib_fx_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int 
     }
     if (!(S(uint8_t, s, 0x10) & 0x80)) {
         dib_merge_plain_cm(dst, src, w, h, dx, dy, sx, sy, flip, 0);
+        hd_dib_written(dst, dx, dy, w, h);
         return;
     }
     FxEnv e = fx_env();
     dib_merge_fx_rle(&e, (void *)(uintptr_t)dst, s, w, h, dx, dy, sx, sy, flip, fx, (int32_t)arg,
                      (const uint32_t *)(uintptr_t)cmap);
+    hd_dib_written(dst, dx, dy, w, h);
 }
 
 /* 0x10059b6e and 0x10059cda: an effect run, forward or mirrored */
@@ -464,18 +489,22 @@ void __stdcall draw_background(uint32_t w, uint32_t h)
         if (H(uint32_t, HSL_IFACE_ON) && H(int32_t, HSL_ORIGIN_Y) + H(int32_t, HSL_VIEW2_BOTTOM) == (int)(y + h))
             h++;
         dib_copy((void *)(uintptr_t)screen, HP(void *, HSL_TILES), w, h, x, y, bx, by, 0xff00);
+        hd_dib_written(screen, x, y, (int)w, (int)h);
     } else if (!bg) {
         if (H(int32_t, HSL_FILL) == -1)
             return;
         if (H(uint32_t, HSL_DEPTH) == 16)
             /* (the original passes position and size the wrong way round) */
             dib_fill16((void *)(uintptr_t)screen, x, y, w, h, H(uint16_t, HSL_FILL));
-        else
+        else {
             dib_fill8((void *)(uintptr_t)screen, x, y, w, h, H(uint8_t, HSL_FILL));
+            hd_dib_written(screen, x, y, (int)w, (int)h);
+        }
     } else if (H(uint32_t, HSL_DEPTH) == 16) {
         dib_copy16(screen, bg, w, h, x, y, sx, sy, 0);
     } else if (!(S(uint8_t, (uintptr_t)bg, 0x10) & 0x80)) {
         dib_copy((void *)(uintptr_t)screen, (void *)(uintptr_t)bg, w, h, x, y, sx, sy, 0);
+        hd_dib_written(screen, x, y, (int)w, (int)h);
     } else {
         dib_merge(screen, bg, w, h, x, y, sx, sy, 0, 0); /* run-length coded background */
     }
@@ -511,18 +540,21 @@ void __cdecl draw_sprite_into(uint8_t *s, uint32_t dst)
 void __stdcall SpriteDibCopy(uint32_t dst, uint32_t src, uint32_t w, uint32_t h, int dx, int dy, int sx, int sy)
 {
     dib_copy(BMP(dst), BMP(src), w, h, dx, dy, sx, sy, 0);
+    hd_dib_written(dst, dx, dy, (int)w, (int)h);
 }
 
 /* Puts src's pixels back wherever dst is 255 */
 void __stdcall SpriteDibDiff(uint32_t dst, uint32_t src, uint32_t w, uint32_t h, int dx, int dy, int sx, int sy)
 {
     dib_restore(BMP(dst), BMP(src), w, h, dx, dy, sx, sy, 0);
+    hd_dib_written(dst, dx, dy, (int)w, (int)h);
 }
 
 /* 0x10053823 (not exported): clears dst wherever src is not 0 */
 void __stdcall sprite_dib_mask(uint32_t dst, uint32_t src, uint32_t w, uint32_t h, int dx, int dy, int sx, int sy)
 {
     dib_mask(BMP(dst), BMP(src), w, h, dx, dy, sx, sy, 0);
+    hd_dib_written(dst, dx, dy, (int)w, (int)h);
 }
 
 void __stdcall SpriteDibMerge(uint32_t dst, uint32_t src, int w, int h, int dx, int dy, int sx, int sy)
@@ -533,6 +565,7 @@ void __stdcall SpriteDibMerge(uint32_t dst, uint32_t src, int w, int h, int dx, 
 void __stdcall SpriteDibSet(uint32_t bm, int x, int y, int w, int h, uint32_t color)
 {
     dib_fill8(BMP(bm), x, y, w, h, color);
+    hd_dib_written(bm, x, y, w, h);
 }
 
 void __stdcall SpriteDibColorMapMerge(uint32_t dst, uint32_t src, int w, int h, int dx, int dy, int sx, int sy,

@@ -524,6 +524,16 @@ typedef void (*PlatOverlayFn)(uint32_t *frame, uint32_t w, uint32_t h, int32_t o
 void plat_overlay_set(PlatOverlayFn fn);
 void plat_overlay_text(int x, int y, uint32_t rgb, const char *text);
 void plat_overlay_dirty(void);
+
+/* (ours) the HD renderer's twins (SDL layer, sdl/plat_hd.c; no-ops elsewhere): on when
+ * $DOMINION_HD is set. plat_hd_register gives an 8-bit picture (rows `pitch` bytes apart) a
+ * twin at 2x (NULL: none); plat_hd_written: w x h pixels from p (rows `pitch` apart,
+ * negative bottom up) were drawn, and their twin takes them doubled. */
+int plat_hd_on(void);
+uint8_t *plat_hd_register(const void *bits, int32_t pitch, uint32_t w, uint32_t h);
+void plat_hd_unregister(const void *bits);
+uint8_t *plat_hd_twin(const void *bits);
+void plat_hd_written(const void *p, int32_t pitch, uint32_t w, uint32_t h);
 void plat_window_invalidate(PlatWindow w);               /* all of it, background erased */
 void plat_window_validate(PlatWindow w);
 void plat_window_update(PlatWindow w);  /* a pending paint now */

@@ -359,3 +359,18 @@ void plat_window_scroll(PlatWindow w, int32_t dx, int32_t dy, const PlatRect *r)
 void plat_overlay_set(PlatOverlayFn fn) { (void)fn; }
 void plat_overlay_text(int x, int y, uint32_t rgb, const char *text) { (void)x, (void)y, (void)rgb, (void)text; }
 void plat_overlay_dirty(void) {}
+
+/* (ours) the HD renderer is the SDL layer's only */
+int plat_hd_on(void) { return 0; }
+uint8_t *plat_hd_register(const void *bits, int32_t pitch, uint32_t w, uint32_t h)
+{
+    (void)bits, (void)pitch, (void)w, (void)h;
+    return NULL;
+}
+void plat_hd_unregister(const void *bits) { (void)bits; }
+uint8_t *plat_hd_twin(const void *bits)
+{
+    (void)bits;
+    return NULL;
+}
+void plat_hd_written(const void *p, int32_t pitch, uint32_t w, uint32_t h) { (void)p, (void)pitch, (void)w, (void)h; }

@@ -5,7 +5,7 @@ if(WIN32 AND DOM_WINDOWS_SDL)
     # queue are one)
     find_package(SDL3 REQUIRED CONFIG)
     add_library(platform SHARED peimage.c win32/plat_thread.c win32/plat_file.c win32/plat_net.c win32/plat_system.c
-                                sdl/plat_window.c sdl/plat_display.c sdl/plat_sound.c)
+                                sdl/plat_window.c sdl/plat_display.c sdl/plat_hd.c sdl/plat_sound.c)
     set_target_properties(platform PROPERTIES PREFIX "" OUTPUT_NAME "platform")
     target_compile_options(platform PRIVATE -Wall -Wextra -O2 -fno-asynchronous-unwind-tables)
     target_link_options(platform PRIVATE -Wl,--export-all-symbols -static-libgcc)
@@ -47,7 +47,7 @@ elseif(WIN32)
 else()
     # SDL3 and POSIX (stage 3)
     add_library(platform STATIC peimage.c ini.c textsort.c posix/plat_thread.c posix/plat_file.c posix/plat_registry.c
-                                posix/plat_system.c posix/plat_net.c sdl/plat_window.c sdl/plat_display.c sdl/plat_sound.c
+                                posix/plat_system.c posix/plat_net.c sdl/plat_window.c sdl/plat_display.c sdl/plat_hd.c sdl/plat_sound.c
                                 ${DOM_TRACE_C})
     target_compile_options(platform PRIVATE ${DOM_PLATFORM_FLAGS})
     target_include_directories(platform PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

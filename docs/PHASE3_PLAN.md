@@ -13,6 +13,8 @@ Written 2026-12-14, after Phase 2 (1.4.0). The background is `PHASE0_ANALYSIS.md
 * **Same files on Windows and Linux.** Packs are plain folders of PNG files with a small manifest; the game reads them the same way on both.
 
 ## Step 1: the frame filter (a quick first win)
+**Result (2026-12-15): dropped.** MMPX (branch `phase3-filter`, kept unmerged) and xBRZ (tried offline) were tested on the first mission at 1080p. MMPX makes too little difference on this art; xBRZ rounds the units but turns the dithered terrain into a wormy pattern. Neither is worth its cost, and step 2 draws assets without a filter.
+
 The finished 8-bit frame is scaled to the screen already (`Zoom`, `Scale`). Add filters to that step, chosen in `[Remastered]` (`Filter=none|xbrz|scalefx|...`): edge-aware pixel-art scalers (xBRZ, ScaleFX, HQx families) at 2x-4x, computed per frame on the CPU, or later in a shader.
 * Cheap to build (the frame is already converted to 32 bits for SDL), works for the battle, the interface, the menus and the cutscenes at once.
 * Its limit: it sees the composed frame, so sprite edges blend with the ground behind them and the shroud's edges. Good enough to judge which filter suits the art; step 2 does it per asset.
@@ -20,13 +22,15 @@ The finished 8-bit frame is scaled to the screen already (`Zoom`, `Scale`). Add 
 
 ## Step 2: the HD renderer
 The engine draws everything through our code: the drawing pass (`draw.c`) redraws dirty rectangles into the 8-bit screen bitmap with the tile blitters (`tileblit.c`), the sprite merges (`blit.c`: plain, run-length, colour map, shadow, effects) and the overlays. The HD renderer draws the same calls a second time into a true-colour buffer at 2x (later 3x or 4x), beside the 8-bit one:
-* **Each blit has an HD twin.** A tile, a sprite cell or a bitmap is looked up in the HD pack by its resource id and cell; found, its HD image is drawn at the doubled position; not found, the original cell is upscaled once with the step 1 filter (per asset, so with clean edges) and cached.
+* **Each blit has an HD twin.** A tile, a sprite cell or a bitmap is looked up in the HD pack by its resource id and cell; found, its HD image is drawn at the doubled position; not found, the original cell is drawn with its pixels doubled (exactly the classic picture).
 * **The palette tricks become per-pixel operations:**
   * Team colours: the original's colour map remaps a range of palette indices. An HD image carries a team-colour mask (exact, taken from the original cell's indices), and the renderer tints the masked pixels with the player's colour.
   * Shadows, shading and effects (fog, "being built", damage looks, the blend and effect tables of `SpriteSetBlitFX`): derived from the original's tables as brightness and blend factors per index range, applied to the HD pixels.
   * Palette animation (if the game cycles colours anywhere, e.g. water, energy wells): the original cells keep an index plane in the HD buffer for those pixels.
   * The shroud and the tile overlays: drawn as their own layers.
 * **Presenting:** the HD buffer replaces the 8-bit frame in `plat_display.c`; `Zoom` is then in HD pixels (2x art at zoom 2 shows the same part of the map as today, sharper).
+* **Verified replay (the design, 2026-12-15).** Not every writer of the 8-bit picture can be twinned (text, lines, the shroud, the panel, the ISO engine's own draw procedures write it too). So the platform keeps a twin at 2x of every DirectDraw surface and of the terrain bitmap, replays its own surface operations (copy, fill, scroll, flip) on the twins, and the blitters replay each operation into the twin found by the destination's address (which covers the screen bitmap inside the locked back surface). The twin also keeps the palette index each pixel should have; when the frame is presented, every pixel whose 8-bit value differs from it was written by something not replayed and is shown from the 8-bit picture, doubled. Nothing can go missing; the mismatch count names the writers still to twin.
+* **Milestones.** M1: the twins and the surface operations, blits replayed as their touched area doubled, the HD frame presented with the check: identical to the classic picture doubled, with the mismatch counts. M2: the blits replayed from doubled sources through the same blitters at 2x (positions, flips, clipping, colour maps, effects): still identical. M3: true colour and the first assets from a pack.
 * **Checks:** an HD run's 8-bit frame must stay identical to a classic run's (the twin draws, it never changes the original); screenshot pairs for the art; frame time on this laptop at 1080p.
 * Later, if needed: the blits as GPU sprite batches (SDL GPU) for 4x art, smooth zoom and high refresh rates. The design above keeps that open: the twin calls are a draw list.
 

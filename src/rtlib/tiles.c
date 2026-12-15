@@ -355,8 +355,12 @@ static int free_map_clip(uint32_t dst)
                         {g_rect.right, g_rect.top, all.right, g_rect.bottom}};
         for (int i = 0; i < 4; i++)
             if (band[i].left < band[i].right && band[i].top < band[i].bottom)
+            {
                 dib_fill8((void *)(uintptr_t)dst, band[i].left + ox, band[i].top + oy, band[i].right - band[i].left,
                           band[i].bottom - band[i].top, 0);
+                hd_dib_written(dst, band[i].left + ox, band[i].top + oy, band[i].right - band[i].left,
+                               band[i].bottom - band[i].top);
+            }
     }
     return 1;
 }
@@ -371,6 +375,22 @@ static int pass_rect(const RECT *r, uint32_t dst)
         return g_rect.left < g_rect.right && g_rect.top < g_rect.bottom;
     return rect_intersect((int32_t *)&g_rect, (const int32_t *)&g_rect,
                           (const int32_t *)(HP(uint8_t *, HSL_TILE_MAP) + MAP_CLIP));
+}
+
+/* (ours) the HD renderer: the pass's area of dst (g_rect at the map's origin, a pixel more
+ * on each side for the DirectDraw shift) was drawn */
+static void hd_pass_written(uint32_t dst)
+{
+    if (!dst || !plat_hd_on())
+        return;
+    uint8_t *map = HP(uint8_t *, HSL_TILE_MAP);
+    int x = g_rect.left + S(int, map, MAP_ORG_X) - 1, y = g_rect.top + S(int, map, MAP_ORG_Y) - 1;
+    int w = g_rect.right - g_rect.left + 2, h = g_rect.bottom - g_rect.top + 2;
+    if (x < 0)
+        w += x, x = 0;
+    if (y < 0)
+        h += y, y = 0;
+    hd_dib_written(dst, x, y, w, h);
 }
 
 static int is_iso(const uint8_t *map)
@@ -390,6 +410,7 @@ void __stdcall tiles_draw(const RECT *r, uint32_t dst, uint32_t clip)
         tiles_draw_iso(dst, 1, clip);
     else
         tiles_draw_grid(dst);
+    hd_pass_written(dst);
 }
 
 /* 0x1005f4fc: draws the layers above the sprites (shroud, high overlays) within r, with
@@ -405,6 +426,7 @@ void __stdcall tiles_overlay(const RECT *r, uint32_t dst)
         tiles_draw_iso(dst, 3, 0);
     else
         tiles_draw_grid(dst);
+    hd_pass_written(dst);
     H(uint32_t, HSL_QUALITY) = quality;
 }
 

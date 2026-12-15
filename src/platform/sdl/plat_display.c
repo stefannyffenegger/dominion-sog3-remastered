@@ -325,6 +325,8 @@ static PlatSurface surface_new(PlatDisplay d, uint32_t w, uint32_t h, uint32_t d
         free(s);
         return NULL;
     }
+    if (depth == 8)
+        plat_hd_register(s->bits, s->pitch, w, h); /* (ours) the HD renderer's twin */
     return s;
 }
 
@@ -332,6 +334,7 @@ static void surface_free(PlatSurface s)
 {
     if (s->palette)
         plat_palette_release(s->palette);
+    plat_hd_unregister(s->bits);
     free(s->bits);
     free(s);
 }
@@ -460,6 +463,8 @@ PlatDdResult plat_surface_fill(PlatSurface s, const PlatRect *r, uint32_t color)
                 *(uint32_t *)p = color;
         }
     }
+    if (s->depth == 8)
+        hd_fill(s->bits, c.left, c.top, c.right - c.left, c.bottom - c.top, (uint8_t)color);
     if (is_front(s))
         g_dirty = 1;
     return PLAT_DD_OK;
@@ -478,6 +483,8 @@ PlatDdResult plat_surface_copy(PlatSurface dst, uint32_t x, uint32_t y, PlatSurf
     for (uint32_t i = 0; i < h; i++)
         memmove(dst->bits + (size_t)(y + i) * (size_t)dst->pitch + (size_t)x * bpp,
                 src->bits + (size_t)(c.top + (int32_t)i) * (size_t)src->pitch + (size_t)c.left * bpp, (size_t)w * bpp);
+    if (bpp == 1)
+        hd_copy(dst->bits, (int32_t)x, (int32_t)y, src->bits, c.left, c.top, (int32_t)w, (int32_t)h);
     if (is_front(dst))
         g_dirty = 1;
     return PLAT_DD_OK;
@@ -716,6 +723,10 @@ void plat_window_scroll(PlatWindow w, int32_t dx, int32_t dy, const PlatRect *r)
 void sdl_display_window_ready(void) { sdl_present(1); }
 
 /* the picture of the screen now, as 0x00rrggbb at the screen's size */
+/* what sdl_present shows: g_frame, or the HD renderer's frame at g_shown_scale times its size */
+static const uint32_t *g_shown;
+static uint32_t g_shown_scale = 1;
+
 static int compose(uint32_t *w_out, uint32_t *h_out)
 {
     uint32_t w, h, depth, lut[256];
@@ -776,6 +787,12 @@ static int compose(uint32_t *w_out, uint32_t *h_out)
     g_otext_n = 0;
     if (f && g_overlay)
         g_overlay(g_frame, w, h, g_window.origin.x, g_window.origin.y, have_lut ? lut : NULL);
+    g_shown = g_frame, g_shown_scale = 1;
+    if (f && have_lut && plat_hd_on()) { /* (ours) the HD renderer's frame, at 2x */
+        const uint32_t *hd = hd_compose(g_frame, f->bits, f->pitch, w, h, lut);
+        if (hd)
+            g_shown = hd, g_shown_scale = 2;
+    }
     *w_out = w, *h_out = h;
     return 1;
 }
@@ -811,14 +828,16 @@ void sdl_present(int now)
     uint32_t w, h;
     if (!compose(&w, &h))
         return;
-    if (!win->tex || win->tex_w != (int)w || win->tex_h != (int)h) {
+    const uint32_t tw = w * g_shown_scale, th = h * g_shown_scale;
+    if (!win->tex || win->tex_w != (int)tw || win->tex_h != (int)th || win->log_w != (int)w || win->log_h != (int)h) {
         if (win->tex)
             SDL_DestroyTexture(win->tex);
-        win->tex = SDL_CreateTexture(win->ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, (int)w, (int)h);
+        win->tex = SDL_CreateTexture(win->ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, (int)tw, (int)th);
         if (!win->tex)
             return;
         SDL_SetTextureScaleMode(win->tex, SDL_SCALEMODE_NEAREST);
-        win->tex_w = (int)w, win->tex_h = (int)h;
+        win->tex_w = (int)tw, win->tex_h = (int)th;
+        win->log_w = (int)w, win->log_h = (int)h;
         /* scaled to fit with black borders, or by whole pixels ([Remastered] Scale=integer) */
         char scale[16];
         plat_ini_string("Remastered", "Scale", "fit", scale, sizeof scale, "Dominion.ini");
@@ -826,7 +845,7 @@ void sdl_present(int now)
                                          (scale[0] | 0x20) == 'i' ? SDL_LOGICAL_PRESENTATION_INTEGER_SCALE
                                                                   : SDL_LOGICAL_PRESENTATION_LETTERBOX);
     }
-    SDL_UpdateTexture(win->tex, NULL, g_frame, (int)w * 4);
+    SDL_UpdateTexture(win->tex, NULL, g_shown, (int)tw * 4);
     SDL_SetRenderDrawColor(win->ren, 0, 0, 0, 255);
     SDL_RenderClear(win->ren);
     SDL_RenderTexture(win->ren, win->tex, NULL, NULL);

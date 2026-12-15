@@ -13,6 +13,7 @@ struct PlatWindow {
     SDL_Renderer *ren;
     SDL_Texture *tex;
     int tex_w, tex_h;
+    int log_w, log_h; /* (ours) the frame's size the texture shows (twice it with the HD renderer) */
     PlatWndProc proc;
     char title[256];
     int exists, visible, minimized, active;
@@ -39,5 +40,11 @@ void sdl_display_window_ready(void);
 int sdl_display_exclusive(void);
 /* frames are not held to the screen's refresh ($DOMINION_NO_VSYNC: the tests) */
 int sdl_no_vsync(void);
+
+/* (ours) the HD renderer's twins (plat_hd.c) */
+void hd_fill(const void *bits, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t color);
+void hd_copy(const void *dbits, int32_t dx, int32_t dy, const void *sbits, int32_t sx, int32_t sy, int32_t w, int32_t h);
+const uint32_t *hd_compose(const uint32_t *frame, const uint8_t *bits, int32_t pitch, uint32_t w, uint32_t h,
+                           const uint32_t *lut);
 
 #endif
