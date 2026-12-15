@@ -6,7 +6,7 @@ A source port of *Dominion: Storm Over Gift 3* (Ion Storm, 1998), a real-time st
 
 ## Download and play
 
-**[Download the latest release](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/latest)** (currently [1.3.0](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/tag/v1.3.0)). You need the original game: the English Windows release, version 1.1, as its two discs or as disc images (`DOMINION1.iso`, `DOMINION2.iso`).
+**[Download the latest release](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/latest)** (currently [1.4.0](https://github.com/stefannyffenegger/dominion-sog3-remastered/releases/tag/v1.4.0)). You need the original game: the English Windows release, version 1.1, as its two discs or as disc images (`DOMINION1.iso`, `DOMINION2.iso`).
 
 **Windows** (64-bit or 32-bit, no administrator rights needed):
 
@@ -43,13 +43,13 @@ More detail (install folders, the settings in `Dominion.ini`, ripping the music 
 * **The whole game, native:** all campaigns, the cutscenes, multiplayer, on today's Windows and Linux, without Wine, DirectX or compatibility settings.
 * **Plays exactly like the original:** scripted test games compute the same battle, tick by tick, as the original program, and our builds play multiplayer with the original.
 * **Any screen size** (1.2.0): the original's four video modes work, the battle fills the screen, and a zoom setting keeps the sprites a sensible size on large screens.
-* **Computer players** (1.2.0): skirmish against the computer on the multiplayer maps, alone or with friends. Now in three levels: Easy, Normal and Hard.
+* **Computer players** (1.2.0): skirmish against the computer on the multiplayer maps, alone or with friends. In three levels since 1.4.0: Easy, Normal and Hard.
 * **Saved network games** (1.3.0): save a multiplayer or skirmish match and go on with it later, computer players included.
 * **Single Player, SKIRMISH** (1.3.0): straight to a lobby of your own, without the multiplayer menus or a network port.
 * **Mouse** (1.3.0): a double click selects all units of a kind on the screen; modern buttons by default (left selects, right orders; the original's as an option).
 * **Map editor** (1.3.0, first version): Single Player, MAP MAKER. Start a new map (four terrain sets, four sizes) or edit a multiplayer map in the game itself: terrain pictures, tiles, trees and rocks, energy wells, start places, saved as a new map for multiplayer and skirmish.
-* **Faster game speed:** a skirmish against computer players runs up to three times the usual speed; + and - on the main keyboard work like the keypad's.
-* **Rebindable keys:** any key can do what another does, or nothing (`[Keys]` in `Dominion.ini`).
+* **Faster game speed** (1.4.0): a skirmish against computer players runs up to three times the usual speed; + and - on the main keyboard work like the keypad's.
+* **Rebindable keys** (1.4.0): any key can do what another does, or nothing (`[Keys]` in `Dominion.ini`).
 * What comes next: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 Along the way we document hidden settings, cheat codes, debug features and unused content found in the game: [`docs/HIDDEN_AND_UNUSED.md`](docs/HIDDEN_AND_UNUSED.md).

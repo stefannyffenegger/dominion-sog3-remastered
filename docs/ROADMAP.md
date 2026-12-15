@@ -2,9 +2,9 @@
 
 The current state of the project and what comes next, in one place. The original plan and analysis (2026-11-09) is `PHASE0_ANALYSIS.md`; the other documents are listed at the end.
 
-## Where it stands (2026-12-14)
+## Where it stands (2026-12-15)
 
-Every part of the original is rewritten, and the game runs natively on Linux and Windows without Wine and without any of the original's code: the original files are read only as data. **v1.0.0** (2026-12-05) was the faithful release, **v1.1.0** (2026-12-09) added 64-bit Linux. Phase 2 is under way: **v1.2.0** (2026-12-11) and **v1.2.1** brought any screen size and skirmish against computer players; **v1.3.0** (2026-12-14) brings saved network games, Single Player SKIRMISH, the modern mouse buttons (now the default) and the double click, a map editor for multiplayer maps, and updates without the discs. What Phase 2 still has open is listed at its end (Open in Phase 2).
+Every part of the original is rewritten, and the game runs natively on Linux and Windows without Wine and without any of the original's code: the original files are read only as data. **v1.0.0** (2026-12-05) was the faithful release, **v1.1.0** (2026-12-09) added 64-bit Linux. Phase 2 is under way: **v1.2.0** (2026-12-11) and **v1.2.1** brought any screen size and skirmish against computer players; **v1.3.0** (2026-12-14) brings saved network games, Single Player SKIRMISH, the modern mouse buttons (now the default) and the double click, a map editor for multiplayer maps, and updates without the discs; **v1.4.0** (2026-12-15) computer players in three levels with a stronger economy, faster skirmishes, larger selections and rebindable keys, which completes the Phase 2 plan. What Phase 2 still has open is listed at its end (Open in Phase 2); Phase 3 is planned (`PHASE3_PLAN.md`).
 
 | Part | Status |
 |---|---|
