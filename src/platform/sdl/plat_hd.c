@@ -107,6 +107,29 @@ void plat_hd_written(const void *p, int32_t pitch, uint32_t w, uint32_t h)
     }
 }
 
+/* Before a replayed draw over w x h pixels from p: a pixel whose twin no longer matches
+ * was written since by something not replayed (text, say), and its twin takes it now,
+ * doubled, so the replay draws over what the 8-bit picture has */
+void plat_hd_sync(const void *p, int32_t pitch, uint32_t w, uint32_t h)
+{
+    if (!g_twin_n || !p)
+        return;
+    const uint8_t *row = p;
+    for (uint32_t i = 0; i < h; i++, row += pitch) {
+        uint32_t x, y;
+        Twin *t = find(row, &x, &y);
+        if (!t)
+            continue;
+        uint32_t n = w < t->w - x ? w : t->w - x;
+        uint8_t *d0 = t->hd + (size_t)(2 * y) * (size_t)(2 * t->pitch) + 2 * (size_t)x, *d1 = d0 + 2 * t->pitch;
+        for (uint32_t k = 0; k < n; k++) {
+            const uint8_t c = row[k];
+            if (d0[2 * k] != c)
+                d0[2 * k] = d0[2 * k + 1] = d1[2 * k] = d1[2 * k + 1] = c;
+        }
+    }
+}
+
 /* the twin's rows at 2x: a fill (color) or a copy from another block's twin, as the 8-bit
  * operation did it */
 void hd_fill(const void *bits, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t color)
@@ -208,3 +231,4 @@ const uint32_t *hd_compose(const uint32_t *frame, const uint8_t *bits, int32_t p
     }
     return g_hd_frame;
 }
+

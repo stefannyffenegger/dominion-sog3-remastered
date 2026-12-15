@@ -11,6 +11,7 @@
 #define intersect_rect(o, a, b) rect_intersect((int32_t *)(o), (const int32_t *)(a), (const int32_t *)(b))
 #define union_rect(o, a, b) rect_union((int32_t *)(o), (const int32_t *)(a), (const int32_t *)(b))
 #include "draw.h"
+#include "hd_replay.h"
 #include "display.h"
 #include "spritelib.h"
 #include "view.h"
@@ -101,7 +102,7 @@ typedef void(__stdcall *DrawProc)(uint8_t *, uint8_t *, uint32_t, RECT *);
 
 /* (ours) the HD renderer (docs/PHASE3_PLAN.md, step 2): w x h pixels at dx, dy of bitmap dst
  * were drawn; its twin, if it has one, takes them (plat_hd_written) */
-void hd_dib_written(uint32_t dst, int dx, int dy, int w, int h)
+static void hd_dib_rows(uint32_t dst, int dx, int dy, int w, int h, void (*fn)(const void *, int32_t, uint32_t, uint32_t))
 {
     uint8_t *d = (uint8_t *)(uintptr_t)dst;
     if (!plat_hd_on() || !d || w < 1 || h < 1 || dx < 0 || dy < 0)
@@ -113,10 +114,15 @@ void hd_dib_written(uint32_t dst, int dx, int dy, int w, int h)
     if (dy + h > rows)
         h = rows - dy;
     if (S(uint8_t, d, 0x10) & 0x40) /* top down */
-        plat_hd_written(bits + (size_t)dy * (size_t)stride + (size_t)dx, stride, (uint32_t)w, (uint32_t)h);
+        fn(bits + (size_t)dy * (size_t)stride + (size_t)dx, stride, (uint32_t)w, (uint32_t)h);
     else
-        plat_hd_written(bits + (size_t)(rows - 1 - dy) * (size_t)stride + (size_t)dx, -stride, (uint32_t)w, (uint32_t)h);
+        fn(bits + (size_t)(rows - 1 - dy) * (size_t)stride + (size_t)dx, -stride, (uint32_t)w, (uint32_t)h);
 }
+
+void hd_dib_written(uint32_t dst, int dx, int dy, int w, int h) { hd_dib_rows(dst, dx, dy, w, h, plat_hd_written); }
+
+/* before a replayed merge: the twin takes what something else drew there since */
+static void hd_dib_sync(uint32_t dst, int dx, int dy, int w, int h) { hd_dib_rows(dst, dx, dy, w, h, plat_hd_sync); }
 
 /* 0x10059e74: draws bitmap src (w x h from sx, sy) into dst at dx, dy, with transparency,
  * shadows, flips and an optional color map. Run-length coded sprites are drawn by our C
@@ -130,15 +136,15 @@ uint32_t __cdecl dib_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int
         plat_debug_break(); /* original */
         return 0;
     }
-    if (!(S(uint8_t, s, 0x10) & 0x80)) {
-        dib_merge_plain_cm(dst, src, w, h, dx, dy, sx, sy, flip, cmap);
-        hd_dib_written(dst, dx, dy, w, h);
-        return 0;
-    }
     MergeEnv e = {(const uint32_t *)ORIG_PTR(0x1007b7e8), H(uint32_t, 0xb74) && H(uint32_t, HSL_WIDTH) > 0x280,
                   H(uint32_t, 0xb74) && H(uint32_t, HSL_IFACE_ON)};
-    dib_merge_rle(&e, (void *)(uintptr_t)dst, s, w, h, dx, dy, sx, sy, flip, (const uint32_t *)(uintptr_t)cmap);
-    hd_dib_written(dst, dx, dy, w, h);
+    hd_dib_sync(dst, dx, dy, w, h);
+    if (!(S(uint8_t, s, 0x10) & 0x80))
+        dib_merge_plain_cm(dst, src, w, h, dx, dy, sx, sy, flip, cmap);
+    else
+        dib_merge_rle(&e, (void *)(uintptr_t)dst, s, w, h, dx, dy, sx, sy, flip, (const uint32_t *)(uintptr_t)cmap);
+    if (!hd_replay_merge(dst, src, w, h, dx, dy, sx, sy, flip, cmap, &e)) /* (ours) the HD twin */
+        hd_dib_written(dst, dx, dy, w, h);
     return 0;
 }
 
@@ -165,15 +171,15 @@ void __cdecl dib_fx_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int 
         plat_debug_break(); /* original */
         return;
     }
-    if (!(S(uint8_t, s, 0x10) & 0x80)) {
-        dib_merge_plain_cm(dst, src, w, h, dx, dy, sx, sy, flip, 0);
-        hd_dib_written(dst, dx, dy, w, h);
-        return;
-    }
     FxEnv e = fx_env();
-    dib_merge_fx_rle(&e, (void *)(uintptr_t)dst, s, w, h, dx, dy, sx, sy, flip, fx, (int32_t)arg,
-                     (const uint32_t *)(uintptr_t)cmap);
-    hd_dib_written(dst, dx, dy, w, h);
+    hd_dib_sync(dst, dx, dy, w, h);
+    if (!(S(uint8_t, s, 0x10) & 0x80))
+        dib_merge_plain_cm(dst, src, w, h, dx, dy, sx, sy, flip, 0);
+    else
+        dib_merge_fx_rle(&e, (void *)(uintptr_t)dst, s, w, h, dx, dy, sx, sy, flip, fx, (int32_t)arg,
+                         (const uint32_t *)(uintptr_t)cmap);
+    if (!hd_replay_fx_merge(dst, src, w, h, dx, dy, sx, sy, flip, fx, arg, cmap, &e)) /* (ours) the HD twin */
+        hd_dib_written(dst, dx, dy, w, h);
 }
 
 /* 0x10059b6e and 0x10059cda: an effect run, forward or mirrored */

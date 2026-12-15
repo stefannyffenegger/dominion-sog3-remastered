@@ -374,3 +374,4 @@ uint8_t *plat_hd_twin(const void *bits)
     return NULL;
 }
 void plat_hd_written(const void *p, int32_t pitch, uint32_t w, uint32_t h) { (void)p, (void)pitch, (void)w, (void)h; }
+void plat_hd_sync(const void *p, int32_t pitch, uint32_t w, uint32_t h) { (void)p, (void)pitch, (void)w, (void)h; }

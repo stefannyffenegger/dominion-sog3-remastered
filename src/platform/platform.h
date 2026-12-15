@@ -534,6 +534,7 @@ uint8_t *plat_hd_register(const void *bits, int32_t pitch, uint32_t w, uint32_t 
 void plat_hd_unregister(const void *bits);
 uint8_t *plat_hd_twin(const void *bits);
 void plat_hd_written(const void *p, int32_t pitch, uint32_t w, uint32_t h);
+void plat_hd_sync(const void *p, int32_t pitch, uint32_t w, uint32_t h); /* before a replay: takes what else drew */
 void plat_window_invalidate(PlatWindow w);               /* all of it, background erased */
 void plat_window_validate(PlatWindow w);
 void plat_window_update(PlatWindow w);  /* a pending paint now */

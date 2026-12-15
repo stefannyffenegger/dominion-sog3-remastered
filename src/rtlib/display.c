@@ -1373,6 +1373,7 @@ void __cdecl set_background(void *bg)
                   0, 0, 0, 0);
     } else {
         dib_copy_out_asm(desc.bits, desc.pitch, (uint32_t)(uintptr_t)b, b->pitch, b->height, 0, 0, 0, 0);
+        plat_hd_written(desc.bits, desc.pitch, b->pitch, b->height); /* (ours) the HD renderer's twin */
     }
     for (;;) {
         r = plat_surface_unlock(d->background);
