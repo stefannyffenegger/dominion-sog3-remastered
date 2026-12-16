@@ -7,6 +7,7 @@
 
 int __stdcall draw_iface_rect(const int32_t *r);
 void hd_dib_written(uint32_t dst, int dx, int dy, int w, int h); /* (ours) the HD renderer's twin */
+void hd_dib_sync(uint32_t dst, int dx, int dy, int w, int h); /* (ours) the twin takes only what changed */
 uint8_t *__stdcall draw_sprites(const RECT *r, int panel, int pass, uint8_t *from);
 void __stdcall draw_parts(const RECT *r, uint8_t *s, int panel);
 int __stdcall draw_view_sprites(const void *r, uint32_t level);

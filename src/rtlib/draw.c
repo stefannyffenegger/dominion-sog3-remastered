@@ -122,7 +122,7 @@ static void hd_dib_rows(uint32_t dst, int dx, int dy, int w, int h, void (*fn)(c
 void hd_dib_written(uint32_t dst, int dx, int dy, int w, int h) { hd_dib_rows(dst, dx, dy, w, h, plat_hd_written); }
 
 /* before a replayed merge: the twin takes what something else drew there since */
-static void hd_dib_sync(uint32_t dst, int dx, int dy, int w, int h) { hd_dib_rows(dst, dx, dy, w, h, plat_hd_sync); }
+void hd_dib_sync(uint32_t dst, int dx, int dy, int w, int h) { hd_dib_rows(dst, dx, dy, w, h, plat_hd_sync); }
 
 /* 0x10059e74: draws bitmap src (w x h from sx, sy) into dst at dx, dy, with transparency,
  * shadows, flips and an optional color map. Run-length coded sprites are drawn by our C

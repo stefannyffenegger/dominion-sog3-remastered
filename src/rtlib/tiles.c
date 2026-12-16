@@ -378,8 +378,10 @@ static int pass_rect(const RECT *r, uint32_t dst)
 }
 
 /* (ours) the HD renderer: the pass's area of dst (g_rect at the map's origin, a pixel more
- * on each side for the DirectDraw shift) was drawn */
-static void hd_pass_written(uint32_t dst)
+ * on each side for the DirectDraw shift) was drawn. The overlay pass draws over the sprites:
+ * only the pixels it changed are taken, so the sprites' colours (packs) stay where it
+ * didn't draw. */
+static void hd_pass_written(uint32_t dst, int overlay)
 {
     if (!dst || !plat_hd_on())
         return;
@@ -390,7 +392,10 @@ static void hd_pass_written(uint32_t dst)
         w += x, x = 0;
     if (y < 0)
         h += y, y = 0;
-    hd_dib_written(dst, x, y, w, h);
+    if (overlay)
+        hd_dib_sync(dst, x, y, w, h);
+    else
+        hd_dib_written(dst, x, y, w, h);
 }
 
 static int is_iso(const uint8_t *map)
@@ -410,7 +415,7 @@ void __stdcall tiles_draw(const RECT *r, uint32_t dst, uint32_t clip)
         tiles_draw_iso(dst, 1, clip);
     else
         tiles_draw_grid(dst);
-    hd_pass_written(dst);
+    hd_pass_written(dst, 0);
 }
 
 /* 0x1005f4fc: draws the layers above the sprites (shroud, high overlays) within r, with
@@ -426,7 +431,7 @@ void __stdcall tiles_overlay(const RECT *r, uint32_t dst)
         tiles_draw_iso(dst, 3, 0);
     else
         tiles_draw_grid(dst);
-    hd_pass_written(dst);
+    hd_pass_written(dst, 1);
     H(uint32_t, HSL_QUALITY) = quality;
 }
 

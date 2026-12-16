@@ -535,6 +535,26 @@ void plat_hd_unregister(const void *bits);
 uint8_t *plat_hd_twin(const void *bits);
 void plat_hd_written(const void *p, int32_t pitch, uint32_t w, uint32_t h);
 void plat_hd_sync(const void *p, int32_t pitch, uint32_t w, uint32_t h); /* before a replay: takes what else drew */
+/* Packs (milestone 3): a sprite replayed into a twin, described for the true-colour layer.
+ * x, y, w, h: the area drawn, in the picture's rows as stored (1x); its first pixel shows
+ * the source's pixel (sx0, sy0), and the source steps by dsx a pixel to the right and dsy a
+ * row on. src: the source's pixels, kind << 8 | index (kind 0 none, 1 shadow, 3 drawn), its
+ * rows top down. rgba: its replacement at 2x (0xaarrggbb), or NULL. Called before the
+ * replay (phase 0) and after it (1). */
+typedef struct PlatHdSprite {
+    int32_t x, y;
+    uint32_t w, h;
+    const uint16_t *src;
+    uint32_t src_w, src_h;
+    int32_t sx0, sy0, dsx, dsy;
+    const uint32_t *cmap; /* the merge's colour map (team colours), or NULL */
+    const uint32_t *rgba;
+    int effect;           /* an effect merge: what it drew isn't the source's index */
+} PlatHdSprite;
+int plat_hd_packs_on(void); /* $DOMINION_HD_PACK or $DOMINION_HD_EXPORT set */
+void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase);
+void plat_hd_export(uint64_t key, uint32_t w, uint32_t h, const uint16_t *src); /* to $DOMINION_HD_EXPORT */
+const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h);              /* its 2x replacement, or NULL */
 void plat_window_invalidate(PlatWindow w);               /* all of it, background erased */
 void plat_window_validate(PlatWindow w);
 void plat_window_update(PlatWindow w);  /* a pending paint now */
