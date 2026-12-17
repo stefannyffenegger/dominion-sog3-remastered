@@ -555,6 +555,23 @@ int plat_hd_packs_on(void); /* $DOMINION_HD_PACK or $DOMINION_HD_EXPORT set */
 void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase);
 void plat_hd_export(uint64_t key, uint32_t w, uint32_t h, const uint16_t *src); /* to $DOMINION_HD_EXPORT */
 const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h);              /* its 2x replacement, or NULL */
+/* A terrain tile drawn by its blitter (packs). The box bx, by, bw x bh (rows as stored) held
+ * `old` (bw a row) before; the tile's top left is at ox, oy and the blitter was asked for
+ * x0, y0 - x1, y1 (end excluded). src: the tile, 64 x 32, kind << 8 | index (3 in the
+ * diamond); rgba: its replacement, 128 x 64, as the colour layer has it (0xff000000 | rgb,
+ * or 0 where transparent), or NULL. The blitters also write past their clip and past a
+ * row's end: every pixel that changed is taken, and so is each pixel of the diamond within
+ * x0, y0 - x1, y1 that shows the tile. */
+typedef struct PlatHdTile {
+    int32_t bx, by;
+    uint32_t bw, bh;
+    const uint8_t *old;
+    int32_t ox, oy, x0, y0, x1, y1;
+    const uint16_t *src;
+    const uint8_t *pix; /* src's indices, 64 a row, or NULL */
+    const uint32_t *rgba;
+} PlatHdTile;
+void plat_hd_tile(const void *bits, const PlatHdTile *s);
 void plat_window_invalidate(PlatWindow w);               /* all of it, background erased */
 void plat_window_validate(PlatWindow w);
 void plat_window_update(PlatWindow w);  /* a pending paint now */

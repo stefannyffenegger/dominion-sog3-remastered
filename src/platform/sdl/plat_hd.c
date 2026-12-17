@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <stddef.h>
 
 #define MAX_TWINS 32
 
@@ -211,17 +212,32 @@ int plat_hd_packs_on(void)
     return on;
 }
 
-static uint32_t channel_ratio(uint32_t c, uint32_t num, uint32_t den, int sh)
-{
-    uint32_t v = c >> sh & 255, n = num >> sh & 255, d = den >> sh & 255;
-    v = d ? v * n / d : n;
-    return (v > 255 ? 255 : v) << sh;
-}
+/* c scaled per channel by palette colours g_lut[num] / g_lut[den]: a shadow, a team
+ * colour. The factors are kept per pair of indices, made again when the palette changes
+ * (g_lut_gen). */
+typedef struct RatioF {
+    uint32_t gen;
+    uint32_t f[3]; /* per channel: 8.8 fixed point, or 0x80000000 | the colour (den 0) */
+} RatioF;
+static RatioF g_ratio[256 * 256];
+static uint32_t g_lut_gen = 1;
 
-/* c scaled per channel by num / den (palette colours): a shadow, a team colour */
-static uint32_t ratio(uint32_t c, uint32_t num, uint32_t den)
+static uint32_t ratio_idx(uint32_t c, uint8_t num, uint8_t den)
 {
-    return channel_ratio(c, num, den, 16) | channel_ratio(c, num, den, 8) | channel_ratio(c, num, den, 0);
+    RatioF *r = &g_ratio[(size_t)num << 8 | den];
+    if (r->gen != g_lut_gen) {
+        for (int k = 0; k < 3; k++) {
+            const uint32_t n = g_lut[num] >> (8 * k) & 255, d = g_lut[den] >> (8 * k) & 255;
+            r->f[k] = d ? (n << 8) / d : 0x80000000u | n;
+        }
+        r->gen = g_lut_gen;
+    }
+    uint32_t out = 0;
+    for (int k = 0; k < 3; k++) {
+        uint32_t v = r->f[k] & 0x80000000u ? r->f[k] & 255 : ((c >> (8 * k) & 255) * r->f[k]) >> 8;
+        out |= (v > 255 ? 255 : v) << (8 * k);
+    }
+    return out;
 }
 
 static uint32_t blend(uint32_t a, uint32_t under)
@@ -234,12 +250,37 @@ static uint32_t blend(uint32_t a, uint32_t under)
     return r;
 }
 
-void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
+static Twin *twin_of(const void *bits)
 {
-    Twin *t = NULL;
     for (int i = 0; i < g_twin_n; i++)
         if (g_twins[i].bits == bits)
-            t = &g_twins[i];
+            return &g_twins[i];
+    return NULL;
+}
+
+/* one pixel of the twin's colour layer after a sprite's pixel of `kind` and index `idx`
+ * was replayed over it: a the replacement's pixel (0: none), at the twin's index `now`,
+ * `old` before (have_old: known) */
+static inline uint32_t sprite_px(uint32_t cur, uint32_t a, uint32_t kind, uint32_t idx, const uint32_t *cmap, uint8_t now,
+                                 int have_old, uint8_t old)
+{
+    if (a >> 24) {
+        if (kind == 3 && cmap && (cmap[idx] & 255) != idx) /* a team colour */
+            a = (a & 0xff000000) | ratio_idx(a, (uint8_t)cmap[idx], (uint8_t)idx);
+        if (a >> 24 == 255)
+            return a | 0xff000000;
+        return 0xff000000 | blend(a, cur >> 24 ? cur : g_lut[now]);
+    }
+    if (kind == 3)
+        return 0;
+    if (kind == 1 && have_old && cur >> 24 && old != now) /* a shadow */
+        return 0xff000000 | ratio_idx(cur, now, old);
+    return cur;
+}
+
+void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
+{
+    Twin *t = twin_of(bits);
     if (!t || !s->src)
         return;
     /* the area within the picture */
@@ -263,42 +304,140 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
             memcpy(g_old + (size_t)(y - 2 * y0) * aw, t->hd + (size_t)y * hp + 2 * (size_t)x0, aw);
         return;
     }
+    if (!t->rgb && !s->rgba)
         return;
     const int have_old = t->rgb != NULL;
     if (!t->rgb && !(t->rgb = calloc((size_t)t->pitch * 4, (size_t)t->h * 4)))
         return;
+    /* (the source's fields in locals: the stores below could alias them) */
+    const uint32_t *rgba = s->effect ? NULL : s->rgba, *cmap = s->cmap;
+    const uint16_t *src = s->src;
+    const int32_t sx0 = s->sx0, sy0 = s->sy0, dsx = s->dsx, dsy = s->dsy, sxp = s->x, syp = s->y;
+    const int32_t sw = (int32_t)s->src_w, sh = (int32_t)s->src_h;
+    const size_t rw = 2 * (size_t)sw;
+    /* the replacement's column for the twin's left and right half of a pixel */
+    const int32_t il = dsx > 0 ? 0 : 1, ir = 1 - il;
+    /* the columns whose source pixel is within the source */
+    int32_t xa = x0, xb = x1;
+    if (dsx > 0) {
+        xa = xa > sxp - sx0 ? xa : sxp - sx0;
+        xb = xb < sxp - sx0 + sw ? xb : sxp - sx0 + sw;
+    } else {
+        xa = xa > sxp + sx0 - sw + 1 ? xa : sxp + sx0 - sw + 1;
+        xb = xb < sxp + sx0 + 1 ? xb : sxp + sx0 + 1;
+    }
     for (int32_t y = y0; y < y1; y++) {
-        const int32_t sy = s->sy0 + s->dsy * (y - s->y);
-        if (sy < 0 || sy >= (int32_t)s->src_h)
+        const int32_t sy = sy0 + dsy * (y - syp);
+        if (sy < 0 || sy >= sh)
             continue;
-        for (int32_t x = x0; x < x1; x++) {
-            const int32_t sx = s->sx0 + s->dsx * (x - s->x);
-            if (sx < 0 || sx >= (int32_t)s->src_w)
-                continue;
-            const uint16_t v = s->src[(size_t)sy * s->src_w + (size_t)sx];
-            const uint32_t kind = v >> 8, idx = v & 255;
-            for (int j = 0; j < 2; j++)
-                for (int i = 0; i < 2; i++) {
-                    const size_t p = (size_t)(2 * y + j) * hp + 2 * (size_t)x + (size_t)i;
-                    uint32_t a = 0;
-                    if (s->rgba && !s->effect && kind != 1) {
-                        const size_t ry = 2 * (size_t)sy + (size_t)(s->dsy > 0 ? j : 1 - j);
-                        const size_t rx = 2 * (size_t)sx + (size_t)(s->dsx > 0 ? i : 1 - i);
-                        a = s->rgba[ry * 2 * s->src_w + rx];
-                    }
-                    if (a >> 24) {
-                        if (kind == 3 && s->cmap && (s->cmap[idx] & 255) != idx) /* a team colour */
-                            a = (a & 0xff000000) | ratio(a, g_lut[s->cmap[idx] & 255], g_lut[idx]);
-                        const uint32_t under = t->rgb[p] >> 24 ? t->rgb[p] : g_lut[t->hd[p]];
-                        t->rgb[p] = 0xff000000 | blend(a, under);
-                    } else if (kind == 3) {
-                        t->rgb[p] = 0;
-                    } else if (kind == 1 && have_old && t->rgb[p] >> 24) {
-                        const uint8_t old = g_old[(size_t)(2 * y + j - 2 * y0) * aw + (size_t)(2 * x + i - 2 * x0)];
-                        if (old != t->hd[p])
-                            t->rgb[p] = 0xff000000 | ratio(t->rgb[p], g_lut[t->hd[p]], g_lut[old]);
-                    }
+        const uint16_t *srow = src + (size_t)sy * (size_t)sw;
+        for (int j = 0; j < 2; j++) {
+            const size_t ty = 2 * (size_t)y + (size_t)j;
+            uint32_t *rr = t->rgb + ty * hp;
+            const uint8_t *hh = t->hd + ty * hp;
+            const uint8_t *oo = have_old ? g_old + (ty - 2 * (size_t)y0) * aw - 2 * (size_t)x0 : NULL;
+            const uint32_t *ar = rgba ? rgba + (2 * (size_t)sy + (size_t)(dsy > 0 ? j : 1 - j)) * rw : NULL;
+            int32_t sx = sx0 + dsx * (xa - sxp);
+            for (int32_t x = xa; x < xb; x++, sx += dsx) {
+                const uint16_t v = srow[sx];
+                const uint32_t kind = v >> 8, idx = v & 255;
+                if (!kind)
+                    continue;
+                const size_t p = 2 * (size_t)x;
+                uint32_t a0 = 0, a1 = 0;
+                if (ar && kind != 1)
+                    a0 = ar[2 * (size_t)sx + (size_t)il], a1 = ar[2 * (size_t)sx + (size_t)ir];
+                if (kind == 3 && (a0 & a1) >> 24 == 255 && !(cmap && (cmap[idx] & 255) != idx)) {
+                    rr[p] = a0 | 0xff000000, rr[p + 1] = a1 | 0xff000000; /* opaque, the common case */
+                    continue;
                 }
+                rr[p] = sprite_px(rr[p], a0, kind, idx, cmap, hh[p], have_old, oo ? oo[p] : 0);
+                rr[p + 1] = sprite_px(rr[p + 1], a1, kind, idx, cmap, hh[p + 1], have_old, oo ? oo[p + 1] : 0);
+            }
+        }
+    }
+}
+
+#define TILE_W 64
+#define TILE_H 32
+
+void plat_hd_tile(const void *bits, const PlatHdTile *s)
+{
+    Twin *t = twin_of(bits);
+    if (!t || !s->src || !s->old)
+        return;
+    if (!t->rgb && s->rgba && !(t->rgb = calloc((size_t)t->pitch * 4, (size_t)t->h * 4)))
+        return;
+    const size_t hp = 2 * (size_t)t->pitch;
+    const int32_t bx0 = s->bx < 0 ? 0 : s->bx, by0 = s->by < 0 ? 0 : s->by;
+    const int32_t bx1 = s->bx + (int32_t)s->bw > (int32_t)t->w ? (int32_t)t->w : s->bx + (int32_t)s->bw;
+    const int32_t by1 = s->by + (int32_t)s->bh > (int32_t)t->h ? (int32_t)t->h : s->by + (int32_t)s->bh;
+    for (int32_t y = by0; y < by1; y++) {
+        const int32_t v = y - s->oy, vc = v < 0 ? 0 : v >= TILE_H ? TILE_H - 1 : v;
+        /* the tile's row v (or the nearest) spans lo..hi in the picture */
+        const int32_t n = vc < 15 ? 4 * vc + 2 : vc < 17 ? 64 : 4 * (31 - vc) + 2;
+        const int32_t lo = s->ox + (TILE_W - n) / 2, hi = lo + n - 1;
+        /* the pixels in the diamond and asked for: from a to b (end excluded) */
+        int32_t a = 0, b = 0;
+        if (v == vc && y >= s->y0 && y < s->y1) {
+            a = lo > s->x0 ? lo : s->x0, b = hi + 1 < s->x1 ? hi + 1 : s->x1;
+            a = a < bx0 ? bx0 : a, b = b > bx1 ? bx1 : b;
+        }
+        const uint8_t *row = t->bits + (size_t)y * (size_t)t->pitch;
+        const uint8_t *old = s->old + (size_t)(y - s->by) * s->bw - s->bx;
+        const uint16_t *src = s->src + (size_t)vc * TILE_W - s->ox;
+        const uint8_t *pix = s->pix ? s->pix + (size_t)vc * TILE_W - s->ox : NULL;
+        uint8_t *h0 = t->hd + (size_t)(2 * y) * hp, *h1 = h0 + hp;
+        uint32_t *r0 = t->rgb ? t->rgb + (size_t)(2 * y) * hp : NULL, *r1 = r0 ? r0 + hp : NULL;
+        const uint32_t *p0 = s->rgba ? s->rgba + (size_t)(2 * vc) * (2 * TILE_W) - 2 * (ptrdiff_t)s->ox : NULL;
+        const uint32_t *p1 = p0 ? p0 + 2 * TILE_W : NULL;
+        const int32_t sa = a < b ? a : bx1; /* where the span starts (none: the end) */
+        int32_t x = bx0;
+        if (x < sa && memcmp(row + x, old + x, (size_t)(sa - x)) == 0)
+            x = sa; /* nothing changed before the span */
+        for (; x < bx1; x++) {
+            if (x == a && a < b) { /* the span in the diamond and asked for: each pixel taken */
+                if (r0 && p0 && s->pix && memcmp(row + a, pix + a, (size_t)(b - a)) == 0) {
+                    /* all of it shows the tile, as nearly always: at once */
+                    for (; x < b; x++)
+                        h0[2 * x] = h0[2 * x + 1] = h1[2 * x] = h1[2 * x + 1] = row[x];
+                    memcpy(r0 + 2 * a, p0 + 2 * (ptrdiff_t)a, 8 * (size_t)(b - a));
+                    memcpy(r1 + 2 * a, p1 + 2 * (ptrdiff_t)a, 8 * (size_t)(b - a));
+                }
+                for (; x < b; x++) {
+                    const uint8_t c = row[x];
+                    h0[2 * x] = h0[2 * x + 1] = h1[2 * x] = h1[2 * x + 1] = c;
+                    if (!r0)
+                        continue;
+                    if ((src[x] & 255) == c) { /* it shows the tile */
+                        if (p0)
+                            memcpy(r0 + 2 * x, p0 + 2 * (ptrdiff_t)x, 8), memcpy(r1 + 2 * x, p1 + 2 * (ptrdiff_t)x, 8);
+                        else
+                            r0[2 * x] = r0[2 * x + 1] = r1[2 * x] = r1[2 * x + 1] = 0;
+                    } else if (c != old[x]) /* else the blitter left it as it was: its colours stay */
+                        r0[2 * x] = r0[2 * x + 1] = r1[2 * x] = r1[2 * x + 1] = 0;
+                }
+                if (x >= bx1 || memcmp(row + x, old + x, (size_t)(bx1 - x)) == 0)
+                    break; /* nothing changed after it */
+            }
+            /* elsewhere what changed: past the clip in the diamond, or past it */
+            const uint8_t c = row[x];
+            if (c == old[x])
+                continue;
+            h0[2 * x] = h0[2 * x + 1] = h1[2 * x] = h1[2 * x + 1] = c;
+            if (!r0)
+                continue;
+            const int in = v == vc && x >= lo && x <= hi;
+            int32_t su = -1;
+            if (in && (src[x] & 255) == c)
+                su = x;
+            else if (!in) /* the row's nearest */
+                su = x < lo ? lo : x > hi ? hi : x;
+            if (su < 0 || !p0) {
+                r0[2 * x] = r0[2 * x + 1] = r1[2 * x] = r1[2 * x + 1] = 0;
+                continue;
+            }
+            memcpy(r0 + 2 * x, p0 + 2 * (ptrdiff_t)su, 8), memcpy(r1 + 2 * x, p1 + 2 * (ptrdiff_t)su, 8);
         }
     }
 }
@@ -434,6 +573,7 @@ static void exports_frame(const uint32_t *lut)
 {
     if (memcmp(g_lut, lut, sizeof g_lut) != 0) {
         memcpy(g_lut, lut, sizeof g_lut);
+        g_lut_gen++;
         g_settled = 0;
         return;
     }

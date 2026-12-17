@@ -379,3 +379,4 @@ int plat_hd_packs_on(void) { return 0; }
 void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase) { (void)bits, (void)s, (void)phase; }
 void plat_hd_export(uint64_t key, uint32_t w, uint32_t h, const uint16_t *src) { (void)key, (void)w, (void)h, (void)src; }
 const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h) { (void)key, (void)w, (void)h; return NULL; }
+void plat_hd_tile(const void *bits, const PlatHdTile *s) { (void)bits, (void)s; }

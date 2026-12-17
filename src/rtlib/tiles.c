@@ -14,6 +14,7 @@
 #include "view.h"
 #include "strfmt.h"
 #include "platform.h"
+#include "hd_replay.h"
 
 #define g_hsl GP(uint8_t *, 0x10089e24)
 #define g_hsl_SET(v_) GP_SET(uint8_t *, 0x10089e24, v_)
@@ -233,8 +234,10 @@ void __cdecl tile_draw(uint32_t dst, uint32_t tile, uint32_t w, uint32_t h, int 
     (void)unused;
     if (H(uint32_t, HSL_DIRECTDRAW))
         x++;
+    hd_replay_tile_begin(dst, tile, x, y, cx, cy); /* (ours) packs */
     if (cx == 0 && cy == 0 && w == 0x40 && h == 0x20) {
         full_tile(dst, tile, x, y);
+        hd_replay_tile(dst, tile, w, h, x, y, cx, cy); /* (ours) packs */
         return;
     }
     if (clip && !H(uint32_t, HSL_DIRECTDRAW)) {
@@ -267,8 +270,14 @@ void __cdecl tile_draw(uint32_t dst, uint32_t tile, uint32_t w, uint32_t h, int 
     }
     if (cx == 0 && cy == 0 && w == 0x40 && h == 0x20)
         full_tile(dst, tile, x, y);
-    else
+    else {
         tile_draw_clipped(dst, tile, w, h, x, y, cx, cy);
+        if (w == 0x40) /* (the blitters for the whole width ignore cx) */
+            cx = 0;
+        else if (H(uint32_t, HSL_DIRECTDRAW) && cx && h == 0x20 && (cx & 1)) /* as tile_draw_clipped */
+            cx--, w = 0x40 - cx;
+    }
+    hd_replay_tile(dst, tile, w, h, x, y, cx, cy); /* (ours) packs */
 }
 
 /* SpriteTileMerge (0x1005f655) */
@@ -378,10 +387,13 @@ static int pass_rect(const RECT *r, uint32_t dst)
 }
 
 /* (ours) the HD renderer: the pass's area of dst (g_rect at the map's origin, a pixel more
- * on each side for the DirectDraw shift) was drawn. The overlay pass draws over the sprites:
- * only the pixels it changed are taken, so the sprites' colours (packs) stay where it
- * didn't draw. */
-static void hd_pass_written(uint32_t dst, int overlay)
+ * on each side for the DirectDraw shift). PASS_DRAWN: it was drawn, the twin takes it.
+ * PASS_SYNC: only the pixels that changed are taken, so colours laid by what was replayed
+ * stay: the overlay pass draws over the sprites (packs), and with packs the tiles laid
+ * theirs (hd_replay_tile), each pixel of every tile. PASS_BEGIN, before a plain map's pass
+ * with packs (its bitmaps aren't replayed): the area's colours from before are cleared. */
+enum { PASS_DRAWN, PASS_SYNC, PASS_BEGIN };
+static void hd_pass(uint32_t dst, int how)
 {
     if (!dst || !plat_hd_on())
         return;
@@ -392,7 +404,7 @@ static void hd_pass_written(uint32_t dst, int overlay)
         w += x, x = 0;
     if (y < 0)
         h += y, y = 0;
-    if (overlay)
+    if (how == PASS_SYNC)
         hd_dib_sync(dst, x, y, w, h);
     else
         hd_dib_written(dst, x, y, w, h);
@@ -411,11 +423,13 @@ void __stdcall tiles_draw(const RECT *r, uint32_t dst, uint32_t clip)
     tables_ready();
     if (!pass_rect(r, dst))
         return;
+    if (plat_hd_packs_on() && !is_iso(HP(uint8_t *, HSL_TILE_MAP))) /* (ours) */
+        hd_pass(dst, PASS_BEGIN);
     if (is_iso(HP(uint8_t *, HSL_TILE_MAP)))
         tiles_draw_iso(dst, 1, clip);
     else
         tiles_draw_grid(dst);
-    hd_pass_written(dst, 0);
+    hd_pass(dst, plat_hd_packs_on() ? PASS_SYNC : PASS_DRAWN);
 }
 
 /* 0x1005f4fc: draws the layers above the sprites (shroud, high overlays) within r, with
@@ -431,7 +445,7 @@ void __stdcall tiles_overlay(const RECT *r, uint32_t dst)
         tiles_draw_iso(dst, 3, 0);
     else
         tiles_draw_grid(dst);
-    hd_pass_written(dst, 1);
+    hd_pass(dst, PASS_SYNC);
     H(uint32_t, HSL_QUALITY) = quality;
 }
 
@@ -579,9 +593,11 @@ void __cdecl tile_shroud(uint32_t dst, uint32_t bm, int w, uint32_t h, int x, in
 {
     if (w <= 0)
         return;
-    if (cx == 0 && cy == 0 && w == 0x40 && h == 0x20)
+    if (cx == 0 && cy == 0 && w == 0x40 && h == 0x20) {
+        hd_replay_tile_begin(dst, bm, x, y, 0, 0); /* (ours) packs */
         tile_fill_c(dst, x, y);
-    else
+        hd_replay_tile_fill(dst, x, y);
+    } else
         dib_merge(dst, bm, w, h, x, y, cx, cy, 0, 0);
 }
 
