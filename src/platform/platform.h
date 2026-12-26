@@ -549,12 +549,18 @@ typedef struct PlatHdSprite {
     int32_t sx0, sy0, dsx, dsy;
     const uint32_t *cmap; /* the merge's colour map (team colours), or NULL */
     const uint32_t *rgba;
+    const uint8_t *shade;   /* plat_hd_shade's, or NULL */
+    const uint32_t *shadow; /* the shadow table of 256 entries; NULL: dithered with black */
     int effect;           /* an effect merge: what it drew isn't the source's index */
 } PlatHdSprite;
 int plat_hd_packs_on(void); /* $DOMINION_HD_PACK or $DOMINION_HD_EXPORT set */
 void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase);
 void plat_hd_export(uint64_t key, uint32_t w, uint32_t h, const uint16_t *src); /* to $DOMINION_HD_EXPORT */
 const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h);              /* its 2x replacement, or NULL */
+/* the sprite's shadow at 2x, its steps smoothed: 0 none - 255 full; NULL: it has none */
+const uint8_t *plat_hd_shade(uint32_t w, uint32_t h, const uint16_t *src);
+/* the palette about to be set is `full` (256 colours) faded to step / steps */
+void plat_hd_fade(const PlatColor *full, uint32_t step, uint32_t steps);
 /* A terrain tile drawn by its blitter (packs). The box bx, by, bw x bh (rows as stored) held
  * `old` (bw a row) before; the tile's top left is at ox, oy and the blitter was asked for
  * x0, y0 - x1, y1 (end excluded). src: the tile, 64 x 32, kind << 8 | index (3 in the

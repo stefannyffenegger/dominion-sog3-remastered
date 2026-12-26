@@ -200,9 +200,10 @@ void hd_copy(const void *dbits, int32_t dx, int32_t dy, const void *sbits, int32
 
 /* ---- packs (milestone 3) ---- */
 
-static uint32_t g_lut[256]; /* the palette, as the last frame showed it */
+static uint32_t g_lut[256]; /* the last frame's palette, as it is without a fade */
 static uint8_t *g_old;      /* a sprite's area before its replay */
 static size_t g_old_size;
+static int g_have_old; /* taken for the sprite being drawn */
 
 int plat_hd_packs_on(void)
 {
@@ -212,33 +213,7 @@ int plat_hd_packs_on(void)
     return on;
 }
 
-/* c scaled per channel by palette colours g_lut[num] / g_lut[den]: a
- * shadow. The factors are kept per pair of indices, made again when the palette changes
- * (g_lut_gen). */
-typedef struct RatioF {
-    uint32_t gen;
-    uint32_t f[3]; /* per channel: 8.8 fixed point, or 0x80000000 | the colour (den 0) */
-} RatioF;
-static RatioF g_ratio[256 * 256];
-static uint32_t g_lut_gen = 1;
-
-static uint32_t ratio_idx(uint32_t c, uint8_t num, uint8_t den)
-{
-    RatioF *r = &g_ratio[(size_t)num << 8 | den];
-    if (r->gen != g_lut_gen) {
-        for (int k = 0; k < 3; k++) {
-            const uint32_t n = g_lut[num] >> (8 * k) & 255, d = g_lut[den] >> (8 * k) & 255;
-            r->f[k] = d ? (n << 8) / d : 0x80000000u | n;
-        }
-        r->gen = g_lut_gen;
-    }
-    uint32_t out = 0;
-    for (int k = 0; k < 3; k++) {
-        uint32_t v = r->f[k] & 0x80000000u ? r->f[k] & 255 : ((c >> (8 * k) & 255) * r->f[k]) >> 8;
-        out |= (v > 255 ? 255 : v) << (8 * k);
-    }
-    return out;
-}
+static uint32_t g_lut_gen = 1; /* counts its changes */
 
 static uint32_t blend(uint32_t a, uint32_t under)
 {
@@ -258,22 +233,90 @@ static Twin *twin_of(const void *bits)
     return NULL;
 }
 
-/* one pixel of the twin's colour layer after a sprite's pixel of `kind`
- * was replayed over it: a the replacement's pixel, at the twin's index `now`, `old` before
- * (have_old: known). With a replacement (hd) its own outline counts, not the original's:
- * where it is transparent, what was under the sprite shows */
-static inline uint32_t sprite_px(uint32_t cur, uint32_t a, int hd, uint32_t kind, uint8_t now, int have_old, uint8_t old)
+/* ---- shadows ----
+ * The original darkens what lies under a shadow through a table, or sets every other pixel
+ * black; both make noise of true colours. The colour layer is darkened evenly instead, by
+ * the table's mean (dithered: by half), within an outline smoothed like the sprite's. */
+const uint8_t *plat_hd_shade(uint32_t w, uint32_t h, const uint16_t *src)
 {
-    if (hd && kind == 3) {
-        if (a >> 24 == 255)
-            return a;
-        return 0xff000000 | blend(a, cur >> 24 ? cur : g_lut[have_old ? old : now]);
+    /* a bell of 0.8 pixels: the original's columns (rows) -2..2 from the left and right half */
+    static const uint8_t bell[2][5] = {{6, 41, 61, 19, 1}, {1, 19, 61, 41, 6}};
+    size_t i = 0;
+    const size_t n = (size_t)w * h;
+    while (i < n && src[i] >> 8 != 1)
+        i++;
+    uint8_t *out = i < n ? calloc(n, 4) : NULL;
+    if (!out)
+        return NULL;
+    for (int32_t y = 0; y < (int32_t)h; y++)
+        for (int32_t x = 0; x < (int32_t)w; x++)
+            for (int q = 0; q < 4; q++) {
+                uint32_t in = 0, all = 0;
+                for (int32_t v = -2; v <= 2; v++)
+                    for (int32_t u = -2; u <= 2; u++) {
+                        const int inside = x + u >= 0 && y + v >= 0 && x + u < (int32_t)w && y + v < (int32_t)h;
+                        const uint32_t kind = inside ? src[(size_t)(y + v) * w + (size_t)(x + u)] >> 8 : 0;
+                        const uint32_t k = (uint32_t)bell[q & 1][u + 2] * bell[q >> 1][v + 2];
+                        if (kind == 3) /* the sprite: its shadow goes on under it */
+                            continue;
+                        all += k, in += kind == 1 ? k : 0;
+                    }
+                /* steeper: none under a fifth, full from four fifths */
+                const int32_t c = all ? (int32_t)(in * 425 / all) - 85 : 0;
+                out[(2 * (size_t)y + (size_t)(q >> 1)) * 2 * w + 2 * (size_t)x + (size_t)(q & 1)] =
+                    (uint8_t)(c < 0 ? 0 : c > 255 ? 255 : c);
+            }
+    return out;
+}
+
+/* what a full shadow leaves of each channel, 0-256 */
+static const uint32_t *shadow_keeps(const uint32_t *table)
+{
+    static uint32_t keep[3] = {128, 128, 128};
+    static const uint32_t half[3] = {128, 128, 128}, *last;
+    static uint32_t gen;
+    if (!table)
+        return half;
+    if (table != last || gen != g_lut_gen) {
+        for (int k = 0; k < 3; k++) {
+            uint32_t lit = 0, dark = 0;
+            for (int i = 0; i < 256; i++)
+                lit += g_lut[i] >> (8 * k) & 255, dark += g_lut[table[i] & 255] >> (8 * k) & 255;
+            keep[k] = lit && dark < lit ? (dark << 8) / lit : 128;
+        }
+        last = table, gen = g_lut_gen;
     }
-    if (kind == 3)
-        return 0;
-    if (kind == 1 && have_old && cur >> 24 && old != now) /* a shadow */
-        return 0xff000000 | ratio_idx(cur, now, old);
-    return cur;
+    return keep;
+}
+
+static uint32_t darken(uint32_t c, uint32_t shade, const uint32_t *keep)
+{
+    uint32_t r = 0;
+    for (int k = 0; k < 3; k++) /* shade 255 -> 256 */
+        r |= ((c >> (8 * k) & 255) * (65536 - (shade + (shade >> 7)) * (256 - keep[k])) >> 16) << (8 * k);
+    return r;
+}
+
+/* one pixel of the twin's colour layer after a sprite's pixel of `kind` was replayed over
+ * it: a the replacement's pixel, shade its shadow's strength, `old` the twin's index before.
+ * With a replacement (hd) its own outline counts, not the original's: where it is
+ * transparent, what was under the sprite shows */
+static inline uint32_t sprite_px(uint32_t cur, uint32_t a, int hd, uint32_t kind, uint32_t shade, const uint32_t *keep,
+                                 uint8_t old)
+{
+    if (!hd) {
+        if (kind == 3)
+            return 0;
+        return cur >> 24 && shade ? 0xff000000 | darken(cur, shade, keep) : cur;
+    }
+    if (a >> 24 == 255)
+        return a;
+    if (!kind && !shade && !(a >> 24))
+        return cur;
+    uint32_t under = cur >> 24 ? cur : g_lut[old];
+    if (shade)
+        under = darken(under, shade, keep);
+    return 0xff000000 | blend(a, under);
 }
 
 /* ---- team colours ----
@@ -419,8 +462,9 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
     if (x0 >= x1 || y0 >= y1)
         return;
     const size_t hp = 2 * (size_t)t->pitch, aw = 2 * (size_t)(x1 - x0);
-    if (phase == 0) { /* the indices under it, for its shadows */
-        if (!t->rgb)
+    if (phase == 0) { /* the indices under it */
+        g_have_old = 0;
+        if (!t->rgb && !s->rgba)
             return;
         size_t n = aw * 2 * (size_t)(y1 - y0);
         if (n > g_old_size) {
@@ -431,15 +475,17 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
         }
         for (int32_t y = 2 * y0; y < 2 * y1; y++)
             memcpy(g_old + (size_t)(y - 2 * y0) * aw, t->hd + (size_t)y * hp + 2 * (size_t)x0, aw);
+        g_have_old = 1;
         return;
     }
-    if (!t->rgb && !s->rgba)
+    if (!g_have_old)
         return;
-    const int have_old = t->rgb != NULL;
     if (!t->rgb && !(t->rgb = calloc((size_t)t->pitch * 4, (size_t)t->h * 4)))
         return;
     /* (the source's fields in locals: the stores below could alias them) */
     const uint32_t *rgba = s->effect || !s->rgba ? NULL : s->cmap ? team_image(s) : s->rgba;
+    const uint8_t *shade = s->effect ? NULL : s->shade;
+    const uint32_t *keep = shadow_keeps(s->shadow);
     const uint16_t *src = s->src;
     const int32_t sx0 = s->sx0, sy0 = s->sy0, dsx = s->dsx, dsy = s->dsy, sxp = s->x, syp = s->y;
     const int32_t sw = (int32_t)s->src_w, sh = (int32_t)s->src_h;
@@ -463,33 +509,24 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
         for (int j = 0; j < 2; j++) {
             const size_t ty = 2 * (size_t)y + (size_t)j;
             uint32_t *rr = t->rgb + ty * hp;
-            const uint8_t *hh = t->hd + ty * hp;
-            const uint8_t *oo = have_old ? g_old + (ty - 2 * (size_t)y0) * aw - 2 * (size_t)x0 : NULL;
-            const uint32_t *ar = rgba ? rgba + (2 * (size_t)sy + (size_t)(dsy > 0 ? j : 1 - j)) * rw : NULL;
+            const uint8_t *oo = g_old + (ty - 2 * (size_t)y0) * aw - 2 * (size_t)x0;
+            const size_t at = (2 * (size_t)sy + (size_t)(dsy > 0 ? j : 1 - j)) * rw; /* the row at 2x */
+            const uint32_t *ar = rgba ? rgba + at : NULL;
+            const uint8_t *sr = shade ? shade + at : NULL;
             int32_t sx = sx0 + dsx * (xa - sxp);
             for (int32_t x = xa; x < xb; x++, sx += dsx) {
-                const uint16_t v = srow[sx];
-                const uint32_t kind = v >> 8;
-                if (!kind && !ar)
+                const uint32_t kind = srow[sx] >> 8;
+                if (!kind && !ar && !sr)
                     continue;
-                const size_t p = 2 * (size_t)x;
-                uint32_t a0 = 0, a1 = 0;
-                if (ar)
-                    a0 = ar[2 * (size_t)sx + (size_t)il], a1 = ar[2 * (size_t)sx + (size_t)ir];
-                if (kind == 3 && (a0 & a1) >> 24 == 255) {
-                    rr[p] = a0 | 0xff000000, rr[p + 1] = a1 | 0xff000000; /* opaque, the common case */
+                const size_t p = 2 * (size_t)x, l = 2 * (size_t)sx + (size_t)il, r = 2 * (size_t)sx + (size_t)ir;
+                const uint32_t a0 = ar ? ar[l] : 0, a1 = ar ? ar[r] : 0;
+                if ((a0 & a1) >> 24 == 255) {
+                    rr[p] = a0, rr[p + 1] = a1; /* opaque, the common case */
                     continue;
                 }
-                if (kind) {
-                    rr[p] = sprite_px(rr[p], a0, ar != NULL, kind, hh[p], have_old, oo ? oo[p] : 0);
-                    rr[p + 1] = sprite_px(rr[p + 1], a1, ar != NULL, kind, hh[p + 1], have_old, oo ? oo[p + 1] : 0);
-                }
-                if (kind != 3 && (a0 | a1) >> 24) { /* past the original's outline, over its shadow */
-                    if (a0 >> 24)
-                        rr[p] = 0xff000000 | blend(a0, rr[p] >> 24 ? rr[p] : g_lut[hh[p]]);
-                    if (a1 >> 24)
-                        rr[p + 1] = 0xff000000 | blend(a1, rr[p + 1] >> 24 ? rr[p + 1] : g_lut[hh[p + 1]]);
-                }
+                const uint32_t whole = kind == 1 ? 255 : 0; /* an effect merge's: unsmoothed */
+                rr[p] = sprite_px(rr[p], a0, ar != NULL, kind, sr ? sr[l] : whole, keep, oo[p]);
+                rr[p + 1] = sprite_px(rr[p + 1], a1, ar != NULL, kind, sr ? sr[r] : whole, keep, oo[p + 1]);
             }
         }
     }
@@ -705,7 +742,7 @@ static void export_write(const Export *e, const uint32_t *lut)
     SDL_DestroySurface(sf);
 }
 
-/* each frame, with its palette: g_lut takes it */
+/* the frame's palette, as it is without a fade */
 static void exports_frame(const uint32_t *lut)
 {
     if (memcmp(g_lut, lut, sizeof g_lut) != 0) {
@@ -723,6 +760,46 @@ static void exports_frame(const uint32_t *lut)
         free(g_exports[i].src);
     }
     g_export_n = 0;
+}
+
+/* The engine fades a screen by its palette (display.c, SpriteFadePalette). The colour layer
+ * keeps full colours and is faded when shown: while the frame's palette is the faded one
+ * announced here, by its step / steps. */
+static uint32_t g_full[256], g_faded[256], g_fade_step, g_fade_steps;
+
+static uint8_t faded(uint32_t v, uint32_t step, uint32_t steps)
+{
+    return (uint8_t)((step * v + steps / 2) / steps); /* as palette_fade (blit.c) */
+}
+
+void plat_hd_fade(const PlatColor *full, uint32_t step, uint32_t steps)
+{
+    if (!plat_hd_packs_on() || !steps)
+        return;
+    for (int i = 0; i < 256; i++) {
+        const uint8_t *c = (const uint8_t *)&full[i]; /* r, g, b, flags */
+        g_full[i] = (uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2];
+        g_faded[i] = (uint32_t)faded(c[0], step, steps) << 16 | (uint32_t)faded(c[1], step, steps) << 8 |
+                     faded(c[2], step, steps);
+    }
+    g_fade_step = step, g_fade_steps = steps;
+}
+
+/* c as the fade shows it */
+static uint32_t fade_px(uint32_t c)
+{
+    return (uint32_t)faded(c >> 16 & 255, g_fade_step, g_fade_steps) << 16 |
+           (uint32_t)faded(c >> 8 & 255, g_fade_step, g_fade_steps) << 8 | faded(c & 255, g_fade_step, g_fade_steps);
+}
+
+/* each frame, with its palette: g_lut takes it; 1 while it is faded */
+static int palette_frame(const uint32_t *lut)
+{
+    int fading = g_fade_steps && g_fade_step < g_fade_steps;
+    for (int i = 0; i < 256 && fading; i++)
+        fading = (lut[i] & 0xffffff) == g_faded[i];
+    exports_frame(fading ? g_full : lut);
+    return fading;
 }
 
 const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h)
@@ -776,7 +853,7 @@ const uint32_t *hd_compose(const uint32_t *frame, const uint8_t *bits, int32_t p
         g_hd_frame = p;
         g_hd_frame_size = (size_t)w * h * 4;
     }
-    exports_frame(lut);
+    const int fading = palette_frame(lut);
     uint64_t repaired = 0;
     uint32_t bx0 = w, by0 = h, bx1 = 0, by1 = 0; /* the repaired pixels' bounds */
     const size_t hp = 2 * (size_t)t->pitch, fw = 2 * (size_t)w;
@@ -802,13 +879,13 @@ const uint32_t *hd_compose(const uint32_t *frame, const uint8_t *bits, int32_t p
             if (t->rgb) { /* a replacement's colours */
                 const uint32_t *r0 = t->rgb + 2 * (size_t)y * hp + 2 * (size_t)x, *r1 = r0 + hp;
                 if (r0[0] >> 24)
-                    d0[2 * x] = r0[0] & 0xffffff;
+                    d0[2 * x] = fading ? fade_px(r0[0]) : r0[0] & 0xffffff;
                 if (r0[1] >> 24)
-                    d0[2 * x + 1] = r0[1] & 0xffffff;
+                    d0[2 * x + 1] = fading ? fade_px(r0[1]) : r0[1] & 0xffffff;
                 if (r1[0] >> 24)
-                    d1[2 * x] = r1[0] & 0xffffff;
+                    d1[2 * x] = fading ? fade_px(r1[0]) : r1[0] & 0xffffff;
                 if (r1[1] >> 24)
-                    d1[2 * x + 1] = r1[1] & 0xffffff;
+                    d1[2 * x + 1] = fading ? fade_px(r1[1]) : r1[1] & 0xffffff;
             }
         }
     }

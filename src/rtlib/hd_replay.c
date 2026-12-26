@@ -107,6 +107,7 @@ typedef struct Doubled {
     uint8_t *dib;        /* the doubled bitmap: header, then pixels */
     uint16_t *dec;       /* packs: its pixels decoded (PlatHdSprite.src) */
     const uint32_t *rgba; /* packs: its replacement */
+    const uint8_t *shade; /* packs: its shadow at 2x */
 } Doubled;
 
 #define CACHE_SIZE 4096 /* open addressing; full: no more are made */
@@ -170,7 +171,7 @@ static uint16_t *decode(const uint8_t *s, uint32_t w, uint32_t h)
 static void packs_entry(Doubled *c)
 {
     plat_heap_free(c->dec);
-    c->dec = NULL, c->rgba = NULL;
+    c->dec = NULL, c->rgba = NULL, c->shade = NULL;
     if (!plat_hd_packs_on())
         return;
     if (!(c->dec = decode(c->bits, c->w, c->h)))
@@ -178,6 +179,7 @@ static void packs_entry(Doubled *c)
     const uint64_t key = sprite_key(c->bits, rle_size(c->bits, c->h), c->w, c->h);
     plat_hd_export(key, c->w, c->h, c->dec);
     c->rgba = plat_hd_pack(key, c->w, c->h); /* kept for good, like the entry */
+    c->shade = plat_hd_shade(c->w, c->h, c->dec); /* (too) */
 }
 
 static uint8_t *make_doubled(const uint8_t *src, size_t *size_out)
@@ -271,7 +273,7 @@ static const Doubled *doubled(const uint8_t *src)
  * flipped vertically, which a bottom-up picture ignores; the picture's pixels, or NULL
  * when there's nothing for the colour layer to do */
 static const void *sprite_area(PlatHdSprite *ps, const Doubled *c, const uint8_t *dst, int w, int h, int dx, int dy,
-                               int sx, int sy, uint32_t flip, uint32_t cmap, int effect)
+                               int sx, int sy, uint32_t flip, uint32_t cmap, const MergeEnv *e, int effect)
 {
     if (!c->dec)
         return NULL;
@@ -292,6 +294,8 @@ static const void *sprite_area(PlatHdSprite *ps, const Doubled *c, const uint8_t
     }
     ps->cmap = (const uint32_t *)(uintptr_t)cmap;
     ps->rgba = c->rgba;
+    ps->shade = c->shade;
+    ps->shadow = e->dither_slow || e->dither_fast ? NULL : e->shadow;
     ps->effect = effect;
     return SP(const uint8_t *, dst, 0x20);
 }
@@ -332,7 +336,7 @@ int hd_replay_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int dy, in
         return 0;
     past_end((const uint8_t *)(uintptr_t)src, (const uint8_t *)(uintptr_t)dst, w, &h, &dy, sx, sy, flip);
     PlatHdSprite ps;
-    const void *bits = sprite_area(&ps, c, (const uint8_t *)(uintptr_t)dst, w, h, dx, dy, sx, sy, flip, cmap, 0);
+    const void *bits = sprite_area(&ps, c, (const uint8_t *)(uintptr_t)dst, w, h, dx, dy, sx, sy, flip, cmap, e, 0);
     if (bits)
         plat_hd_sprite(bits, &ps, 0);
     dib_merge_rle(e, hdr, (void *)c->dib, 2 * (uint32_t)w, 2 * (uint32_t)h, 2 * dx, 2 * dy, 2 * (uint32_t)sx,
@@ -353,7 +357,7 @@ int hd_replay_fx_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int dy,
         return 0;
     past_end((const uint8_t *)(uintptr_t)src, (const uint8_t *)(uintptr_t)dst, w, &h, &dy, sx, sy, flip);
     PlatHdSprite ps;
-    const void *bits = sprite_area(&ps, c, (const uint8_t *)(uintptr_t)dst, w, h, dx, dy, sx, sy, flip, cmap, 1);
+    const void *bits = sprite_area(&ps, c, (const uint8_t *)(uintptr_t)dst, w, h, dx, dy, sx, sy, flip, cmap, &e->m, 1);
     if (bits)
         plat_hd_sprite(bits, &ps, 0);
     dib_merge_fx_rle(e, hdr, (void *)c->dib, 2 * (uint32_t)w, 2 * (uint32_t)h, 2 * dx, 2 * dy, 2 * (uint32_t)sx,

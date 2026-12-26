@@ -1506,8 +1506,10 @@ palette_fade((uint8_t *)faded, hsl + HSL_PALETTE + first * 4, step, steps, n);
         plat_win_palette_animate(HP(PlatWinPalette, HSL_HPALETTE), first, n, faded);
     } else {
         DisplayDD *d = DD();
-        if (d && d->palette)
+        if (d && d->palette) {
+            plat_hd_fade((const PlatColor *)(hsl + HSL_PALETTE), step, steps); /* (ours) */
             plat_palette_set(d->palette, first, n, faded);
+        }
     }
     return 1;
 }
