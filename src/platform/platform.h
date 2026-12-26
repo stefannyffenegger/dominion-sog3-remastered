@@ -525,8 +525,8 @@ void plat_overlay_set(PlatOverlayFn fn);
 void plat_overlay_text(int x, int y, uint32_t rgb, const char *text);
 void plat_overlay_dirty(void);
 
-/* (ours) the HD renderer's twins (SDL layer, sdl/plat_hd.c; no-ops elsewhere): on when
- * $DOMINION_HD is set. plat_hd_register gives an 8-bit picture (rows `pitch` bytes apart) a
+/* (ours) the HD renderer's twins (SDL layer, sdl/plat_hd.c; no-ops elsewhere): on with
+ * an HD pack (HDPack in Dominion.ini). plat_hd_register gives an 8-bit picture (rows `pitch` bytes apart) a
  * twin at 2x (NULL: none); plat_hd_written: w x h pixels from p (rows `pitch` apart,
  * negative bottom up) were drawn, and their twin takes them doubled. */
 int plat_hd_on(void);
@@ -553,7 +553,7 @@ typedef struct PlatHdSprite {
     const uint32_t *shadow; /* the shadow table of 256 entries; NULL: dithered with black */
     int effect;           /* an effect merge: what it drew isn't the source's index */
 } PlatHdSprite;
-int plat_hd_packs_on(void); /* $DOMINION_HD_PACK or $DOMINION_HD_EXPORT set */
+int plat_hd_packs_on(void); /* an HD pack is used, or $DOMINION_HD_EXPORT set */
 void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase);
 void plat_hd_export(uint64_t key, uint32_t w, uint32_t h, const uint16_t *src); /* to $DOMINION_HD_EXPORT */
 const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h);              /* its 2x replacement, or NULL */

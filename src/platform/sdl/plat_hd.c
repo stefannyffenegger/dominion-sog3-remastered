@@ -7,7 +7,7 @@
  * into a block can replay its drawing into the twin (plat_hd_written: the area doubled);
  * what doesn't is found when the frame is shown: a pixel whose 8-bit value differs from its
  * twin's top left was written by something not replayed, and is taken from the 8-bit
- * picture (plat_display.c, compose). Off unless $DOMINION_HD is set.
+ * picture (plat_display.c, compose). Off without an HD pack (plat_hd_on).
  *
  * Milestone 3, true colour: a twin can also have a colour layer, a 0xffrrggbb per pixel of
  * the twin, where a pack's replacement sprite was drawn (top byte 0: none, the palette's
@@ -41,11 +41,37 @@ static void rgb_clear(Twin *t, uint32_t x, uint32_t y, uint32_t w, uint32_t h)
 static Twin g_twins[MAX_TWINS];
 static int g_twin_n;
 
+static char g_pack_dir[1200], g_export_dir[1200];
+
+static size_t packs_init(void);
+
+/* on with a pack ([Remastered] HDPack in Dominion.ini: a folder's name in the game folder's
+ * hd folder, or a full path; none: off) that has anything in it. For tests: $DOMINION_HD
+ * turns it on without one, $DOMINION_HD_PACK is a pack's path, $DOMINION_HD_EXPORT a folder
+ * to write the drawn sprites to */
 int plat_hd_on(void)
 {
     static int on = -1;
-    if (on < 0)
-        on = SDL_getenv("DOMINION_HD") != NULL;
+    if (on < 0) {
+        on = 0; /* (while it is found out) */
+        const char *p = SDL_getenv("DOMINION_HD_PACK"), *e = SDL_getenv("DOMINION_HD_EXPORT");
+        char v[1024];
+        if (e)
+            SDL_snprintf(g_export_dir, sizeof g_export_dir, "%s", e);
+        if (p) {
+            SDL_snprintf(g_pack_dir, sizeof g_pack_dir, "%s", p);
+        } else if (plat_ini_string("Remastered", "HDPack", "none", v, sizeof v, "Dominion.ini") &&
+                   SDL_strcasecmp(v, "none") != 0) {
+            /* (the game may change its folder later: a full path) */
+            char *cwd = SDL_GetCurrentDirectory(); /* ends with a separator */
+            if (v[0] == '/' || v[0] == '\\' || (v[0] && v[1] == ':'))
+                SDL_snprintf(g_pack_dir, sizeof g_pack_dir, "%s", v);
+            else
+                SDL_snprintf(g_pack_dir, sizeof g_pack_dir, "%shd/%s", cwd ? cwd : "", v);
+            SDL_free(cwd);
+        }
+        on = packs_init() || e || SDL_getenv("DOMINION_HD");
+    }
     return on;
 }
 
@@ -205,13 +231,7 @@ static uint8_t *g_old;      /* a sprite's area before its replay */
 static size_t g_old_size;
 static int g_have_old; /* taken for the sprite being drawn */
 
-int plat_hd_packs_on(void)
-{
-    static int on = -1;
-    if (on < 0)
-        on = plat_hd_on() && (SDL_getenv("DOMINION_HD_PACK") || SDL_getenv("DOMINION_HD_EXPORT"));
-    return on;
-}
+int plat_hd_packs_on(void) { return plat_hd_on() && (g_pack_dir[0] || g_export_dir[0]); }
 
 static uint32_t g_lut_gen = 1; /* counts its changes */
 
@@ -616,7 +636,6 @@ void plat_hd_tile(const void *bits, const PlatHdTile *s)
     }
 }
 
-static char g_pack_dir[1024], g_export_dir[1024];
 static uint64_t *g_pack_keys; /* the pack's file names, sorted */
 static size_t g_pack_n;
 
@@ -650,24 +669,18 @@ static SDL_EnumerationResult SDLCALL pack_entry(void *ud, const char *dir, const
     return SDL_ENUM_CONTINUE;
 }
 
-static void packs_init(void)
+/* the names in the pack: how many */
+static size_t packs_init(void)
 {
-    static int done;
-    if (done)
-        return;
-    done = 1;
-    const char *p = SDL_getenv("DOMINION_HD_PACK"), *e = SDL_getenv("DOMINION_HD_EXPORT");
-    if (e) {
-        SDL_snprintf(g_export_dir, sizeof g_export_dir, "%s", e);
+    if (g_export_dir[0])
         SDL_CreateDirectory(g_export_dir);
-    }
-    if (p) {
-        SDL_snprintf(g_pack_dir, sizeof g_pack_dir, "%s", p);
+    if (g_pack_dir[0]) {
         SDL_EnumerateDirectory(g_pack_dir, pack_entry, NULL);
         if (g_pack_n)
             qsort(g_pack_keys, g_pack_n, sizeof *g_pack_keys, key_cmp);
         fprintf(stderr, "hd: pack %s: %zu sprites\n", g_pack_dir, g_pack_n);
     }
+    return g_pack_n;
 }
 
 /* Exports wait for a settled palette: a sprite is first drawn while the screen fades in,
@@ -697,7 +710,6 @@ static void export_write(const Export *e, const uint32_t *lut);
 
 void plat_hd_export(uint64_t key, uint32_t w, uint32_t h, const uint16_t *src)
 {
-    packs_init();
     if (!g_export_dir[0] || !src)
         return;
     if (palette_settled()) {
@@ -724,7 +736,7 @@ void plat_hd_export(uint64_t key, uint32_t w, uint32_t h, const uint16_t *src)
 
 static void export_write(const Export *e, const uint32_t *lut)
 {
-    char fn[1100];
+    char fn[1300];
     SDL_snprintf(fn, sizeof fn, "%s/%016llx.png", g_export_dir, (unsigned long long)e->key);
     if (SDL_GetPathInfo(fn, NULL))
         return;
@@ -804,10 +816,9 @@ static int palette_frame(const uint32_t *lut)
 
 const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h)
 {
-    packs_init();
     if (!g_pack_n || !bsearch(&key, g_pack_keys, g_pack_n, sizeof key, key_cmp))
         return NULL;
-    char fn[1100];
+    char fn[1300];
     SDL_snprintf(fn, sizeof fn, "%s/%016llx.png", g_pack_dir, (unsigned long long)key);
     SDL_Surface *sf = SDL_LoadPNG(fn);
     if (!sf)

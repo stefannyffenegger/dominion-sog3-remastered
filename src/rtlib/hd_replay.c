@@ -11,7 +11,7 @@
  * plain source isn't replayed: its merge's area is taken from the 8-bit picture, doubled,
  * as before (milestone 1).
  *
- * Packs (milestone 3): with $DOMINION_HD_PACK or $DOMINION_HD_EXPORT set, each sprite is
+ * Packs (milestone 3): with an HD pack or $DOMINION_HD_EXPORT, each sprite is
  * also decoded and named by a hash of its pixels; the export writes it as <name>.png, the
  * pack's <name>.png (twice its size) replaces it in the twin's colour layer
  * (plat_hd_sprite). */

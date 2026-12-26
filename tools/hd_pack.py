@@ -18,6 +18,7 @@ DOMINION_HD_PACK. The pack is made from your own copy of the game: don't publish
 --game DIR         the game's folder: its maps tell which tiles lie next to each other. Without
                    it a tile's edges are scaled without neighbours, and seams show.
 --gpu N            the Vulkan device (default 0)
+--redo             make again what PACK_DIR already has; without it a stopped run goes on
 
 How: many assets go into one sheet, so the model starts once. A sprite's colours are spread
 past its outline first, so that no background bleeds in, and its outline is scaled apart from
@@ -36,6 +37,7 @@ SHEET = 1024          # a sheet's side before scaling
 MARGIN = 10           # pixels of spread colour around a sprite
 UNDITHER_SPRITE, UNDITHER_TILE = 40, 80  # colour differences (0-255) taken for dithering
 MAP_SETS = ("DESERT.TL2", "ARCTIC.TL2", "MOLTEN.TL2", "GRASS.TL2")  # a map's tile set number
+BATCH = 8e6            # pixels scaled at once: some 1.5 GB of memory
 CELL_W, CELL_H = 192, 96  # a tile with its neighbours
 AROUND = [(du, dv) for dv in (-2, -1, 0, 1, 2) for du in (-2, -1, 0, 1, 2) if (du + dv) % 2 == 0]
 
@@ -180,6 +182,13 @@ def keep_colours(big, small, radius=3):
     return big + resize(diff, (big.shape[1], big.shape[0]), Image.BILINEAR)
 
 
+def save(rgba, folder, name):
+    """whole or not at all: a run that is stopped leaves no broken file"""
+    tmp = os.path.join(folder, name + ".tmp")
+    Image.fromarray(rgba, "RGBA").save(tmp, "PNG")
+    os.replace(tmp, os.path.join(folder, name + ".png"))
+
+
 def do_sprites(names, src, dst, up):
     colour, mask = [], []
     for n in names:
@@ -198,7 +207,7 @@ def do_sprites(names, src, dst, up):
         al[al > 0.94] = 1
         out = np.dstack([np.clip(c + 0.5, 0, 255), al * 255 + 0.5]).astype(np.uint8)
         out[out[..., 3] == 0] = 0
-        Image.fromarray(out, "RGBA").save(os.path.join(dst, n + ".png"))
+        save(out, dst, n)
 
 
 def tile_neighbours(game, sets):
@@ -239,8 +248,7 @@ def in_group(g, a):
     return a["kind"] == "sprite" and (a["animation"] in g.get("animations", ()) or any(a["id"] in r for r in ids))
 
 
-def do_tiles(names, assets, src, dst, up, game):
-    around = tile_neighbours(game, {s for n in names for s, _ in places(assets[n])}) if game else {}
+def do_tiles(names, assets, src, dst, up, around):
     by_id = {k: n for n, a in assets.items() if a["kind"] == "tile" for k in places(a)}
     cache = {}
 
@@ -279,7 +287,7 @@ def do_tiles(names, assets, src, dst, up, game):
     for n, b, c in zip(names, big, cells):
         out = np.full((64, 128, 4), 255, np.uint8)
         out[..., :3] = np.clip(keep_colours(b, c)[64:128, 128:256] + 0.5, 0, 255)
-        Image.fromarray(out, "RGBA").save(os.path.join(dst, n + ".png"))
+        save(out, dst, n)
 
 
 def main():
@@ -291,6 +299,7 @@ def main():
     p.add_argument("--only", action="append", default=[])
     p.add_argument("--game")
     p.add_argument("--gpu", type=int, default=0)
+    p.add_argument("--redo", action="store_true")
     o = p.parse_args()
     with open(os.path.join(o.export, "manifest.json")) as f:
         assets = json.load(f)["assets"]
@@ -304,17 +313,40 @@ def main():
     if not o.set and not o.only:
         chosen = set(assets)
     os.makedirs(o.pack, exist_ok=True)
+    info = os.path.join(o.pack, "pack.json")
+    if os.path.exists(info) and not o.redo:
+        with open(info) as f:
+            made = json.load(f)["model"]
+        if made != o.model:
+            sys.exit("%s was made with %s: --redo, or another folder" % (o.pack, made))
+    with open(info, "w") as f:
+        json.dump({"model": o.model, "scale": 2}, f)
     up, start = Upscaler(o.model, o.esrgan, o.gpu), time.time()
-    order = sorted(chosen, key=lambda n: (assets[n]["source"], assets[n]["id"]))
+    have = set() if o.redo else {f[:-4] for f in os.listdir(o.pack) if f.endswith(".png")}
+    order = sorted(chosen - have, key=lambda n: (assets[n]["source"], assets[n]["id"]))
     sprites = [n for n in order if assets[n]["kind"] == "sprite"]
     tiles = [n for n in order if assets[n]["kind"] == "tile"]  # the fog masks stay the game's
-    for i in range(0, len(sprites), 1000):
-        do_sprites(sprites[i:i + 1000], o.export, o.pack, up)
-        print("  sprites: %d of %d" % (min(i + 1000, len(sprites)), len(sprites)), flush=True)
-    if tiles:
-        do_tiles(tiles, assets, o.export, o.pack, up, o.game)
-    with open(os.path.join(o.pack, "pack.json"), "w") as f:
-        json.dump({"model": o.model, "scale": 2, "sprites": len(sprites), "tiles": len(tiles)}, f)
+    if chosen & have:
+        print("  %d there already" % len(chosen & have))
+    # in batches of about as many pixels, tiles first (every map needs them)
+    batches, size = [], 0
+    for n in tiles + sprites:
+        a = assets[n]
+        px = CELL_W * CELL_H if a["kind"] == "tile" else 2 * (a["w"] + 2 * MARGIN) * (a["h"] + 2 * MARGIN)
+        if not batches or size + px > BATCH or assets[batches[-1][0]]["kind"] != a["kind"]:
+            batches.append([])
+            size = 0
+        batches[-1].append(n)
+        size += px
+    around = tile_neighbours(o.game, {s for n in tiles for s, _ in places(assets[n])}) if tiles and o.game else {}
+    for i, names in enumerate(batches):
+        if assets[names[0]]["kind"] == "tile":
+            do_tiles(names, assets, o.export, o.pack, up, around)
+        else:
+            do_sprites(names, o.export, o.pack, up)
+        t = time.time() - start
+        print("  batch %d of %d, %.0f min, about %.0f to go" %
+              (i + 1, len(batches), t / 60, t / 60 / (i + 1) * (len(batches) - i - 1)), flush=True)
     print("%s: %d sprites, %d tiles in %.0f s (the model %.0f s)" %
           (o.pack, len(sprites), len(tiles), time.time() - start, up.seconds))
 
