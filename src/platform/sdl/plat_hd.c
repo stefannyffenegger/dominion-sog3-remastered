@@ -212,8 +212,8 @@ int plat_hd_packs_on(void)
     return on;
 }
 
-/* c scaled per channel by palette colours g_lut[num] / g_lut[den]: a shadow, a team
- * colour. The factors are kept per pair of indices, made again when the palette changes
+/* c scaled per channel by palette colours g_lut[num] / g_lut[den]: a
+ * shadow. The factors are kept per pair of indices, made again when the palette changes
  * (g_lut_gen). */
 typedef struct RatioF {
     uint32_t gen;
@@ -258,16 +258,13 @@ static Twin *twin_of(const void *bits)
     return NULL;
 }
 
-/* one pixel of the twin's colour layer after a sprite's pixel of `kind` and index `idx`
+/* one pixel of the twin's colour layer after a sprite's pixel of `kind`
  * was replayed over it: a the replacement's pixel, at the twin's index `now`, `old` before
  * (have_old: known). With a replacement (hd) its own outline counts, not the original's:
  * where it is transparent, what was under the sprite shows */
-static inline uint32_t sprite_px(uint32_t cur, uint32_t a, int hd, uint32_t kind, uint32_t idx, const uint32_t *cmap,
-                                 uint8_t now, int have_old, uint8_t old)
+static inline uint32_t sprite_px(uint32_t cur, uint32_t a, int hd, uint32_t kind, uint8_t now, int have_old, uint8_t old)
 {
     if (hd && kind == 3) {
-        if (cmap && (cmap[idx] & 255) != idx) /* a team colour */
-            a = (a & 0xff000000) | ratio_idx(a, (uint8_t)cmap[idx], (uint8_t)idx);
         if (a >> 24 == 255)
             return a;
         return 0xff000000 | blend(a, cur >> 24 ? cur : g_lut[have_old ? old : now]);
@@ -279,24 +276,135 @@ static inline uint32_t sprite_px(uint32_t cur, uint32_t a, int hd, uint32_t kind
     return cur;
 }
 
-/* a replacement's pixel outside the original's outline: in the team's colour if a drawn
- * neighbour of the original's pixel (sx, sy) is */
-static uint32_t outside_px(uint32_t a, const uint16_t *src, int32_t sw, int32_t sh, int32_t sx, int32_t sy,
-                           const uint32_t *cmap)
+/* ---- team colours ----
+ * A team's colour map gives neighbouring palette entries quite different colours, so a
+ * replacement can't be tinted pixel by pixel. Each of its pixels takes the change of the
+ * original's pixels around it instead (5 x 5), those most that have its colour and lie
+ * nearest: a trim changes evenly, what lies beside it doesn't. Made once per replacement
+ * and map, and kept (up to TEAM_MAX bytes; then all are dropped and made again). */
+#define TEAM_MAX (96u << 20)
+#define TEAM_BUCKETS 4096
+typedef struct Team {
+    struct Team *next;
+    const uint32_t *rgba;
+    uint64_t map;     /* the map's hash */
+    uint32_t lut_gen; /* the palette it was made with */
+    uint32_t *px;     /* the replacement in the team's colours; NULL: the map changes nothing */
+} Team;
+static Team *g_team[TEAM_BUCKETS];
+static size_t g_team_bytes;
+
+static int palette_settled(void);
+
+static void team_drop(void)
 {
-    static const int8_t at[8][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
-    for (int i = 0; cmap && i < 8; i++) {
-        const int32_t x = sx + at[i][0], y = sy + at[i][1];
-        if (x < 0 || y < 0 || x >= sw || y >= sh)
-            continue;
-        const uint32_t v = src[(size_t)y * (size_t)sw + (size_t)x], idx = v & 255;
-        if (v >> 8 != 3)
-            continue;
-        if ((cmap[idx] & 255) != idx)
-            a = (a & 0xff000000) | ratio_idx(a, (uint8_t)cmap[idx], (uint8_t)idx);
-        break;
+    for (int i = 0; i < TEAM_BUCKETS; i++)
+        while (g_team[i]) {
+            Team *t = g_team[i];
+            g_team[i] = t->next;
+            free(t->px);
+            free(t);
+        }
+    g_team_bytes = 0;
+}
+
+static void team_paint(uint32_t *out, const PlatHdSprite *s)
+{
+    enum { SAME = 4096 }; /* colour distances (squared, / 16) told apart */
+    static uint16_t like[SAME];
+    /* by the distance of the original's column or row, -2..2, from the left or right (upper, lower) half */
+    static const uint8_t near_by[2][5] = {{5, 13, 16, 9, 3}, {3, 9, 16, 13, 5}};
+    if (!like[0])
+        for (int i = 0; i < SAME; i++) { /* 1 / (1 + d / 600)^2 */
+            const uint32_t k = 600 + 16 * (uint32_t)i;
+            like[i] = (uint16_t)(1 + 4096ull * 360000 / ((uint64_t)k * k));
+        }
+    const int32_t w = (int32_t)s->src_w, h = (int32_t)s->src_h;
+    uint32_t team[256];
+    for (int i = 0; i < 256; i++)
+        team[i] = g_lut[s->cmap[i] & 255];
+    for (int32_t y = 0; y < h; y++)
+        for (int32_t x = 0; x < w; x++) {
+            /* the original's drawn pixels around it, if any of them changes */
+            uint8_t at_x[25], at_y[25], idx[25];
+            int n = 0, changes = 0;
+            for (int32_t v = y < 2 ? -y : -2; v <= 2 && y + v < h; v++)
+                for (int32_t u = x < 2 ? -x : -2; u <= 2 && x + u < w; u++) {
+                    const uint16_t c = s->src[(size_t)(y + v) * (size_t)w + (size_t)(x + u)];
+                    if (c >> 8 != 3)
+                        continue;
+                    at_x[n] = (uint8_t)(u + 2), at_y[n] = (uint8_t)(v + 2), idx[n++] = (uint8_t)c;
+                    changes |= team[c & 255] != g_lut[c & 255];
+                }
+            for (int q = 0; changes && q < 4; q++) {
+                uint32_t *d = out + (2 * (size_t)y + (size_t)(q >> 1)) * 2 * (size_t)w + 2 * (size_t)x + (q & 1);
+                if (!(*d >> 24))
+                    continue;
+                const int32_t c[3] = {(int32_t)(*d & 255), (int32_t)(*d >> 8 & 255), (int32_t)(*d >> 16 & 255)};
+                int64_t sum[3] = {0, 0, 0}, total = 0;
+                for (int i = 0; i < n; i++) {
+                    const uint32_t from = g_lut[idx[i]], to = team[idx[i]];
+                    int32_t dist = 0;
+                    for (int k = 0; k < 3; k++) {
+                        const int32_t e = c[k] - (int32_t)(from >> (8 * k) & 255);
+                        dist += e * e;
+                    }
+                    const int32_t wt = like[dist / 16 < SAME ? dist / 16 : SAME - 1] * near_by[q & 1][at_x[i]] *
+                                       near_by[q >> 1][at_y[i]];
+                    total += wt;
+                    for (int k = 0; k < 3; k++)
+                        sum[k] += (int64_t)wt * ((int32_t)(to >> (8 * k) & 255) - (int32_t)(from >> (8 * k) & 255));
+                }
+                uint32_t o = *d & 0xff000000;
+                for (int k = 0; k < 3; k++) {
+                    const int32_t v = c[k] + (int32_t)(sum[k] / total);
+                    o |= (uint32_t)(v < 0 ? 0 : v > 255 ? 255 : v) << (8 * k);
+                }
+                *d = o;
+            }
+        }
+}
+
+/* the sprite's replacement in the colours of its map */
+static const uint32_t *team_image(const PlatHdSprite *s)
+{
+    uint64_t map = 0xcbf29ce484222325ull;
+    int changes = 0;
+    for (uint32_t i = 0; i < 256; i++) {
+        map = (map ^ (s->cmap[i] & 255)) * 0x100000001b3ull;
+        changes |= (s->cmap[i] & 255) != i;
     }
-    return a;
+    if (!changes)
+        return s->rgba;
+    Team **b = &g_team[((uintptr_t)s->rgba >> 4 ^ map ^ map >> 32) % TEAM_BUCKETS], *t = *b;
+    while (t && (t->rgba != s->rgba || t->map != map))
+        t = t->next;
+    /* one made during a fade is made again once the palette has settled */
+    if (t && (t->lut_gen == g_lut_gen || !palette_settled()))
+        return t->px ? t->px : s->rgba;
+    const size_t bytes = (size_t)s->src_w * s->src_h * 16;
+    if (!t) {
+        if (g_team_bytes + bytes > TEAM_MAX)
+            team_drop();
+        if (!(t = calloc(1, sizeof *t)))
+            return s->rgba;
+        t->rgba = s->rgba, t->map = map, t->next = *b, *b = t;
+        g_team_bytes += bytes;
+    }
+    t->lut_gen = g_lut_gen;
+    int used = 0; /* does the sprite have a pixel the map changes? */
+    for (size_t i = 0; i < (size_t)s->src_w * s->src_h && !used; i++)
+        used = s->src[i] >> 8 == 3 && (s->cmap[s->src[i] & 255] & 255) != (s->src[i] & 255u);
+    if (!used) {
+        free(t->px);
+        t->px = NULL;
+        return s->rgba;
+    }
+    if (!t->px && !(t->px = malloc(bytes)))
+        return s->rgba;
+    memcpy(t->px, s->rgba, bytes);
+    team_paint(t->px, s);
+    return t->px;
 }
 
 void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
@@ -331,7 +439,7 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
     if (!t->rgb && !(t->rgb = calloc((size_t)t->pitch * 4, (size_t)t->h * 4)))
         return;
     /* (the source's fields in locals: the stores below could alias them) */
-    const uint32_t *rgba = s->effect ? NULL : s->rgba, *cmap = s->cmap;
+    const uint32_t *rgba = s->effect || !s->rgba ? NULL : s->cmap ? team_image(s) : s->rgba;
     const uint16_t *src = s->src;
     const int32_t sx0 = s->sx0, sy0 = s->sy0, dsx = s->dsx, dsy = s->dsy, sxp = s->x, syp = s->y;
     const int32_t sw = (int32_t)s->src_w, sh = (int32_t)s->src_h;
@@ -361,24 +469,22 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
             int32_t sx = sx0 + dsx * (xa - sxp);
             for (int32_t x = xa; x < xb; x++, sx += dsx) {
                 const uint16_t v = srow[sx];
-                const uint32_t kind = v >> 8, idx = v & 255;
+                const uint32_t kind = v >> 8;
                 if (!kind && !ar)
                     continue;
                 const size_t p = 2 * (size_t)x;
                 uint32_t a0 = 0, a1 = 0;
                 if (ar)
                     a0 = ar[2 * (size_t)sx + (size_t)il], a1 = ar[2 * (size_t)sx + (size_t)ir];
-                if (kind == 3 && (a0 & a1) >> 24 == 255 && !(cmap && (cmap[idx] & 255) != idx)) {
+                if (kind == 3 && (a0 & a1) >> 24 == 255) {
                     rr[p] = a0 | 0xff000000, rr[p + 1] = a1 | 0xff000000; /* opaque, the common case */
                     continue;
                 }
                 if (kind) {
-                    rr[p] = sprite_px(rr[p], a0, ar != NULL, kind, idx, cmap, hh[p], have_old, oo ? oo[p] : 0);
-                    rr[p + 1] = sprite_px(rr[p + 1], a1, ar != NULL, kind, idx, cmap, hh[p + 1], have_old,
-                                          oo ? oo[p + 1] : 0);
+                    rr[p] = sprite_px(rr[p], a0, ar != NULL, kind, hh[p], have_old, oo ? oo[p] : 0);
+                    rr[p + 1] = sprite_px(rr[p + 1], a1, ar != NULL, kind, hh[p + 1], have_old, oo ? oo[p + 1] : 0);
                 }
                 if (kind != 3 && (a0 | a1) >> 24) { /* past the original's outline, over its shadow */
-                    a0 = outside_px(a0, src, sw, sh, sx, sy, cmap), a1 = outside_px(a1, src, sw, sh, sx, sy, cmap);
                     if (a0 >> 24)
                         rr[p] = 0xff000000 | blend(a0, rr[p] >> 24 ? rr[p] : g_lut[hh[p]]);
                     if (a1 >> 24)
