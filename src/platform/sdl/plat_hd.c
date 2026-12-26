@@ -259,23 +259,44 @@ static Twin *twin_of(const void *bits)
 }
 
 /* one pixel of the twin's colour layer after a sprite's pixel of `kind` and index `idx`
- * was replayed over it: a the replacement's pixel (0: none), at the twin's index `now`,
- * `old` before (have_old: known) */
-static inline uint32_t sprite_px(uint32_t cur, uint32_t a, uint32_t kind, uint32_t idx, const uint32_t *cmap, uint8_t now,
-                                 int have_old, uint8_t old)
+ * was replayed over it: a the replacement's pixel, at the twin's index `now`, `old` before
+ * (have_old: known). With a replacement (hd) its own outline counts, not the original's:
+ * where it is transparent, what was under the sprite shows */
+static inline uint32_t sprite_px(uint32_t cur, uint32_t a, int hd, uint32_t kind, uint32_t idx, const uint32_t *cmap,
+                                 uint8_t now, int have_old, uint8_t old)
 {
-    if (a >> 24) {
-        if (kind == 3 && cmap && (cmap[idx] & 255) != idx) /* a team colour */
+    if (hd && kind == 3) {
+        if (cmap && (cmap[idx] & 255) != idx) /* a team colour */
             a = (a & 0xff000000) | ratio_idx(a, (uint8_t)cmap[idx], (uint8_t)idx);
         if (a >> 24 == 255)
-            return a | 0xff000000;
-        return 0xff000000 | blend(a, cur >> 24 ? cur : g_lut[now]);
+            return a;
+        return 0xff000000 | blend(a, cur >> 24 ? cur : g_lut[have_old ? old : now]);
     }
     if (kind == 3)
         return 0;
     if (kind == 1 && have_old && cur >> 24 && old != now) /* a shadow */
         return 0xff000000 | ratio_idx(cur, now, old);
     return cur;
+}
+
+/* a replacement's pixel outside the original's outline: in the team's colour if a drawn
+ * neighbour of the original's pixel (sx, sy) is */
+static uint32_t outside_px(uint32_t a, const uint16_t *src, int32_t sw, int32_t sh, int32_t sx, int32_t sy,
+                           const uint32_t *cmap)
+{
+    static const int8_t at[8][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+    for (int i = 0; cmap && i < 8; i++) {
+        const int32_t x = sx + at[i][0], y = sy + at[i][1];
+        if (x < 0 || y < 0 || x >= sw || y >= sh)
+            continue;
+        const uint32_t v = src[(size_t)y * (size_t)sw + (size_t)x], idx = v & 255;
+        if (v >> 8 != 3)
+            continue;
+        if ((cmap[idx] & 255) != idx)
+            a = (a & 0xff000000) | ratio_idx(a, (uint8_t)cmap[idx], (uint8_t)idx);
+        break;
+    }
+    return a;
 }
 
 void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
@@ -341,18 +362,28 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
             for (int32_t x = xa; x < xb; x++, sx += dsx) {
                 const uint16_t v = srow[sx];
                 const uint32_t kind = v >> 8, idx = v & 255;
-                if (!kind)
+                if (!kind && !ar)
                     continue;
                 const size_t p = 2 * (size_t)x;
                 uint32_t a0 = 0, a1 = 0;
-                if (ar && kind != 1)
+                if (ar)
                     a0 = ar[2 * (size_t)sx + (size_t)il], a1 = ar[2 * (size_t)sx + (size_t)ir];
                 if (kind == 3 && (a0 & a1) >> 24 == 255 && !(cmap && (cmap[idx] & 255) != idx)) {
                     rr[p] = a0 | 0xff000000, rr[p + 1] = a1 | 0xff000000; /* opaque, the common case */
                     continue;
                 }
-                rr[p] = sprite_px(rr[p], a0, kind, idx, cmap, hh[p], have_old, oo ? oo[p] : 0);
-                rr[p + 1] = sprite_px(rr[p + 1], a1, kind, idx, cmap, hh[p + 1], have_old, oo ? oo[p + 1] : 0);
+                if (kind) {
+                    rr[p] = sprite_px(rr[p], a0, ar != NULL, kind, idx, cmap, hh[p], have_old, oo ? oo[p] : 0);
+                    rr[p + 1] = sprite_px(rr[p + 1], a1, ar != NULL, kind, idx, cmap, hh[p + 1], have_old,
+                                          oo ? oo[p + 1] : 0);
+                }
+                if (kind != 3 && (a0 | a1) >> 24) { /* past the original's outline, over its shadow */
+                    a0 = outside_px(a0, src, sw, sh, sx, sy, cmap), a1 = outside_px(a1, src, sw, sh, sx, sy, cmap);
+                    if (a0 >> 24)
+                        rr[p] = 0xff000000 | blend(a0, rr[p] >> 24 ? rr[p] : g_lut[hh[p]]);
+                    if (a1 >> 24)
+                        rr[p + 1] = 0xff000000 | blend(a1, rr[p + 1] >> 24 ? rr[p + 1] : g_lut[hh[p + 1]]);
+                }
             }
         }
     }

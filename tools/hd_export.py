@@ -8,17 +8,17 @@ GAME_DIR is the game's folder (DOMINION.bin, DOMINION.000, the .TL2 tile sets,
 fogmask.tlx). OUT_DIR gets <name>.png for each one, named as the game names it
 (DOMINION_HD_EXPORT, sdl/plat_hd.c), at its original size: drawn pixels opaque,
 shadow pixels half-transparent black, the rest transparent. A pack holds the
-same names at exactly twice the size. OUT_DIR/manifest.json lists them: where
-each comes from, its size, its palette and its animation (a run of consecutive
-resource ids).
+same names at exactly twice the size, without the shadows. OUT_DIR/manifest.json lists them: where
+each comes from (a tile's other places under "also"), its size, its palette and its
+animation (a run of consecutive resource ids).
 
 The colours: an asset is stored as palette indices, and the game shows it with
 the palette of its screen. Three palettes are in DOMINION.bin: the game's (the
 missions, all four terrain sets), the menus' and a third. Which one a sprite
 gets isn't stored with it; the exporter takes, for each animation, the palette
 under which its neighbouring pixels differ least (art shown under the wrong
-palette turns to noise). Tested on 413 sprites the game exported: 411 right,
-the two wrong ones each a single small sprite. --game-export DIR takes the game's
+palette turns to noise); that misjudges sprites of a few scattered pixels and
+grainy ones, so the battle's own (BATTLE_IDS) always get the game's. --game-export DIR takes the game's
 own export (DOMINION_HD_EXPORT) where it has the asset: its colours are the
 ones the game showed. --check DIR compares what was exported with a game export.
 
@@ -34,6 +34,9 @@ TILE_W, TILE_H, TILE_BYTES, TILE_REC = 64, 32, 1086, 0x444
 TILE_ROWS = [4 * r + 2 if r < 15 else 64 if r < 17 else 4 * (31 - r) + 2 for r in range(32)]
 TILE_SETS = ("GRASS", "ARCTIC", "DESERT", "MOLTEN")
 PALETTE_TYPE = 17
+# the resource ids of the battle's sprites (units, structures, effects, scenery, markers); the
+# mouse pointer (54625-54634) is the menus' too
+BATTLE_IDS = (range(5200, 54625), range(54635, 55000))
 # Windows' system colours, at indices 0-9 and 246-255 (the palettes hold 10-245)
 SYSTEM = {0: (0, 0, 0), 1: (128, 0, 0), 2: (0, 128, 0), 3: (128, 128, 0), 4: (0, 0, 128), 5: (128, 0, 128),
           6: (0, 128, 128), 7: (192, 192, 192), 8: (192, 220, 192), 9: (166, 202, 240), 246: (255, 251, 240),
@@ -221,7 +224,10 @@ def main(argv):
         runs.append(cur)
     for run in runs:
         best = None
+        battle = game_pal is not None and any(run[0][0] in r for r in BATTLE_IDS)
         for rid, lut in palettes.items():
+            if battle and rid != game_pal:
+                continue
             total = n = 0
             for s in run:
                 a, b = roughness(s[4], lut)
@@ -246,6 +252,8 @@ def main(argv):
             if name not in assets:
                 assets[name] = {"kind": "tile", "source": os.path.basename(p), "id": i, "w": TILE_W, "h": TILE_H,
                                 "palette": game_pal, "idx": decode_tile(rec)}
+            else:  # the same tile in another set, or twice
+                assets[name].setdefault("also", []).append([os.path.basename(p), i])
     # fog masks: bitmap headers with their coded rows (iso/tilelib.c, IsoLoadMaskLibrary)
     p = find(game, "fogmask.tlx")
     if p:

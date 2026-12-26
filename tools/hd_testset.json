@@ -1,0 +1,8 @@
+{
+ "soldier": {"animations": [18580]},
+ "vehicle": {"animations": [20013]},
+ "structure: command post": {"animations": [47818]},
+ "structure: generator": {"animations": [47866]},
+ "effect: explosion": {"ids": [[52910, 52948]]},
+ "tiles: arctic ground and pictures": {"tiles": ["ARCTIC.TL2"], "ids": [[60, 69], [940, 999]]}
+}
