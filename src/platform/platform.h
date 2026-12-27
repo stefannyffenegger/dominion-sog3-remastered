@@ -539,7 +539,7 @@ void plat_hd_sync(const void *p, int32_t pitch, uint32_t w, uint32_t h); /* befo
  * x, y, w, h: the area drawn, in the picture's rows as stored (1x); its first pixel shows
  * the source's pixel (sx0, sy0), and the source steps by dsx a pixel to the right and dsy a
  * row on. src: the source's pixels, kind << 8 | index (kind 0 none, 1 shadow, 3 drawn), its
- * rows top down. rgba: its replacement at 2x (0xaarrggbb), or NULL. Called before the
+ * rows top down. rgba: its replacement at 2x (0xaarrggbb), followed by it at 1x, or NULL. Called before the
  * replay (phase 0) and after it (1). */
 typedef struct PlatHdSprite {
     int32_t x, y;
@@ -553,18 +553,23 @@ typedef struct PlatHdSprite {
     const uint32_t *shadow; /* the shadow table of 256 entries; NULL: dithered with black */
     int effect;           /* an effect merge: what it drew isn't the source's index */
 } PlatHdSprite;
+void plat_hd_flush(void);   /* queued work done: before freeing a sprite's or tile's src or pix */
+int plat_hd_has_twin(const void *bits);
+uint32_t plat_hd_scale(void); /* the twins' scale now: 2, or 1 (a merge isn't replayed then: plat_hd_sprite does it) */
+/* px: a picture of 2w x 2h, with room after it for its copy of w x h, made here */
+void plat_hd_halve(uint32_t *px, uint32_t w, uint32_t h);
 int plat_hd_packs_on(void); /* an HD pack is used, or $DOMINION_HD_EXPORT set */
 void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase);
 void plat_hd_export(uint64_t key, uint32_t w, uint32_t h, const uint16_t *src); /* to $DOMINION_HD_EXPORT */
-const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h);              /* its 2x replacement, or NULL */
-/* the sprite's shadow at 2x, its steps smoothed: 0 none - 255 full; NULL: it has none */
+const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h);              /* its 2x replacement (then at 1x), or NULL */
+/* the sprite's shadow at 2x (then at 1x), its steps smoothed: 0 none - 255 full; NULL: it has none */
 const uint8_t *plat_hd_shade(uint32_t w, uint32_t h, const uint16_t *src);
 /* the palette about to be set is `full` (256 colours) faded to step / steps */
 void plat_hd_fade(const PlatColor *full, uint32_t step, uint32_t steps);
 /* A terrain tile drawn by its blitter (packs). The box bx, by, bw x bh (rows as stored) held
  * `old` (bw a row) before; the tile's top left is at ox, oy and the blitter was asked for
  * x0, y0 - x1, y1 (end excluded). src: the tile, 64 x 32, kind << 8 | index (3 in the
- * diamond); rgba: its replacement, 128 x 64, as the colour layer has it (0xff000000 | rgb,
+ * diamond); rgba: its replacement, 128 x 64 (then 64 x 32), as the colour layer has it (0xff000000 | rgb,
  * or 0 where transparent), or NULL. The blitters also write past their clip and past a
  * row's end: every pixel that changed is taken, and so is each pixel of the diamond within
  * x0, y0 - x1, y1 that shows the tile. */

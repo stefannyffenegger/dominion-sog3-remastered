@@ -44,7 +44,8 @@ int sdl_no_vsync(void);
 /* (ours) the HD renderer's twins (plat_hd.c) */
 void hd_fill(const void *bits, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t color);
 void hd_copy(const void *dbits, int32_t dx, int32_t dy, const void *sbits, int32_t sx, int32_t sy, int32_t w, int32_t h);
+void hd_parallel(void (*fn)(int part), int parts); /* on all processor cores; back when done */
 const uint32_t *hd_compose(const uint32_t *frame, const uint8_t *bits, int32_t pitch, uint32_t w, uint32_t h,
-                           const uint32_t *lut);
+                           const uint32_t *lut, uint32_t scale);
 
 #endif

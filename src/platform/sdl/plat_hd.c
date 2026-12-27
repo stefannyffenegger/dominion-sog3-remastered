@@ -12,12 +12,29 @@
  * Milestone 3, true colour: a twin can also have a colour layer, a 0xffrrggbb per pixel of
  * the twin, where a pack's replacement sprite was drawn (top byte 0: none, the palette's
  * colour of the index is shown). Every write to the twin's indices clears it, except a
- * shadow, which darkens it as the palette's shadow darkened the index. */
+ * shadow, which darkens it as the palette's shadow darkened the index.
+ *
+ * The colour layers' work isn't done at once: it is queued in its order, and painted by all
+ * processor cores when it is needed (at the latest for the frame), each on strips of rows of
+ * its own, so the result is that of painting in order.
+ *
+ * Where the screen has no room for 2x (the wide view), the twins are kept at the picture's
+ * own size instead: a quarter of the work. Replacements, shadows and team colours then come
+ * from copies made half as large, each pixel the mean of its four. */
 #include "sdl_internal.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 #include <stddef.h>
+/* SDL's functions, not its macros for the C library's names: the program has its own under
+ * those (common/minicrt.c), which go byte by byte */
+#undef SDL_memcpy
+#undef SDL_memmove
+#undef SDL_memset
+#undef SDL_memcmp
+#if defined __i386__ || defined __x86_64__
+#include <emmintrin.h>
+#endif
 
 #define MAX_TWINS 32
 
@@ -25,17 +42,184 @@ typedef struct Twin {
     const uint8_t *bits; /* the block (its first row's address) */
     int32_t pitch;       /* bytes per row */
     uint32_t w, h;       /* in pixels, 8 bits each */
-    uint8_t *hd;         /* 2w x 2h, 2 * pitch bytes per row */
+    uint8_t *hd;         /* w x h times g_s, g_s * pitch bytes per row */
     uint32_t *rgb;       /* the colour layer, as hd; NULL until a replacement is drawn */
 } Twin;
 
-/* the colour layer of 2w x 2h of the twin's pixels from (2x, 2y) cleared */
+static uint32_t g_s = 2; /* the twins' pixels per pixel of the picture: 2 or 1 */
+
+uint32_t plat_hd_scale(void) { return g_s; }
+
+/* ---- the workers ---- */
+
+#define MAX_THREADS 8
+static SDL_Semaphore *g_wake, *g_done;
+static int g_workers; /* threads besides the game's */
+static void (*g_part_fn)(int part);
+static int g_parts;
+static SDL_AtomicInt g_next_part;
+
+static void parts_work(void)
+{
+    for (int i; (i = SDL_AddAtomicInt(&g_next_part, 1)) < g_parts;)
+        g_part_fn(i);
+}
+
+static int SDLCALL worker(void *ud)
+{
+    (void)ud;
+    for (;;) {
+        SDL_WaitSemaphore(g_wake);
+        parts_work();
+        SDL_SignalSemaphore(g_done);
+    }
+    return 0;
+}
+
+/* fn(0) .. fn(parts - 1), on all cores; back when all are done */
+void hd_parallel(void (*fn)(int), int parts)
+{
+    static int ready;
+    if (!ready) {
+        ready = 1;
+        int n = SDL_GetNumLogicalCPUCores();
+        const char *e = SDL_getenv("DOMINION_HD_THREADS"); /* (for tests) */
+        n = e ? SDL_atoi(e) : n;
+        n = n > MAX_THREADS ? MAX_THREADS : n;
+        g_wake = SDL_CreateSemaphore(0), g_done = SDL_CreateSemaphore(0);
+        while (g_wake && g_done && g_workers < n - 1) {
+            SDL_Thread *t = SDL_CreateThread(worker, "hd", NULL);
+            if (!t)
+                break;
+            SDL_DetachThread(t);
+            g_workers++;
+        }
+    }
+    g_part_fn = fn, g_parts = parts;
+    SDL_SetAtomicInt(&g_next_part, 0);
+    for (int i = 0; i < g_workers; i++)
+        SDL_SignalSemaphore(g_wake);
+    parts_work();
+    for (int i = 0; i < g_workers; i++)
+        SDL_WaitSemaphore(g_done);
+}
+
+/* ---- the queue ---- */
+
+enum { JOB_CLEAR, JOB_SPRITE, JOB_TILE };
+typedef struct Job {
+    int kind;
+    int32_t x0, y0, x1, y1; /* what it may write, in the block's pixels */
+    uint32_t *rgb;          /* the twin's colour layer, and its row in pixels */
+    size_t hp;
+    size_t old, row; /* copies in g_arena: what was there before; a tile's: what is now */
+    int plain;       /* a tile's: all of it shows the tile, nothing else changed (no copies) */
+    uint32_t keep[3];
+    union {
+        PlatHdSprite s;
+        PlatHdTile t;
+    } u;
+} Job;
+
+#define JOBS_MAX 16384
+#define ARENA_MAX (48u << 20)
+static Job *g_jobs;
+static uint32_t g_job_n, g_job_cap;
+static uint8_t *g_arena;
+static size_t g_arena_n, g_arena_cap;
+
+static void sprite_rows(const Job *j, int32_t ya, int32_t yb);
+static void tile_rows(const Job *j, int32_t ya, int32_t yb);
+
+#define STRIPS 32
+static int32_t g_strip_h;
+
+static void strip(int part)
+{
+    const int32_t top = part * g_strip_h, end = part == STRIPS - 1 ? INT32_MAX : top + g_strip_h;
+    for (uint32_t i = 0; i < g_job_n; i++) {
+        const Job *j = &g_jobs[i];
+        const int32_t ya = j->y0 > top ? j->y0 : top, yb = j->y1 < end ? j->y1 : end;
+        if (ya >= yb)
+            continue;
+        if (j->kind == JOB_SPRITE)
+            sprite_rows(j, ya, yb);
+        else if (j->kind == JOB_TILE)
+            tile_rows(j, ya, yb);
+        else
+            for (int32_t r = (int32_t)g_s * ya; r < (int32_t)g_s * yb; r++)
+                SDL_memset(j->rgb + (size_t)r * j->hp + g_s * (size_t)j->x0, 0, 4 * g_s * (size_t)(j->x1 - j->x0));
+    }
+}
+
+/* the queue painted; before anything reads or writes a colour layer, or frees what a job uses */
+void plat_hd_flush(void)
+{
+    if (!g_job_n)
+        return;
+    int32_t h = 0;
+    for (uint32_t i = 0; i < g_job_n; i++)
+        h = g_jobs[i].y1 > h ? g_jobs[i].y1 : h;
+    g_strip_h = h / STRIPS + 1;
+    hd_parallel(strip, STRIPS);
+    g_job_n = 0, g_arena_n = 0;
+}
+
+static Job *job_new(Twin *t, int kind, int32_t x0, int32_t y0, int32_t x1, int32_t y1)
+{
+    if (g_job_n == g_job_cap) {
+        if (g_job_n < JOBS_MAX) {
+            const uint32_t c = g_job_cap ? 2 * g_job_cap : 1024;
+            Job *p = realloc(g_jobs, c * sizeof *p);
+            if (p)
+                g_jobs = p, g_job_cap = c;
+        }
+        if (g_job_n == g_job_cap)
+            return NULL;
+    }
+    Job *j = &g_jobs[g_job_n++];
+    j->kind = kind, j->x0 = x0, j->y0 = y0, j->x1 = x1, j->y1 = y1;
+    j->rgb = t->rgb, j->hp = g_s * (size_t)t->pitch;
+    return j;
+}
+
+/* room for one more job and n bytes of copies: the queue painted first if it is full */
+static int queue_room(size_t n)
+{
+    if (g_job_n >= JOBS_MAX || g_arena_n + n > ARENA_MAX)
+        plat_hd_flush();
+    if (g_arena_n + n > g_arena_cap) {
+        size_t c = g_arena_cap ? g_arena_cap : 1u << 20;
+        while (c < g_arena_n + n)
+            c *= 2;
+        uint8_t *p = realloc(g_arena, c);
+        if (!p)
+            return 0;
+        g_arena = p, g_arena_cap = c;
+    }
+    return 1;
+}
+
+/* the colour layer of w x h of the picture's pixels from (x, y) cleared */
 static void rgb_clear(Twin *t, uint32_t x, uint32_t y, uint32_t w, uint32_t h)
 {
-    if (!t->rgb)
+    if (!t->rgb || !w || y >= t->h)
         return;
-    for (uint32_t r = 2 * y; r < 2 * (y + h) && r < 2 * t->h; r++)
-        memset(t->rgb + (size_t)r * (size_t)(2 * t->pitch) + 2 * (size_t)x, 0, 8 * (size_t)w);
+    h = h > t->h - y ? t->h - y : h;
+    if (g_job_n) { /* one row more of the last one? */
+        Job *l = &g_jobs[g_job_n - 1];
+        if (l->kind == JOB_CLEAR && l->rgb == t->rgb && l->x0 == (int32_t)x && l->x1 == (int32_t)(x + w) &&
+            l->y1 == (int32_t)y) {
+            l->y1 += (int32_t)h;
+            return;
+        }
+    }
+    queue_room(0);
+    if (job_new(t, JOB_CLEAR, (int32_t)x, (int32_t)y, (int32_t)(x + w), (int32_t)(y + h)))
+        return;
+    plat_hd_flush(); /* (no memory for it) */
+    for (uint32_t r = g_s * y; r < g_s * (y + h); r++)
+        SDL_memset(t->rgb + (size_t)r * g_s * (size_t)t->pitch + g_s * (size_t)x, 0, 4 * g_s * (size_t)w);
 }
 
 static Twin g_twins[MAX_TWINS];
@@ -84,7 +268,7 @@ uint8_t *plat_hd_register(const void *bits, int32_t pitch, uint32_t w, uint32_t 
             return g_twins[i].hd;
     if (g_twin_n == MAX_TWINS)
         return NULL;
-    uint8_t *hd = calloc((size_t)pitch * 4, h);
+    uint8_t *hd = calloc((size_t)pitch * g_s * g_s, h);
     if (!hd)
         return NULL;
     Twin *t = &g_twins[g_twin_n++];
@@ -96,6 +280,7 @@ uint8_t *plat_hd_register(const void *bits, int32_t pitch, uint32_t w, uint32_t 
 
 void plat_hd_unregister(const void *bits)
 {
+    plat_hd_flush();
     for (int i = 0; i < g_twin_n; i++)
         if (g_twins[i].bits == bits) {
             free(g_twins[i].hd);
@@ -129,6 +314,91 @@ uint8_t *plat_hd_twin(const void *bits)
     return NULL;
 }
 
+int plat_hd_has_twin(const void *bits)
+{
+    for (int i = 0; i < g_twin_n; i++)
+        if (g_twins[i].bits == bits)
+            return 1;
+    return 0;
+}
+
+/* n pixels at s, each twice, to d */
+#if defined __i386__ || defined __x86_64__
+__attribute__((target("sse2")))
+#endif
+static void double_row(uint8_t *d, const uint8_t *s, uint32_t n)
+{
+    uint32_t k = 0;
+#if defined __i386__ || defined __x86_64__
+    for (; k + 16 <= n; k += 16) {
+        const __m128i v = _mm_loadu_si128((const __m128i *)(s + k));
+        _mm_storeu_si128((__m128i *)(d + 2 * k), _mm_unpacklo_epi8(v, v));
+        _mm_storeu_si128((__m128i *)(d + 2 * k + 16), _mm_unpackhi_epi8(v, v));
+    }
+#endif
+    for (; k < n; k++)
+        d[2 * k] = d[2 * k + 1] = s[k];
+}
+
+/* how many of the n pixels at s the twin's row d agrees with, from the first on (or fewer:
+ * the caller looks at the next one itself) */
+#if defined __i386__ || defined __x86_64__
+__attribute__((target("sse2")))
+static uint32_t same_run(const uint8_t *s, const uint8_t *d, uint32_t n)
+{
+    const __m128i low = _mm_set1_epi16(255);
+    uint32_t k = 0;
+    for (; k + 16 <= n; k += 16) {
+        const __m128i a = _mm_and_si128(_mm_loadu_si128((const __m128i *)(d + 2 * k)), low);
+        const __m128i b = _mm_and_si128(_mm_loadu_si128((const __m128i *)(d + 2 * k + 16)), low);
+        const __m128i c = _mm_loadu_si128((const __m128i *)(s + k));
+        const int m = _mm_movemask_epi8(_mm_cmpeq_epi8(_mm_packus_epi16(a, b), c));
+        if (m != 0xffff)
+            return k + (uint32_t)__builtin_ctz(~(unsigned)m);
+    }
+    while (k < n && d[2 * k] == s[k])
+        k++;
+    return k;
+}
+#else
+static uint32_t same_run(const uint8_t *s, const uint8_t *d, uint32_t n)
+{
+    uint32_t k = 0;
+    while (k < n && d[2 * k] == s[k])
+        k++;
+    return k;
+}
+#endif
+
+/* how many of the n pixels at a and b are the same, from the first on (or fewer) */
+static inline uint32_t same_bytes(const uint8_t *a, const uint8_t *b, uint32_t n)
+{
+    uint32_t k = 0;
+    for (; k + 8 <= n; k += 8) {
+        uint64_t x, y;
+        __builtin_memcpy(&x, a + k, 8);
+        __builtin_memcpy(&y, b + k, 8);
+        if (x != y)
+            break;
+    }
+    while (k < n && a[k] == b[k])
+        k++;
+    return k;
+}
+
+/* the twin's indices of n pixels from (x, y) become those at s */
+static void put_row(Twin *t, uint32_t x, uint32_t y, const uint8_t *s, uint32_t n)
+{
+    const size_t hp = g_s * (size_t)t->pitch;
+    uint8_t *d = t->hd + (size_t)(g_s * y) * hp + g_s * (size_t)x;
+    if (g_s == 1) {
+        SDL_memcpy(d, s, n);
+        return;
+    }
+    double_row(d, s, n);
+    double_row(d + hp, s, n);
+}
+
 /* w x h pixels from p (rows `pitch` bytes apart; negative for a bottom-up bitmap) were
  * written: their twin's pixels become them, doubled */
 void plat_hd_written(const void *p, int32_t pitch, uint32_t w, uint32_t h)
@@ -142,11 +412,7 @@ void plat_hd_written(const void *p, int32_t pitch, uint32_t w, uint32_t h)
         if (!t)
             continue;
         uint32_t n = w < t->w - x ? w : t->w - x;
-        uint8_t *d0 = t->hd + (size_t)(2 * y) * (size_t)(2 * t->pitch) + 2 * (size_t)x, *d1 = d0 + 2 * t->pitch;
-        for (uint32_t k = 0; k < n; k++) {
-            const uint8_t c = row[k];
-            d0[2 * k] = d0[2 * k + 1] = d1[2 * k] = d1[2 * k + 1] = c;
-        }
+        put_row(t, x, y, row, n);
         rgb_clear(t, x, y, n, 1);
     }
 }
@@ -165,13 +431,16 @@ void plat_hd_sync(const void *p, int32_t pitch, uint32_t w, uint32_t h)
         if (!t)
             continue;
         uint32_t n = w < t->w - x ? w : t->w - x;
-        uint8_t *d0 = t->hd + (size_t)(2 * y) * (size_t)(2 * t->pitch) + 2 * (size_t)x, *d1 = d0 + 2 * t->pitch;
-        for (uint32_t k = 0; k < n; k++) {
-            const uint8_t c = row[k];
-            if (d0[2 * k] != c) {
-                d0[2 * k] = d0[2 * k + 1] = d1[2 * k] = d1[2 * k + 1] = c;
-                rgb_clear(t, x + k, y, 1, 1);
-            }
+        const uint8_t *d = t->hd + (size_t)(g_s * y) * g_s * (size_t)t->pitch + g_s * (size_t)x;
+        for (uint32_t k = 0;;) {
+            k += g_s == 1 ? same_bytes(row + k, d + k, n - k) : same_run(row + k, d + 2 * k, n - k);
+            if (k >= n)
+                break;
+            const uint32_t from = k;
+            while (k < n && d[g_s * k] != row[k])
+                k++;
+            put_row(t, x + from, y, row + from, k - from);
+            rgb_clear(t, x + from, y, k - from, 1);
         }
     }
 }
@@ -184,8 +453,8 @@ void hd_fill(const void *bits, int32_t x, int32_t y, int32_t w, int32_t h, uint8
         Twin *t = &g_twins[i];
         if (t->bits != bits)
             continue;
-        for (int32_t r = 2 * y; r < 2 * (y + h); r++)
-            memset(t->hd + (size_t)r * (size_t)(2 * t->pitch) + 2 * (size_t)x, color, 2 * (size_t)w);
+        for (int32_t r = (int32_t)g_s * y; r < (int32_t)g_s * (y + h); r++)
+            SDL_memset(t->hd + (size_t)r * g_s * (size_t)t->pitch + g_s * (size_t)x, color, g_s * (size_t)w);
         rgb_clear(t, (uint32_t)x, (uint32_t)y, (uint32_t)w, (uint32_t)h);
         return;
     }
@@ -193,6 +462,7 @@ void hd_fill(const void *bits, int32_t x, int32_t y, int32_t w, int32_t h, uint8
 
 void hd_copy(const void *dbits, int32_t dx, int32_t dy, const void *sbits, int32_t sx, int32_t sy, int32_t w, int32_t h)
 {
+    plat_hd_flush();
     const uint8_t *s = plat_hd_twin(sbits);
     uint8_t *d = plat_hd_twin(dbits);
     Twin *dt = NULL, *st = NULL;
@@ -210,26 +480,70 @@ void hd_copy(const void *dbits, int32_t dx, int32_t dy, const void *sbits, int32
     }
     /* row by row, top down, as the 8-bit copy did (memmove per row): within one block,
      * doubled rows overlap the way the 8-bit ones did */
-    for (int32_t r = 0; r < 2 * h; r++)
-        memmove(d + (size_t)(2 * dy + r) * (size_t)(2 * dt->pitch) + 2 * (size_t)dx,
-                s + (size_t)(2 * sy + r) * (size_t)(2 * st->pitch) + 2 * (size_t)sx, 2 * (size_t)w);
+    const int32_t k = (int32_t)g_s;
+    for (int32_t r = 0; r < k * h; r++)
+        SDL_memmove(d + (size_t)(k * dy + r) * (size_t)(k * dt->pitch) + g_s * (size_t)dx,
+                    s + (size_t)(k * sy + r) * (size_t)(k * st->pitch) + g_s * (size_t)sx, g_s * (size_t)w);
     if (st->rgb && !dt->rgb)
-        dt->rgb = calloc((size_t)dt->pitch * 4, (size_t)dt->h * 4);
+        dt->rgb = calloc((size_t)dt->pitch * 4, (size_t)dt->h * g_s * g_s);
     if (!st->rgb || !dt->rgb) {
         rgb_clear(dt, (uint32_t)dx, (uint32_t)dy, (uint32_t)w, (uint32_t)h);
         return;
     }
-    for (int32_t r = 0; r < 2 * h; r++)
-        memmove(dt->rgb + (size_t)(2 * dy + r) * (size_t)(2 * dt->pitch) + 2 * (size_t)dx,
-                st->rgb + (size_t)(2 * sy + r) * (size_t)(2 * st->pitch) + 2 * (size_t)sx, 8 * (size_t)w);
+    for (int32_t r = 0; r < k * h; r++)
+        SDL_memmove(dt->rgb + (size_t)(k * dy + r) * (size_t)(k * dt->pitch) + g_s * (size_t)dx,
+                    st->rgb + (size_t)(k * sy + r) * (size_t)(k * st->pitch) + g_s * (size_t)sx, 4 * g_s * (size_t)w);
+}
+
+/* the twins made again at another scale, from the pictures: the colours come as things are
+ * drawn again (the battle: with the next frame) */
+static void set_scale(uint32_t scale)
+{
+    if (scale == g_s)
+        return;
+    plat_hd_flush();
+    g_s = scale;
+    for (int i = 0; i < g_twin_n;) {
+        Twin *t = &g_twins[i];
+        free(t->hd);
+        free(t->rgb);
+        t->rgb = NULL;
+        if (!(t->hd = calloc((size_t)t->pitch * g_s * g_s, t->h))) {
+            g_twins[i] = g_twins[--g_twin_n];
+            continue;
+        }
+        plat_hd_written(t->bits, t->pitch, t->w, t->h);
+        i++;
+    }
+}
+
+/* after a picture of 2w x 2h (0xaarrggbb) its copy of w x h, each pixel the mean of its four */
+void plat_hd_halve(uint32_t *px, uint32_t w, uint32_t h)
+{
+    uint32_t *d = px + 4 * (size_t)w * h;
+    const size_t rw = 2 * (size_t)w;
+    for (uint32_t y = 0; y < h; y++)
+        for (uint32_t x = 0; x < w; x++) {
+            const uint32_t *q = px + 2 * (size_t)y * rw + 2 * (size_t)x, four[4] = {q[0], q[1], q[rw], q[rw + 1]};
+            uint32_t a = 0, c[3] = {0, 0, 0};
+            for (int i = 0; i < 4; i++) {
+                const uint32_t al = four[i] >> 24;
+                a += al;
+                for (int k = 0; k < 3; k++)
+                    c[k] += al * (four[i] >> (8 * k) & 255);
+            }
+            uint32_t o = (a + 2) / 4 << 24;
+            for (int k = 0; k < 3 && a; k++)
+                o |= (c[k] + a / 2) / a << (8 * k);
+            *d++ = a ? o : 0;
+        }
 }
 
 /* ---- packs (milestone 3) ---- */
 
 static uint32_t g_lut[256]; /* the last frame's palette, as it is without a fade */
-static uint8_t *g_old;      /* a sprite's area before its replay */
-static size_t g_old_size;
-static int g_have_old; /* taken for the sprite being drawn */
+static size_t g_old;        /* a sprite's area before its replay, in g_arena */
+static int g_have_old;      /* taken for the sprite being drawn */
 
 int plat_hd_packs_on(void) { return plat_hd_on() && (g_pack_dir[0] || g_export_dir[0]); }
 
@@ -265,7 +579,7 @@ const uint8_t *plat_hd_shade(uint32_t w, uint32_t h, const uint16_t *src)
     const size_t n = (size_t)w * h;
     while (i < n && src[i] >> 8 != 1)
         i++;
-    uint8_t *out = i < n ? calloc(n, 4) : NULL;
+    uint8_t *out = i < n ? calloc(n, 5) : NULL; /* at 2x, then at 1x */
     if (!out)
         return NULL;
     for (int32_t y = 0; y < (int32_t)h; y++)
@@ -286,6 +600,11 @@ const uint8_t *plat_hd_shade(uint32_t w, uint32_t h, const uint16_t *src)
                 out[(2 * (size_t)y + (size_t)(q >> 1)) * 2 * w + 2 * (size_t)x + (size_t)(q & 1)] =
                     (uint8_t)(c < 0 ? 0 : c > 255 ? 255 : c);
             }
+    for (size_t y = 0; y < h; y++)
+        for (size_t x = 0; x < w; x++) {
+            const uint8_t *q = out + 4 * y * w + 2 * x;
+            out[4 * n + y * w + x] = (uint8_t)((q[0] + q[1] + q[2 * (size_t)w] + q[2 * (size_t)w + 1] + 2) / 4);
+        }
     return out;
 }
 
@@ -361,6 +680,7 @@ static int palette_settled(void);
 
 static void team_drop(void)
 {
+    plat_hd_flush();
     for (int i = 0; i < TEAM_BUCKETS; i++)
         while (g_team[i]) {
             Team *t = g_team[i];
@@ -445,7 +765,7 @@ static const uint32_t *team_image(const PlatHdSprite *s)
     /* one made during a fade is made again once the palette has settled */
     if (t && (t->lut_gen == g_lut_gen || !palette_settled()))
         return t->px ? t->px : s->rgba;
-    const size_t bytes = (size_t)s->src_w * s->src_h * 16;
+    const size_t bytes = (size_t)s->src_w * s->src_h * 20; /* at 2x, then at 1x */
     if (!t) {
         if (g_team_bytes + bytes > TEAM_MAX)
             team_drop();
@@ -454,6 +774,8 @@ static const uint32_t *team_image(const PlatHdSprite *s)
         t->rgba = s->rgba, t->map = map, t->next = *b, *b = t;
         g_team_bytes += bytes;
     }
+    if (t->px) /* made again: queued sprites use the old one */
+        plat_hd_flush();
     t->lut_gen = g_lut_gen;
     int used = 0; /* does the sprite have a pixel the map changes? */
     for (size_t i = 0; i < (size_t)s->src_w * s->src_h && !used; i++)
@@ -465,8 +787,9 @@ static const uint32_t *team_image(const PlatHdSprite *s)
     }
     if (!t->px && !(t->px = malloc(bytes)))
         return s->rgba;
-    memcpy(t->px, s->rgba, bytes);
+    SDL_memcpy(t->px, s->rgba, bytes);
     team_paint(t->px, s);
+    plat_hd_halve(t->px, s->src_w, s->src_h);
     return t->px;
 }
 
@@ -481,31 +804,51 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
     x1 = x1 > (int32_t)t->w ? (int32_t)t->w : x1, y1 = y1 > (int32_t)t->h ? (int32_t)t->h : y1;
     if (x0 >= x1 || y0 >= y1)
         return;
-    const size_t hp = 2 * (size_t)t->pitch, aw = 2 * (size_t)(x1 - x0);
+    const size_t hp = g_s * (size_t)t->pitch, aw = g_s * (size_t)(x1 - x0), ah = g_s * (size_t)(y1 - y0);
     if (phase == 0) { /* the indices under it */
         g_have_old = 0;
         if (!t->rgb && !s->rgba)
             return;
-        size_t n = aw * 2 * (size_t)(y1 - y0);
-        if (n > g_old_size) {
-            uint8_t *p = realloc(g_old, n);
-            if (!p)
-                return;
-            g_old = p, g_old_size = n;
-        }
-        for (int32_t y = 2 * y0; y < 2 * y1; y++)
-            memcpy(g_old + (size_t)(y - 2 * y0) * aw, t->hd + (size_t)y * hp + 2 * (size_t)x0, aw);
+        if (!queue_room(aw * ah))
+            return;
+        g_old = g_arena_n;
+        for (size_t y = 0; y < ah; y++)
+            SDL_memcpy(g_arena + g_old + y * aw, t->hd + (g_s * (size_t)y0 + y) * hp + g_s * (size_t)x0, aw);
         g_have_old = 1;
         return;
     }
+    if (g_s == 1) /* (nothing was replayed: the picture has what the merge drew) */
+        for (int32_t y = y0; y < y1; y++)
+            SDL_memcpy(t->hd + (size_t)y * hp + x0, t->bits + (size_t)y * (size_t)t->pitch + x0, aw);
     if (!g_have_old)
         return;
-    if (!t->rgb && !(t->rgb = calloc((size_t)t->pitch * 4, (size_t)t->h * 4)))
+    if (!t->rgb && !(t->rgb = calloc((size_t)t->pitch * 4, (size_t)t->h * g_s * g_s)))
         return;
-    /* (the source's fields in locals: the stores below could alias them) */
     const uint32_t *rgba = s->effect || !s->rgba ? NULL : s->cmap ? team_image(s) : s->rgba;
-    const uint8_t *shade = s->effect ? NULL : s->shade;
-    const uint32_t *keep = shadow_keeps(s->shadow);
+    if (g_job_n >= JOBS_MAX)
+        plat_hd_flush();
+    /* (a flush since phase 0 has painted what was queued before; the copy is still there) */
+    Job *j = job_new(t, JOB_SPRITE, x0, y0, x1, y1);
+    if (!j)
+        return;
+    j->u.s = *s;
+    j->u.s.rgba = rgba, j->u.s.shade = s->effect ? NULL : s->shade;
+    SDL_memcpy(j->keep, shadow_keeps(s->shadow), sizeof j->keep);
+    j->old = g_old;
+    g_arena_n = g_old + aw * ah;
+}
+
+/* a sprite's rows ya to yb (end excluded) in the colour layer */
+static void sprite_rows(const Job *job, int32_t ya, int32_t yb)
+{
+    /* (the fields in locals: the stores below could alias them) */
+    const PlatHdSprite *s = &job->u.s;
+    uint32_t *rgb = job->rgb;
+    const size_t hp = job->hp, aw = g_s * (size_t)(job->x1 - job->x0);
+    const int32_t x0 = job->x0, x1 = job->x1, y0 = job->y0;
+    const uint8_t *before = g_arena + job->old;
+    const uint32_t *rgba = s->rgba, *keep = job->keep;
+    const uint8_t *shade = s->shade;
     const uint16_t *src = s->src;
     const int32_t sx0 = s->sx0, sy0 = s->sy0, dsx = s->dsx, dsy = s->dsy, sxp = s->x, syp = s->y;
     const int32_t sw = (int32_t)s->src_w, sh = (int32_t)s->src_h;
@@ -521,15 +864,32 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
         xa = xa > sxp + sx0 - sw + 1 ? xa : sxp + sx0 - sw + 1;
         xb = xb < sxp + sx0 + 1 ? xb : sxp + sx0 + 1;
     }
-    for (int32_t y = y0; y < y1; y++) {
+    for (int32_t y = ya; y < yb; y++) {
         const int32_t sy = sy0 + dsy * (y - syp);
         if (sy < 0 || sy >= sh)
             continue;
         const uint16_t *srow = src + (size_t)sy * (size_t)sw;
+        if (g_s == 1) {
+            const size_t at = (4 * (size_t)sh + (size_t)sy) * (size_t)sw; /* the row at 1x */
+            uint32_t *rr = rgb + (size_t)y * hp;
+            const uint8_t *oo = before + (size_t)(y - y0) * aw - x0;
+            const uint32_t *ar = rgba ? rgba + at : NULL;
+            const uint8_t *sr = shade ? shade + at : NULL;
+            int32_t sx = sx0 + dsx * (xa - sxp);
+            for (int32_t x = xa; x < xb; x++, sx += dsx) {
+                const uint32_t kind = srow[sx] >> 8;
+                if (ar && ar[sx] >> 24 == 255)
+                    rr[x] = ar[sx];
+                else if (kind || ar || sr)
+                    rr[x] = sprite_px(rr[x], ar ? ar[sx] : 0, ar != NULL, kind, sr ? sr[sx] : kind == 1 ? 255 : 0, keep,
+                                      oo[x]);
+            }
+            continue;
+        }
         for (int j = 0; j < 2; j++) {
             const size_t ty = 2 * (size_t)y + (size_t)j;
-            uint32_t *rr = t->rgb + ty * hp;
-            const uint8_t *oo = g_old + (ty - 2 * (size_t)y0) * aw - 2 * (size_t)x0;
+            uint32_t *rr = rgb + ty * hp;
+            const uint8_t *oo = before + (ty - 2 * (size_t)y0) * aw - 2 * (size_t)x0;
             const size_t at = (2 * (size_t)sy + (size_t)(dsy > 0 ? j : 1 - j)) * rw; /* the row at 2x */
             const uint32_t *ar = rgba ? rgba + at : NULL;
             const uint8_t *sr = shade ? shade + at : NULL;
@@ -555,83 +915,146 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
 #define TILE_W 64
 #define TILE_H 32
 
+/* the pixels of row y in the diamond and asked for: from *a to *b (end excluded; 0, 0: none) */
+static inline void tile_span(const PlatHdTile *s, int32_t y, int32_t bx0, int32_t bx1, int32_t *a, int32_t *b)
+{
+    const int32_t v = y - s->oy;
+    *a = *b = 0;
+    if (v < 0 || v >= TILE_H || y < s->y0 || y >= s->y1)
+        return;
+    const int32_t n = v < 15 ? 4 * v + 2 : v < 17 ? 64 : 4 * (31 - v) + 2, lo = s->ox + (TILE_W - n) / 2;
+    int32_t l = lo > s->x0 ? lo : s->x0, r = lo + n < s->x1 ? lo + n : s->x1;
+    l = l < bx0 ? bx0 : l, r = r > bx1 ? bx1 : r;
+    if (l < r)
+        *a = l, *b = r;
+}
+
 void plat_hd_tile(const void *bits, const PlatHdTile *s)
 {
     Twin *t = twin_of(bits);
     if (!t || !s->src || !s->old)
         return;
-    if (!t->rgb && s->rgba && !(t->rgb = calloc((size_t)t->pitch * 4, (size_t)t->h * 4)))
+    if (!t->rgb && s->rgba && !(t->rgb = calloc((size_t)t->pitch * 4, (size_t)t->h * g_s * g_s)))
         return;
-    const size_t hp = 2 * (size_t)t->pitch;
     const int32_t bx0 = s->bx < 0 ? 0 : s->bx, by0 = s->by < 0 ? 0 : s->by;
     const int32_t bx1 = s->bx + (int32_t)s->bw > (int32_t)t->w ? (int32_t)t->w : s->bx + (int32_t)s->bw;
     const int32_t by1 = s->by + (int32_t)s->bh > (int32_t)t->h ? (int32_t)t->h : s->by + (int32_t)s->bh;
+    if (bx0 >= bx1 || by0 >= by1)
+        return;
+    /* nearly always the span shows the tile and nothing else changed */
+    int plain = s->pix != NULL;
+    for (int32_t y = by0; y < by1 && plain; y++) {
+        int32_t a, b;
+        tile_span(s, y, bx0, bx1, &a, &b);
+        const uint8_t *row = t->bits + (size_t)y * (size_t)t->pitch;
+        const uint8_t *old = s->old + (size_t)(y - s->by) * s->bw - s->bx;
+        if (a >= b)
+            plain = same_bytes(row + bx0, old + bx0, (uint32_t)(bx1 - bx0)) == (uint32_t)(bx1 - bx0);
+        else
+            plain = same_bytes(row + a, s->pix + (size_t)(y - s->oy) * TILE_W + (a - s->ox), (uint32_t)(b - a)) ==
+                        (uint32_t)(b - a) &&
+                    same_bytes(row + bx0, old + bx0, (uint32_t)(a - bx0)) == (uint32_t)(a - bx0) &&
+                    same_bytes(row + b, old + b, (uint32_t)(bx1 - b)) == (uint32_t)(bx1 - b);
+    }
+    /* the indices at once: the span, and elsewhere what changed */
     for (int32_t y = by0; y < by1; y++) {
+        int32_t a, b;
+        tile_span(s, y, bx0, bx1, &a, &b);
+        const uint8_t *row = t->bits + (size_t)y * (size_t)t->pitch;
+        const uint8_t *old = s->old + (size_t)(y - s->by) * s->bw - s->bx;
+        for (int32_t x = bx0; !plain && (x += (int32_t)same_bytes(row + x, old + x, (uint32_t)(bx1 - x))) < bx1; x++)
+            put_row(t, (uint32_t)x, (uint32_t)y, row + x, 1);
+        if (a < b)
+            put_row(t, (uint32_t)a, (uint32_t)y, row + a, (uint32_t)(b - a));
+    }
+    if (!t->rgb)
+        return;
+    const size_t bw = (size_t)(bx1 - bx0), n = plain ? 0 : bw * (size_t)(by1 - by0);
+    if (!queue_room(2 * n))
+        return;
+    Job *j = job_new(t, JOB_TILE, bx0, by0, bx1, by1);
+    if (!j)
+        return;
+    j->u.t = *s, j->plain = plain;
+    if (plain)
+        return;
+    j->old = g_arena_n, j->row = g_arena_n + n;
+    g_arena_n += 2 * n;
+    for (int32_t y = by0; y < by1; y++) {
+        SDL_memcpy(g_arena + j->old + (size_t)(y - by0) * bw, s->old + (size_t)(y - s->by) * s->bw + (bx0 - s->bx), bw);
+        SDL_memcpy(g_arena + j->row + (size_t)(y - by0) * bw, t->bits + (size_t)y * (size_t)t->pitch + bx0, bw);
+    }
+}
+
+/* a tile's rows ya to yb (end excluded) in the colour layer */
+static void tile_rows(const Job *job, int32_t ya, int32_t yb)
+{
+    const PlatHdTile *s = &job->u.t;
+    const size_t hp = job->hp, bw = (size_t)(job->x1 - job->x0);
+    const int32_t bx0 = job->x0, bx1 = job->x1;
+    for (int32_t y = ya; y < yb; y++) {
         const int32_t v = y - s->oy, vc = v < 0 ? 0 : v >= TILE_H ? TILE_H - 1 : v;
+        int32_t a, b;
+        tile_span(s, y, bx0, bx1, &a, &b);
+        /* (at 1x r1 is r0 and p1 is p0) */
+        const ptrdiff_t k = (ptrdiff_t)g_s, q = k - 1;
+        uint32_t *r0 = job->rgb + (size_t)(k * y) * hp, *r1 = r0 + (size_t)q * hp;
+        const uint32_t *p0 = !s->rgba ? NULL
+                             : k == 2 ? s->rgba + (size_t)(2 * vc) * (2 * TILE_W) - 2 * (ptrdiff_t)s->ox
+                                      : s->rgba + (4 * TILE_H + (size_t)vc) * TILE_W - s->ox;
+        const uint32_t *p1 = p0 ? p0 + q * 2 * TILE_W : NULL;
+        if (job->plain) {
+            const size_t n = 4 * g_s * (size_t)(b - a);
+            for (ptrdiff_t i = 0; n && i < k; i++) {
+                if (p0)
+                    SDL_memcpy((i ? r1 : r0) + k * a, (i ? p1 : p0) + k * a, n);
+                else
+                    SDL_memset((i ? r1 : r0) + k * a, 0, n);
+            }
+            continue;
+        }
+        const uint8_t *row = g_arena + job->row + (size_t)(y - job->y0) * bw - bx0;
+        const uint8_t *old = g_arena + job->old + (size_t)(y - job->y0) * bw - bx0;
         /* the tile's row v (or the nearest) spans lo..hi in the picture */
         const int32_t n = vc < 15 ? 4 * vc + 2 : vc < 17 ? 64 : 4 * (31 - vc) + 2;
         const int32_t lo = s->ox + (TILE_W - n) / 2, hi = lo + n - 1;
-        /* the pixels in the diamond and asked for: from a to b (end excluded) */
-        int32_t a = 0, b = 0;
-        if (v == vc && y >= s->y0 && y < s->y1) {
-            a = lo > s->x0 ? lo : s->x0, b = hi + 1 < s->x1 ? hi + 1 : s->x1;
-            a = a < bx0 ? bx0 : a, b = b > bx1 ? bx1 : b;
-        }
-        const uint8_t *row = t->bits + (size_t)y * (size_t)t->pitch;
-        const uint8_t *old = s->old + (size_t)(y - s->by) * s->bw - s->bx;
         const uint16_t *src = s->src + (size_t)vc * TILE_W - s->ox;
-        const uint8_t *pix = s->pix ? s->pix + (size_t)vc * TILE_W - s->ox : NULL;
-        uint8_t *h0 = t->hd + (size_t)(2 * y) * hp, *h1 = h0 + hp;
-        uint32_t *r0 = t->rgb ? t->rgb + (size_t)(2 * y) * hp : NULL, *r1 = r0 ? r0 + hp : NULL;
-        const uint32_t *p0 = s->rgba ? s->rgba + (size_t)(2 * vc) * (2 * TILE_W) - 2 * (ptrdiff_t)s->ox : NULL;
-        const uint32_t *p1 = p0 ? p0 + 2 * TILE_W : NULL;
-        const int32_t sa = a < b ? a : bx1; /* where the span starts (none: the end) */
-        int32_t x = bx0;
-        if (x < sa && memcmp(row + x, old + x, (size_t)(sa - x)) == 0)
-            x = sa; /* nothing changed before the span */
-        for (; x < bx1; x++) {
-            if (x == a && a < b) { /* the span in the diamond and asked for: each pixel taken */
-                if (r0 && p0 && s->pix && memcmp(row + a, pix + a, (size_t)(b - a)) == 0) {
-                    /* all of it shows the tile, as nearly always: at once */
-                    for (; x < b; x++)
-                        h0[2 * x] = h0[2 * x + 1] = h1[2 * x] = h1[2 * x + 1] = row[x];
-                    memcpy(r0 + 2 * a, p0 + 2 * (ptrdiff_t)a, 8 * (size_t)(b - a));
-                    memcpy(r1 + 2 * a, p1 + 2 * (ptrdiff_t)a, 8 * (size_t)(b - a));
+        /* a span that shows the tile all along, at once */
+        const uint32_t span = (uint32_t)(b - a);
+        const int whole = span && s->pix && same_bytes(row + a, s->pix + (size_t)vc * TILE_W + (a - s->ox), span) == span;
+        for (ptrdiff_t i = 0; whole && i < k; i++) {
+            if (p0)
+                SDL_memcpy((i ? r1 : r0) + k * a, (i ? p1 : p0) + k * a, 4 * g_s * (size_t)span);
+            else
+                SDL_memset((i ? r1 : r0) + k * a, 0, 4 * g_s * (size_t)span);
+        }
+        for (int32_t x = bx0; x < bx1; x++) {
+            if (whole && x >= a && x < b)
+                x = b;
+            if (whole || !span) { /* on to the next change */
+                const int32_t to = whole && x < a ? a : bx1;
+                x += (int32_t)same_bytes(row + x, old + x, (uint32_t)(to - x));
+                if (x == bx1)
+                    break;
+                if (x == to) {
+                    x = b - 1; /* past the span, with the loop's step */
+                    continue;
                 }
-                for (; x < b; x++) {
-                    const uint8_t c = row[x];
-                    h0[2 * x] = h0[2 * x + 1] = h1[2 * x] = h1[2 * x + 1] = c;
-                    if (!r0)
-                        continue;
-                    if ((src[x] & 255) == c) { /* it shows the tile */
-                        if (p0)
-                            memcpy(r0 + 2 * x, p0 + 2 * (ptrdiff_t)x, 8), memcpy(r1 + 2 * x, p1 + 2 * (ptrdiff_t)x, 8);
-                        else
-                            r0[2 * x] = r0[2 * x + 1] = r1[2 * x] = r1[2 * x + 1] = 0;
-                    } else if (c != old[x]) /* else the blitter left it as it was: its colours stay */
-                        r0[2 * x] = r0[2 * x + 1] = r1[2 * x] = r1[2 * x + 1] = 0;
-                }
-                if (x >= bx1 || memcmp(row + x, old + x, (size_t)(bx1 - x)) == 0)
-                    break; /* nothing changed after it */
             }
-            /* elsewhere what changed: past the clip in the diamond, or past it */
             const uint8_t c = row[x];
-            if (c == old[x])
+            const int in = v == vc && x >= lo && x <= hi, shows = in && (src[x] & 255) == c;
+            /* left as it was, its colours stay; but where the tile was asked for and shows,
+             * they are the tile's */
+            if (c == old[x] && !(shows && x >= a && x < b))
                 continue;
-            h0[2 * x] = h0[2 * x + 1] = h1[2 * x] = h1[2 * x + 1] = c;
-            if (!r0)
-                continue;
-            const int in = v == vc && x >= lo && x <= hi;
-            int32_t su = -1;
-            if (in && (src[x] & 255) == c)
-                su = x;
-            else if (!in) /* the row's nearest */
-                su = x < lo ? lo : x > hi ? hi : x;
-            if (su < 0 || !p0) {
-                r0[2 * x] = r0[2 * x + 1] = r1[2 * x] = r1[2 * x + 1] = 0;
-                continue;
+            /* the tile's colours, past the diamond those of the row's nearest pixel */
+            const int32_t su = in ? x : x < lo ? lo : hi;
+            if (p0 && (shows || !in)) {
+                r0[k * x] = p0[k * su], r0[k * x + q] = p0[k * su + q];
+                r1[k * x] = p1[k * su], r1[k * x + q] = p1[k * su + q];
+            } else {
+                r0[k * x] = r0[k * x + q] = r1[k * x] = r1[k * x + q] = 0;
             }
-            memcpy(r0 + 2 * x, p0 + 2 * (ptrdiff_t)su, 8), memcpy(r1 + 2 * x, p1 + 2 * (ptrdiff_t)su, 8);
         }
     }
 }
@@ -730,7 +1153,7 @@ void plat_hd_export(uint64_t key, uint32_t w, uint32_t h, const uint16_t *src)
     uint16_t *copy = malloc((size_t)w * h * 2);
     if (!copy)
         return;
-    memcpy(copy, src, (size_t)w * h * 2);
+    SDL_memcpy(copy, src, (size_t)w * h * 2);
     g_exports[g_export_n++] = (Export){key, w, h, copy};
 }
 
@@ -757,8 +1180,8 @@ static void export_write(const Export *e, const uint32_t *lut)
 /* the frame's palette, as it is without a fade */
 static void exports_frame(const uint32_t *lut)
 {
-    if (memcmp(g_lut, lut, sizeof g_lut) != 0) {
-        memcpy(g_lut, lut, sizeof g_lut);
+    if (SDL_memcmp(g_lut, lut, sizeof g_lut) != 0) {
+        SDL_memcpy(g_lut, lut, sizeof g_lut);
         g_lut_gen++;
         g_settled = 0;
         return;
@@ -830,9 +1253,10 @@ const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h)
     uint32_t *px = NULL;
     if ((uint32_t)c->w != 2 * w || (uint32_t)c->h != 2 * h) {
         fprintf(stderr, "hd: %s is %dx%d, not %ux%u: not used\n", fn, c->w, c->h, 2 * w, 2 * h);
-    } else if ((px = malloc((size_t)c->w * (size_t)c->h * 4)) != NULL) {
+    } else if ((px = malloc((size_t)c->w * (size_t)c->h * 5)) != NULL) {
         for (int y = 0; y < c->h; y++)
-            memcpy(px + (size_t)y * (size_t)c->w, (uint8_t *)c->pixels + (size_t)y * (size_t)c->pitch, (size_t)c->w * 4);
+            SDL_memcpy(px + (size_t)y * (size_t)c->w, (uint8_t *)c->pixels + (size_t)y * (size_t)c->pitch, (size_t)c->w * 4);
+        plat_hd_halve(px, w, h);
     }
     SDL_DestroySurface(c);
     return px;
@@ -841,64 +1265,190 @@ const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h)
 /* ---- the frame ---- */
 
 static uint32_t *g_hd_frame;
-static size_t g_hd_frame_size;
+static size_t g_hd_frame_size; /* in pixels */
 static uint64_t g_frames, g_repaired, g_pixels;
 
-/* The shown frame at 2x from the front's twin: `frame` is the 8-bit picture as shown (w x h,
- * after the palette, the borders and the overlay), `bits` the front's indices, `lut` its
- * palette. A pixel the twin disagrees with, or that the picture changed after the palette,
- * comes from `frame`, doubled; the twin is mended to match. NULL: no twin. */
-const uint32_t *hd_compose(const uint32_t *frame, const uint8_t *bits, int32_t pitch, uint32_t w, uint32_t h,
-                           const uint32_t *lut)
+static struct {
+    const uint32_t *frame, *lut;
+    const uint8_t *bits;
+    size_t pitch;
+    Twin *t;
+    uint32_t w, h;
+    int fading;
+    struct {
+        uint32_t n, x0, y0, x1, y1;
+    } fixed[STRIPS]; /* pixels repaired, and their bounds */
+} g_c;
+
+static inline uint32_t shown_px(uint8_t c, uint32_t rgb, const uint32_t *lut, int fading)
 {
+    return !(rgb >> 24) ? lut[c] : fading ? fade_px(rgb) : rgb & 0xffffff;
+}
+
+#if defined __i386__ || defined __x86_64__
+/* the pixels of a row from x on, four at once, while the twin agrees with the picture and
+ * they are all a replacement's or all the picture's own: where it stopped (the caller does
+ * one pixel itself, then tries again). No fade; r0, r1 the colour layer's rows */
+__attribute__((target("sse2")))
+static uint32_t compose_run(uint32_t x, uint32_t w, const uint8_t *s, const uint32_t *f, const uint32_t *lut,
+                            const uint8_t *h0, const uint8_t *h1, const uint32_t *r0, const uint32_t *r1,
+                            uint32_t *d0, uint32_t *d1)
+{
+    const __m128i rgb = _mm_set1_epi32(0xffffff), zero = _mm_setzero_si128();
+    for (; x + 4 <= w; x += 4) {
+        /* the indices: each twice in both rows, as the picture's */
+        __m128i c = _mm_cvtsi32_si128((int)((uint32_t)s[x] | (uint32_t)s[x + 1] << 8 | (uint32_t)s[x + 2] << 16 |
+                                            (uint32_t)s[x + 3] << 24));
+        c = _mm_unpacklo_epi8(c, c);
+        const __m128i i0 = _mm_loadl_epi64((const __m128i *)(h0 + 2 * x));
+        const __m128i i1 = _mm_loadl_epi64((const __m128i *)(h1 + 2 * x));
+        const int e0 = _mm_movemask_epi8(_mm_cmpeq_epi8(c, i0)) & 255;
+        if ((e0 & 0x55) != 0x55)
+            return x;
+        const __m128i a = _mm_loadu_si128((const __m128i *)(r0 + 2 * x)), b = _mm_loadu_si128((const __m128i *)(r0 + 2 * x + 4));
+        const __m128i g = _mm_loadu_si128((const __m128i *)(r1 + 2 * x)), h = _mm_loadu_si128((const __m128i *)(r1 + 2 * x + 4));
+        const __m128i any = _mm_or_si128(_mm_or_si128(a, b), _mm_or_si128(g, h));
+        const __m128i all = _mm_and_si128(_mm_and_si128(a, b), _mm_and_si128(g, h));
+        if (_mm_movemask_epi8(_mm_cmpeq_epi32(any, zero)) == 0xffff) { /* no replacement: the picture's */
+            if (e0 != 255 || (_mm_movemask_epi8(_mm_cmpeq_epi8(c, i1)) & 255) != 255)
+                return x;
+            const __m128i v = _mm_loadu_si128((const __m128i *)(f + x));
+            const __m128i l = _mm_unpacklo_epi32(v, v), u = _mm_unpackhi_epi32(v, v);
+            _mm_storeu_si128((__m128i *)(d0 + 2 * x), l), _mm_storeu_si128((__m128i *)(d0 + 2 * x + 4), u);
+            _mm_storeu_si128((__m128i *)(d1 + 2 * x), l), _mm_storeu_si128((__m128i *)(d1 + 2 * x + 4), u);
+            continue;
+        }
+        /* a replacement's everywhere (top bytes 255), and the picture as the palette has it */
+        if (_mm_movemask_epi8(_mm_cmpeq_epi32(_mm_or_si128(all, rgb), _mm_set1_epi32(-1))) != 0xffff ||
+            f[x] != lut[s[x]] || f[x + 1] != lut[s[x + 1]] || f[x + 2] != lut[s[x + 2]] || f[x + 3] != lut[s[x + 3]])
+            return x;
+        _mm_storeu_si128((__m128i *)(d0 + 2 * x), _mm_and_si128(a, rgb));
+        _mm_storeu_si128((__m128i *)(d0 + 2 * x + 4), _mm_and_si128(b, rgb));
+        _mm_storeu_si128((__m128i *)(d1 + 2 * x), _mm_and_si128(g, rgb));
+        _mm_storeu_si128((__m128i *)(d1 + 2 * x + 4), _mm_and_si128(h, rgb));
+    }
+    return x;
+}
+#define COMPOSE_RUN 1
+#endif
+
+/* a strip of the frame at 1x */
+static void compose_strip1(int part)
+{
+    const uint32_t *lut = g_c.lut;
+    Twin *t = g_c.t;
+    const uint32_t w = g_c.w, ya = g_c.h * (uint32_t)part / STRIPS, yb = g_c.h * ((uint32_t)part + 1) / STRIPS;
+    uint32_t n = 0, bx0 = w, by0 = g_c.h, bx1 = 0, by1 = 0;
+    for (uint32_t y = ya; y < yb; y++) {
+        const uint8_t *s = g_c.bits + (size_t)y * g_c.pitch;
+        const uint32_t *f = g_c.frame + (size_t)y * w;
+        uint8_t *hd = t->hd + (size_t)y * (size_t)t->pitch;
+        uint32_t *r = t->rgb ? t->rgb + (size_t)y * (size_t)t->pitch : NULL, *d = g_hd_frame + (size_t)y * w;
+        for (uint32_t x = 0; (x += same_bytes(s + x, hd + x, w - x)) < w; x++) {
+            hd[x] = s[x]; /* written by something not replayed */
+            if (r)
+                r[x] = 0;
+            n++;
+            bx0 = x < bx0 ? x : bx0, bx1 = x > bx1 ? x : bx1, by0 = y < by0 ? y : by0, by1 = y;
+        }
+        if (!r) {
+            SDL_memcpy(d, f, 4 * (size_t)w);
+            continue;
+        }
+        for (uint32_t x = 0; x < w; x++) /* a replacement's colours, but under the borders and the overlay */
+            d[x] = r[x] >> 24 && f[x] == lut[s[x]] ? g_c.fading ? fade_px(r[x]) : r[x] & 0xffffff : f[x];
+    }
+    g_c.fixed[part].n = n, g_c.fixed[part].x0 = bx0, g_c.fixed[part].x1 = bx1;
+    g_c.fixed[part].y0 = by0, g_c.fixed[part].y1 = by1;
+}
+
+/* and at 2x */
+static void compose_strip(int part)
+{
+    const uint32_t *lut = g_c.lut;
+    Twin *t = g_c.t;
+    const uint32_t w = g_c.w, ya = g_c.h * (uint32_t)part / STRIPS, yb = g_c.h * ((uint32_t)part + 1) / STRIPS;
+    const size_t hp = 2 * (size_t)t->pitch, fw = 2 * (size_t)w;
+    const int fading = g_c.fading;
+    uint32_t n = 0, bx0 = w, by0 = g_c.h, bx1 = 0, by1 = 0;
+    for (uint32_t y = ya; y < yb; y++) {
+        const uint8_t *s = g_c.bits + (size_t)y * g_c.pitch;
+        const uint32_t *f = g_c.frame + (size_t)y * w;
+        uint8_t *h0 = t->hd + 2 * (size_t)y * hp, *h1 = h0 + hp;
+        uint32_t *r0 = t->rgb ? t->rgb + 2 * (size_t)y * hp : NULL, *r1 = r0 ? r0 + hp : NULL;
+        uint32_t *d0 = g_hd_frame + 2 * (size_t)y * fw, *d1 = d0 + fw;
+        for (uint32_t x = 0, tried = 0; x < w; x++) {
+#ifdef COMPOSE_RUN
+            if (r0 && !fading && x >= tried) {
+                const uint32_t to = compose_run(x, w, s, f, lut, h0, h1, r0, r1, d0, d1);
+                x = to;
+                tried = x + 4; /* (these four one by one) */
+                if (x == w)
+                    break;
+            }
+#endif
+            const uint8_t c = s[x];
+            if (h0[2 * x] != c) { /* written by something not replayed */
+                h0[2 * x] = h0[2 * x + 1] = h1[2 * x] = h1[2 * x + 1] = c;
+                if (r0)
+                    r0[2 * x] = r0[2 * x + 1] = r1[2 * x] = r1[2 * x + 1] = 0;
+                n++;
+                bx0 = x < bx0 ? x : bx0, bx1 = x > bx1 ? x : bx1, by0 = y < by0 ? y : by0, by1 = y;
+            }
+            uint32_t q0, q1, q2, q3;
+            if (f[x] != lut[c]) { /* the borders or the overlay */
+                q0 = q1 = q2 = q3 = f[x];
+            } else if (r0) { /* a replacement's colours, or the index's */
+                q0 = shown_px(h0[2 * x], r0[2 * x], lut, fading);
+                q1 = shown_px(h0[2 * x + 1], r0[2 * x + 1], lut, fading);
+                q2 = shown_px(h1[2 * x], r1[2 * x], lut, fading);
+                q3 = shown_px(h1[2 * x + 1], r1[2 * x + 1], lut, fading);
+            } else {
+                q0 = lut[h0[2 * x]], q1 = lut[h0[2 * x + 1]], q2 = lut[h1[2 * x]], q3 = lut[h1[2 * x + 1]];
+            }
+            d0[2 * x] = q0, d0[2 * x + 1] = q1, d1[2 * x] = q2, d1[2 * x + 1] = q3;
+        }
+    }
+    g_c.fixed[part].n = n, g_c.fixed[part].x0 = bx0, g_c.fixed[part].x1 = bx1;
+    g_c.fixed[part].y0 = by0, g_c.fixed[part].y1 = by1;
+}
+
+/* The shown frame from the front's twin, at `scale` times the picture's size (2, or 1 for a
+ * screen without room for more): `frame` is the 8-bit picture as shown (w x h, after the
+ * palette, the borders and the overlay), `bits` the front's indices, `lut` its palette. A
+ * pixel the twin disagrees with, or that the picture changed after the palette, comes from
+ * `frame`; the twin is mended to match. NULL: no twin. */
+const uint32_t *hd_compose(const uint32_t *frame, const uint8_t *bits, int32_t pitch, uint32_t w, uint32_t h,
+                           const uint32_t *lut, uint32_t scale)
+{
+    set_scale(scale);
+    plat_hd_flush();
     Twin *t = NULL;
     for (int i = 0; i < g_twin_n; i++)
         if (g_twins[i].bits == bits && g_twins[i].w == w && g_twins[i].h == h)
             t = &g_twins[i];
     if (!t || !lut)
         return NULL;
-    if ((size_t)w * h * 4 > g_hd_frame_size) {
-        uint32_t *p = realloc(g_hd_frame, (size_t)w * h * 16);
+    const size_t size = (size_t)w * h * g_s * g_s;
+    if (size > g_hd_frame_size) {
+        uint32_t *p = realloc(g_hd_frame, size * 4);
         if (!p)
             return NULL;
         g_hd_frame = p;
-        g_hd_frame_size = (size_t)w * h * 4;
+        g_hd_frame_size = size;
     }
-    const int fading = palette_frame(lut);
+    g_c.frame = frame, g_c.lut = lut, g_c.bits = bits, g_c.pitch = (size_t)pitch;
+    g_c.t = t, g_c.w = w, g_c.h = h;
+    g_c.fading = palette_frame(lut);
+    hd_parallel(g_s == 1 ? compose_strip1 : compose_strip, STRIPS);
     uint64_t repaired = 0;
     uint32_t bx0 = w, by0 = h, bx1 = 0, by1 = 0; /* the repaired pixels' bounds */
-    const size_t hp = 2 * (size_t)t->pitch, fw = 2 * (size_t)w;
-    for (uint32_t y = 0; y < h; y++) {
-        const uint8_t *s = bits + (size_t)y * (size_t)pitch;
-        const uint32_t *f = frame + (size_t)y * w;
-        uint8_t *h0 = t->hd + 2 * (size_t)y * hp, *h1 = h0 + hp;
-        uint32_t *d0 = g_hd_frame + 2 * (size_t)y * fw, *d1 = d0 + fw;
-        for (uint32_t x = 0; x < w; x++) {
-            const uint8_t c = s[x];
-            if (h0[2 * x] != c) { /* written by something not replayed */
-                h0[2 * x] = h0[2 * x + 1] = h1[2 * x] = h1[2 * x + 1] = c;
-                rgb_clear(t, x, y, 1, 1);
-                repaired++;
-                bx0 = x < bx0 ? x : bx0, bx1 = x > bx1 ? x : bx1, by0 = y < by0 ? y : by0, by1 = y;
-            }
-            if (f[x] != lut[c]) { /* the borders or the overlay */
-                d0[2 * x] = d0[2 * x + 1] = d1[2 * x] = d1[2 * x + 1] = f[x];
-                continue;
-            }
-            d0[2 * x] = lut[h0[2 * x]], d0[2 * x + 1] = lut[h0[2 * x + 1]];
-            d1[2 * x] = lut[h1[2 * x]], d1[2 * x + 1] = lut[h1[2 * x + 1]];
-            if (t->rgb) { /* a replacement's colours */
-                const uint32_t *r0 = t->rgb + 2 * (size_t)y * hp + 2 * (size_t)x, *r1 = r0 + hp;
-                if (r0[0] >> 24)
-                    d0[2 * x] = fading ? fade_px(r0[0]) : r0[0] & 0xffffff;
-                if (r0[1] >> 24)
-                    d0[2 * x + 1] = fading ? fade_px(r0[1]) : r0[1] & 0xffffff;
-                if (r1[0] >> 24)
-                    d1[2 * x] = fading ? fade_px(r1[0]) : r1[0] & 0xffffff;
-                if (r1[1] >> 24)
-                    d1[2 * x + 1] = fading ? fade_px(r1[1]) : r1[1] & 0xffffff;
-            }
-        }
+    for (int i = 0; i < STRIPS; i++) {
+        if (!g_c.fixed[i].n)
+            continue;
+        repaired += g_c.fixed[i].n;
+        bx0 = g_c.fixed[i].x0 < bx0 ? g_c.fixed[i].x0 : bx0, bx1 = g_c.fixed[i].x1 > bx1 ? g_c.fixed[i].x1 : bx1;
+        by0 = g_c.fixed[i].y0 < by0 ? g_c.fixed[i].y0 : by0, by1 = g_c.fixed[i].y1 > by1 ? g_c.fixed[i].y1 : by1;
     }
     g_frames++, g_repaired += repaired, g_pixels += (uint64_t)w * h;
     static int stats = -1;

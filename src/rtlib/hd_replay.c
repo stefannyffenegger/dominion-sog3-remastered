@@ -117,12 +117,21 @@ static uint32_t g_cached;
 /* a hash of the pixels: bitmaps such as a menu's animation or text change in place */
 static uint32_t pixels_sum(const uint8_t *p, size_t n)
 {
-    uint64_t h = 0x9e3779b97f4a7c15ull ^ n;
+    /* four sums side by side: it runs for each sprite and tile drawn (__builtin_: the
+     * modules' own memcpy goes byte by byte) */
+    uint64_t q[4] = {0x9e3779b97f4a7c15ull ^ n, 1, 2, 3};
     size_t i = 0;
-    for (; i + 8 <= n; i += 8) {
-        uint64_t v;
-        memcpy(&v, p + i, 8);
-        h = (h ^ v) * 0x100000001b3ull;
+    for (; i + 32 <= n; i += 32) {
+        uint64_t v[4];
+        __builtin_memcpy(v, p + i, 32);
+        for (int k = 0; k < 4; k++) {
+            q[k] = (q[k] ^ v[k]) * 0x100000001b3ull;
+            q[k] ^= q[k] >> 29;
+        }
+    }
+    uint64_t h = 0;
+    for (int k = 0; k < 4; k++) {
+        h = (h ^ q[k]) * 0x100000001b3ull;
         h ^= h >> 29;
     }
     for (; i < n; i++)
@@ -170,6 +179,8 @@ static uint16_t *decode(const uint8_t *s, uint32_t w, uint32_t h)
 /* the pack's side of a new cache entry */
 static void packs_entry(Doubled *c)
 {
+    if (c->dec)
+        plat_hd_flush(); /* (queued sprites use it) */
     plat_heap_free(c->dec);
     c->dec = NULL, c->rgba = NULL, c->shade = NULL;
     if (!plat_hd_packs_on())
@@ -339,8 +350,11 @@ int hd_replay_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int dy, in
     const void *bits = sprite_area(&ps, c, (const uint8_t *)(uintptr_t)dst, w, h, dx, dy, sx, sy, flip, cmap, e, 0);
     if (bits)
         plat_hd_sprite(bits, &ps, 0);
-    dib_merge_rle(e, hdr, (void *)c->dib, 2 * (uint32_t)w, 2 * (uint32_t)h, 2 * dx, 2 * dy, 2 * (uint32_t)sx,
-                  2 * (uint32_t)sy, flip, (const uint32_t *)(uintptr_t)cmap);
+    if (plat_hd_scale() == 2)
+        dib_merge_rle(e, hdr, (void *)c->dib, 2 * (uint32_t)w, 2 * (uint32_t)h, 2 * dx, 2 * dy, 2 * (uint32_t)sx,
+                      2 * (uint32_t)sy, flip, (const uint32_t *)(uintptr_t)cmap);
+    else if (!bits)
+        return 0; /* (the twin takes the picture's pixels) */
     if (bits)
         plat_hd_sprite(bits, &ps, 1);
     return 1;
@@ -360,8 +374,11 @@ int hd_replay_fx_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int dy,
     const void *bits = sprite_area(&ps, c, (const uint8_t *)(uintptr_t)dst, w, h, dx, dy, sx, sy, flip, cmap, &e->m, 1);
     if (bits)
         plat_hd_sprite(bits, &ps, 0);
-    dib_merge_fx_rle(e, hdr, (void *)c->dib, 2 * (uint32_t)w, 2 * (uint32_t)h, 2 * dx, 2 * dy, 2 * (uint32_t)sx,
-                     2 * (uint32_t)sy, flip, fx, (int32_t)arg, (const uint32_t *)(uintptr_t)cmap);
+    if (plat_hd_scale() == 2)
+        dib_merge_fx_rle(e, hdr, (void *)c->dib, 2 * (uint32_t)w, 2 * (uint32_t)h, 2 * dx, 2 * dy, 2 * (uint32_t)sx,
+                         2 * (uint32_t)sy, flip, fx, (int32_t)arg, (const uint32_t *)(uintptr_t)cmap);
+    else if (!bits)
+        return 0; /* (the twin takes the picture's pixels) */
     if (bits)
         plat_hd_sprite(bits, &ps, 1);
     return 1;
@@ -409,6 +426,7 @@ static const TileEntry *tile_entry(const uint8_t *bits)
             continue;
         if (c->sum == sum)
             return c->dec ? c : NULL;
+        plat_hd_flush();
         plat_heap_free(c->dec); /* changed since */
         c->dec = NULL, c->pix = NULL, c->rgba = NULL, c->bits = NULL;
         break;
@@ -432,11 +450,27 @@ static const TileEntry *tile_entry(const uint8_t *bits)
     const uint64_t key = sprite_key(rows, TILE_BYTES, TILE_W, TILE_H);
     plat_hd_export(key, TILE_W, TILE_H, dec);
     uint32_t *rgba = (uint32_t *)plat_hd_pack(key, TILE_W, TILE_H); /* (ours: the entry's) */
-    if (rgba) /* in the colour layer's form (PlatHdTile) */
+    if (rgba) { /* in the colour layer's form (PlatHdTile) */
         for (uint32_t i = 0; i < 4 * TILE_W * TILE_H; i++)
             rgba[i] = rgba[i] >> 24 ? 0xff000000 | rgba[i] : 0;
+        plat_hd_halve(rgba, TILE_W, TILE_H);
+        for (uint32_t i = 4 * TILE_W * TILE_H; i < 5 * TILE_W * TILE_H; i++)
+            rgba[i] = rgba[i] >> 24 ? 0xff000000 | rgba[i] : 0;
+    }
     c->rgba = rgba;
     return c;
+}
+
+/* memcpy for thousands of rows a frame (the modules' own goes byte by byte) */
+static inline void copy_row(uint8_t *d, const uint8_t *s, size_t n)
+{
+    for (; n >= 8; n -= 8, d += 8, s += 8) {
+        uint64_t v;
+        __builtin_memcpy(&v, s, 8);
+        __builtin_memcpy(d, &v, 8);
+    }
+    while (n--)
+        *d++ = *s++;
 }
 
 /* the tile's box before its blit: a little more than the tile, as its blitters write past it */
@@ -450,7 +484,7 @@ void hd_replay_tile_begin(uint32_t dst, uint32_t tile, int x, int y, uint32_t cx
     if (!plat_hd_packs_on() || !d || !tile || !(F(uint8_t, d, 0x10) & DIB_TOP_DOWN))
         return;
     const uint8_t *bits = SP(const uint8_t *, d, 0x20);
-    if (!bits || !plat_hd_twin(bits))
+    if (!bits || !plat_hd_has_twin(bits))
         return;
     /* the blitters address rows top down: here the bitmap is top down too */
     const int32_t pw = F(int32_t, d, 4), ph = F(int32_t, d, 0xc), pitch = F(int32_t, d, 8);
@@ -466,7 +500,7 @@ void hd_replay_tile_begin(uint32_t dst, uint32_t tile, int x, int y, uint32_t cx
     if (bw <= 0 || bh <= 0)
         return;
     for (int32_t r = 0; r < bh; r++)
-        memcpy(g_box + (size_t)r * (size_t)bw, bits + (size_t)(by + r) * (size_t)pitch + (size_t)bx, (size_t)bw);
+        copy_row(g_box + (size_t)r * (size_t)bw, bits + (size_t)(by + r) * (size_t)pitch + (size_t)bx, (size_t)bw);
     g_tile.bx = bx, g_tile.by = by, g_tile.bw = (uint32_t)bw, g_tile.bh = (uint32_t)bh;
     g_tile.old = g_box;
 }
@@ -497,13 +531,14 @@ void hd_replay_tile(uint32_t dst, uint32_t tile, uint32_t w, uint32_t h, int x, 
 void hd_replay_tile_fill(uint32_t dst, int x, int y)
 {
     static uint16_t dec[TILE_W * TILE_H];
+    static uint8_t pix[TILE_W * TILE_H];
     if (!g_tile.old)
         return;
     if (!dec[TILE_W / 2])
         for (uint32_t r = 0; r < TILE_H; r++) {
             const uint32_t n = tile_row_w(r), x0 = (TILE_W - n) / 2;
             for (uint32_t i = 0; i < n; i++)
-                dec[r * TILE_W + x0 + i] = 0x300 | 10;
+                dec[r * TILE_W + x0 + i] = 0x300 | 10, pix[r * TILE_W + x0 + i] = 10;
         }
-    tile_end(dst, dec, NULL, NULL, TILE_W, TILE_H, x, y, 0, 0);
+    tile_end(dst, dec, pix, NULL, TILE_W, TILE_H, x, y, 0, 0);
 }

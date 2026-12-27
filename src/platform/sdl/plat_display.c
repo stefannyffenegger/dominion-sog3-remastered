@@ -727,6 +727,26 @@ void sdl_display_window_ready(void) { sdl_present(1); }
 static const uint32_t *g_shown;
 static uint32_t g_shown_scale = 1;
 
+static struct {
+    const uint8_t *bits;
+    size_t pitch;
+    const uint32_t *lut;
+    uint32_t w, h;
+} g_conv;
+#define CONV_PARTS 16
+
+/* some rows of the 8-bit picture through the palette into g_frame */
+static void convert_rows(int part)
+{
+    const uint32_t *lut = g_conv.lut, w = g_conv.w;
+    for (uint32_t y = g_conv.h * (uint32_t)part / CONV_PARTS; y < g_conv.h * ((uint32_t)part + 1) / CONV_PARTS; y++) {
+        const uint8_t *s = g_conv.bits + (size_t)y * g_conv.pitch;
+        uint32_t *d = g_frame + (size_t)y * w;
+        for (uint32_t x = 0; x < w; x++)
+            d[x] = lut[s[x]];
+    }
+}
+
 static int compose(uint32_t *w_out, uint32_t *h_out)
 {
     uint32_t w, h, depth, lut[256];
@@ -753,12 +773,12 @@ static int compose(uint32_t *w_out, uint32_t *h_out)
             lut[i] = (uint32_t)c.r << 16 | (uint32_t)c.g << 8 | c.b;
         }
         have_lut = 1;
-        for (uint32_t y = 0; y < h; y++) {
-            const uint8_t *s = f->bits + (size_t)y * (size_t)f->pitch;
-            uint32_t *d = g_frame + (size_t)y * w;
-            for (uint32_t x = 0; x < w; x++)
-                d[x] = lut[s[x]];
-        }
+        g_conv.bits = f->bits, g_conv.pitch = (size_t)f->pitch, g_conv.lut = lut, g_conv.w = w, g_conv.h = h;
+        if (plat_hd_on())
+            hd_parallel(convert_rows, CONV_PARTS);
+        else
+            for (int i = 0; i < CONV_PARTS; i++)
+                convert_rows(i);
     } else if (f->depth == 16) {
         for (uint32_t y = 0; y < h; y++) {
             const uint16_t *s = (const uint16_t *)(f->bits + (size_t)y * (size_t)f->pitch);
@@ -789,9 +809,13 @@ static int compose(uint32_t *w_out, uint32_t *h_out)
         g_overlay(g_frame, w, h, g_window.origin.x, g_window.origin.y, have_lut ? lut : NULL);
     g_shown = g_frame, g_shown_scale = 1;
     if (f && have_lut && plat_hd_on()) { /* (ours) the HD renderer's frame, at 2x */
-        const uint32_t *hd = hd_compose(g_frame, f->bits, f->pitch, w, h, lut);
+        /* at 2x, or at 1x where the screen has no room for more than that */
+        int ow = 0, oh = 0;
+        const int fits1 = g_window.ren && SDL_GetRenderOutputSize(g_window.ren, &ow, &oh) &&
+                          (ow <= (int)w || oh <= (int)h);
+        const uint32_t *hd = hd_compose(g_frame, f->bits, f->pitch, w, h, lut, fits1 ? 1 : 2);
         if (hd)
-            g_shown = hd, g_shown_scale = 2;
+            g_shown = hd, g_shown_scale = fits1 ? 1 : 2;
     }
     *w_out = w, *h_out = h;
     return 1;
@@ -845,6 +869,11 @@ void sdl_present(int now)
                                          (scale[0] | 0x20) == 'i' ? SDL_LOGICAL_PRESENTATION_INTEGER_SCALE
                                                                   : SDL_LOGICAL_PRESENTATION_LETTERBOX);
     }
+    /* an HD frame that is made smaller to fit is smoothed; else pixels stay pixels */
+    int ow = 0, oh = 0;
+    const int smooth = g_shown != g_frame && SDL_GetRenderOutputSize(win->ren, &ow, &oh) &&
+                       (ow < (int)tw || oh < (int)th);
+    SDL_SetTextureScaleMode(win->tex, smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
     SDL_UpdateTexture(win->tex, NULL, g_shown, (int)tw * 4);
     SDL_SetRenderDrawColor(win->ren, 0, 0, 0, 255);
     SDL_RenderClear(win->ren);
