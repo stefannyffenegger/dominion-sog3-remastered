@@ -9,7 +9,9 @@
  * (1 shadow, 2 highlight, 3 spot colour) in pairs, with quirks that a doubled source can't
  * repeat (a shadow pixel beside a transparent one may write the transparent one's 0), so a
  * plain source isn't replayed: its merge's area is taken from the 8-bit picture, doubled,
- * as before (milestone 1).
+ * as before (milestone 1). With packs, the colour layer still takes it as a sprite
+ * (plain_merge): what lies under its transparent pixels keeps its colours (the menus' and
+ * panels' text is a layer of the whole menu's size), and packs can replace it.
  *
  * Packs (milestone 3): with an HD pack or $DOMINION_HD_EXPORT, each sprite is
  * also decoded and named by a hash of its pixels; the export writes it as <name>.png, the
@@ -337,12 +339,107 @@ static void past_end(const uint8_t *src, const uint8_t *dst, int w, int *h, int 
     *h = (int)rows;
 }
 
+/* ---- plain bitmaps (packs) ---- */
+
+/* what a pack has for a plain bitmap, by its contents (text layers come and go, and change);
+ * a slot is given up for the next bitmap that needs it */
+typedef struct Plain {
+    uint32_t sum, w, h;
+    Doubled d; /* dec and rgba; both NULL: not replaced */
+} Plain;
+#define PLAIN_CACHE 1024
+static Plain g_plain[PLAIN_CACHE];
+static uint16_t *g_plain_px; /* the drawn part of one that isn't replaced */
+static size_t g_plain_n;
+
+/* a plain bitmap's pixel (blit.c, ptrans): 0 none, 1 shadow, the others drawn */
+static inline uint16_t plain_px(uint8_t v) { return v > 1 ? (uint16_t)(0x300 | v) : (uint16_t)(v << 8); }
+
+static const Plain *plain_entry(const uint8_t *bits, uint32_t w, uint32_t h, uint32_t pitch)
+{
+    const uint32_t sum = pixels_sum(bits, (size_t)pitch * h);
+    Plain *p = &g_plain[(sum ^ w * 31 ^ h * 1009) % PLAIN_CACHE];
+    if (p->sum == sum && p->w == w && p->h == h)
+        return p;
+    if (p->d.dec) {
+        plat_hd_flush(); /* (queued sprites use it) */
+        plat_heap_free(p->d.dec);
+    }
+    memset(p, 0, sizeof *p);
+    p->sum = sum, p->w = w, p->h = h;
+    /* its name: as a sprite's, over its pixels, bottom row first as stored */
+    uint64_t k = 0xcbf29ce484222325ull;
+    const uint32_t head[2] = {w, h};
+    for (size_t i = 0; i < sizeof head; i++)
+        k = (k ^ ((const uint8_t *)head)[i]) * 0x100000001b3ull;
+    for (uint32_t y = 0; y < h; y++)
+        for (uint32_t x = 0; x < w; x++)
+            k = (k ^ bits[(size_t)y * pitch + x]) * 0x100000001b3ull;
+    const uint32_t *rgba = plat_hd_pack(k, w, h);
+    if (!rgba || !(p->d.dec = plat_heap_alloc(w * h * 2, 0)))
+        return p;
+    for (uint32_t y = 0; y < h; y++)
+        for (uint32_t x = 0; x < w; x++)
+            p->d.dec[(size_t)(h - 1 - y) * w + x] = plain_px(bits[(size_t)y * pitch + x]);
+    p->d.w = w, p->d.h = h, p->d.rgba = rgba;
+    return p;
+}
+
+/* A plain bitmap was merged (blit.c, plain_raw): the colour layer's side of it. 0: the
+ * whole area is to be taken from the 8-bit picture */
+static int plain_merge(const uint8_t *dst, const uint8_t *src, int w, int h, int dx, int dy, int sx, int sy,
+                       uint32_t flip, uint32_t cmap, const MergeEnv *e)
+{
+    const uint8_t *bits = SP(const uint8_t *, src, 0x20);
+    const uint32_t sw = F(uint32_t, src, 4), sh = F(uint32_t, src, 0xc), pitch = F(uint32_t, src, 8);
+    /* (a colour map moves its rows about, flipped ones aren't placed as a sprite's) */
+    if (!plat_hd_packs_on() || !bits || (F(uint8_t, src, 0x10) & DIB_RLE) || cmap || (flip & 0xff00) || sw > 0x1000 ||
+        sh > 0x1000 || pitch < sw || (uint32_t)(sx + w) > sw || (uint32_t)(sy + h) > sh ||
+        !plat_hd_has_twin(SP(const uint8_t *, dst, 0x20)))
+        return 0;
+    const Plain *p = plain_entry(bits, sw, sh, pitch);
+    MergeEnv env = *e;
+    env.dither_slow = env.dither_fast = 0; /* (its shadows are never dithered) */
+    Doubled d = p->d;
+    if (!d.dec) {
+        const size_t n = (size_t)w * (size_t)h;
+        if (n > g_plain_n) {
+            uint16_t *q = plat_heap_alloc((uint32_t)(2 * n), 0);
+            if (!q)
+                return 0;
+            plat_heap_free(g_plain_px);
+            g_plain_px = q, g_plain_n = n;
+        }
+        d.dec = g_plain_px, d.w = sw, d.h = sh;
+    }
+    PlatHdSprite ps;
+    const void *at = sprite_area(&ps, &d, dst, w, h, dx, dy, sx, sy, flip, 0, &env, 0);
+    ps.plain = 1;
+    if (!p->d.dec) { /* the drawn part, as the picture's rows are stored */
+        uint16_t *o = g_plain_px;
+        for (int y = 0; y < h; y++) {
+            const uint8_t *s = bits + (size_t)((int32_t)sh - 1 - (ps.sy0 + ps.dsy * y)) * pitch + ps.sx0;
+            for (int x = 0; x < w; x++, s += ps.dsx)
+                *o++ = plain_px(*s);
+        }
+        ps.copy = 1, ps.src_w = (uint32_t)w, ps.src_h = (uint32_t)h;
+        ps.sx0 = ps.sy0 = 0, ps.dsx = ps.dsy = 1;
+    }
+    if (!at)
+        return 0;
+    plat_hd_sprite(at, &ps, 0);
+    plat_hd_sprite(at, &ps, 1);
+    return 1;
+}
+
 int hd_replay_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int dy, int sx, int sy, uint32_t flip,
                     uint32_t cmap, const MergeEnv *e)
 {
     uint8_t *hdr = g_hdr;
     if (!plat_hd_on() || !twin_header((const uint8_t *)(uintptr_t)dst, hdr))
         return 0;
+    if (plain_merge((const uint8_t *)(uintptr_t)dst, (const uint8_t *)(uintptr_t)src, w, h, dx, dy, sx, sy, flip, cmap, e))
+        return 1;
     const Doubled *c = doubled((const uint8_t *)(uintptr_t)src);
     if (!c)
         return 0;
@@ -372,6 +469,9 @@ int hd_replay_fx_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int dy,
     uint8_t *hdr = g_hdr;
     if (!plat_hd_on() || !twin_header((const uint8_t *)(uintptr_t)dst, hdr))
         return 0;
+    if (plain_merge((const uint8_t *)(uintptr_t)dst, (const uint8_t *)(uintptr_t)src, w, h, dx, dy, sx, sy, flip, 0,
+                    &e->m)) /* (a plain bitmap gets neither the effect nor the map) */
+        return 1;
     const Doubled *c = doubled((const uint8_t *)(uintptr_t)src);
     if (!c)
         return 0;

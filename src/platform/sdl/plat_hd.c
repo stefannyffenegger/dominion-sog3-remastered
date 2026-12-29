@@ -183,21 +183,27 @@ static Job *job_new(Twin *t, int kind, int32_t x0, int32_t y0, int32_t x1, int32
     return j;
 }
 
+/* the arena n bytes large, at least */
+static int arena_grow(size_t n)
+{
+    if (n <= g_arena_cap)
+        return 1;
+    size_t c = g_arena_cap ? g_arena_cap : 1u << 20;
+    while (c < n)
+        c *= 2;
+    uint8_t *p = realloc(g_arena, c);
+    if (!p)
+        return 0;
+    g_arena = p, g_arena_cap = c;
+    return 1;
+}
+
 /* room for one more job and n bytes of copies: the queue painted first if it is full */
 static int queue_room(size_t n)
 {
     if (g_job_n >= JOBS_MAX || g_arena_n + n > ARENA_MAX)
         plat_hd_flush();
-    if (g_arena_n + n > g_arena_cap) {
-        size_t c = g_arena_cap ? g_arena_cap : 1u << 20;
-        while (c < g_arena_n + n)
-            c *= 2;
-        uint8_t *p = realloc(g_arena, c);
-        if (!p)
-            return 0;
-        g_arena = p, g_arena_cap = c;
-    }
-    return 1;
+    return arena_grow(g_arena_n + n);
 }
 
 /* the colour layer of w x h of the picture's pixels from (x, y) cleared */
@@ -887,7 +893,7 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
         g_have_old = 1;
         return;
     }
-    if (g_s == 1 || s->effect) /* (nothing was replayed: the picture has what the merge drew) */
+    if (g_s == 1 || s->effect || s->plain) /* (nothing was replayed: the picture has what the merge drew) */
         for (int32_t y = y0; y < y1; y++)
             put_row(t, (uint32_t)x0, (uint32_t)y, t->bits + (size_t)y * (size_t)t->pitch + x0, (uint32_t)(x1 - x0));
     if (!g_have_old)
@@ -898,14 +904,31 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
     if (g_job_n >= JOBS_MAX)
         plat_hd_flush();
     /* (a flush since phase 0 has painted what was queued before; the copy is still there) */
+    size_t end = g_old + aw * ah, row = 0;
+    if (s->copy) { /* the source after the old indices */
+        const size_t n = 2 * (size_t)s->src_w * s->src_h;
+        row = (end + 1) & ~(size_t)1, end = row + n;
+        if (!arena_grow(end))
+            return;
+        SDL_memcpy(g_arena + row, s->src, n);
+        /* the plain blitter may write a transparent pixel's 0 beside a shadow: it is drawn too */
+        uint16_t *c = (uint16_t *)(void *)(g_arena + row);
+        for (int32_t y = y0; y < y1; y++)
+            for (int32_t x = x0; x < x1; x++) {
+                uint16_t *k = &c[(size_t)(y - s->y) * s->src_w + (size_t)(x - s->x)];
+                if (!*k && g_arena[g_old + g_s * (size_t)(y - y0) * aw + g_s * (size_t)(x - x0)] !=
+                               t->bits[(size_t)y * (size_t)t->pitch + (size_t)x])
+                    *k = 0x300;
+            }
+    }
     Job *j = job_new(t, JOB_SPRITE, x0, y0, x1, y1);
     if (!j)
         return;
     j->u.s = *s;
     j->u.s.rgba = rgba;
     SDL_memcpy(j->keep, shadow_keeps(s->shadow), sizeof j->keep);
-    j->old = g_old;
-    g_arena_n = g_old + aw * ah;
+    j->old = g_old, j->row = row;
+    g_arena_n = end;
 }
 
 /* a sprite's rows ya to yb (end excluded) in the colour layer */
@@ -919,7 +942,7 @@ static void sprite_rows(const Job *job, int32_t ya, int32_t yb)
     const uint8_t *before = g_arena + job->old;
     const uint32_t *rgba = s->rgba, *keep = job->keep;
     const uint8_t *shade = s->shade;
-    const uint16_t *src = s->src;
+    const uint16_t *src = s->copy ? (const uint16_t *)(const void *)(g_arena + job->row) : s->src;
     const int32_t sx0 = s->sx0, sy0 = s->sy0, dsx = s->dsx, dsy = s->dsy, sxp = s->x, syp = s->y;
     const int32_t sw = (int32_t)s->src_w, sh = (int32_t)s->src_h;
     const size_t rw = 2 * (size_t)sw;

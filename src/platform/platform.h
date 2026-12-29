@@ -558,6 +558,8 @@ typedef struct PlatHdSprite {
     int effect;             /* PLAT_HD_* */
     uint32_t gain;          /* PLAT_HD_GAIN, _GAIN_UNDER: 256 is as it was */
     const uint8_t *light;   /* PLAT_HD_LIGHT: plat_hd_light's */
+    int plain;              /* a plain bitmap's merge: never replayed, the twin takes the picture's indices */
+    int copy;               /* src is the area's alone (w x h) and changes after the call */
 } PlatHdSprite;
 void plat_hd_flush(void);   /* queued work done: before freeing a sprite's or tile's src or pix */
 int plat_hd_has_twin(const void *bits);

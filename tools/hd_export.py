@@ -22,8 +22,11 @@ grainy ones, so the battle's own (BATTLE_IDS) always get the game's. --game-expo
 own export (DOMINION_HD_EXPORT) where it has the asset: its colours are the
 ones the game showed. --check DIR compares what was exported with a game export.
 
-Needs numpy and Pillow. Plain (not run-length coded) bitmaps aren't exported:
-packs can't replace them yet.
+Plain (not run-length coded) bitmaps are exported too, but the empty ones (the
+text layers). --game-export DIR also adds what the game made itself (menu labels
+of ours) and drew, which is in none of its files.
+
+Needs numpy and Pillow.
 """
 import json, os, shutil, struct, sys
 import numpy as np
@@ -65,6 +68,39 @@ def rle_size(d, h):
             if v >> 11 == 3:
                 s += ((v & 0x7ff) + 1) & ~1
     return s
+
+
+def unpack(d, size):
+    """a plain bitmap's stored bytes unpacked (rtlib/codec.c, bitmap_unpack); None if damaged"""
+    out, at = bytearray(), 0
+    while True:
+        head, = struct.unpack_from("<H", d, at)
+        at += 2
+        method, n = head & 0xe000, head & 0x1fff
+        if method == 0xe000:
+            return bytes(out) if len(out) == size else None
+        if method == 0:
+            out += d[at:at + n]
+        elif method in (0x4000, 0x6000, 0x8000):
+            width, p = {0x4000: 10, 0x6000: 11, 0x8000: 12}[method], at
+            while p < at + n:
+                size_in, = struct.unpack_from("<H", d, p)
+                codes, bit, p = d[p + 2:p + 2 + size_in] + bytes(4), 0, p + 2 + size_in
+                table, stop, old = [bytes([i]) for i in range(256)], (1 << width) - 1, None
+                while True:
+                    word = int.from_bytes(codes[bit >> 3:(bit >> 3) + 4], "big")
+                    code = word >> (32 - width - (bit & 7)) & stop
+                    bit += width
+                    if code == stop or bit > 8 * len(codes):
+                        break
+                    s = table[code] if code < len(table) else old + old[:1]
+                    if old is not None and len(table) < stop:
+                        table.append(old + s[:1])
+                    out += s
+                    old = s
+        else:
+            return None
+        at += n
 
 
 def decode_rle(d, w, h):
@@ -195,7 +231,7 @@ def main(argv):
 
     assets = {}  # name -> manifest entry, with "idx" until written
     # sprites
-    sprites = []
+    sprites, plain = [], []
     for rid, (t, fn, off, size) in enumerate(res.index):
         if t != 1:
             continue
@@ -203,28 +239,43 @@ def main(argv):
         if not rec or len(rec) < 0x18:
             continue
         w, h, flags = struct.unpack_from("<III", rec, 0)
-        if not (flags & 0x80) or not w or not h or w > 0x1000 or h > 0x1000:
+        if not w or not h or w > 0x1000 or h > 0x1000:
             continue
         body = rec[0x18:]
+        if not (flags & 0x80):
+            pitch = (w + 3) & ~3
+            px = unpack(body, pitch * h)
+            if px is None:
+                continue
+            px = np.frombuffer(px, np.uint8).reshape(h, pitch)[:, :w]  # bottom row first
+            if px.min() == px.max():
+                continue
+            idx = px[::-1].astype(np.int16)
+            idx[idx == 0], idx[idx == 1] = -1, -2
+            plain.append((rid, key_of(px.tobytes(), w, h), w, h, idx))
+            continue
         try:
             n = rle_size(body, h)
             idx = decode_rle(body, w, h)
         except (IndexError, ValueError):
             continue
         sprites.append((rid, key_of(body[:n], w, h), w, h, idx))
-    print("sprites:", len(sprites))
+    print("sprites:", len(sprites), "plain bitmaps:", len(plain))
     # the palette of each animation: runs of consecutive ids
-    runs, cur = [], []
-    for s in sprites:
-        if cur and s[0] - cur[-1][0] > 1:
+    runs = []
+    for kind in (sprites, plain):
+        cur = []
+        for s in kind:
+            if cur and s[0] - cur[-1][0] > 1:
+                runs.append(cur)
+                cur = []
+            cur.append(s)
+        if cur:
             runs.append(cur)
-            cur = []
-        cur.append(s)
-    if cur:
-        runs.append(cur)
+    plain_ids = {s[0] for s in plain}
     for run in runs:
         best = None
-        battle = game_pal is not None and any(run[0][0] in r for r in BATTLE_IDS)
+        battle = game_pal is not None and run[0][0] not in plain_ids and any(run[0][0] in r for r in BATTLE_IDS)
         for rid, lut in palettes.items():
             if battle and rid != game_pal:
                 continue
@@ -280,6 +331,12 @@ def main(argv):
             name = f[:-4]
             if f.endswith(".png") and name in assets and "game" not in assets[name]:
                 assets[name]["game"] = os.path.join(gdir, f)
+                from_game += 1
+            elif f.endswith(".png") and name not in assets:
+                with Image.open(os.path.join(gdir, f)) as im:
+                    w, h = im.size
+                assets[name] = {"kind": "sprite", "source": "game", "id": 0, "w": w, "h": h, "animation": 0,
+                                "game": os.path.join(gdir, f), "idx": None}
                 from_game += 1
     luts = dict(palettes)
     for name, a in assets.items():
