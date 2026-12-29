@@ -571,10 +571,47 @@ static Twin *twin_of(const void *bits)
  * The original darkens what lies under a shadow through a table, or sets every other pixel
  * black; both make noise of true colours. The colour layer is darkened evenly instead, by
  * the table's mean (dithered: by half), within an outline smoothed like the sprite's. */
+/* a bell of 0.8 pixels: the original's columns (rows) -2..2 from the left and right half */
+static const uint8_t bell[2][5] = {{6, 41, 61, 19, 1}, {1, 19, 61, 41, 6}};
+
+/* after a mask of 2w x 2h its copy of w x h, each pixel the mean of its four */
+static void mask_halve(uint8_t *out, size_t w, size_t h)
+{
+    for (size_t y = 0; y < h; y++)
+        for (size_t x = 0; x < w; x++) {
+            const uint8_t *q = out + 4 * y * w + 2 * x;
+            out[4 * w * h + y * w + x] = (uint8_t)((q[0] + q[1] + q[2 * w] + q[2 * w + 1] + 2) / 4);
+        }
+}
+
+const uint8_t *plat_hd_light(uint32_t w, uint32_t h, const uint16_t *src, const uint32_t *gains)
+{
+    uint8_t *out = calloc((size_t)w * h, 5);
+    if (!out)
+        return NULL;
+    for (int32_t y = 0; y < (int32_t)h; y++)
+        for (int32_t x = 0; x < (int32_t)w; x++)
+            for (int q = 0; q < 4; q++) {
+                uint32_t sum = 0, all = 0;
+                for (int32_t v = -2; v <= 2; v++)
+                    for (int32_t u = -2; u <= 2; u++) {
+                        const uint32_t k = (uint32_t)bell[q & 1][u + 2] * bell[q >> 1][v + 2];
+                        all += k;
+                        if (x + u < 0 || y + v < 0 || x + u >= (int32_t)w || y + v >= (int32_t)h)
+                            continue;
+                        const uint32_t c = src[(size_t)(y + v) * w + (size_t)(x + u)], i = (c & 255) - 2;
+                        sum += c >> 8 == 3 && i < 5 ? k * (gains[i] - 256) : 0;
+                    }
+                sum = (sum + all / 2) / all;
+                out[(2 * (size_t)y + (size_t)(q >> 1)) * 2 * w + 2 * (size_t)x + (size_t)(q & 1)] =
+                    (uint8_t)(sum > 255 ? 255 : sum);
+            }
+    mask_halve(out, w, h);
+    return out;
+}
+
 const uint8_t *plat_hd_shade(uint32_t w, uint32_t h, const uint16_t *src)
 {
-    /* a bell of 0.8 pixels: the original's columns (rows) -2..2 from the left and right half */
-    static const uint8_t bell[2][5] = {{6, 41, 61, 19, 1}, {1, 19, 61, 41, 6}};
     size_t i = 0;
     const size_t n = (size_t)w * h;
     while (i < n && src[i] >> 8 != 1)
@@ -600,11 +637,7 @@ const uint8_t *plat_hd_shade(uint32_t w, uint32_t h, const uint16_t *src)
                 out[(2 * (size_t)y + (size_t)(q >> 1)) * 2 * w + 2 * (size_t)x + (size_t)(q & 1)] =
                     (uint8_t)(c < 0 ? 0 : c > 255 ? 255 : c);
             }
-    for (size_t y = 0; y < h; y++)
-        for (size_t x = 0; x < w; x++) {
-            const uint8_t *q = out + 4 * y * w + 2 * x;
-            out[4 * n + y * w + x] = (uint8_t)((q[0] + q[1] + q[2 * (size_t)w] + q[2 * (size_t)w + 1] + 2) / 4);
-        }
+    mask_halve(out, w, h);
     return out;
 }
 
@@ -656,6 +689,43 @@ static inline uint32_t sprite_px(uint32_t cur, uint32_t a, int hd, uint32_t kind
     if (shade)
         under = darken(under, shade, keep);
     return 0xff000000 | blend(a, under);
+}
+
+/* c made brighter, 256ths */
+static uint32_t brighten(uint32_t c, uint32_t gain)
+{
+    uint32_t r = 0;
+    for (int sh = 0; sh <= 16; sh += 8) {
+        const uint32_t v = (c >> sh & 255) * gain >> 8;
+        r |= (v > 255 ? 255 : v) << sh;
+    }
+    return r;
+}
+
+/* the same after an effect merge's pixel: a as above, or without a replacement the
+ * original's own colour (its alpha 255 where it drew; not in the team's colours), light from the light mask */
+static uint32_t effect_px(const PlatHdSprite *s, uint32_t cur, uint32_t a, uint32_t kind, uint32_t light, uint32_t shade,
+                          const uint32_t *keep, uint8_t old)
+{
+    const uint32_t under0 = cur >> 24 ? cur : g_lut[old];
+    uint32_t under = shade ? darken(under0, shade, keep) : under0;
+    const uint32_t al = a >> 24;
+    switch (s->effect) {
+    case PLAT_HD_MIX:
+        under = blend((al + 1) / 2 << 24 | (a & 0xffffff), under);
+        break;
+    case PLAT_HD_GAIN:
+        under = blend(al << 24 | brighten(a, s->gain), under);
+        break;
+    case PLAT_HD_GAIN_UNDER:
+        under = blend(al << 24 | brighten(under, s->gain), under);
+        break;
+    case PLAT_HD_LIGHT:
+        under = brighten(under, 256 + light);
+        break;
+    }
+    /* (nothing to do; but where the merge drew, its index would show without a colour here) */
+    return under == under0 && (cur >> 24 || !kind) ? cur : 0xff000000 | (under & 0xffffff);
 }
 
 /* ---- team colours ----
@@ -817,14 +887,14 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
         g_have_old = 1;
         return;
     }
-    if (g_s == 1) /* (nothing was replayed: the picture has what the merge drew) */
+    if (g_s == 1 || s->effect) /* (nothing was replayed: the picture has what the merge drew) */
         for (int32_t y = y0; y < y1; y++)
-            SDL_memcpy(t->hd + (size_t)y * hp + x0, t->bits + (size_t)y * (size_t)t->pitch + x0, aw);
+            put_row(t, (uint32_t)x0, (uint32_t)y, t->bits + (size_t)y * (size_t)t->pitch + x0, (uint32_t)(x1 - x0));
     if (!g_have_old)
         return;
     if (!t->rgb && !(t->rgb = calloc((size_t)t->pitch * 4, (size_t)t->h * g_s * g_s)))
         return;
-    const uint32_t *rgba = s->effect || !s->rgba ? NULL : s->cmap ? team_image(s) : s->rgba;
+    const uint32_t *rgba = !s->rgba ? NULL : s->cmap ? team_image(s) : s->rgba;
     if (g_job_n >= JOBS_MAX)
         plat_hd_flush();
     /* (a flush since phase 0 has painted what was queued before; the copy is still there) */
@@ -832,7 +902,7 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
     if (!j)
         return;
     j->u.s = *s;
-    j->u.s.rgba = rgba, j->u.s.shade = s->effect ? NULL : s->shade;
+    j->u.s.rgba = rgba;
     SDL_memcpy(j->keep, shadow_keeps(s->shadow), sizeof j->keep);
     j->old = g_old;
     g_arena_n = g_old + aw * ah;
@@ -869,6 +939,26 @@ static void sprite_rows(const Job *job, int32_t ya, int32_t yb)
         if (sy < 0 || sy >= sh)
             continue;
         const uint16_t *srow = src + (size_t)sy * (size_t)sw;
+        if (s->effect) {
+            const int32_t k = (int32_t)g_s;
+            for (int32_t j = 0; j < k; j++) {
+                const size_t ty = (size_t)(k * y + j);
+                uint32_t *rr = rgb + ty * hp;
+                const uint8_t *oo = before + (size_t)(k * (y - y0) + j) * aw - k * (ptrdiff_t)x0;
+                const size_t at = k == 1 ? (4 * (size_t)sh + (size_t)sy) * (size_t)sw
+                                         : (size_t)(2 * sy + (dsy > 0 ? j : 1 - j)) * rw;
+                for (int32_t x = xa; x < xb; x++) {
+                    const int32_t sx = sx0 + dsx * (x - sxp);
+                    const uint32_t kind = srow[sx] >> 8;
+                    for (int32_t i = 0; i < k; i++) {
+                        const size_t p = (size_t)(k * x + i), q = at + (size_t)(k * sx + (k == 1 || dsx > 0 ? i : 1 - i));
+                        rr[p] = effect_px(s, rr[p], rgba ? rgba[q] : kind == 3 ? 0xff000000 | g_lut[srow[sx] & 255] : 0,
+                                          kind, s->light ? s->light[q] : 0, shade ? shade[q] : 0, keep, oo[p]);
+                    }
+                }
+            }
+            continue;
+        }
         if (g_s == 1) {
             const size_t at = (4 * (size_t)sh + (size_t)sy) * (size_t)sw; /* the row at 1x */
             uint32_t *rr = rgb + (size_t)y * hp;

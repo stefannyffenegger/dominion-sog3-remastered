@@ -541,6 +541,10 @@ void plat_hd_sync(const void *p, int32_t pitch, uint32_t w, uint32_t h); /* befo
  * row on. src: the source's pixels, kind << 8 | index (kind 0 none, 1 shadow, 3 drawn), its
  * rows top down. rgba: its replacement at 2x (0xaarrggbb), followed by it at 1x, or NULL. Called before the
  * replay (phase 0) and after it (1). */
+/* An effect merge (SpriteSetBlitFX): the sprite mixed half and half with what is under it;
+ * a sprite made brighter; what is under a sprite made brighter, evenly or as `light` has it;
+ * its shadow alone */
+enum { PLAT_HD_PLAIN, PLAT_HD_MIX, PLAT_HD_GAIN, PLAT_HD_GAIN_UNDER, PLAT_HD_LIGHT, PLAT_HD_SHADOW_ONLY };
 typedef struct PlatHdSprite {
     int32_t x, y;
     uint32_t w, h;
@@ -551,11 +555,13 @@ typedef struct PlatHdSprite {
     const uint32_t *rgba;
     const uint8_t *shade;   /* plat_hd_shade's, or NULL */
     const uint32_t *shadow; /* the shadow table of 256 entries; NULL: dithered with black */
-    int effect;           /* an effect merge: what it drew isn't the source's index */
+    int effect;             /* PLAT_HD_* */
+    uint32_t gain;          /* PLAT_HD_GAIN, _GAIN_UNDER: 256 is as it was */
+    const uint8_t *light;   /* PLAT_HD_LIGHT: plat_hd_light's */
 } PlatHdSprite;
 void plat_hd_flush(void);   /* queued work done: before freeing a sprite's or tile's src or pix */
 int plat_hd_has_twin(const void *bits);
-uint32_t plat_hd_scale(void); /* the twins' scale now: 2, or 1 (a merge isn't replayed then: plat_hd_sprite does it) */
+uint32_t plat_hd_scale(void); /* the twins' scale now: 2, or 1 (a merge isn't replayed then, nor an effect one with packs: plat_hd_sprite does it) */
 /* px: a picture of 2w x 2h, with room after it for its copy of w x h, made here */
 void plat_hd_halve(uint32_t *px, uint32_t w, uint32_t h);
 int plat_hd_packs_on(void); /* an HD pack is used, or $DOMINION_HD_EXPORT set */
@@ -564,6 +570,9 @@ void plat_hd_export(uint64_t key, uint32_t w, uint32_t h, const uint16_t *src); 
 const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h);              /* its 2x replacement (then at 1x), or NULL */
 /* the sprite's shadow at 2x (then at 1x), its steps smoothed: 0 none - 255 full; NULL: it has none */
 const uint8_t *plat_hd_shade(uint32_t w, uint32_t h, const uint16_t *src);
+/* a light sprite's brightening at 2x (then at 1x), its steps smoothed, in 256ths (0: none);
+ * gains: that of its indices 2 to 6, 256 as it was. NULL: no memory */
+const uint8_t *plat_hd_light(uint32_t w, uint32_t h, const uint16_t *src, const uint32_t *gains);
 /* the palette about to be set is `full` (256 colours) faded to step / steps */
 void plat_hd_fade(const PlatColor *full, uint32_t step, uint32_t steps);
 /* A terrain tile drawn by its blitter (packs). The box bx, by, bw x bh (rows as stored) held

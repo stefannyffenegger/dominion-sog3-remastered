@@ -108,6 +108,7 @@ typedef struct Doubled {
     uint16_t *dec;       /* packs: its pixels decoded (PlatHdSprite.src) */
     const uint32_t *rgba; /* packs: its replacement */
     const uint8_t *shade; /* packs: its shadow at 2x */
+    const uint8_t *light; /* packs: its light mask, made when first drawn as light */
 } Doubled;
 
 #define CACHE_SIZE 4096 /* open addressing; full: no more are made */
@@ -182,7 +183,7 @@ static void packs_entry(Doubled *c)
     if (c->dec)
         plat_hd_flush(); /* (queued sprites use it) */
     plat_heap_free(c->dec);
-    c->dec = NULL, c->rgba = NULL, c->shade = NULL;
+    c->dec = NULL, c->rgba = NULL, c->shade = NULL, c->light = NULL;
     if (!plat_hd_packs_on())
         return;
     if (!(c->dec = decode(c->bits, c->w, c->h)))
@@ -360,6 +361,11 @@ int hd_replay_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int dy, in
     return 1;
 }
 
+/* What the rows of the game's brightness table (blut.dat, effects 2 and 3) multiply a colour
+ * by, in 256ths, measured on its colours of middle brightness (brighter ones saturate).
+ * Effect 1's table (clut40.dat) is the mean of both colours, to the nearest of the palette. */
+static const uint32_t g_gains[5] = {302, 325, 351, 366, 387};
+
 int hd_replay_fx_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int dy, int sx, int sy, uint32_t flip,
                        uint32_t fx, uint32_t arg, uint32_t cmap, const FxEnv *e)
 {
@@ -371,16 +377,31 @@ int hd_replay_fx_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int dy,
         return 0;
     past_end((const uint8_t *)(uintptr_t)src, (const uint8_t *)(uintptr_t)dst, w, &h, &dy, sx, sy, flip);
     PlatHdSprite ps;
-    const void *bits = sprite_area(&ps, c, (const uint8_t *)(uintptr_t)dst, w, h, dx, dy, sx, sy, flip, cmap, &e->m, 1);
+    const int how = fx == 1                  ? PLAT_HD_MIX
+                    : fx == 2                ? PLAT_HD_LIGHT
+                    : fx != 3 || arg > 4     ? PLAT_HD_SHADOW_ONLY
+                    : (flip & 0xff) == 0     ? PLAT_HD_GAIN
+                                             : PLAT_HD_GAIN_UNDER; /* (the blitter looks up the screen's pixel) */
+    if (how != PLAT_HD_MIX)
+        cmap = 0; /* (as the blitter) */
+    const void *bits = sprite_area(&ps, c, (const uint8_t *)(uintptr_t)dst, w, h, dx, dy, sx, sy, flip, cmap, &e->m, how);
+    if (bits && how == PLAT_HD_LIGHT) {
+        if (!c->light)
+            ((Doubled *)c)->light = plat_hd_light(c->w, c->h, c->dec, g_gains);
+        ps.light = c->light, ps.rgba = NULL; /* (its indices are levels, no colours) */
+    }
+    ps.gain = arg <= 4 ? g_gains[arg] : 256;
     if (bits)
         plat_hd_sprite(bits, &ps, 0);
-    if (plat_hd_scale() == 2)
-        dib_merge_fx_rle(e, hdr, (void *)c->dib, 2 * (uint32_t)w, 2 * (uint32_t)h, 2 * dx, 2 * dy, 2 * (uint32_t)sx,
-                         2 * (uint32_t)sy, flip, fx, (int32_t)arg, (const uint32_t *)(uintptr_t)cmap);
-    else if (!bits)
-        return 0; /* (the twin takes the picture's pixels) */
+    /* With packs the twin takes the picture's indices: a replay's differ where the blitter
+     * slips at the end of a run (fx_blend), and the colours laid there would be lost */
     if (bits)
         plat_hd_sprite(bits, &ps, 1);
+    else if (plat_hd_scale() == 2)
+        dib_merge_fx_rle(e, hdr, (void *)c->dib, 2 * (uint32_t)w, 2 * (uint32_t)h, 2 * dx, 2 * dy, 2 * (uint32_t)sx,
+                         2 * (uint32_t)sy, flip, fx, (int32_t)arg, (const uint32_t *)(uintptr_t)cmap);
+    else
+        return 0; /* (the same) */
     return 1;
 }
 
