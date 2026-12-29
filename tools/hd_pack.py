@@ -25,6 +25,8 @@ past its outline first, so that no background bleeds in, and its outline is scal
 them. A tile is scaled in the middle of the eight tiles found most often around it. The result
 (4x) is halved, and its colours are pulled back to the original's over a few pixels: models drift.
 The palette's dithering is smoothed first: models take it for texture.
+Smoke and fire (SOFT) get no outline: how densely the original's dots lie becomes how opaque
+the smoke is.
 Shadows are left out: the game draws its own.
 
 Needs numpy and Pillow.
@@ -37,6 +39,8 @@ SHEET = 1024          # a sheet's side before scaling
 MARGIN = 10           # pixels of spread colour around a sprite
 UNDITHER_SPRITE, UNDITHER_TILE = 40, 80  # colour differences (0-255) taken for dithering
 MAP_SETS = ("DESERT.TL2", "ARCTIC.TL2", "MOLTEN.TL2", "GRASS.TL2")  # a map's tile set number
+# smoke, fire and gas: scattered dots stand for thin smoke. Sprite numbers, first and last
+SOFT = ((51912, 51921), (52594, 52640), (53005, 53026), (53091, 53150))
 BATCH = 8e6            # pixels scaled at once: some 1.5 GB of memory
 CELL_W, CELL_H = 192, 96  # a tile with its neighbours
 AROUND = [(du, dv) for dv in (-2, -1, 0, 1, 2) for du in (-2, -1, 0, 1, 2) if (du + dv) % 2 == 0]
@@ -93,6 +97,52 @@ def undither(rgb, drawn, limit):
             total += q * k[..., None]
             n += k
     return np.where(drawn[..., None], total / np.maximum(n, 1)[..., None], rgb)
+
+
+def smooth(a):
+    """1 4 6 4 1 weights over the first two axes"""
+    for axis in (0, 1):
+        pad = [(0, 0)] * a.ndim
+        pad[axis] = (2, 2)
+        q, n = np.pad(a, pad), a.shape[axis]
+        a = sum(k * np.take(q, range(i, i + n), axis=axis) for i, k in enumerate((1, 4, 6, 4, 1))) / 16
+    return a.astype(np.float32)
+
+
+def soft_colour(rgb, drawn):
+    """the drawn pixels' colours, each mixed with those around it"""
+    on = drawn.astype(np.float32)
+    n, c = smooth(on), smooth(rgb * on[..., None])
+    wide, far = smooth(smooth(n)), smooth(smooth(c))
+    k = dense(wide)[..., None]
+    n, c = n[..., None] * k + wide[..., None] * (1 - k), c * k + far * (1 - k)
+    return np.where(n > 0.002, c / np.maximum(n, 0.002), spread(rgb, drawn))
+
+
+def dense(wide):
+    """0 where the dots lie scattered, 1 where they are a surface"""
+    return np.clip((wide - 0.45) / 0.35, 0, 1)
+
+
+def soft_alpha(drawn):
+    """how densely the pixels lie, at twice the size, 0-1; it fades out towards the sprite's
+    sides, past which the game draws nothing. drawn has the margin, the result hasn't"""
+    m = MARGIN
+    n = smooth(drawn.astype(np.float32))
+    wide = smooth(smooth(n))
+    k = dense(wide)
+    # thin smoke that fills its sprite would show the sprite's corners: rounded off
+    y, x = (np.abs(np.arange(q) - (q - 1) / 2) / max(q / 2 - m, 1) for q in drawn.shape)
+    r = np.sqrt(y[:, None] ** 2 + x[None, :] ** 2)
+    wide = wide * np.clip((1.25 - r) / 0.45, 0, 1)
+    a = resize(n * k + wide * (1 - k), (2 * drawn.shape[1], 2 * drawn.shape[0]), Image.BICUBIC)
+    a = a[2 * m:-2 * m, 2 * m:-2 * m]
+    a = np.clip(a * 1.2, 0, 1)
+    for axis in (0, 1):
+        n = a.shape[axis]
+        side = np.minimum(np.arange(n), np.arange(n)[::-1])
+        a = a * np.clip((side + 1) / 4, 0, 1).reshape((-1, 1) if axis == 0 else (1, -1))
+    return a
 
 
 def resize(a, size, how):
@@ -189,13 +239,17 @@ def save(rgba, folder, name):
     os.replace(tmp, os.path.join(folder, name + ".png"))
 
 
-def do_sprites(names, src, dst, up):
-    colour, mask = [], []
+def do_sprites(names, assets, src, dst, up):
+    colour, mask, soft = [], [], {}
     for n in names:
         a = np.asarray(Image.open(os.path.join(src, n + ".png")).convert("RGBA"))
         drawn = np.pad(a[..., 3] == 255, MARGIN)
         rgb = np.pad(a[..., :3].astype(np.float32), ((MARGIN,) * 2, (MARGIN,) * 2, (0, 0)))
-        colour.append(spread(undither(rgb, drawn, UNDITHER_SPRITE), drawn))
+        if any(x <= assets[n]["id"] <= y for x, y in SOFT):
+            soft[n] = soft_alpha(drawn)
+            colour.append(soft_colour(rgb, drawn))
+        else:
+            colour.append(spread(undither(rgb, drawn, UNDITHER_SPRITE), drawn))
         mask.append(np.repeat(drawn[..., None] * np.float32(255), 3, -1))
     big = upscale(up, colour + mask)
     m = 2 * MARGIN
@@ -205,6 +259,7 @@ def do_sprites(names, src, dst, up):
         al = np.clip((big[len(names) + i].mean(-1)[m:-m, m:-m] / 255 - 0.5) * 1.5 + 0.5, 0, 1)
         al[al < 0.06] = 0
         al[al > 0.94] = 1
+        al = soft.get(n, al)
         out = np.dstack([np.clip(c + 0.5, 0, 255), al * 255 + 0.5]).astype(np.uint8)
         out[out[..., 3] == 0] = 0
         save(out, dst, n)
@@ -343,7 +398,7 @@ def main():
         if assets[names[0]]["kind"] == "tile":
             do_tiles(names, assets, o.export, o.pack, up, around)
         else:
-            do_sprites(names, o.export, o.pack, up)
+            do_sprites(names, assets, o.export, o.pack, up)
         t = time.time() - start
         print("  batch %d of %d, %.0f min, about %.0f to go" %
               (i + 1, len(batches), t / 60, t / 60 / (i + 1) * (len(batches) - i - 1)), flush=True)
