@@ -376,7 +376,8 @@ static int play(WavePlay *wp, int slot, int volume, int pan, int loop, int msg, 
         w = &wp->waves[slot]; /* a stop message may have loaded more waves */
         uint32_t bytes = w->size ? w->size : w->fmt.align;
         PlatSound buf;
-        if (!w->used ||
+        if (!wp->ds || /* (no sound device) */
+            !w->used ||
             !plat_sound_create(wp->ds, &w->fmt, bytes, PLAT_SOUND_FREQ | PLAT_SOUND_PAN | PLAT_SOUND_VOLUME, &buf))
             return -1;
         void *p1, *p2;
