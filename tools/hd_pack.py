@@ -39,8 +39,9 @@ SHEET = 1024          # a sheet's side before scaling
 MARGIN = 10           # pixels of spread colour around a sprite
 UNDITHER_SPRITE, UNDITHER_TILE = 40, 80  # colour differences (0-255) taken for dithering
 MAP_SETS = ("DESERT.TL2", "ARCTIC.TL2", "MOLTEN.TL2", "GRASS.TL2")  # a map's tile set number
-# smoke, fire and gas: scattered dots stand for thin smoke. Sprite numbers, first and last
-SOFT = ((51912, 51921), (52594, 52640), (53005, 53026), (53091, 53150))
+# craters, smoke, fire and gas: scattered dots stand for thin smoke. Sprite numbers, first and last
+SOFT = ((55, 60), (51912, 51921), (52594, 52640), (53005, 53026), (53091, 53150))
+MARKS = range(55, 66)  # of the fog masks' file: craters and blood on the ground
 BATCH = 8e6            # pixels scaled at once: some 1.5 GB of memory
 CELL_W, CELL_H = 192, 96  # a tile with its neighbours
 AROUND = [(du, dv) for dv in (-2, -1, 0, 1, 2) for du in (-2, -1, 0, 1, 2) if (du + dv) % 2 == 0]
@@ -358,6 +359,9 @@ def main():
     o = p.parse_args()
     with open(os.path.join(o.export, "manifest.json")) as f:
         assets = json.load(f)["assets"]
+    for a in assets.values():
+        if a["kind"] == "mask" and a["id"] in MARKS:
+            a["kind"], a["animation"] = "sprite", a["id"]
     chosen = set()
     for s in o.set:
         with open(s) as f:
