@@ -1174,6 +1174,8 @@ static void tile_rows(const Job *job, int32_t ya, int32_t yb)
 
 static uint64_t *g_pack_keys; /* the pack's file names, sorted */
 static size_t g_pack_n;
+#define WARM_BUFFER 65536
+#define WARM_RAM 3000 /* MB the machine must have for it */
 
 static int key_cmp(const void *a, const void *b)
 {
@@ -1205,6 +1207,33 @@ static SDL_EnumerationResult SDLCALL pack_entry(void *ud, const char *dir, const
     return SDL_ENUM_CONTINUE;
 }
 
+/* The pack's files are read once in the background and forgotten: the system keeps them in
+ * its file cache then, while it has the memory. A picture is loaded when it is first drawn,
+ * and a disk asked for a single file now and then can take a tenth of a second to answer. */
+static SDL_EnumerationResult SDLCALL warm_entry(void *ud, const char *dir, const char *name)
+{
+    char fn[1300];
+    SDL_snprintf(fn, sizeof fn, "%s%s", dir, name); /* (dir ends with a separator) */
+    SDL_IOStream *f = SDL_strstr(name, ".png") ? SDL_IOFromFile(fn, "rb") : NULL;
+    if (f) {
+        while (SDL_ReadIO(f, ud, WARM_BUFFER) == WARM_BUFFER)
+            ;
+        SDL_CloseIO(f);
+    }
+    return SDL_ENUM_CONTINUE;
+}
+
+static int SDLCALL warm(void *ud)
+{
+    (void)ud;
+    SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_LOW);
+    void *buf = SDL_malloc(WARM_BUFFER);
+    if (buf)
+        SDL_EnumerateDirectory(g_pack_dir, warm_entry, buf);
+    SDL_free(buf);
+    return 0;
+}
+
 /* the names in the pack: how many */
 static size_t packs_init(void)
 {
@@ -1215,6 +1244,9 @@ static size_t packs_init(void)
         if (g_pack_n)
             qsort(g_pack_keys, g_pack_n, sizeof *g_pack_keys, key_cmp);
         fprintf(stderr, "hd: pack %s: %zu sprites\n", g_pack_dir, g_pack_n);
+        SDL_Thread *t = g_pack_n && SDL_GetSystemRAM() >= WARM_RAM ? SDL_CreateThread(warm, "hd files", NULL) : NULL;
+        if (t)
+            SDL_DetachThread(t);
     }
     return g_pack_n;
 }
