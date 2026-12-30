@@ -26,7 +26,7 @@ them. A tile is scaled in the middle of the eight tiles found most often around 
 (4x) is halved, and its colours are pulled back to the original's over a few pixels: models drift.
 The palette's dithering is smoothed first: models take it for texture.
 Smoke and fire (SOFT) get no outline: how densely the original's dots lie becomes how opaque
-the smoke is.
+the smoke is. So do the edges of the ground under buildings (DIRT).
 Shadows are left out: the game draws its own.
 
 Needs numpy and Pillow.
@@ -41,6 +41,7 @@ UNDITHER_SPRITE, UNDITHER_TILE = 40, 80  # colour differences (0-255) taken for 
 MAP_SETS = ("DESERT.TL2", "ARCTIC.TL2", "MOLTEN.TL2", "GRASS.TL2")  # a map's tile set number
 # craters, smoke, fire and gas: scattered dots stand for thin smoke. Sprite numbers, first and last
 SOFT = ((55, 60), (51912, 51921), (52594, 52640), (53005, 53026), (53091, 53150))
+DIRT = ((53570, 54048),)  # the ground under buildings: only its loose edge is made soft
 MARKS = range(55, 66)  # of the fog masks' file: craters and blood on the ground
 BATCH = 8e6            # pixels scaled at once: some 1.5 GB of memory
 CELL_W, CELL_H = 192, 96  # a tile with its neighbours
@@ -125,7 +126,13 @@ def dense(wide):
     return np.clip((wide - 0.45) / 0.35, 0, 1)
 
 
-def soft_alpha(drawn):
+def ellipse(shape):
+    """1 inside the sprite's ellipse, 0 at its corners"""
+    y, x = (np.abs(np.arange(q) - (q - 1) / 2) / max(q / 2 - MARGIN, 1) for q in shape)
+    return np.clip((1.25 - np.sqrt(y[:, None] ** 2 + x[None, :] ** 2)) / 0.45, 0, 1)
+
+
+def soft_alpha(drawn, rounded=True):
     """how densely the pixels lie, at twice the size, 0-1; it fades out towards the sprite's
     sides, past which the game draws nothing. drawn has the margin, the result hasn't"""
     m = MARGIN
@@ -133,9 +140,8 @@ def soft_alpha(drawn):
     wide = smooth(smooth(n))
     k = dense(wide)
     # thin smoke that fills its sprite would show the sprite's corners: rounded off
-    y, x = (np.abs(np.arange(q) - (q - 1) / 2) / max(q / 2 - m, 1) for q in drawn.shape)
-    r = np.sqrt(y[:, None] ** 2 + x[None, :] ** 2)
-    wide = wide * np.clip((1.25 - r) / 0.45, 0, 1)
+    if rounded:
+        wide = wide * ellipse(drawn.shape)
     a = resize(n * k + wide * (1 - k), (2 * drawn.shape[1], 2 * drawn.shape[0]), Image.BICUBIC)
     a = a[2 * m:-2 * m, 2 * m:-2 * m]
     a = np.clip(a * 1.2, 0, 1)
@@ -249,6 +255,11 @@ def do_sprites(names, assets, src, dst, up):
         if any(x <= assets[n]["id"] <= y for x, y in SOFT):
             soft[n] = soft_alpha(drawn)
             colour.append(soft_colour(rgb, drawn))
+        elif any(x <= assets[n]["id"] <= y for x, y in DIRT):
+            soft[n] = soft_alpha(drawn, False)
+            k = dense(smooth(smooth(smooth(drawn.astype(np.float32)))))[..., None]
+            whole = spread(undither(rgb, drawn, UNDITHER_SPRITE), drawn)
+            colour.append(whole * k + soft_colour(rgb, drawn) * (1 - k))
         else:
             colour.append(spread(undither(rgb, drawn, UNDITHER_SPRITE), drawn))
         mask.append(np.repeat(drawn[..., None] * np.float32(255), 3, -1))
