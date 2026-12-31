@@ -40,7 +40,8 @@ MARGIN = 10           # pixels of spread colour around a sprite
 UNDITHER_SPRITE, UNDITHER_TILE = 40, 80  # colour differences (0-255) taken for dithering
 MAP_SETS = ("DESERT.TL2", "ARCTIC.TL2", "MOLTEN.TL2", "GRASS.TL2")  # a map's tile set number
 # craters, smoke, fire and gas: scattered dots stand for thin smoke. Sprite numbers, first and last
-SOFT = ((55, 60), (51912, 51921), (52594, 52640), (53005, 53026), (53091, 53150))
+SOFT = ((55, 60), (48097, 48118), (48372, 48378), (49340, 49346), (50353, 50359), (51391, 51397), (51912, 51921),
+        (52594, 52640), (53005, 53026), (53091, 53150))
 DIRT = ((53570, 54048),)  # the ground under buildings: only its loose edge is made soft
 MARKS = range(55, 66)  # of the fog masks' file: craters and blood on the ground
 BATCH = 8e6            # pixels scaled at once: some 1.5 GB of memory

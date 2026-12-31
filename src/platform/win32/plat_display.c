@@ -384,6 +384,9 @@ void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase) { (void)
 void plat_hd_export(uint64_t key, uint32_t w, uint32_t h, const uint16_t *src) { (void)key, (void)w, (void)h, (void)src; }
 const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h) { (void)key, (void)w, (void)h; return NULL; }
 const uint8_t *plat_hd_shade(uint32_t w, uint32_t h, const uint16_t *src) { (void)w, (void)h, (void)src; return NULL; }
+void plat_hd_free(const void *p) { (void)p; }
+const uint32_t *plat_hd_team(const PlatHdSprite *s) { return s->rgba; }
+const uint32_t *plat_hd_palette(uint32_t *gen) { *gen = 0; return NULL; }
 const uint8_t *plat_hd_light(uint32_t w, uint32_t h, const uint16_t *src, const uint32_t *gains) { (void)w, (void)h, (void)src, (void)gains; return NULL; }
 void plat_hd_fade(const PlatColor *full, uint32_t step, uint32_t steps) { (void)full, (void)step, (void)steps; }
 void plat_hd_tile(const void *bits, const PlatHdTile *s) { (void)bits, (void)s; }

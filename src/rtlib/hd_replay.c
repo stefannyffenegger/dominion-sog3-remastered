@@ -385,6 +385,252 @@ static const Plain *plain_entry(const uint8_t *bits, uint32_t w, uint32_t h, uin
     return p;
 }
 
+/* ---- text layers (packs) ----
+ * Text is put together off the screen: the letters, sprites, are merged into a plain bitmap,
+ * which is recoloured, given a shadow (bmpfont.c), partly cleared, and then merged into the
+ * picture. Such a bitmap gets a layer at 2x: a sprite merged into it puts its replacement
+ * there, and the index each pixel has then is kept. What changes a pixel afterwards shows
+ * as another index: a letter's pixel recoloured keeps its replacement's outline and takes the
+ * new colour, one cleared goes, and one that something else drew shows as the original. */
+typedef struct Text {
+    const uint8_t *bits; /* the bitmap's pixels (bottom row first); NULL: free */
+    uint32_t w, h, pitch;
+    uint8_t *was;  /* w x h, rows top down: the index each pixel had */
+    uint8_t *now;  /* ... has (scratch) */
+    uint8_t *flat; /* ... its colour is that of this index, only its outline the layer's; 0: not so */
+    uint16_t *dec; /* the bitmap as a sprite's source */
+    uint32_t *px;  /* 0xaarrggbb, 2w x 2h, then at 1x */
+    const uint8_t *shade;
+    uint32_t lut_gen, used;
+    int dirty;  /* dec, shade and the copy at 1x are to be made */
+    int queued; /* work that uses it may be queued */
+} Text;
+#define TEXTS 48
+#define TEXT_BYTES (64u << 20)
+static Text g_text[TEXTS];
+static uint32_t g_text_clock;
+static size_t g_text_bytes;
+
+static size_t text_size(uint32_t w, uint32_t h) { return (size_t)w * h * 25; }
+
+static void text_idle(Text *t)
+{
+    if (t->queued)
+        plat_hd_flush();
+    t->queued = 0;
+}
+
+static void text_free(Text *t)
+{
+    if (!t->bits)
+        return;
+    text_idle(t);
+    plat_heap_free(t->px); /* (the others are in the same block) */
+    plat_hd_free(t->shade);
+    g_text_bytes -= text_size(t->w, t->h);
+    memset(t, 0, sizeof *t);
+}
+
+static Text *text_find(const uint8_t *bits, uint32_t w, uint32_t h, uint32_t pitch)
+{
+    for (int i = 0; i < TEXTS; i++)
+        if (g_text[i].bits == bits) {
+            if (g_text[i].w == w && g_text[i].h == h && g_text[i].pitch == pitch)
+                return &g_text[i];
+            text_free(&g_text[i]); /* another bitmap in its place */
+        }
+    return NULL;
+}
+
+static Text *text_new(const uint8_t *bits, uint32_t w, uint32_t h, uint32_t pitch)
+{
+    const size_t n = (size_t)w * h, size = text_size(w, h);
+    if (size > TEXT_BYTES)
+        return NULL;
+    Text *t;
+    for (;;) { /* a free place, or that of the one not used for longest */
+        t = NULL;
+        Text *old = NULL;
+        for (int i = 0; i < TEXTS; i++) {
+            if (!g_text[i].bits)
+                t = &g_text[i];
+            else if (!old || (int32_t)(g_text[i].used - old->used) < 0)
+                old = &g_text[i];
+        }
+        if (t && g_text_bytes + size <= TEXT_BYTES)
+            break;
+        text_free(old);
+    }
+    if (!(t->px = plat_heap_alloc((uint32_t)size, 1)))
+        return NULL;
+    t->dec = (uint16_t *)(t->px + 5 * n);
+    t->was = (uint8_t *)(t->dec + n), t->now = t->was + n, t->flat = t->now + n;
+    t->bits = bits, t->w = w, t->h = h, t->pitch = pitch, t->dirty = 1;
+    g_text_bytes += size;
+    return t;
+}
+
+static inline void text_colour(Text *t, uint32_t x, uint32_t y, uint32_t c)
+{
+    uint32_t *q = t->px + (size_t)(2 * y) * (2 * t->w) + 2 * x;
+    for (int i = 0; i < 4; i++) {
+        uint32_t *p = q + (i & 1) + (i >> 1) * (size_t)(2 * t->w);
+        *p = (*p & 0xff000000) | (c & 0xffffff);
+    }
+}
+
+static inline void text_fill(Text *t, uint32_t x, uint32_t y, uint32_t argb)
+{
+    uint32_t *q = t->px + (size_t)(2 * y) * (2 * t->w) + 2 * x;
+    q[0] = q[1] = q[2 * t->w] = q[2 * t->w + 1] = argb;
+}
+
+/* The layer follows what was done to the bitmap since; the `gw` x `gh` pixels at gx, gy that
+ * `glyph` (kind << 8 | index) drew just now count as cleared. */
+static void text_follow(Text *t, const uint16_t *glyph, uint32_t gx, uint32_t gy, uint32_t gw, uint32_t gh)
+{
+    uint32_t gen;
+    const uint32_t *lut = plat_hd_palette(&gen);
+    const uint32_t w = t->w, h = t->h;
+    uint32_t y0 = h, y1 = 0; /* the rows that changed */
+    for (uint32_t y = 0; y < h; y++) {
+        uint8_t *now = t->now + (size_t)y * w;
+        __builtin_memcpy(now, t->bits + (size_t)(h - 1 - y) * t->pitch, w);
+        if (glyph && y - gy < gh)
+            for (uint32_t x = 0; x < gw; x++)
+                if (glyph[(size_t)(y - gy) * gw + x] >> 8)
+                    now[gx + x] = 0;
+        if (__builtin_memcmp(now, t->was + (size_t)y * w, w) != 0)
+            y0 = y < y0 ? y : y0, y1 = y + 1;
+    }
+    if (y0 < y1 || t->lut_gen != gen)
+        text_idle(t);
+    if (t->lut_gen != gen) {
+        t->lut_gen = gen, t->dirty = 1;
+        for (uint32_t y = 0; y < h; y++)
+            for (uint32_t x = 0; x < w; x++)
+                if (t->flat[(size_t)y * w + x])
+                    text_colour(t, x, y, lut[t->flat[(size_t)y * w + x]]);
+    }
+    if (y0 >= y1)
+        return;
+    t->dirty = 1;
+    /* one row more on both sides: a letter's outline reaches into the pixels around it */
+    for (uint32_t y = y0 ? y0 - 1 : 0; y < h && y <= y1; y++)
+        for (uint32_t x = 0; x < w; x++) {
+            const size_t i = (size_t)y * w + x;
+            const uint8_t was = t->was[i], now = t->now[i];
+            if (was > 1 || now > 1) {
+                if (was == now)
+                    continue;
+                if (now <= 1)
+                    text_fill(t, x, y, 0), t->flat[i] = 0;
+                else {
+                    if (was <= 1)
+                        text_fill(t, x, y, 0xff000000);
+                    text_colour(t, x, y, lut[now]), t->flat[i] = now;
+                }
+                continue;
+            }
+            const uint32_t *q = t->px + (size_t)(2 * y) * (2 * w) + 2 * x;
+            if (!((q[0] | q[1] | q[2 * w] | q[2 * w + 1]) >> 24))
+                continue;
+            /* part of an outline: as the letter's nearest pixel */
+            static const int8_t near_by[8][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+            int kept = 0;
+            uint8_t c = 0;
+            for (int k = 0; k < 8 && !kept; k++) {
+                const uint32_t u = x + (uint32_t)near_by[k][0], v = y + (uint32_t)near_by[k][1];
+                if (u >= w || v >= h)
+                    continue;
+                const uint8_t a = t->was[(size_t)v * w + u], b = t->now[(size_t)v * w + u];
+                kept = a > 1 && a == b;
+                if (a > 1 && b > 1 && !c)
+                    c = b;
+            }
+            if (kept)
+                continue;
+            if (c)
+                text_colour(t, x, y, lut[c]), t->flat[i] = c;
+            else
+                text_fill(t, x, y, 0), t->flat[i] = 0;
+        }
+    __builtin_memcpy(t->was + (size_t)y0 * w, t->now + (size_t)y0 * w, (size_t)(y1 - y0) * w);
+}
+
+/* a over b, 0xaarrggbb */
+static uint32_t text_over(uint32_t a, uint32_t b)
+{
+    const uint32_t aa = a >> 24, ba = (b >> 24) * (255 - aa) / 255, al = aa + ba;
+    uint32_t r = al << 24;
+    for (int k = 0; k < 24 && al; k += 8)
+        r |= ((a >> k & 255) * aa + (b >> k & 255) * ba + al / 2) / al << k;
+    return r;
+}
+
+/* a sprite was merged into a bitmap that has no twin */
+static void text_glyph(const uint8_t *dst, const uint8_t *src, int w, int h, int dx, int dy, int sx, int sy,
+                       uint32_t flip, uint32_t cmap)
+{
+    const uint8_t *bits = SP(const uint8_t *, dst, 0x20);
+    const uint32_t dw = F(uint32_t, dst, 4), dh = F(uint32_t, dst, 0xc), pitch = F(uint32_t, dst, 8);
+    if (!bits || (F(uint8_t, dst, 0x10) & (DIB_RLE | DIB_TOP_DOWN)) || flip || sx || sy || !dw || !dh || dw > 0x1000 ||
+        dh > 0x1000 || pitch < dw || (uint32_t)(dx + w) > dw || (uint32_t)(dy + h) > dh)
+        return;
+    const Doubled *c = doubled(src);
+    if (!c || !c->dec || !c->rgba || c->w != (uint32_t)w || c->h != (uint32_t)h)
+        return;
+    Text *t = text_find(bits, dw, dh, pitch);
+    if (!t && !(t = text_new(bits, dw, dh, pitch)))
+        return;
+    t->used = ++g_text_clock;
+    text_follow(t, c->dec, (uint32_t)dx, (uint32_t)dy, (uint32_t)w, (uint32_t)h);
+    text_idle(t);
+    PlatHdSprite ps;
+    memset(&ps, 0, sizeof ps);
+    ps.src = c->dec, ps.src_w = c->w, ps.src_h = c->h, ps.rgba = c->rgba;
+    ps.cmap = (const uint32_t *)(uintptr_t)cmap;
+    const uint32_t *rgba = plat_hd_team(&ps);
+    for (int y = 0; y < 2 * h; y++) {
+        uint32_t *d = t->px + (size_t)(2 * dy + y) * (2 * dw) + 2 * dx;
+        for (int x = 0; x < 2 * w; x++)
+            if (rgba[(size_t)y * 2 * (size_t)w + (size_t)x] >> 24)
+                d[x] = text_over(rgba[(size_t)y * 2 * (size_t)w + (size_t)x], d[x]);
+    }
+    for (int y = 0; y < h; y++) {
+        const size_t at = (size_t)(dy + y) * dw + (size_t)dx;
+        const uint8_t *s = bits + (size_t)(dh - 1 - (uint32_t)(dy + y)) * pitch + dx;
+        for (int x = 0; x < w; x++) {
+            t->was[at + (size_t)x] = s[x];
+            if (c->dec[(size_t)y * (size_t)w + (size_t)x] >> 8)
+                t->flat[at + (size_t)x] = 0;
+        }
+    }
+    t->dirty = 1;
+}
+
+/* the bitmap's layer as a merge's source; 0: it has none */
+static int text_source(Doubled *d, const uint8_t *bits, uint32_t w, uint32_t h, uint32_t pitch)
+{
+    Text *t = text_find(bits, w, h, pitch);
+    if (!t)
+        return 0;
+    t->used = ++g_text_clock;
+    text_follow(t, NULL, 0, 0, 0, 0);
+    if (t->dirty) {
+        text_idle(t);
+        for (size_t i = 0; i < (size_t)w * h; i++)
+            t->dec[i] = plain_px(t->was[i]);
+        plat_hd_halve(t->px, w, h);
+        plat_hd_free(t->shade);
+        t->shade = plat_hd_shade(w, h, t->dec);
+        t->dirty = 0;
+    }
+    t->queued = 1;
+    d->dec = t->dec, d->rgba = t->px, d->shade = t->shade, d->w = w, d->h = h;
+    return 1;
+}
+
 /* A plain bitmap was merged (blit.c, plain_raw): the colour layer's side of it. 0: the
  * whole area is to be taken from the 8-bit picture */
 static int plain_merge(const uint8_t *dst, const uint8_t *src, int w, int h, int dx, int dy, int sx, int sy,
@@ -401,7 +647,8 @@ static int plain_merge(const uint8_t *dst, const uint8_t *src, int w, int h, int
     MergeEnv env = *e;
     env.dither_slow = env.dither_fast = 0; /* (its shadows are never dithered) */
     Doubled d = p->d;
-    if (!d.dec) {
+    const int whole = d.dec || text_source(&d, bits, sw, sh, pitch);
+    if (!whole) {
         const size_t n = (size_t)w * (size_t)h;
         if (n > g_plain_n) {
             uint16_t *q = plat_heap_alloc((uint32_t)(2 * n), 0);
@@ -415,7 +662,7 @@ static int plain_merge(const uint8_t *dst, const uint8_t *src, int w, int h, int
     PlatHdSprite ps;
     const void *at = sprite_area(&ps, &d, dst, w, h, dx, dy, sx, sy, flip, 0, &env, 0);
     ps.plain = 1;
-    if (!p->d.dec) { /* the drawn part, as the picture's rows are stored */
+    if (!whole) { /* the drawn part, as the picture's rows are stored */
         uint16_t *o = g_plain_px;
         for (int y = 0; y < h; y++) {
             const uint8_t *s = bits + (size_t)((int32_t)sh - 1 - (ps.sy0 + ps.dsy * y)) * pitch + ps.sx0;
@@ -436,8 +683,13 @@ int hd_replay_merge(uint32_t dst, uint32_t src, int w, int h, int dx, int dy, in
                     uint32_t cmap, const MergeEnv *e)
 {
     uint8_t *hdr = g_hdr;
-    if (!plat_hd_on() || !twin_header((const uint8_t *)(uintptr_t)dst, hdr))
+    if (!plat_hd_on())
         return 0;
+    if (!twin_header((const uint8_t *)(uintptr_t)dst, hdr)) {
+        if (plat_hd_packs_on())
+            text_glyph((const uint8_t *)(uintptr_t)dst, (const uint8_t *)(uintptr_t)src, w, h, dx, dy, sx, sy, flip, cmap);
+        return 0;
+    }
     if (plain_merge((const uint8_t *)(uintptr_t)dst, (const uint8_t *)(uintptr_t)src, w, h, dx, dy, sx, sy, flip, cmap, e))
         return 1;
     const Doubled *c = doubled((const uint8_t *)(uintptr_t)src);

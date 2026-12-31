@@ -869,6 +869,16 @@ static const uint32_t *team_image(const PlatHdSprite *s)
     return t->px;
 }
 
+const uint32_t *plat_hd_team(const PlatHdSprite *s) { return s->cmap && s->rgba ? team_image(s) : s->rgba; }
+
+const uint32_t *plat_hd_palette(uint32_t *gen)
+{
+    *gen = g_lut_gen;
+    return g_lut;
+}
+
+void plat_hd_free(const void *p) { free((void *)(uintptr_t)p); }
+
 void plat_hd_sprite(const void *bits, const PlatHdSprite *s, int phase)
 {
     Twin *t = twin_of(bits);

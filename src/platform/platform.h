@@ -572,6 +572,11 @@ void plat_hd_export(uint64_t key, uint32_t w, uint32_t h, const uint16_t *src); 
 const uint32_t *plat_hd_pack(uint64_t key, uint32_t w, uint32_t h);              /* its 2x replacement (then at 1x), or NULL */
 /* the sprite's shadow at 2x (then at 1x), its steps smoothed: 0 none - 255 full; NULL: it has none */
 const uint8_t *plat_hd_shade(uint32_t w, uint32_t h, const uint16_t *src);
+void plat_hd_free(const void *p); /* what plat_hd_shade gave, once no queued work uses it */
+/* s's replacement in the colours of its map (s->cmap; only src, rgba and cmap are used); valid until the next call */
+const uint32_t *plat_hd_team(const PlatHdSprite *s);
+/* the palette (0x00rrggbb), as it is without a fade; *gen counts its changes */
+const uint32_t *plat_hd_palette(uint32_t *gen);
 /* a light sprite's brightening at 2x (then at 1x), its steps smoothed, in 256ths (0: none);
  * gains: that of its indices 2 to 6, 256 as it was. NULL: no memory */
 const uint8_t *plat_hd_light(uint32_t w, uint32_t h, const uint16_t *src, const uint32_t *gains);
