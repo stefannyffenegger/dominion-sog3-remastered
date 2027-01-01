@@ -46,6 +46,9 @@ SMALL = [Strokes(first, 14, (1, 2, 4, 10, 13), 1, 1, 1.5, 1.25) for first in (69
 # units in the place of some signs
 MEDIUM = Strokes(883, 41, (12, 14, 17, 25, 28), 0, 2, 2.0, 1.7, skip="!\"#$&'(^")
 DISPLAY = (1096, 1156, 1216, 1276)
+# the lobby's race labels: a word to a sprite, its letters' widths in the small font's proportion
+LABELS = {1033: "HUMAN", 1034: "DARKEN", 1035: "SCORP", 1036: "MERC"}
+LABEL = Strokes(0, 7, (0, 0, 2, 7, 7), 0.35, 0.35, 1.2, 1.1)
 
 LETTERS = {
     "!": ["c T, c B-2.8", "c B-1, c B+.4"], '"': ["c-1.2 A, c-1.2 T+1.6", "c+1.2 A, c+1.2 T+1.6"],
@@ -161,9 +164,11 @@ def shrink(ink, width, height, size):
     return ink.reshape(height * size, OVER, width * size, OVER).mean((1, 3))
 
 
-def draw_strokes(font, ch, width, size=2):
-    """the letter at `size` times the original's size"""
-    px, py = grid(width, font.height, size)
+def draw_strokes(font, ch, width, size=2, at=0, whole=None):
+    """the letter at `size` times the original's size; `at` a column of a picture `whole` wide"""
+    whole = whole or width
+    px, py = grid(whole, font.height, size)
+    px = px - at
     ink = np.zeros(px.shape, bool)
     k = font.stem / font.bar  # rows stretched, so that level strokes come out as wide as `bar`
     py, half = py * k, font.stem / 2
@@ -182,7 +187,7 @@ def draw_strokes(font, ch, width, size=2):
                 bend = line[i] - line[i - 1]
                 if abs(bend[0] * d[1] - bend[1] * d[0]) > 1e-6:
                     ink |= (px - a[0]) ** 2 + (py - a[1]) ** 2 <= half ** 2
-    return shrink(ink, width, font.height, size)
+    return shrink(ink, whole, font.height, size)
 
 
 def draw_segments(ch, cell, shape, weight=1, size=2):
@@ -267,6 +272,14 @@ def main():
         for ch, (name, a) in font.items():
             save(name, draw_strokes(style, ch, a.shape[1]), rgb)
         print("font %d: %d letters" % (style.first, len(font)))
+    LABEL.stem, LABEL.bar = LABEL.stem * o.weight, LABEL.bar * o.weight
+    small = letters(SMALL[0].first, LETTERS)
+    for first, word in LABELS.items():
+        for name, a in letters(first, " ").values():
+            wide = np.array([small[c][1].shape[1] for c in word], float)
+            wide *= a.shape[1] / wide.sum()
+            al = sum(draw_strokes(LABEL, c, w, 2, x, a.shape[1]) for c, w, x in zip(word, wide, np.cumsum(wide) - wide))
+            save(name, np.minimum(al, 1), colour({word: (name, a)}))
     for first in DISPLAY:
         font = letters(first, SEGMENTS)
         rgb = colour(font)
